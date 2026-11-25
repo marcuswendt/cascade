@@ -833,7 +833,13 @@
     try {
       const listing = await fetch('/api/graph');
       if (!listing.ok) return null;
-      const { default: filename } = await listing.json();
+      const { default: defaultFile, graphs } = await listing.json();
+      // `?graph=<file>` is a deep link (`cascade open`, Cairn's "Open in
+      // Cascade"): it wins over the project default when the file is one the
+      // server lists, and is ignored otherwise.
+      const requested = new URLSearchParams(window.location.search).get('graph');
+      const listed = Array.isArray(graphs) ? graphs.map((g: unknown) => typeof g === 'string' ? g : (g as { file?: string })?.file) : [];
+      const filename = requested && listed.includes(requested) ? requested : defaultFile;
       if (!filename) return null;
 
       const response = await fetch(`/api/graph/${encodeURIComponent(filename)}`);

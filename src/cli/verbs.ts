@@ -15,6 +15,7 @@
  */
 
 import type { GraphEditOperation } from '../../packages/runtime/src/edit/index.js';
+import { VIEW_VERBS } from './viewVerbs.js';
 
 /** Which module runs a verb. Each is loaded only when one of its verbs runs. */
 export type Handler =
@@ -28,6 +29,7 @@ export type Handler =
   | 'graph' // graphCommands.ts
   | 'lock' // locks/commands.ts
   | 'mcp'
+  | 'view' // viewCommands.ts: params, open
   | 'help' // helpCommand.ts: help node
   | 'doctor'; // doctorCommand.ts
 
@@ -184,6 +186,7 @@ export const VERBS: readonly Verb[] = [
       call: { kind: 'cli', argv: (args, resolve) => ['inspect', resolve(args.graph)] },
     }],
   },
+  ...VIEW_VERBS,
   { name: 'parity', usage: '<graph-file> [--node <id>] [--seed N] [--tolerance N] [--no-studio]', summary: 'Cook headless twice and through Studio\'s path; report per-node differences', section: 'run', handler: 'parity', json: 'keep', help: 'main', version: 'handler' },
 
   // Sharing
