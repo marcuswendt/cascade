@@ -21,6 +21,7 @@
  * a node reading its `asset` output back through `read()` works either way;
  * anything that hard-codes the returned path would not, and nothing does.
  */
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AssetCapability, AssetRef } from '../../packages/contracts/src/index.js';
@@ -58,6 +59,27 @@ export function createNodeAssetCapability(project: ProjectRoot): AssetCapability
     // And reads them back from memory while the run holds them.
     imagePixels(ref) {
       return io.pixels(String(ref.path));
+    },
+
+    // Files in a project folder by pattern (`shots/*.jpg`), natural order.
+    // The folder goes through the same resolution as a read, so `cascade.json`
+    // "reads" roots work and nothing else outside the project does.
+    async list(pattern) {
+      const normalized = pattern.split('\\').join('/').replace(/^\.\//, '');
+      const slash = normalized.lastIndexOf('/');
+      const dir = slash < 0 ? '' : normalized.slice(0, slash);
+      const base = slash < 0 ? normalized : normalized.slice(slash + 1);
+      const folder = project.resolveMedia(dir || '.');
+      const match = new RegExp(
+        `^${base.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`,
+        'i',
+      );
+      const entries = await fs.readdir(folder, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && match.test(entry.name))
+        .map((entry) => entry.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        .map((name) => (dir ? `${dir}/${name}` : name));
     },
 
     async resolveUrl(ref) {

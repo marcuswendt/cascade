@@ -209,10 +209,24 @@ function wrapCoord(coord: number, size: number, mode: string): number {
   return coord; // transparent: checked before sampling
 }
 
+export interface TransformProps {
+  readonly translate: readonly number[];
+  readonly rotation: number;
+  readonly scale: readonly number[];
+  readonly uniformScale: boolean;
+  readonly pivot: string;
+  readonly customPivot: readonly number[];
+  readonly filter: string;
+  readonly wrap: string;
+}
+
 export async function executeTransform(context: NodeExecutionContext<typeof transformDefinition>): Promise<void> {
   const input = await readPlanar(context, context.inputs.image);
   if (!input) return;
-  const { props } = context;
+  await output(context, transformPlanar(input, context.props));
+}
+
+export function transformPlanar(input: Planar, props: TransformProps): Planar {
   const { width, height } = input;
   const [tx, ty] = props.translate;
   const rotation = (props.rotation * Math.PI) / 180;
@@ -265,12 +279,12 @@ export async function executeTransform(context: NodeExecutionContext<typeof tran
       if (channelCount < 4) buffer.channels[3]![idx] = 1;
     }
   }
-  await output(context, buffer);
+  return buffer;
 }
 
 // ---------------------------------------------------------------- Composite
 
-function blend(base: Planar, layer: Planar, mode: string, opacity: number): Planar {
+export function blend(base: Planar, layer: Planar, mode: string, opacity: number, mask?: Float32Array): Planar {
   const { width, height } = base;
   const result = Planar.rgba(width, height);
   const [r1, g1, b1, a1] = (base.channelCount >= 4 ? base : base.toRGBA()).channels as Float32Array[];
@@ -359,12 +373,33 @@ function blend(base: Planar, layer: Planar, mode: string, opacity: number): Plan
       default:
         r = blendR; g = blendG; b = blendB;
     }
-    rOut![i] = baseR + (r - baseR) * opacity * blendA;
-    gOut![i] = baseG + (g - baseG) * opacity * blendA;
-    bOut![i] = baseB + (b - baseB) * opacity * blendA;
-    aOut![i] = baseA + (blendA - baseA) * opacity;
+    // Source-over union: the layer's coverage t lands on whatever the base has
+    // left. Over an opaque base this is the old formula; over a transparent one
+    // the layer's own colour shows through instead of the blend with nothing.
+    const t = opacity * blendA * (mask ? mask[i]! : 1);
+    const outA = baseA + t * (1 - baseA);
+    if (baseA >= 1) {
+      rOut![i] = baseR + (r - baseR) * t;
+      gOut![i] = baseG + (g - baseG) * t;
+      bOut![i] = baseB + (b - baseB) * t;
+    } else if (outA > 0) {
+      const direct = 1 - baseA;
+      rOut![i] = ((1 - t) * baseA * baseR + t * (direct * blendR + baseA * r)) / outA;
+      gOut![i] = ((1 - t) * baseA * baseG + t * (direct * blendG + baseA * g)) / outA;
+      bOut![i] = ((1 - t) * baseA * baseB + t * (direct * blendB + baseA * b)) / outA;
+    }
+    aOut![i] = outA;
   }
   return result;
+}
+
+/** A mask's coverage: luminance times alpha, one value a pixel. */
+export function maskCoverage(mask: Planar): Float32Array {
+  const rgba = mask.channelCount >= 4 ? mask : mask.toRGBA();
+  const [r, g, b, a] = rgba.channels as [Float32Array, Float32Array, Float32Array, Float32Array];
+  const out = new Float32Array(mask.pixelCount);
+  for (let i = 0; i < out.length; i++) out[i] = (0.2126 * r[i]! + 0.7152 * g[i]! + 0.0722 * b[i]!) * a[i]!;
+  return out;
 }
 
 export async function executeComposite(context: NodeExecutionContext<typeof compositeDefinition>): Promise<void> {
@@ -375,10 +410,23 @@ export async function executeComposite(context: NodeExecutionContext<typeof comp
     inputs,
     props.customResolution as readonly [number, number],
   );
-  const [base, layer] = inputs.map((buffer) => {
+  const [base, fitted] = inputs.map((buffer) => {
     if (!buffer || (buffer.width === width && buffer.height === height)) return buffer;
     return resizeToFit(buffer, width, height, props.fitMode as FitMode);
   });
-  if (!base || !layer) return;
-  await output(context, blend(base, layer, props.blendMode, props.opacity));
+  if (!base || !fitted) return;
+  // Place: offset (px, from the centre-aligned fit) and scale the layer on the canvas.
+  const [placeX, placeY] = props.place;
+  const layer =
+    placeX !== 0 || placeY !== 0 || props.placeScale !== 1
+      ? transformPlanar(fitted, {
+          translate: [placeX, placeY], rotation: 0, scale: [props.placeScale, props.placeScale], uniformScale: true,
+          pivot: "center", customPivot: [0.5, 0.5], filter: "bilinear", wrap: "transparent",
+        })
+      : fitted;
+  const maskInput = await readPlanar(context, context.inputs.mask);
+  const mask = maskInput
+    ? maskCoverage(maskInput.width === width && maskInput.height === height ? maskInput : resizeToFit(maskInput, width, height, "stretch"))
+    : undefined;
+  await output(context, blend(base, layer, props.blendMode, props.opacity, mask));
 }

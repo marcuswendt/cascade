@@ -92,6 +92,12 @@ export interface AssetCapability {
   /** The pixels behind a stored image while the host still holds them in
    *  memory, so a reader skips the read and the decode. */
   imagePixels?(ref: AssetRef | ImageRef): ImagePixels | undefined;
+  /**
+   * Project paths matching a pattern, sorted in natural order (frame2 before
+   * frame10). The pattern is a project-relative path whose last segment may
+   * hold `*` and `?`. Optional: only the headless host provides it.
+   */
+  list?(pattern: string): Promise<string[]>;
 }
 export interface MediaCapability {
   decodeImage(

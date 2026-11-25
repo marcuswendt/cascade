@@ -7,6 +7,9 @@ import {
   colorDefinition,
   compositeDefinition,
   contactSheetDefinition,
+  cropDefinition,
+  folderDefinition,
+  stackDefinition,
   imageDefinition,
   noiseDefinition,
   normalMapDefinition,
@@ -51,8 +54,15 @@ export const resizeRegistration = lazy("Resize", resizeDefinition, async () => (
 export const transformRegistration = lazy("Transform", transformDefinition, async () => (await import("./filters.js")).executeTransform);
 export const compositeRegistration = lazy("Composite", compositeDefinition, async () => (await import("./filters.js")).executeComposite);
 
+export const cropRegistration = lazy("Crop", cropDefinition, async () => (await import("./ops.js")).executeCrop);
+export const stackRegistration = lazy("Stack", stackDefinition, async () => (await import("./ops.js")).executeStack);
+export const folderRegistration = lazy("Folder", folderDefinition, async () => (await import("./ops.js")).executeFolder);
+
 export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
   Object.freeze([
+    cropRegistration,
+    stackRegistration,
+    folderRegistration,
     colorRegistration,
     checkersRegistration,
     noiseRegistration,

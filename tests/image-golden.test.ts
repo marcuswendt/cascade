@@ -18,6 +18,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import type { AssetCapability, ImagePixels, ImageRef } from '../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../packages/runtime/src/browser.js';
 import { createRuntime } from '../packages/runtime/src/index.js';
@@ -43,6 +44,50 @@ async function golden(fixture: GoldenFixture): Promise<ImagePixels> {
   const decoded = await decodeImage(new Uint8Array(fs.readFileSync(path.join(DIR, `${fixture.name}.png`))));
   if (!decoded || decoded.channels !== 4) throw new Error(`${fixture.name}: unreadable golden`);
   return { width: decoded.width, height: decoded.height, data: new Uint8ClampedArray(decoded.data) };
+}
+
+/** Exact (unpremultiplied) RGBA PNG, for re-capturing a golden on purpose. */
+function encodePng(pixels: ImagePixels): Buffer {
+  const crcTable = (chunk: Buffer): Buffer => {
+    const out = Buffer.alloc(4);
+    out.writeUInt32BE(zlib.crc32(chunk) >>> 0);
+    return out;
+  };
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    return Buffer.concat([length, body, crcTable(body)]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(pixels.width, 0);
+  header.writeUInt32BE(pixels.height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const stride = pixels.width * 4;
+  const raw = Buffer.alloc((stride + 1) * pixels.height);
+  for (let y = 0; y < pixels.height; y++) {
+    Buffer.from(pixels.data.buffer, pixels.data.byteOffset + y * stride, stride).copy(raw, y * (stride + 1) + 1);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * GOLDEN_RECAPTURE=composite rewrites the composite goldens from the current
+ * nodes (2026-11-25: Composite alpha became a source-over union, so the old
+ * lerp-to-image2 goldens were the bug). Never loosen; re-capture on purpose.
+ */
+function recapture(fixture: GoldenFixture, actual: ImagePixels): boolean {
+  const flag = path.join(DIR, '.recapture');
+  const prefix = process.env.GOLDEN_RECAPTURE ?? (fs.existsSync(flag) ? fs.readFileSync(flag, 'utf8').trim() : '');
+  if (!prefix || !fixture.name.startsWith(prefix)) return false;
+  fs.writeFileSync(path.join(DIR, `${fixture.name}.png`), encodePng(actual));
+  return true;
 }
 
 function expectSame(actual: ImagePixels, expected: ImagePixels): void {
@@ -153,7 +198,9 @@ describe.skipIf(!available)('cascade.image.* golden images (definition-v1, Studi
 describe.skipIf(!available)('cascade.image.* golden images (definition-v1, deterministic runtime)', () => {
   for (const fixture of fixtures) {
     it(fixture.name, async () => {
-      expectSame(await renderOnRuntime(fixture), await golden(fixture));
+      const actual = await renderOnRuntime(fixture);
+      if (recapture(fixture, actual)) return;
+      expectSame(actual, await golden(fixture));
     });
   }
 

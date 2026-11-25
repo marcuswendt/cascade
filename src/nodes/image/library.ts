@@ -34,7 +34,8 @@ export const imageLibrary: Library = {
       label: 'Transform',
       nodes: [
         { name: 'Transform', icon: 'Move', description: '2D rotation, translation, and scaling', type: 'Transform' },
-        { name: 'Resize', icon: 'Maximize2', description: 'Scale or resize an image', type: 'Resize' }
+        { name: 'Resize', icon: 'Maximize2', description: 'Scale or resize an image', type: 'Resize' },
+        { name: 'Crop', icon: 'Crop', description: 'Cut a rectangle, or cover a size around a focus point', type: 'Crop' }
       ]
     },
     {
@@ -42,6 +43,8 @@ export const imageLibrary: Library = {
       label: 'Composite',
       nodes: [
         { name: 'Composite', icon: 'Layers', description: 'Blend two images together', type: 'Composite' },
+        { name: 'Stack', icon: 'Layers', description: 'Combine many images: multiply, overprint, mean, max', type: 'Stack' },
+        { name: 'Folder', icon: 'Folder', description: 'Every file in a folder matching a pattern', type: 'Folder' },
         { name: 'Contact Sheet', icon: 'LayoutGrid', description: 'Lay images out as one labelled grid', type: 'ContactSheet' }
       ]
     }

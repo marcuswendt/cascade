@@ -4,6 +4,27 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Added
+
+- **`cascade.image.Crop`**: a rectangle (`rect`), or `cover` a size around a
+  focus point, shrinking by block averaging so a big photo is not aliased.
+- **`cascade.image.Stack`**: N images in one pass. Blend modes (multiply,
+  overprint at opacity < 1, screen, overlay, darken, lighten, difference, add)
+  or exposure (mean, max, min, sum), with a per-layer `step` offset for smears.
+- **`cascade.image.Folder`**: every file matching a pattern, natural order, as a
+  `list` for Stack or Contact Sheet. New optional `assets.list(pattern)` on the
+  headless host; a folder outside the project works through cascade.json `reads`.
+- **Composite `mask` input and `place` / `placeScale`** to put a layer on the
+  canvas without a Transform of the whole source.
+- Image node size caps raised from 4096 to 16384.
+
+### Fixed
+
+- **Composite alpha is now a source-over union** (`a1 + a2·t·(1 − a1)`), so an
+  opaque base stays opaque under a transparent layer such as a Text node. It was
+  a lerp to image2's alpha. Colour over an opaque base is unchanged; the 23
+  composite goldens were re-captured because their inputs carry partial alpha.
+
 ## 0.15.0 — 2026-11-16
 
 ### Added
