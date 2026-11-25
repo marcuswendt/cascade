@@ -6,6 +6,10 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- **Shared API keys** (`@field/cascade-kit/keys`, `python/cascade_keys.py`): a
+  key resolves from the process env, then `<project>/.env` (an override), then
+  the shared store `~/Documents/Cascade/commons/.env`. `cascade doctor` gains an
+  `api keys` line (names and sources, never values). See `doc/KIT.md`.
 - **`cascade.image.Crop`**: a rectangle (`rect`), or `cover` a size around a
   focus point, shrinking by block averaging so a big photo is not aliased.
 - **`cascade.image.Stack`**: N images in one pass. Blend modes (multiply,

@@ -12,6 +12,7 @@
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { provisionPythonEnv, pythonEnvStatus } from '../../server/src/pythonEnv.js';
 
@@ -105,7 +106,41 @@ export async function doctor(root: string, options: { fix?: boolean; log?: (line
 
   checks.push(await webgpuCheck());
 
+  checks.push(keysCheck(root));
+
   return checks;
+}
+
+/** Key names every project may use; project and shared files add their own names. */
+const KNOWN_KEYS = ['GOOGLE_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_MAPS_API_KEY', 'FAL_KEY'];
+
+function envNames(file: string): string[] {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/)
+      .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
+      .filter((name): name is string => Boolean(name));
+  } catch { return []; }
+}
+
+/**
+ * Which API keys resolve and from where, names only, never a value. The rule is
+ * shared by default: process env, then the project's .env (an override), then
+ * the shared store (`$CASCADE_SHARED_ENV`, else ~/Documents/Cascade/commons/.env).
+ * @field/cascade-kit/keys and its Python twin implement the same order.
+ */
+export function keysCheck(root: string, env: NodeJS.ProcessEnv = process.env): DoctorCheck {
+  const shared = env.CASCADE_SHARED_ENV?.trim() || path.join(os.homedir(), 'Documents', 'Cascade', 'commons', '.env');
+  const projectFile = path.join(root, '.env');
+  const isStore = (() => { try { return fs.realpathSync(projectFile) === fs.realpathSync(shared); } catch { return false; } })();
+  const project = new Set(isStore ? [] : envNames(projectFile));
+  const store = new Set(envNames(shared));
+  const names = [...new Set([...KNOWN_KEYS, ...project, ...store])];
+  const rows = names.map((name) => {
+    const source = env[name]?.trim() ? 'environment' : project.has(name) ? 'project .env' : store.has(name) ? 'shared store' : undefined;
+    return { name, source };
+  }).filter((row) => row.source || KNOWN_KEYS.includes(row.name));
+  const detail = rows.map((row) => `${row.name} ${row.source ?? 'not set'}`).join('; ');
+  return { name: 'api keys', ok: true, optional: true, detail: `${detail} (shared store: ${fs.existsSync(shared) ? shared : `${shared} missing`})` };
 }
 
 /** Acquire Dawn's device once, as a GPU node's first cook would, and say who renders. */

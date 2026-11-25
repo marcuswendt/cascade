@@ -52,6 +52,7 @@ entry `@field/cascade-kit` re-exports the all-host modules only.
 | `observatory` | moment records (`readMomentRecord`), photo moments (`selectMomentImage`, `bestFrame`), `parseLocalTime` | cloud-volumes, cloud-shared, cloud-wall |
 | `cache` | `createCache`: a disk cache keyed on stage, inputs and the code's import closure, one log line per call | cairn-strata-hd river cache, after cloud-plots' stale-key lesson |
 | `nodes` | `cascade-kit nodes`: stubs for another project's nodes (below) | cloud-shared's symlink and hand-copied stubs |
+| `keys` | `resolveKey`, `requireKey`, `keyReport`, `parseEnvFile`, `sharedEnvPath`: API keys shared by default (below). Node only; Python twin `python/cascade_keys.py` | commons `mapsKey` and `_google_key`, the `.env` reads in nano-banana and fal-video |
 
 File access is always injected (`read` functions, a `root`), so the same code
 runs under `cascade/io` in a node, in a dev script and in tests.
@@ -60,6 +61,28 @@ Using it today: cairn-strata-hd (colour, random, cache, cairn), commons
 (colour, noise, paper, pen, video through `lib/plotter-kit.ts`) and
 cloud-volumes (observatory, colour). Their old copies are in each project's
 `_archive/`.
+
+## API keys: shared by default
+
+Every local project uses the keys in the shared store, `~/Documents/Cascade/commons/.env`
+(override the path with `CASCADE_SHARED_ENV`). A key name resolves as **process env, then
+`<project>/.env` (an override, only if the project sets one), then the shared store**. The
+store's own project (commons) has no override; its `.env` is the store.
+
+```ts
+import { requireKey, resolveKey } from '@field/cascade-kit/keys';
+const { value } = requireKey(['GOOGLE_API_KEY', 'GEMINI_API_KEY'], { project: root });
+resolveKey('FAL_KEY', { project: root })?.source;   // 'env' | 'project' | 'shared'
+```
+
+```python
+from cascade_keys import require_key   # packages/kit/python/cascade_keys.py, on sys.path
+key = require_key(["GOOGLE_API_KEY", "GEMINI_API_KEY"])   # project = the working directory
+```
+
+The Python helper ships in the package's `python/` folder; a project's stage runtime copies
+it next to its stages (commons: `runtime/cascade_keys.py`). Never log or print a value:
+`keyReport(names, options)` and `cascade doctor` give names and sources only.
 
 ## The disk cache
 

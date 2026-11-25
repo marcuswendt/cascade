@@ -61,11 +61,16 @@
     "./nodes": {
       "types": "./dist/nodes.d.ts",
       "default": "./dist/nodes.js"
+    },
+    "./keys": {
+      "types": "./dist/keys.d.ts",
+      "default": "./dist/keys.js"
     }
   },
   "files": [
     "dist",
-    "bin"
+    "bin",
+    "python"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
