@@ -111,6 +111,24 @@ describe('run --out', () => {
     expect(result.images.map((image: any) => `${image.node}.${image.port}`).sort()).toEqual(['final.output', 'pair.image', 'pair.mask']);
   }, 60_000);
 
+  it('copies an image a node wrote at an absolute path, not under the project root', async () => {
+    const { root } = project();
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-run-out-src-'));
+    roots.push(outside);
+    const source = path.join(outside, 'c01.ppm');
+    fs.writeFileSync(source, Buffer.concat([Buffer.from('P6\\n1 1\\n255\\n'), Buffer.from([5, 5, 5])]));
+    fs.mkdirSync(path.join(root, 'nodes', 'Abs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'nodes', 'Abs', 'index.ts'), `
+export const definition = { apiVersion: 1, runsOn: 'portable', capabilities: [], inputs: {}, outputs: { image: { kind: 'data', type: 'image' } }, props: {} } as const;
+export async function execute(context) { context.outputs.image.set({ path: ${JSON.stringify(source)} }); }
+`);
+    const file = path.join(root, 'abs.cascade');
+    fs.writeFileSync(file, JSON.stringify({ version: '0.2', nodes: [{ id: 'abs', module: 'project.Abs' }], connections: [] }));
+    const result = await runJson({ file, out: 'stills' });
+    expect(result.files).toEqual(['stills/abs.ppm']);
+    expect(level(path.join(root, 'stills', 'abs.ppm'))).toBe(5);
+  }, 60_000);
+
   it('lists the image outputs without --out', async () => {
     const { file } = project();
     const result = await runJson({ file });

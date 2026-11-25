@@ -155,8 +155,9 @@ export async function saveStillImages(
   if (out) await fs.mkdir(out.directory, { recursive: true });
   const saved: SavedImage[] = [];
   for (const output of outputs) {
-    const relative = imagePath(output.value)?.replace(/^\.?\//, '');
-    if (!relative) continue;
+    const raw = imagePath(output.value);
+    if (!raw) continue;
+    const relative = path.isAbsolute(raw) ? raw : raw.replace(/^\.\//, '');
     const source = path.isAbsolute(relative) ? relative : project.resolveMedia(relative);
     if (!out) {
       saved.push({ node: output.nodeId, port: output.port, source });
