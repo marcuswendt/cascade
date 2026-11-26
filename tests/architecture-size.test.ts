@@ -15,7 +15,7 @@ const LIMIT = 750;
  * Round 3 plan target: 95,600 before the image library landed (+2.4k), 90,000
  * after the Canvas split and the runtime.ts split.
  */
-const SOURCE_LINES_CEILING = 98250;
+const SOURCE_LINES_CEILING = 98100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

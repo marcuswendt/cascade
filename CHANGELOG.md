@@ -92,6 +92,10 @@ Notable changes to Cascade. Newest first.
   Remap, Merge and Select class nodes are gone and the same ids
   (`cascade.core.Null` and so on) resolve to the runtime definitions, so saved
   graphs load unchanged; a source-line ratchet in `tests/architecture-size.test.ts`.
+- Internal (round 3, Studio): `Canvas.svelte` 4,833 → 3,566 lines. Wires,
+  port locating, drop handling, the grid, clipboard, subnet and node creation
+  moved to `src/editor/canvas/`; the variadic fan-in written twice (drag and
+  click) is one module. Studio behaviour is unchanged.
 
 ## 0.15.0 — 2026-11-16
 
