@@ -11,18 +11,24 @@
  * had used it in Studio yet. A capability that is present but not reachable —
  * the shape this project keeps rediscovering.
  *
- * Only these are listed (Pick and Pack, the bundle adapters, joined later). Switch, Merge, Subnet, Input, Output, Random,
- * Remap, Select, Null and Freeze are class-based in Studio and those classes
- * are what every saved graph resolves to; handing the same names to the adapter
- * would swap a working implementation for an untested one.
+ * Null, Random, Remap, Merge and Select were hand-written classes that twinned
+ * these definitions; the same ids (`cascade.core.Null` and so on) now resolve
+ * here, so saved graphs load unchanged. Switch, Subnet, Input, Output and
+ * Freeze stay classes: Switch greys its inactive wires, and the rest wait for
+ * the subnet transaction work.
  */
 import {
   cameraRegistration,
   feedbackRegistration,
   frozenRegistration,
+  mergeRegistration,
+  nullRegistration,
   packRegistration,
   pickRegistration,
   previousRegistration,
+  randomRegistration,
+  remapRegistration,
+  selectRegistration,
   timeRegistration,
 } from '../../../packages/runtime/src/builtins/core/index.js';
 import { registerDefinitionNodes } from '../definition/DefinitionNode.js';
@@ -35,4 +41,9 @@ registerDefinitionNodes([
   pickRegistration,
   packRegistration,
   frozenRegistration,
+  nullRegistration,
+  randomRegistration,
+  remapRegistration,
+  mergeRegistration,
+  selectRegistration,
 ]);

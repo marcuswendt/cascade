@@ -7,15 +7,22 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { Graph } from '@/nodes/Graph';
 import { Node } from '@/nodes/Node';
 import { SwitchNode } from '@/nodes/core/nodes/SwitchNode';
-import { MergeNode } from '@/nodes/core/nodes/MergeNode';
 import { InputNode } from '@/nodes/core/nodes/InputNode';
 import { OutputNode } from '@/nodes/core/nodes/OutputNode';
 import { SubnetNode } from '@/nodes/core/nodes/SubnetNode';
-import { RandomNode } from '@/nodes/core/nodes/RandomNode';
-import { RemapNode } from '@/nodes/core/nodes/RemapNode';
-import { NullNode } from '@/nodes/core/nodes/NullNode';
+import { getNodeClass } from '@/utils/nodeTypeUtils';
 import { randomRegistration } from '../packages/runtime/src/builtins/core/random';
 import { remapRegistration } from '../packages/runtime/src/builtins/core/remap';
+
+/** A core node that is a definition now (Null, Random, Remap, Merge, Select), made the way Studio makes it. */
+async function definitionNode(name: string, graph: Graph): Promise<Node> {
+  await import('@/nodes/core/definitions');
+  const NodeClass = getNodeClass(`cascade.core.${name}`);
+  if (!NodeClass) throw new Error(`cascade.core.${name} does not resolve`);
+  const node = new NodeClass(name.toLowerCase(), graph) as Node;
+  graph.addElement(node);
+  return node;
+}
 
 describe('SwitchNode', () => {
   let graph: Graph;
@@ -73,14 +80,13 @@ describe('SwitchNode', () => {
   });
 });
 
-describe('MergeNode', () => {
+describe('Merge (definition node)', () => {
   let graph: Graph;
-  let mergeNode: MergeNode;
+  let mergeNode: Node;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     graph = new Graph();
-    mergeNode = new MergeNode('merge1', graph);
-    graph.addElement(mergeNode);
+    mergeNode = await definitionNode('Merge', graph);
   });
 
   it('should create with correct type', () => {
@@ -256,12 +262,6 @@ describe('Core node metadata', () => {
     expect(node.type).toBe('Switch');
   });
 
-  it('Merge should have correct metadata', () => {
-    const graph = new Graph();
-    const node = new MergeNode('m', graph);
-    expect(node.type).toBe('Merge');
-  });
-
   it('Input should have correct metadata', () => {
     const graph = new Graph();
     const node = new InputNode('i', graph);
@@ -311,10 +311,10 @@ describe('Core nodes in headless environments', () => {
 });
 
 describe('Deterministic value nodes', () => {
-  it('keeps Studio adapters aligned with runtime-owned interfaces', () => {
+  it('keeps Studio adapters aligned with runtime-owned interfaces', async () => {
     const graph = new Graph();
-    const random = new RandomNode('random', graph);
-    const remap = new RemapNode('remap', graph);
+    const random = await definitionNode('Random', graph);
+    const remap = await definitionNode('Remap', graph);
 
     expect(random.inputs.map(({ name }) => name)).toEqual(Object.keys(randomRegistration.definition.inputs));
     expect(random.outputs.map(({ name }) => name)).toEqual(Object.keys(randomRegistration.definition.outputs));
@@ -325,8 +325,7 @@ describe('Deterministic value nodes', () => {
 
   it('returns the same random value for the same explicit seed', async () => {
     const graph = new Graph();
-    const random = new RandomNode('random', graph);
-    graph.addElement(random);
+    const random = await definitionNode('Random', graph);
     random.inputs[0].value = 42;
 
     await random.execute();
@@ -340,8 +339,7 @@ describe('Deterministic value nodes', () => {
 
   it('remaps and optionally clamps values', async () => {
     const graph = new Graph();
-    const remap = new RemapNode('remap', graph);
-    graph.addElement(remap);
+    const remap = await definitionNode('Remap', graph);
     const [value, inMin, inMax, outMin, outMax] = remap.inputs;
     value.value = 15;
     inMin.value = 0;
@@ -356,15 +354,32 @@ describe('Deterministic value nodes', () => {
     expect(remap.outputs[0].value).toBe(200);
   });
 });
-describe('NullNode', () => {
-  it('passes its input through unchanged', () => {
+
+describe('Null, Merge and Select (definition nodes)', () => {
+  it('Null passes its input through unchanged', async () => {
     const graph = new Graph();
-    const node = new NullNode('null', graph);
-    graph.addElement(node);
+    const node = await definitionNode('Null', graph);
     const value = { nested: ['data'] };
-    node.inputs[0].onChange?.(value);
     node.inputs[0].value = value;
-    node.onUpdate?.();
+    await node.execute();
     expect(node.outputs[0].value).toBe(value);
+  });
+
+  it('Merge collects non-null inputs into an array', async () => {
+    const graph = new Graph();
+    const node = await definitionNode('Merge', graph);
+    node.inputs[0].value = 'a';
+    await node.execute();
+    expect(node.outputs[0].value).toEqual(['a']);
+  });
+
+  it('Select wraps its index around the array', async () => {
+    const graph = new Graph();
+    const node = await definitionNode('Select', graph);
+    node.inputs[0].value = ['a', 'b', 'c'];
+    node.parm('index')?.set(4);
+    await node.execute();
+    expect(node.outputs.find((port) => port.name === 'item')?.value).toBe('b');
+    expect(node.outputs.find((port) => port.name === 'count')?.value).toBe(3);
   });
 });
