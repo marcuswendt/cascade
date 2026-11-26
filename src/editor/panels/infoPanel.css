@@ -1,0 +1,49 @@
+/* Chrome shared by the read-only node panels (Node Info, Definition): a
+ * scrolling surface holding stacked sections with an uppercase heading.
+ * Everything hangs off `.info-panel`, so other panels' `.info-section`
+ * rules (Project Settings) are untouched. */
+.info-panel {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface-void);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.info-panel .info-sections {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.info-panel .info-section {
+  background: var(--surface-void);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.info-panel .info-section h3 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-subtle);
+  margin: 0 0 10px 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.info-panel .empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-disabled);
+}
+
+.info-panel .empty-state p {
+  margin: 0;
+  font-size: 13px;
+}

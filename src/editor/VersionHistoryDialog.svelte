@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import X from '@lucide/svelte/icons/x';
+  import DialogFrame from './DialogFrame.svelte';
 
   /** The project graph's filename, e.g. "index.cascade". */
   export let filename: string | null = null;
@@ -85,17 +85,7 @@
 <svelte:window on:keydown={handleKeydown} />
 
 {#if open}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="dialog-overlay" on:click|self={close}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="version-history-title">
-      <div class="dialog-header">
-        <h2 id="version-history-title">Version History</h2>
-        <button class="close-button" on:click={close} aria-label="Close">
-          <X size={18} />
-        </button>
-      </div>
-
+  <DialogFrame title="Version History" titleId="version-history-title" on:close={close}>
       <div class="dialog-body">
         <p class="subject">{filename ?? 'No project file'}</p>
 
@@ -139,65 +129,10 @@
           </p>
         {/if}
       </div>
-    </div>
-  </div>
+  </DialogFrame>
 {/if}
 
 <style>
-  .dialog-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--shade-strong);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-
-  .dialog {
-    background: var(--surface-raised);
-    border-radius: 8px;
-    border: 1px solid var(--border-divider);
-    box-shadow: 0 16px 48px var(--shadow);
-    width: 460px;
-    max-width: 90vw;
-    max-height: 80vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .dialog-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--border-divider);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  .close-button {
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    cursor: pointer;
-    padding: 2px;
-    display: flex;
-  }
-
-  .close-button:hover {
-    color: var(--text-primary);
-  }
-
   .dialog-body {
     padding: 14px 16px 16px;
     overflow-y: auto;

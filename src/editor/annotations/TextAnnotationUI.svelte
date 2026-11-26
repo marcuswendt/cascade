@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { markdownRenderer } from '@/editor/utils/lazyMarkdown';
-  import { getPortColor } from '@/utils/portColors';
+  import AnnotationOutputPorts from './AnnotationOutputPorts.svelte';
   import type { Annotation } from '@/nodes/annotations/Annotation';
 
   export let annotation: Annotation & { content?: string };
@@ -86,26 +86,7 @@
       {/if}
     </div>
   {/if}
-  {#if annotation.outputs && annotation.outputs.length > 0}
-    {#each annotation.outputs as port (port.id)}
-      {@const annotationWidth = annotation.size?.width || 540}
-      {@const annotationHeight = typeof annotation.size?.height === 'number' ? annotation.size.height : 60}
-      {@const portColor = getPortColor(port)}
-      <div
-        class="port annotation-port"
-        data-node-id={annotation.id}
-        data-port-id={port.id}
-        data-port-type="output"
-        style="position: absolute; left: {annotationWidth / 2}px; top: {annotationHeight}px; transform: translate(-50%, -50%);"
-        on:mousedown={(e) => dispatch('portMouseDown', { nodeId: annotation.id, portId: port.id, portType: 'output', event: e })}
-        role="button"
-        aria-label="Output port {port.name}"
-        tabindex="0"
-      >
-        <div class="port-dot" style="background-color: {portColor};"></div>
-      </div>
-    {/each}
-  {/if}
+  <AnnotationOutputPorts {annotation} {width} height={typeof annotation.size?.height === 'number' ? annotation.size.height : 60} on:portMouseDown />
 </div>
 
 <style>
@@ -153,25 +134,5 @@
 
   .annotation-content :global(p:last-child) {
     margin-bottom: 0;
-  }
-
-  .port {
-    width: 12px;
-    height: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: crosshair;
-  }
-
-  .port-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1px solid var(--tint-half);
-  }
-
-  .annotation-port {
-    pointer-events: auto;
   }
 </style>

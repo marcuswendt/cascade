@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Icon from './Icon.svelte';
-  import X from '@lucide/svelte/icons/x';
+  import DialogFrame from './DialogFrame.svelte';
 
   export let open = false;
 
@@ -110,17 +110,7 @@
 <svelte:window on:keydown={handleKeydown} />
 
 {#if open}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="dialog-overlay" on:click|self={handleCancel}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="custom-node-title">
-      <div class="dialog-header">
-        <h2 id="custom-node-title">Create Custom Node</h2>
-        <button class="close-button" on:click={handleCancel} aria-label="Close">
-          <X size={18} />
-        </button>
-      </div>
-
+  <DialogFrame title="Create Custom Node" titleId="custom-node-title" width={380} maxHeight="90vh" animated on:close={handleCancel}>
       <form on:submit|preventDefault={handleSubmit}>
         <div class="form-group">
           <label for="node-name">Node Name</label>
@@ -198,86 +188,10 @@
           </button>
         </div>
       </form>
-    </div>
-  </div>
+  </DialogFrame>
 {/if}
 
 <style>
-  .dialog-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--shade-strong);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    animation: fadeIn 0.15s ease;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  .dialog {
-    background: var(--surface-raised);
-    border-radius: 8px;
-    border: 1px solid var(--border-divider);
-    box-shadow: 0 16px 48px var(--shadow);
-    width: 380px;
-    max-width: 90vw;
-    max-height: 90vh;
-    overflow: hidden;
-    animation: slideIn 0.2s ease;
-  }
-
-  @keyframes slideIn {
-    from {
-      opacity: 0;
-      transform: translateY(-20px) scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  .dialog-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border-divider);
-  }
-
-  .dialog-header h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-bright);
-  }
-
-  .close-button {
-    background: none;
-    border: none;
-    color: var(--text-subtle);
-    cursor: pointer;
-    padding: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: all 0.15s;
-  }
-
-  .close-button:hover {
-    background: var(--tint);
-    color: var(--text-bright);
-  }
-
   form {
     padding: 16px;
     display: flex;

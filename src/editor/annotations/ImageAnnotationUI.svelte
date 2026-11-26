@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { getPortColor } from '@/utils/portColors';
+  import AnnotationOutputPorts from './AnnotationOutputPorts.svelte';
   import type { Annotation } from '@/nodes/annotations/Annotation';
 
   export let annotation: Annotation & { src?: string; caption?: string };
@@ -39,24 +39,7 @@
   {#if caption}
     <div class="annotation-caption">{caption}</div>
   {/if}
-  {#if annotation.outputs && annotation.outputs.length > 0}
-    {#each annotation.outputs as port (port.id)}
-      {@const portColor = getPortColor(port)}
-      <div
-        class="port annotation-port"
-        data-node-id={annotation.id}
-        data-port-id={port.id}
-        data-port-type="output"
-        style="position: absolute; left: {width / 2}px; top: {height}px; transform: translate(-50%, -50%);"
-        on:mousedown={(e) => dispatch('portMouseDown', { nodeId: annotation.id, portId: port.id, portType: 'output', event: e })}
-        role="button"
-        aria-label="Output port {port.name}"
-        tabindex="0"
-      >
-        <div class="port-dot" style="background-color: {portColor};"></div>
-      </div>
-    {/each}
-  {/if}
+  <AnnotationOutputPorts {annotation} {width} {height} on:portMouseDown />
 </div>
 
 <style>
@@ -99,25 +82,5 @@
     color: var(--text-bright);
     font-size: 12px;
     text-align: center;
-  }
-
-  .port {
-    width: 12px;
-    height: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: crosshair;
-  }
-
-  .port-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1px solid var(--tint-half);
-  }
-
-  .annotation-port {
-    pointer-events: auto;
   }
 </style>

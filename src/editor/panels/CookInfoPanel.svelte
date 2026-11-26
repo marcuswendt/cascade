@@ -5,6 +5,7 @@
   import { sharedContextStore, panelLockStore } from '../dockview/renderer';
   import { coerceImageRef } from '@/types/coreTypes';
   import { isStudioImage } from '@/nodes/definition/studioImages';
+  import './infoPanel.css';
 
   export let panelId: string;
   export let panelApi: any;
@@ -161,7 +162,7 @@
   $: bufferInfo = displayNode ? getBufferInfo(displayNode) : null;
 </script>
 
-<div class="cook-info-panel">
+<div class="info-panel">
   {#if displayNode}
     <div class="info-sections">
       <!-- Node Identity -->
@@ -362,37 +363,7 @@
 </div>
 
 <style>
-  .cook-info-panel {
-    width: 100%;
-    height: 100%;
-    overflow-y: auto;
-    background: var(--surface-void);
-    color: var(--text-primary);
-    font-size: 12px;
-  }
-
-  .info-sections {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .info-section {
-    background: var(--surface-void);
-    border-radius: 6px;
-    padding: 12px;
-  }
-
   .info-section h3 {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--text-subtle);
-    margin: 0 0 10px 0;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border-faint);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -534,18 +505,5 @@
   .issue-message {
     color: var(--text-tertiary);
     word-break: break-word;
-  }
-
-  .empty-state {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-disabled);
-  }
-
-  .empty-state p {
-    margin: 0;
-    font-size: 13px;
   }
 </style>

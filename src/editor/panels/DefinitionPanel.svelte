@@ -21,6 +21,7 @@
   import { runsOnByModule, iconByModule, loadExecutionLocus } from '../stores/executionLocus';
   import { readDefinitionFacts, type DefinitionFacts, type DeclaredPort } from './nodeDefinitionFacts';
   import { onMount } from 'svelte';
+  import './infoPanel.css';
 
   export let panelId: string;
   export let panelApi: any;
@@ -100,7 +101,7 @@
   const RETARGET_PENDING = 'Not wired up yet. Graph.retargetDefinition can carry parameters across a swap, but nothing enumerates the versions to retarget to, and there is no parameter-preserving duplicate.';
 </script>
 
-<div class="definition-panel">
+<div class="info-panel">
   {#if !displayNode}
     <div class="empty-state">
       <p>Select a node to see where it is defined</p>
@@ -278,39 +279,6 @@
 </div>
 
 <style>
-  .definition-panel {
-    width: 100%;
-    height: 100%;
-    overflow-y: auto;
-    background: var(--surface-void);
-    color: var(--text-primary);
-    font-size: 12px;
-  }
-
-  .info-sections {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .info-section {
-    background: var(--surface-void);
-    border-radius: 6px;
-    padding: 12px;
-  }
-
-  .info-section h3 {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--text-subtle);
-    margin: 0 0 10px 0;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border-faint);
-  }
-
   .info-grid {
     display: flex;
     flex-direction: column;
@@ -452,17 +420,7 @@
     cursor: not-allowed;
   }
 
-  .empty-state {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-disabled);
-  }
-
   .empty-state p {
-    margin: 0;
-    font-size: 13px;
     padding: 0 16px;
     text-align: center;
   }
