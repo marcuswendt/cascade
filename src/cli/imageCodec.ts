@@ -147,7 +147,16 @@ export function createImageCodec(): ImageCodec {
     async decode(bytes) {
       const sharp = await loadSharp();
       // autoOrient: the file's EXIF orientation, applied here once and not again.
-      return toPixels(sharp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), { limitInputPixels: false }).autoOrient().toColourspace('srgb'));
+      try {
+        return await toPixels(sharp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), { limitInputPixels: false }).autoOrient().toColourspace('srgb'));
+      } catch (error) {
+        // sharp's bundled libheif has no HEVC decoder (patents): a .heic from a phone reads its header and fails here.
+        const brand = Buffer.from(bytes.subarray(8, 12)).toString('latin1');
+        if (/^(heic|heix|heim|heis|hevc|hevx)$/.test(brand) && /heif|decoder|seek/i.test((error as Error).message)) {
+          throw new Error('this HEIC uses HEVC, which this build cannot decode; convert it first with `sips -s format jpeg in.heic --out out.jpg` (macOS) and use the JPEG');
+        }
+        throw error;
+      }
     },
 
     async encode(pixels, options: EncodeOptions) {

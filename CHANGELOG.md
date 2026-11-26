@@ -42,6 +42,31 @@ Notable changes to Cascade. Newest first.
   opaque base stays opaque under a transparent layer such as a Text node. It was
   a lerp to image2's alpha. Colour over an opaque base is unchanged; the 23
   composite goldens were re-captured because their inputs carry partial alpha.
+- **Image path (round 3, lane A2)**: a source image is decoded once per run
+  (a project file read by two Stacks and a Contact Sheet was decoded three
+  times; the audit storyboard went from 40 decodes to 18), and Contact Sheet reads
+  the pixels the host already holds. Resize and a plain resample that shrink by
+  half or more are now area-averaged, not bilinear, so a big photo keeps its
+  fine detail as tone; the `resize-scale` golden was re-captured on purpose.
+
+### Added (round 3, image library)
+
+- **`cascade.image.ExportBatch`** (headless only): many images to files with a
+  name pattern (`{name}`, `{n:3}`, `{format}`), format (png, jpeg, webp, tiff,
+  avif), `dpi` (`ppi` still works) and an ICC profile tag (sRGB, Adobe RGB,
+  Display P3, generic CMYK), into `.cascade-cache/` or a cascade.json `writes`
+  folder.
+- **`cascade.image.Levels`, `Curves`, `Mask`, `Vignette`, `Frame`,
+  `IccProof`**: black/white/gamma on a channel; monotone-spline curves per
+  channel and master; a mask from luminance, a colour key, a rectangle or an
+  ellipse with a feather (grey mask, or cutout as alpha); an elliptical or round
+  vignette; a mat, bleed and crop-mark frame for print; a soft proof through a
+  CMYK, Adobe RGB or P3 profile.
+- **`assets.codec`** on the headless host (sharp): TIFF and AVIF are read by
+  `Image` (EXIF orientation applied once), and ExportBatch and IccProof write
+  and proof through it. A phone `.heic` (HEVC) cannot be decoded by sharp's
+  libheif; the error says to convert with `sips`.
+- **Folder `extensions`**: keep only `png,jpg,tif` of a pattern's matches.
 
 ## 0.15.0 — 2026-11-16
 

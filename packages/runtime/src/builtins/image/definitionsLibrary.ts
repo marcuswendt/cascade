@@ -28,7 +28,7 @@ export const exportBatchDefinition = {
   description:
     "Write many images to files with a name pattern, a format, a dpi and an ICC profile tag. Wire images in, or a list (Folder). Files land in `folder`, which must be .cascade-cache/ or a folder cascade.json \"writes\" declares (e.g. renders). Headless hosts only.",
   icon: "Download",
-  runsOn: "portable",
+  runsOn: "server",
   capabilities: ["assets", "files"],
   inputs: {
     images: { kind: "data", type: "image", variadic: true },

@@ -2,6 +2,15 @@ import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
 import {
+  curvesDefinition,
+  exportBatchDefinition,
+  frameDefinition,
+  iccProofDefinition,
+  levelsDefinition,
+  maskDefinition,
+  vignetteDefinition,
+} from "./definitionsLibrary.js";
+import {
   blurDefinition,
   cairnAssetDefinition,
   checkersDefinition,
@@ -33,6 +42,7 @@ import {
  * from `contactSheet.ts` directly, for the same reason.)
  */
 export * from "./definitions.js";
+export * from "./definitionsLibrary.js";
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -60,8 +70,23 @@ export const cropRegistration = lazy("Crop", cropDefinition, async () => (await 
 export const stackRegistration = lazy("Stack", stackDefinition, async () => (await import("./ops.js")).executeStack);
 export const folderRegistration = lazy("Folder", folderDefinition, async () => (await import("./ops.js")).executeFolder);
 
+export const exportBatchRegistration = lazy("ExportBatch", exportBatchDefinition, async () => (await import("./libraryOut.js")).executeExportBatch);
+export const iccProofRegistration = lazy("IccProof", iccProofDefinition, async () => (await import("./libraryOut.js")).executeIccProof);
+export const levelsRegistration = lazy("Levels", levelsDefinition, async () => (await import("./library.js")).executeLevels);
+export const curvesRegistration = lazy("Curves", curvesDefinition, async () => (await import("./library.js")).executeCurves);
+export const maskRegistration = lazy("Mask", maskDefinition, async () => (await import("./library.js")).executeMask);
+export const vignetteRegistration = lazy("Vignette", vignetteDefinition, async () => (await import("./library.js")).executeVignette);
+export const frameRegistration = lazy("Frame", frameDefinition, async () => (await import("./library.js")).executeFrame);
+
 export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
   Object.freeze([
+    exportBatchRegistration,
+    iccProofRegistration,
+    levelsRegistration,
+    curvesRegistration,
+    maskRegistration,
+    vignetteRegistration,
+    frameRegistration,
     cropRegistration,
     stackRegistration,
     folderRegistration,

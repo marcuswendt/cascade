@@ -771,6 +771,67 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `image` | `image` |  |  |
 
+### `cascade.image.Curves`
+
+Curves — A smooth tone curve through control points, on all channels (master) and each of red, green and blue. Alpha is untouched.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `master` | `array` | `[[0,0],[1,1]]` |  |
+| `red` | `array` | `[[0,0],[1,1]]` |  |
+| `green` | `array` | `[[0,0],[1,1]]` |  |
+| `blue` | `array` | `[[0,0],[1,1]]` |  |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.ExportBatch`
+
+Export Batch — Write many images to files with a name pattern, a format, a dpi and an ICC profile tag. Wire images in, or a list (Folder). Files land in `folder`, which must be .cascade-cache/ or a folder cascade.json "writes" declares (e.g. renders). Headless hosts only.
+
+Runs on `server`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `images` | `image` |  |  |
+| `list` | `array` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `folder` | `string` | `".cascade-cache/export"` |  |
+| `pattern` | `string` | `"{name}"` |  |
+| `format` | `string` | `"png"` |  |
+| `quality` | `int` | `90` | 1…100 |
+| `dpi` | `int` | `0` | 0…4800 |
+| `ppi` | `int` | `0` | 0…4800 |
+| `icc` | `string` | `"none"` |  |
+| `flatten` | `bool` | `false` |  |
+| `compression` | `int` | `6` | 0…9 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `list` | `array` |  |  |
+| `count` | `int` |  |  |
+
 ### `cascade.image.Folder`
 
 Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
@@ -782,6 +843,7 @@ Runs on `portable`.
 | name | type | default | range |
 | --- | --- | --- | --- |
 | `pattern` | `string` | `"assets/*.png"` |  |
+| `extensions` | `string` | `""` |  |
 | `limit` | `int` | `0` | 0…100000 |
 
 **Outputs**
@@ -790,6 +852,62 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `list` | `array` |  |  |
 | `count` | `int` |  |  |
+
+### `cascade.image.Frame`
+
+Frame — Put an image on a mat, extend a bleed around the trim, and add crop marks in a slug: a print-ready border. The image keeps its pixels; the canvas grows.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `mat` | `int` | `0` | 0…8192 |
+| `matColor` | `color` | `[1,1,1,1]` |  |
+| `bleed` | `int` | `0` | 0…1024 |
+| `cropMarks` | `bool` | `false` |  |
+| `markLength` | `int` | `24` | 2…1024 |
+| `markOffset` | `int` | `0` | 0…1024 |
+| `markWeight` | `int` | `1` | 1…32 |
+| `markColor` | `color` | `[0,0,0,1]` |  |
+| `slugColor` | `color` | `[1,1,1,1]` |  |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.IccProof`
+
+ICC Soft Proof — Preview an image in a print or wide-gamut space: sRGB pixels go through the profile and come back as sRGB, so gamut clipping and dull CMYK show on screen. Embedding a profile in a file is Export Batch's icc. Headless hosts only.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `profile` | `string` | `"cmyk"` |  |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
 
 ### `cascade.image.Image`
 
@@ -811,6 +929,69 @@ Runs on `portable`.
 | `resolutionMode` | `string` | `"original"` |  |
 | `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 |
 | `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.Levels`
+
+Levels — Black point, white point and gamma, then an output range, on all colour channels or one. Alpha is untouched.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `channel` | `string` | `"rgb"` |  |
+| `inBlack` | `float` | `0` | 0…1 |
+| `inWhite` | `float` | `1` | 0…1 |
+| `gamma` | `float` | `1` | 0.1…10 |
+| `outBlack` | `float` | `0` | 0…1 |
+| `outWhite` | `float` | `1` | 0…1 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.Mask`
+
+Mask — Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `mode` | `string` | `"luminance"` |  |
+| `low` | `float` | `0.2` | 0…1 |
+| `high` | `float` | `0.8` | 0…1 |
+| `keyColor` | `color` | `[0,1,0,1]` |  |
+| `tolerance` | `float` | `0.25` | 0…1.5 |
+| `softness` | `float` | `0.1` | 0…1.5 |
+| `shape` | `vec4` | `[0.1,0.1,0.8,0.8]` |  |
+| `size` | `vec2i` | `[1080,1350]` | 1…16384 |
+| `feather` | `float` | `0` | 0…500 |
+| `invert` | `bool` | `false` |  |
+| `cutout` | `bool` | `false` |  |
 
 **Outputs**
 
@@ -998,6 +1179,35 @@ Runs on `portable`.
 | `customPivot` | `vec2` | `[0.5,0.5]` | 0…1 |
 | `filter` | `string` | `"bilinear"` |  |
 | `wrap` | `string` | `"clamp"` |  |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.Vignette`
+
+Vignette — Darken (or tint) the edges of an image with a smooth elliptical falloff.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `strength` | `float` | `0.5` | 0…1 |
+| `radius` | `float` | `0.6` | 0…1.5 |
+| `softness` | `float` | `0.5` | 0.01…1.5 |
+| `roundness` | `float` | `0` | 0…1 |
+| `center` | `vec2` | `[0.5,0.5]` | 0…1 |
+| `color` | `color` | `[0,0,0,1]` |  |
 
 **Outputs**
 

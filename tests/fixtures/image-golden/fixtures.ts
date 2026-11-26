@@ -140,6 +140,27 @@ export const fixtures: readonly GoldenFixture[] = [
   composite('composite-smallest-stretch', { blendMode: 'overlay', outputResolution: 'smallest', fitMode: 'stretch' }),
   composite('composite-input2-native', { blendMode: 'normal', outputResolution: 'input2', fitMode: 'native', opacity: 0.5 }),
   composite('composite-custom-fill', { outputResolution: 'custom', customResolution: [30, 30] }),
+  // Round 3 library nodes (26 Nov): captured on the nodes themselves, then looked at.
+  filter('lib-levels-rgb', 'cascade.image.Levels', { inBlack: 0.15, inWhite: 0.85, gamma: 1.6, outBlack: 0.05, outWhite: 0.95 }),
+  filter('lib-levels-red', 'cascade.image.Levels', { channel: 'r', inBlack: 0.3, gamma: 0.6 }),
+  filter('lib-curves-master', 'cascade.image.Curves', { master: [[0, 0], [0.25, 0.12], [0.75, 0.9], [1, 1]] }),
+  filter('lib-curves-channels', 'cascade.image.Curves', {
+    red: [[0, 0.1], [1, 0.9]], green: [[0, 0], [0.5, 0.7], [1, 1]], blue: [[0, 1], [1, 0]],
+  }),
+  filter('lib-mask-luminance', 'cascade.image.Mask', { mode: 'luminance', low: 0.3, high: 0.7 }),
+  filter('lib-mask-colorkey-cutout', 'cascade.image.Mask', {
+    mode: 'color-key', keyColor: [0.2, 0.3, 0.4, 1], tolerance: 0.3, softness: 0.3, cutout: true,
+  }, '{{input2}}'),
+  single('lib-mask-ellipse', 'cascade.image.Mask', { mode: 'ellipse', shape: [0.15, 0.2, 0.7, 0.6], size: [48, 36], feather: 1.5 }),
+  single('lib-mask-rect-invert', 'cascade.image.Mask', { mode: 'rect', shape: [0.1, 0.1, 0.5, 0.45], size: [40, 30], invert: true }),
+  filter('lib-vignette', 'cascade.image.Vignette', { strength: 0.8, radius: 0.4, softness: 0.6 }),
+  filter('lib-vignette-light-round', 'cascade.image.Vignette', {
+    strength: 0.6, radius: 0.3, softness: 0.7, roundness: 1, color: [1, 1, 1, 1], center: [0.3, 0.6],
+  }, '{{input2}}'),
+  filter('lib-frame-mat-bleed-marks', 'cascade.image.Frame', {
+    mat: 4, matColor: [0.95, 0.93, 0.88, 1], bleed: 3, cropMarks: true, markLength: 6, markOffset: 5, markWeight: 1, slugColor: [1, 1, 1, 1],
+  }),
+  filter('lib-frame-translucent', 'cascade.image.Frame', { mat: 2, matColor: [0, 0.2, 0.4, 1] }, '{{input2}}'),
 ];
 
 /** A fixture as a `.cascade` document, with the input files spelled for one harness. */
