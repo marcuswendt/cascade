@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDeepLinkUrl, frameInRange, parseDeepLink } from '../src/utils/deepLink';
-import { VIEW_VERBS } from '../src/cli/viewVerbs';
+import { VERBS } from '../src/cli/verbs';
 
 describe('Studio deep link', () => {
   it('builds the plain graph URL as before', () => {
@@ -31,7 +31,7 @@ describe('Studio deep link', () => {
   });
 
   it('the MCP open tool passes node and frame to the CLI', () => {
-    const tool = VIEW_VERBS.find((v) => v.name === 'open')!.mcp[0]!;
+    const tool = VERBS.find((v) => v.name === 'open')!.mcp![0]!;
     const argv = (tool.call as any).argv;
     const resolve = (f: string) => `/p/${f}`;
     expect(argv({ graph: 'g.cascade' }, resolve)).toEqual(['open', '/p/g.cascade', '--no-open']);

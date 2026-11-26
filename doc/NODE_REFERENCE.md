@@ -12,6 +12,23 @@ For the `.cascade` document format, expressions, and how to write a node, see
 rather than a node** — `sin($T) * 40` in a parameter — so there is no oscillator
 node and none is needed.
 
+## Built-ins by category
+
+Every built-in has a description, a category and a description on each prop.
+Search from the CLI: `cascade help node --category <c>` or
+`cascade help node --search "<words>"` (MCP `node_help`).
+
+- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
+- **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
+- **data**: `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
+- **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
+- **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
+- **load**: `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
+- **mask**: `cascade.image.Mask`
+- **type**: `cascade.image.Text`
+
 ## Deterministic nodes, with full declarations
 
 These are definition-v1: their declarations are literal, so what follows is
@@ -21,1583 +38,1583 @@ exact rather than a description.
 
 Camera — A camera, following Houdini's /obj/cam.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: view, projection, perspective, orthographic, scene.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `translate` | `vec3` | `[0,0,5]` |  |
-| `rotate` | `vec3` | `[0,0,0]` |  |
-| `focal` | `float` | `50` | 1…300 |
-| `lookat` | `vec3` | `[0,0,0]` |  |
-| `up` | `vec3` | `[0,1,0]` |  |
-| `spin` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `translate` | `vec3` | `[0,0,5]` |  | World position. |
+| `rotate` | `vec3` | `[0,0,0]` |  | Degrees, XYZ order. The camera looks down its own -Z. |
+| `focal` | `float` | `50` | 1…300 | Focal length in millimetres. |
+| `lookat` | `vec3` | `[0,0,0]` |  | Point to aim at. Used only when Look At is on, and it replaces Rotate. |
+| `up` | `vec3` | `[0,1,0]` |  | Up vector for Look At. |
+| `spin` | `float` | `0` |  | Degrees added to the Y rotation, after Look At. For turntables. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `lookAt` | `bool` | `false` |  |
-| `aperture` | `float` | `41.4214` | 1…200 |
-| `resolution` | `vec2i` | `[1280,720]` |  |
-| `aspect` | `float` | `1` | 0.1…10 |
-| `projection` | `string` | `"perspective"` |  |
-| `orthowidth` | `float` | `2` |  |
-| `near` | `float` | `0.001` |  |
-| `far` | `float` | `10000` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `lookAt` | `bool` | `false` |  | Aim at the Look At point instead of using Rotate. |
+| `aperture` | `float` | `41.4214` | 1…200 | Horizontal aperture in millimetres. With the default focal length this is a 45 degree view. |
+| `resolution` | `vec2i` | `[1280,720]` |  | Frame size in pixels. The vertical field of view is derived from this. |
+| `aspect` | `float` | `1` | 0.1…10 | The aspect of one pixel, not of the frame. |
+| `projection` | `string` | `"perspective"` |  | Perspective, or orthographic with no foreshortening. |
+| `orthowidth` | `float` | `2` |  | Width of the orthographic frame in world units. |
+| `near` | `float` | `0.001` |  | Nearest distance drawn, in world units. |
+| `far` | `float` | `10000` |  | Farthest distance drawn, in world units. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `camera` | `camera` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `camera` | `camera` |  |  |  |
 
 ### `cascade.core.Feedback`
 
 Feedback — Runs its contents once per step, carrying the previous result forward.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: loop, iterate, history, simulation, container.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `initial` | `any` | `null` |  |
-| `steps` | `int` | `1` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `initial` | `any` | `null` |  | The state the first step starts from. |
+| `steps` | `int` | `1` |  | How many times the contents run. Drive it from a Time node. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `history` | `int` | `0` | 0…100000 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `history` | `int` | `0` | 0…100000 | Keep the last N step results on the history output. 0 keeps none. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `result` | `any` |  |  |
-| `history` | `array` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `result` | `any` |  |  | The last step's result, or `initial` when steps is zero. |
+| `history` | `array` |  |  | The kept step results, oldest first. Empty unless History is set. |
 
 ### `cascade.core.Frozen`
 
 Frozen — Emits a frozen snapshot of a data source's chosen values
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: snapshot, freeze, cache, static.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `null` |  | The frozen value; set when a source is frozen. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.core.Input`
 
 Input — Defines a public graph or subnet input
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: subnet, port, public, interface.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `null` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputIndex` | `int` | `0` |  |
-| `inputName` | `string` | `""` |  |
-| `dataType` | `string` | `"any"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputIndex` | `int` | `0` |  | Position of this input among the graph's or subnet's inputs. |
+| `inputName` | `string` | `""` |  | Name shown for this input. |
+| `dataType` | `string` | `"any"` |  | The type of value this input accepts; any accepts every type. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `output` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `output` | `any` |  |  |  |
 
 ### `cascade.core.Merge`
 
 Merge — Collects inputs into an array
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: array, collect, list, combine.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputs` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputs` | `any` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `append` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `append` | `bool` | `false` |  | Add the inputs to the end of an incoming array instead of starting a new one. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `output` | `array` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `output` | `array` |  |  |  |
 
 ### `cascade.core.Null`
 
 Null — Passes its input through unchanged
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: passthrough, output, marker, reroute.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `input` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `input` | `any` | `null` |  |  |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `output` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `output` | `any` |  |  |  |
 
 ### `cascade.core.Output`
 
 Output — Defines a public graph or subnet output
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: subnet, port, public, interface.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `input` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `input` | `any` | `null` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `outputIndex` | `int` | `0` |  |
-| `outputName` | `string` | `""` |  |
-| `dataType` | `string` | `"any"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `outputIndex` | `int` | `0` |  | Position of this output among the graph's or subnet's outputs. |
+| `outputName` | `string` | `""` |  | Name shown for this output. |
+| `dataType` | `string` | `"any"` |  | The type of value this output carries; any carries every type. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `output` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `output` | `any` |  |  |  |
 
 ### `cascade.core.Pack`
 
 Pack — Collects inputs into a bundle, one named field each
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: bundle, collect, named, group.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputs` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputs` | `any` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `names` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `names` | `string` | `""` |  | Comma-separated, one per input in order; an unnamed input becomes field_<n> |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `bundle` | `bundle` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `bundle` | `bundle` |  |  |  |
 
 ### `cascade.core.Pick`
 
 Pick — Reads one field of a bundle
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: field, bundle, extract, read.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `bundle` | `bundle` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `bundle` | `bundle` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `field` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `field` | `string` | `""` |  | Name of the bundle field to read. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.core.Previous`
 
 Previous — The previous step's state, inside a Feedback container. The first step gets the container's initial value.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: feedback, last frame, state, history.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `initial` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `initial` | `any` | `null` |  | Used only outside a Feedback container. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
-| `step` | `int` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  | The carried state. |
+| `step` | `int` |  |  | Zero-based step index. |
 
 ### `cascade.core.Random`
 
 Random — Generate a deterministic unit value from an explicit seed.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: seed, noise, deterministic, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `seed` | `int` | `0` |  |
-| `sample` | `int` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `seed` | `int` | `0` |  | Integer seed. Equal seeds always produce equal values. |
+| `sample` | `int` | `0` |  | Stable sample index within the seeded sequence. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `float` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | Deterministic value in the half-open range [0, 1). |
 
 ### `cascade.core.Remap`
 
 Remap — Map a number from one range into another.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: range, map, scale, normalize, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `float` | `0` |  |
-| `inMin` | `float` | `0` |  |
-| `inMax` | `float` | `1` |  |
-| `outMin` | `float` | `0` |  |
-| `outMax` | `float` | `1` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` | `0` |  |  |
+| `inMin` | `float` | `0` |  |  |
+| `inMax` | `float` | `1` |  |  |
+| `outMin` | `float` | `0` |  |  |
+| `outMax` | `float` | `1` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `clamp` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clamp` | `bool` | `false` |  | Keep the normalized input between zero and one. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `result` | `float` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `result` | `float` |  |  |  |
 
 ### `cascade.core.Select`
 
 Select — Selects an array item by index
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: array, item, index, pick.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `array` | `array` | `[]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `array` | `array` | `[]` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `index` | `int` | `0` |  |
-| `wrap` | `bool` | `true` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `index` | `int` | `0` |  | Which item to take, counting from 0. |
+| `wrap` | `bool` | `true` |  | Count past the end back round to the start instead of clamping to the last item. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `item` | `any` |  |  |
-| `count` | `int` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `item` | `any` |  |  |  |
+| `count` | `int` |  |  |  |
 
 ### `cascade.core.Subnet`
 
 Subnet — Contains a nested deterministic graph
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: group, container, nested, network.
 
 ### `cascade.core.Switch`
 
 Switch — Selects one input by index
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: choose, select, branch, route.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputs` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputs` | `any` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `index` | `int` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `index` | `int` | `0` |  | Which input to pass on, counting from 0. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `output` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `output` | `any` |  |  |  |
 
 ### `cascade.core.Time`
 
 Time — The current frame and time, as values the graph can read.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: frame, clock, seconds, animation, fps.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `frame` | `int` | `1` |  |
-| `fframe` | `float` | `1` |  |
-| `time` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `int` | `1` |  | Bound to $F. Replace with a number to pin a still, or with any expression. |
+| `fframe` | `float` | `1` |  | Bound to $FF. |
+| `time` | `float` | `0` |  | Bound to $T, in seconds. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `frame` | `int` |  |  |
-| `fframe` | `float` |  |  |
-| `time` | `float` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `int` |  |  | The whole frame. Houdini's $F. |
+| `fframe` | `float` |  |  | The fractional frame, for sub-frame motion. Houdini's $FF. |
+| `time` | `float` |  |  | The playhead in seconds. |
 
 ### `cascade.geo.Circle`
 
 Circle — A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: ellipse, round, polygon, shape.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `center` | `vec2` | `[0,0]` |  |
-| `radius` | `vec2` | `[1,1]` |  |
-| `divisions` | `int` | `32` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `center` | `vec2` | `[0,0]` |  |  |
+| `radius` | `vec2` | `[1,1]` |  |  |
+| `divisions` | `int` | `32` |  | Segments of the polygonal form. Ignored by the Bezier form. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `type` | `string` | `"bezier"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` | `"bezier"` |  | A Bezier circle is a circle; a polygon of any division count is visibly a polygon in print. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.geo.CopyToPoints`
 
 Copy to Points — Instance one geometry onto every point of another.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, stamp.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `source` | `geometry` |  |  |
-| `target` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `source` | `geometry` |  |  |  |
+| `target` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `targetGroup` | `string` | `""` |  |
-| `useTargetOrientations` | `bool` | `true` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `targetGroup` | `string` | `""` |  | Copy onto this point group only; empty means every point. |
+| `useTargetOrientations` | `bool` | `true` |  | Read pscale and N from the target points. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.geo.FromRects`
 
 From Rects — Convert rects into geometry, one closed polygon each, keeping the tag.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: rects, boxes, polygon, detection, layout.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `rects` | `rects` |  |  |
-| `height` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `rects` | `rects` |  |  |  |
+| `height` | `float` | `0` |  | Image height, for Top Left. Zero means no flip. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `origin` | `string` | `"top-left"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `origin` | `string` | `"top-left"` |  | Where y is measured from. Raster rects need flipping or the SVG comes out mirrored. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.geo.Merge`
 
 Merge — Concatenate geometries, taking the union of their attributes.
 
-Runs on `portable`.
+Runs on `portable`. Category `composite`. Tags: combine, concatenate, union, geometry.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputs` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputs` | `geometry` |  |  |  |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.geo.Rectangle`
 
 Rectangle — A closed four-point polygon, counter-clockwise from bottom-left.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: box, polygon, shape, square.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `size` | `vec2` | `[1,1]` |  |
-| `center` | `vec2` | `[0,0]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `size` | `vec2` | `[1,1]` |  |  |
+| `center` | `vec2` | `[0,0]` |  |  |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.geo.Render`
 
 Render — Draw a scene through a camera, as a raster.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, preview, image.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `scene` | `scene` |  |  |
-| `camera` | `camera` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `scene` | `scene` |  |  |  |
+| `camera` | `camera` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `size` | `vec2i` | `[1280,720]` | 16…8192 |
-| `filename` | `string` | `"render.png"` |  |
-| `background` | `color` | `[0,0,0,0]` |  |
-| `stroke` | `color` | `[0,0,0,1]` |  |
-| `strokeWidth` | `float` | `1` | 0…200 |
-| `opacity` | `float` | `1` | 0…1 |
-| `drawPoints` | `bool` | `false` |  |
-| `pointRadius` | `float` | `1.5` | 0…50 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `size` | `vec2i` | `[1280,720]` | 16…8192 | Output size in pixels (width, height). |
+| `filename` | `string` | `"render.png"` |  | Name of the image written. |
+| `background` | `color` | `[0,0,0,0]` |  | Background colour (RGBA, 0..1); the default is transparent. |
+| `stroke` | `color` | `[0,0,0,1]` |  | Line colour for primitives that carry no colour of their own. |
+| `strokeWidth` | `float` | `1` | 0…200 | Line width in pixels. |
+| `opacity` | `float` | `1` | 0…1 | Overall opacity, 0..1. |
+| `drawPoints` | `bool` | `false` |  | Draw points that no primitive uses; off by default so trails stay clean. |
+| `pointRadius` | `float` | `1.5` | 0…50 | Radius of loose points in pixels. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
-| `asset` | `asset` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+| `asset` | `asset` |  |  |  |
 
 ### `cascade.geo.SvgExport`
 
 SVG Export — Write geometry as an SVG document, one group element per group.
 
-Runs on `portable`.
+Runs on `portable`. Category `export`. Tags: vector, plotter, svg, write, file.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `filename` | `string` | `"geometry.svg"` |  |
-| `width` | `float` | `0` |  |
-| `height` | `float` | `0` |  |
-| `margin` | `float` | `0` |  |
-| `bounds` | `vec4` | `[0,0,0,0]` |  |
-| `background` | `color` | `[0,0,0,0]` |  |
-| `stroke` | `color` | `[0,0,0,1]` |  |
-| `strokeWidth` | `float` | `1` |  |
-| `opacity` | `float` | `1` | 0…1 |
-| `fillMode` | `string` | `"none"` |  |
-| `fill` | `color` | `[1,1,1,1]` |  |
-| `pointRadius` | `float` | `0.5` |  |
-| `precision` | `int` | `3` | 0…15 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `filename` | `string` | `"geometry.svg"` |  | Name of the SVG file written. |
+| `width` | `float` | `0` |  | 0 derives the width from the geometry bounds. |
+| `height` | `float` | `0` |  | Document height in user units; 0 follows the geometry's aspect from the width. |
+| `margin` | `float` | `0` |  | Space kept around the geometry, in user units. |
+| `bounds` | `vec4` | `[0,0,0,0]` |  | Fixed area to export as [minX, minY, maxX, maxY]; all zero fits the geometry. |
+| `background` | `color` | `[0,0,0,0]` |  | A ground behind the drawing. Transparent by default, because a plotter wants paper. |
+| `stroke` | `color` | `[0,0,0,1]` |  | Fallback for a primitive with no Cd attribute. |
+| `strokeWidth` | `float` | `1` |  | Fallback for a primitive with no width attribute. |
+| `opacity` | `float` | `1` | 0…1 | Fallback for a primitive with no opacity attribute. |
+| `fillMode` | `string` | `"none"` |  | none leaves primitives unfilled, which is what plotter work wants. |
+| `fill` | `color` | `[1,1,1,1]` |  | Fill colour, used only when Fill Mode is solid. |
+| `pointRadius` | `float` | `0.5` |  | Fallback radius for a loose point with no pscale. |
+| `precision` | `int` | `3` | 0…15 | Decimal places on emitted coordinates. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `svg` | `string` |  |  |
-| `asset` | `asset` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `svg` | `string` |  |  |  |
+| `asset` | `asset` |  |  |  |
 
 ### `cascade.geo.Transform`
 
 Transform — Translate, rotate and scale geometry about a pivot.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, geometry, pivot.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
-| `translate` | `vec2` | `[0,0]` |  |
-| `rotate` | `float` | `0` |  |
-| `scale` | `vec2` | `[1,1]` |  |
-| `pivot` | `vec2` | `[0,0]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `translate` | `vec2` | `[0,0]` |  |  |
+| `rotate` | `float` | `0` |  | Degrees, counter-clockwise. |
+| `scale` | `vec2` | `[1,1]` |  |  |
+| `pivot` | `vec2` | `[0,0]` |  |  |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.image.Blur`
 
 Blur — Box (three passes, fast) or true Gaussian blur.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: soften, gaussian, defocus, smooth.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `method` | `string` | `"box"` |  |
-| `radius` | `float` | `5` | 0…100 |
-| `wrapEdges` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `method` | `string` | `"box"` |  | Box is three fast passes; Gaussian is the accurate blur. |
+| `radius` | `float` | `5` | 0…100 | Blur size in pixels. |
+| `wrapEdges` | `bool` | `false` |  | Treat the image as tiling so the blur wraps around the edges instead of fading out. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.CairnAsset`
 
 Cairn Asset — An image asset held in Cairn, by address, optionally resized. Headless hosts only (cascade run, the MCP): they ask the cairn CLI for the file.
 
-Runs on `portable`.
+Runs on `portable`. Category `load`. Tags: cairn, asset, address, photo, import.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `address` | `string` | `""` |  |
-| `resolutionMode` | `string` | `"original"` |  |
-| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 |
-| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `address` | `string` | `""` |  | cairn:asset/<id>@v5, cairn:asset/<id>@latest, or cairn:asset/<id> (the newest version). Image assets only. |
+| `resolutionMode` | `string` | `"original"` |  | Original keeps the asset's size; Max Resolution only shrinks a larger image; Fixed Resolution resizes to the given size. |
+| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 | Largest width and height allowed in Max Resolution mode. |
+| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 | Width and height in Fixed Resolution mode. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Checkers`
 
-Checkers — A checkerboard.
+Checkers — A checkerboard of two colours, sized by cell size or by number of divisions.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: checkerboard, grid, test pattern.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `color1` | `color` | `[1,1,1,1]` |  |
-| `color2` | `color` | `[0,0,0,1]` |  |
-| `mode` | `string` | `"size"` |  |
-| `size` | `float` | `32` | 1…512 |
-| `divisions` | `int` | `16` | 1…512 |
-| `centered` | `bool` | `false` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `color1` | `color` | `[1,1,1,1]` |  | The first cell colour (RGBA, 0..1). |
+| `color2` | `color` | `[0,0,0,1]` |  | The second cell colour (RGBA, 0..1). |
+| `mode` | `string` | `"size"` |  | Size: cells are a fixed pixel size. Divisions: a fixed number of cells across. |
+| `size` | `float` | `32` | 1…512 | Cell size in pixels (mode Size). |
+| `divisions` | `int` | `16` | 1…512 | Cells across (mode Divisions). |
+| `centered` | `bool` | `false` |  | Centre the pattern on the image instead of starting at the top-left corner. |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels (width, height). |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Color`
 
 Color — A solid colour.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: solid, fill, flat.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `color` | `color` | `[1,1,1,1]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `color` | `color` | `[1,1,1,1]` |  | The fill colour (RGBA, 0..1). |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels (width, height). |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Composite`
 
 Composite — Blend image2 over image1.
 
-Runs on `portable`.
+Runs on `portable`. Category `composite`. Tags: blend, layer, overlay, multiply, screen, mask, over.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image1` | `image` |  |  |
-| `image2` | `image` |  |  |
-| `mask` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image1` | `image` |  |  |  |
+| `image2` | `image` |  |  |  |
+| `mask` | `image` |  |  | Optional: image2 only shows where the mask is bright and opaque. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `place` | `vec2` | `[0,0]` | -16384…16384 |
-| `placeScale` | `float` | `1` | 0.01…20 |
-| `blendMode` | `string` | `"multiply"` |  |
-| `opacity` | `float` | `1` | 0…1 |
-| `outputResolution` | `string` | `"input1"` |  |
-| `customResolution` | `vec2i` | `[512,512]` | 1…16384 |
-| `fitMode` | `string` | `"fill"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `place` | `vec2` | `[0,0]` | -16384…16384 | Move image2 on the canvas by this many pixels, without a Transform node. |
+| `placeScale` | `float` | `1` | 0.01…20 | Scale image2 about its centre on the canvas. |
+| `blendMode` | `string` | `"multiply"` |  | How image2 combines with image1 (normal, multiply, screen, overlay and others). |
+| `opacity` | `float` | `1` | 0…1 | How strongly image2 is applied, 0..1. |
+| `outputResolution` | `string` | `"input1"` |  | Which input sets the output size, or a custom size. |
+| `customResolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels when Output Resolution is Custom. |
+| `fitMode` | `string` | `"fill"` |  | How each input is fitted to the output size when sizes differ. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.ContactSheet`
 
 Contact Sheet — Lay images out as one labelled grid.
 
-Runs on `portable`.
+Runs on `portable`. Category `layout`. Tags: grid, proof, thumbnails, labels, overview.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `images` | `image` |  |  |
-| `list` | `array` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `images` | `image` |  |  |  |
+| `list` | `array` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `columns` | `int` | `0` | 0…64 |
-| `gap` | `int` | `16` | 0…512 |
-| `background` | `color` | `[1,1,1,1]` |  |
-| `cellWidth` | `int` | `0` | 0…8192 |
-| `labels` | `string` | `""` |  |
-| `labelSize` | `int` | `14` | 6…128 |
-| `labelColor` | `color` | `[0.1,0.1,0.1,1]` |  |
-| `filename` | `string` | `"contact-sheet.png"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `columns` | `int` | `0` | 0…64 | 0: as square as the count allows. |
+| `gap` | `int` | `16` | 0…512 | Pixels between cells. |
+| `background` | `color` | `[1,1,1,1]` |  | Sheet background colour. |
+| `cellWidth` | `int` | `0` | 0…8192 | 0: images at their own size. Otherwise each is scaled to fit this width. |
+| `labels` | `string` | `""` |  | One label per line, in image order. |
+| `labelSize` | `int` | `14` | 6…128 | Label text size in pixels. |
+| `labelColor` | `color` | `[0.1,0.1,0.1,1]` |  | Label text colour. |
+| `filename` | `string` | `"contact-sheet.png"` |  | Name the sheet is written under when it is exported. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
-| `asset` | `asset` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+| `asset` | `asset` |  |  |  |
 
 ### `cascade.image.Crop`
 
 Crop — Cut a rectangle out of an image (rect), or scale to cover a size and cut it around a focus point (cover).
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: cut, trim, frame, aspect, reframe, focus.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `mode` | `string` | `"rect"` |  |
-| `rect` | `vec4` | `[0,0,512,512]` |  |
-| `size` | `vec2i` | `[1080,1350]` | 1…16384 |
-| `focus` | `vec2` | `[0.5,0.5]` | 0…1 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"rect"` |  | Rectangle cuts exact source pixels; Cover a size scales to fill a size and cuts around the focus point. |
+| `rect` | `vec4` | `[0,0,512,512]` |  | rect mode: source pixels, top-left origin; the output is w × h and anything outside the image is transparent. |
+| `size` | `vec2i` | `[1080,1350]` | 1…16384 | cover mode: the output size. |
+| `focus` | `vec2` | `[0.5,0.5]` | 0…1 | cover mode: which part of the image stays when the aspect differs (0..1). |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Curves`
 
 Curves — A smooth tone curve through control points, on all channels (master) and each of red, green and blue. Alpha is untouched.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: curves, tone, contrast, spline, channel.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `master` | `array` | `[[0,0],[1,1]]` |  |
-| `red` | `array` | `[[0,0],[1,1]]` |  |
-| `green` | `array` | `[[0,0],[1,1]]` |  |
-| `blue` | `array` | `[[0,0],[1,1]]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `master` | `array` | `[[0,0],[1,1]]` |  | [x, y] points in 0..1, input to output, for example [[0,0],[0.25,0.18],[0.75,0.84],[1,1]]. A monotone spline passes through them. |
+| `red` | `array` | `[[0,0],[1,1]]` |  | As master, for the red channel only. |
+| `green` | `array` | `[[0,0],[1,1]]` |  | As master, for the green channel only. |
+| `blue` | `array` | `[[0,0],[1,1]]` |  | As master, for the blue channel only. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.ExportBatch`
 
 Export Batch — Write many images to files with a name pattern, a format, a dpi and an ICC profile tag. Wire images in, or a list (Folder). Files land in `folder`, which must be .cascade-cache/ or a folder cascade.json "writes" declares (e.g. renders). Headless hosts only.
 
-Runs on `server`.
+Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff, webp, dpi, icc, print.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `images` | `image` |  |  |
-| `list` | `array` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `images` | `image` |  |  |  |
+| `list` | `array` |  |  | More images after the wired ones: image values or project-relative paths. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `folder` | `string` | `".cascade-cache/export"` |  |
-| `pattern` | `string` | `"{name}"` |  |
-| `format` | `string` | `"png"` |  |
-| `quality` | `int` | `90` | 1…100 |
-| `dpi` | `int` | `0` | 0…4800 |
-| `ppi` | `int` | `0` | 0…4800 |
-| `icc` | `string` | `"none"` |  |
-| `flatten` | `bool` | `false` |  |
-| `compression` | `int` | `6` | 0…9 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `folder` | `string` | `".cascade-cache/export"` |  | Where files go: .cascade-cache/… or a folder declared in cascade.json "writes". |
+| `pattern` | `string` | `"{name}"` |  | File name without extension. {name}: the source file's name (or the node id and number for a generated image); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension. |
+| `format` | `string` | `"png"` |  | File format of every image written; also the file extension. |
+| `quality` | `int` | `90` | 1…100 | JPEG, WebP and AVIF. PNG and TIFF are lossless. |
+| `dpi` | `int` | `0` | 0…4800 | Pixels per inch written into the file (print size = pixels / dpi). 0: none. |
+| `ppi` | `int` | `0` | 0…4800 | Alias of dpi; used when dpi is 0. |
+| `icc` | `string` | `"none"` |  | none writes no profile. Others convert from sRGB into that space and embed its profile. |
+| `flatten` | `bool` | `false` |  | Drop transparency. JPEG always flattens. |
+| `compression` | `int` | `6` | 0…9 | 0 fastest, 9 smallest. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `list` | `array` |  |  |
-| `count` | `int` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `list` | `array` |  |  | The project paths written, in order. |
+| `count` | `int` |  |  |  |
 
 ### `cascade.image.Folder`
 
 Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
 
-Runs on `portable`.
+Runs on `portable`. Category `load`. Tags: directory, glob, batch, frames, files, list.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `pattern` | `string` | `"assets/*.png"` |  |
-| `extensions` | `string` | `""` |  |
-| `limit` | `int` | `0` | 0…100000 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `pattern` | `string` | `"assets/*.png"` |  | A project-relative path; the last part may use * and ?. A folder outside the project works when cascade.json "reads" names it. |
+| `extensions` | `string` | `""` |  | Keep only these file types, comma-separated without dots ("png,jpg,tif"); case does not matter. Empty: every match. |
+| `limit` | `int` | `0` | 0…100000 | 0: all of them. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `list` | `array` |  |  |
-| `count` | `int` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `list` | `array` |  |  |  |
+| `count` | `int` |  |  |  |
 
 ### `cascade.image.Frame`
 
 Frame — Put an image on a mat, extend a bleed around the trim, and add crop marks in a slug: a print-ready border. The image keeps its pixels; the canvas grows.
 
-Runs on `portable`.
+Runs on `portable`. Category `layout`. Tags: border, frame, mat, bleed, crop marks, print, margin.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `mat` | `int` | `0` | 0…8192 |
-| `matColor` | `color` | `[1,1,1,1]` |  |
-| `bleed` | `int` | `0` | 0…1024 |
-| `cropMarks` | `bool` | `false` |  |
-| `markLength` | `int` | `24` | 2…1024 |
-| `markOffset` | `int` | `0` | 0…1024 |
-| `markWeight` | `int` | `1` | 1…32 |
-| `markColor` | `color` | `[0,0,0,1]` |  |
-| `slugColor` | `color` | `[1,1,1,1]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mat` | `int` | `0` | 0…8192 | Pixels of mat colour around the image, inside the trim. |
+| `matColor` | `color` | `[1,1,1,1]` |  | Colour of the mat and the bleed. |
+| `bleed` | `int` | `0` | 0…1024 | Pixels of mat colour beyond the trim edge, to be cut off. |
+| `cropMarks` | `bool` | `false` |  | Draw marks at the four trim corners, outside the bleed. |
+| `markLength` | `int` | `24` | 2…1024 | Length of each crop mark, in pixels. |
+| `markOffset` | `int` | `0` | 0…1024 | Gap between the trim edge and the start of a mark. At least the bleed is used. |
+| `markWeight` | `int` | `1` | 1…32 | Line thickness of each crop mark, in pixels. |
+| `markColor` | `color` | `[0,0,0,1]` |  | Colour of the crop marks. |
+| `slugColor` | `color` | `[1,1,1,1]` |  | The paper outside the bleed, where the marks sit. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.IccProof`
 
 ICC Soft Proof — Preview an image in a print or wide-gamut space: sRGB pixels go through the profile and come back as sRGB, so gamut clipping and dull CMYK show on screen. Embedding a profile in a file is Export Batch's icc. Headless hosts only.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: icc, colour management, cmyk, soft proof, gamut, print, adobe rgb.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `profile` | `string` | `"cmyk"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `profile` | `string` | `"cmyk"` |  | The space to proof in. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Image`
 
 File — An image file from the project, or an image input, optionally resized.
 
-Runs on `portable`.
+Runs on `portable`. Category `load`. Tags: file, open, photo, png, jpeg, import.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | Used instead of the file when wired. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `file` | `string` | `""` |  |
-| `resolutionMode` | `string` | `"original"` |  |
-| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 |
-| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | `""` |  | A project-relative image path. |
+| `resolutionMode` | `string` | `"original"` |  | Original keeps the file's size; Max Resolution only shrinks a larger image; Fixed Resolution resizes to the given size. |
+| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 | Largest width and height allowed in Max Resolution mode. |
+| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 | Width and height in Fixed Resolution mode. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Levels`
 
 Levels — Black point, white point and gamma, then an output range, on all colour channels or one. Alpha is untouched.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: levels, tone, gamma, black point, white point, contrast.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `channel` | `string` | `"rgb"` |  |
-| `inBlack` | `float` | `0` | 0…1 |
-| `inWhite` | `float` | `1` | 0…1 |
-| `gamma` | `float` | `1` | 0.1…10 |
-| `outBlack` | `float` | `0` | 0…1 |
-| `outWhite` | `float` | `1` | 0…1 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `channel` | `string` | `"rgb"` |  | Adjust all colour channels together, or only red, green or blue. |
+| `inBlack` | `float` | `0` | 0…1 | Values at or below this become black. |
+| `inWhite` | `float` | `1` | 0…1 | Values at or above this become white. |
+| `gamma` | `float` | `1` | 0.1…10 | Above 1 lightens the midtones, below 1 darkens them. |
+| `outBlack` | `float` | `0` | 0…1 | The value black maps to; raise it to lift the shadows. |
+| `outWhite` | `float` | `1` | 0…1 | The value white maps to; lower it to dull the highlights. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Mask`
 
 Mask — Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.
 
-Runs on `portable`.
+Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, colour key, rect, ellipse, feather, cutout.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | Needed by luminance and colour key; shapes use it only for the size. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `mode` | `string` | `"luminance"` |  |
-| `low` | `float` | `0.2` | 0…1 |
-| `high` | `float` | `0.8` | 0…1 |
-| `keyColor` | `color` | `[0,1,0,1]` |  |
-| `tolerance` | `float` | `0.25` | 0…1.5 |
-| `softness` | `float` | `0.1` | 0…1.5 |
-| `shape` | `vec4` | `[0.1,0.1,0.8,0.8]` |  |
-| `size` | `vec2i` | `[1080,1350]` | 1…16384 |
-| `feather` | `float` | `0` | 0…500 |
-| `invert` | `bool` | `false` |  |
-| `cutout` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"luminance"` |  | What the mask is made from: the image's brightness, a key colour, or a rectangle or ellipse. |
+| `low` | `float` | `0.2` | 0…1 | Luminance: at or below this the mask is 0. |
+| `high` | `float` | `0.8` | 0…1 | Luminance: at or above this the mask is 1. |
+| `keyColor` | `color` | `[0,1,0,1]` |  | Colour key: the colour to key out (green screen). |
+| `tolerance` | `float` | `0.25` | 0…1.5 | Colour key: distance in RGB (0 to ~1.7) fully keyed out. |
+| `softness` | `float` | `0.1` | 0…1.5 | Colour key: extra distance over which the key fades in. |
+| `shape` | `vec4` | `[0.1,0.1,0.8,0.8]` |  | Rectangle and ellipse: left, top, width and height as fractions of the image (0..1). |
+| `size` | `vec2i` | `[1080,1350]` | 1…16384 | Shapes with no image wired: the mask's size. |
+| `feather` | `float` | `0` | 0…500 | Gaussian softening of the mask edge, in pixels. |
+| `invert` | `bool` | `false` |  | Swap shown and hidden: white becomes black. |
+| `cutout` | `bool` | `false` |  | Output the input with the mask multiplied into its alpha, not the grey mask. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Noise`
 
 Noise — Fractal simplex noise, grey.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: simplex, fractal, texture, random.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `seed` | `int` | `0` | 0…10000 |
-| `scale` | `float` | `0.01` | 0.001…1 |
-| `iterations` | `int` | `4` | 1…8 |
-| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `seed` | `int` | `0` | 0…10000 | Changes the pattern; the same seed always gives the same image. |
+| `scale` | `float` | `0.01` | 0.001…1 | Feature size: smaller values give larger shapes. |
+| `iterations` | `int` | `4` | 1…8 | Octaves of detail layered on top of each other. |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels (width, height). |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.NormalMap`
 
 Normal Map — A normal map from the red (or grey) channel as height.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: height, bump, relief, shading, texture.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `scale` | `float` | `1` | 0…10 |
-| `flipX` | `bool` | `false` |  |
-| `flipY` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `scale` | `float` | `1` | 0…10 | Strength of the relief: higher values give steeper normals. |
+| `flipX` | `bool` | `false` |  | Invert the X (red) direction of the normals. |
+| `flipY` | `bool` | `false` |  | Invert the Y (green) direction of the normals. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Ramp`
 
 Ramp — A colour ramp: horizontal, vertical, radial or concentric.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: gradient, background, radial, colour stops.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `type` | `string` | `"horizontal"` |  |
-| `points` | `array` | `[{"position":0,"color":{"r":0,"g":0,"b":0},"interpolation":"linear"},{"position":1,"color":{"r":1,"g":1,"b":1},"interpolation":"linear"}]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` | `"horizontal"` |  | Direction of the ramp: horizontal, vertical, radial or concentric. |
+| `points` | `array` | `[{"position":0,"color":{"r":0,"g":0,"b":0},"interpolation":"linear"},{"position":1,"color":{"r":1,"g":1,"b":1},"interpolation":"linear"}]` |  | { position, color, interpolation: linear \| smooth \| constant } stops. |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels (width, height). |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Resize`
 
 Resize — Scale an image, or resize it to a fixed size, bilinear.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: scale, size, resample, dimensions, shrink, enlarge.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `mode` | `string` | `"scale"` |  |
-| `scale` | `float` | `1` | 0.1…10 |
-| `width` | `int` | `512` | 1…16384 |
-| `height` | `int` | `512` | 1…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"scale"` |  | Scale multiplies the size; Fixed sets an exact width and height. |
+| `scale` | `float` | `1` | 0.1…10 | Scale mode: size multiplier (1 keeps the size). |
+| `width` | `int` | `512` | 1…16384 | Fixed mode: output width in pixels. |
+| `height` | `int` | `512` | 1…16384 | Fixed mode: output height in pixels. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Stack`
 
 Stack — Combine many images in one pass: blend modes (multiply, overprint, screen…) or exposure (mean, max, min, sum). Each layer can step along an offset for smears.
 
-Runs on `portable`.
+Runs on `portable`. Category `composite`. Tags: blend, long exposure, layers, mean, average, smear, overprint.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `images` | `image` |  |  |
-| `list` | `array` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `images` | `image` |  |  |  |
+| `list` | `array` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `mode` | `string` | `"multiply"` |  |
-| `opacity` | `float` | `1` | 0…1 |
-| `size` | `vec2i` | `[0,0]` | 0…16384 |
-| `fitMode` | `string` | `"fill"` |  |
-| `background` | `color` | `[1,1,1,1]` |  |
-| `step` | `vec2` | `[0,0]` | -4096…16384 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"multiply"` |  | How layers combine: blend modes layer them in order; mean, max, min and sum treat them as exposures. |
+| `opacity` | `float` | `1` | 0…1 | Blend modes only: each layer lands at this opacity. |
+| `size` | `vec2i` | `[0,0]` | 0…16384 | 0, 0: the first layer's size. |
+| `fitMode` | `string` | `"fill"` |  | How each layer is fitted to the output size when sizes differ. |
+| `background` | `color` | `[1,1,1,1]` |  | Blend modes start from this colour; exposure modes ignore it. |
+| `step` | `vec2` | `[0,0]` | -4096…16384 | Layer n moves n × step pixels: a smear or long-exposure drag. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Text`
 
 Text — Text drawn with a CSS font family, or a font file from the project.
 
-Runs on `portable`.
+Runs on `portable`. Category `type`. Tags: font, caption, label, typography, headline.
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `text` | `string` | `"Hello, World!"` |  |
-| `font` | `string` | `"Inter, system-ui, sans-serif"` |  |
-| `fontSize` | `float` | `48` | 1…500 |
-| `fontWeight` | `string` | `"normal"` |  |
-| `fontStyle` | `string` | `"normal"` |  |
-| `alignH` | `string` | `"center"` |  |
-| `alignV` | `string` | `"middle"` |  |
-| `color` | `color` | `[1,1,1,1]` |  |
-| `backgroundColor` | `color` | `[0,0,0,0]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
-| `offset` | `vec2` | `[0,0]` | -2048…2048 |
-| `rotation` | `float` | `0` | -180…180 |
-| `letterSpacing` | `float` | `0` | -50…100 |
-| `lineHeight` | `float` | `1.2` | 0.5…3 |
-| `opacity` | `float` | `1` | 0…1 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `text` | `string` | `"Hello, World!"` |  | The text to draw; line breaks start a new line. |
+| `font` | `string` | `"Inter, system-ui, sans-serif"` |  | A CSS font family list, or a project font file (.otf, .ttf, .woff, .woff2); a file that is not there falls back to sans-serif. |
+| `fontSize` | `float` | `48` | 1…500 | Type size in pixels. |
+| `fontWeight` | `string` | `"normal"` |  | Weight of the typeface: normal, bold or 100 to 900. |
+| `fontStyle` | `string` | `"normal"` |  | Normal, italic or oblique. |
+| `alignH` | `string` | `"center"` |  | Horizontal alignment of the text block in the frame. |
+| `alignV` | `string` | `"middle"` |  | Vertical alignment of the text block in the frame. |
+| `color` | `color` | `[1,1,1,1]` |  | Text colour (RGBA, 0..1). |
+| `backgroundColor` | `color` | `[0,0,0,0]` |  | Fill behind the text; the default is transparent. |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 | Output size in pixels (width, height). |
+| `offset` | `vec2` | `[0,0]` | -2048…2048 | Move the text from its aligned position, in pixels. |
+| `rotation` | `float` | `0` | -180…180 | Rotate the text about its centre, in degrees. |
+| `letterSpacing` | `float` | `0` | -50…100 | Extra space between letters, in pixels (tracking). Negative tightens. |
+| `lineHeight` | `float` | `1.2` | 0.5…3 | Line spacing as a multiple of the font size. |
+| `opacity` | `float` | `1` | 0…1 | Text opacity, 0..1. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Transform`
 
 Transform — Rotate, translate and scale an image about a pivot.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: rotate, move, scale, flip, pivot, offset.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `translate` | `vec2` | `[0,0]` | -2048…2048 |
-| `rotation` | `float` | `0` | -180…180 |
-| `scale` | `vec2` | `[1,1]` | 0.01…10 |
-| `uniformScale` | `bool` | `true` |  |
-| `pivot` | `string` | `"center"` |  |
-| `customPivot` | `vec2` | `[0.5,0.5]` | 0…1 |
-| `filter` | `string` | `"bilinear"` |  |
-| `wrap` | `string` | `"clamp"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `translate` | `vec2` | `[0,0]` | -2048…2048 | Move the image by this many pixels (x, y). |
+| `rotation` | `float` | `0` | -180…180 | Rotation about the pivot, in degrees. |
+| `scale` | `vec2` | `[1,1]` | 0.01…10 | Scale about the pivot (x, y); 1 keeps the size. |
+| `uniformScale` | `bool` | `true` |  | Scale x and y together, using the x value. |
+| `pivot` | `string` | `"center"` |  | The point the rotation and scale turn about. |
+| `customPivot` | `vec2` | `[0.5,0.5]` | 0…1 | Custom pivot as a fraction of the image (0..1, top-left origin). |
+| `filter` | `string` | `"bilinear"` |  | Nearest keeps hard pixels; Bilinear smooths. |
+| `wrap` | `string` | `"clamp"` |  | What shows outside the image: edge colour, tiling, mirrored tiling or transparency. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Vignette`
 
 Vignette — Darken (or tint) the edges of an image with a smooth elliptical falloff.
 
-Runs on `portable`.
+Runs on `portable`. Category `adjust`. Tags: vignette, darken edges, falloff, lens.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `strength` | `float` | `0.5` | 0…1 |
-| `radius` | `float` | `0.6` | 0…1.5 |
-| `softness` | `float` | `0.5` | 0.01…1.5 |
-| `roundness` | `float` | `0` | 0…1 |
-| `center` | `vec2` | `[0.5,0.5]` | 0…1 |
-| `color` | `color` | `[0,0,0,1]` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `strength` | `float` | `0.5` | 0…1 | How far the corners go toward the colour: 0 none, 1 fully. |
+| `radius` | `float` | `0.6` | 0…1.5 | Where the falloff starts, as a fraction of the distance from the centre to a corner. |
+| `softness` | `float` | `0.5` | 0.01…1.5 | How long the falloff is, in the same units. |
+| `roundness` | `float` | `0` | 0…1 | 0 follows the image's aspect ratio, 1 is a circle. |
+| `center` | `vec2` | `[0.5,0.5]` | 0…1 | Fractions of the width and height. |
+| `color` | `color` | `[0,0,0,1]` |  | What the edges go toward; white gives a light vignette. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.math.Binary`
 
 Binary Math — Two values, one operation. Component-wise, and a scalar broadcasts against a vector.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: add, subtract, multiply, divide, arithmetic, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `a` | `any` | `0` |  |
-| `b` | `any` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `any` | `0` |  | First value. |
+| `b` | `any` | `0` |  | Second value. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `operation` | `string` | `"add"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `operation` | `string` | `"add"` |  | The operation applied to the two inputs. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.math.Clamp`
 
 Clamp — Hold a value between two bounds.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: limit, bounds, min, max, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` | `0` |  |
-| `min` | `any` | `0` |  |
-| `max` | `any` | `1` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `0` |  |  |
+| `min` | `any` | `0` |  |  |
+| `max` | `any` | `1` |  |  |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.math.Compare`
 
 Compare — Test two values. Outputs a bool, for a Switch.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: equal, greater, less, condition, test, bool.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `a` | `float` | `0` |  |
-| `b` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `float` | `0` |  |  |
+| `b` | `float` | `0` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `operation` | `string` | `"greater"` |  |
-| `tolerance` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `operation` | `string` | `"greater"` |  | The test applied to the two inputs. |
+| `tolerance` | `float` | `0` |  | Slack for Equal and Not Equal. Floating point rarely lands on exactly equal. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `result` | `bool` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `result` | `bool` |  |  |  |
 
 ### `cascade.math.Mix`
 
 Mix — Blend between two values. Houdini's lerp.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: lerp, interpolate, blend, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `a` | `any` | `0` |  |
-| `b` | `any` | `1` |  |
-| `bias` | `float` | `0.5` | 0…1 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `any` | `0` |  | The value at 0. |
+| `b` | `any` | `1` |  | The value at 1. |
+| `bias` | `float` | `0.5` | 0…1 | Not clamped: past 0..1 this extrapolates, which is useful. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.math.Unary`
 
 Unary Math — One value, one operation. Trigonometry is in radians.
 
-Runs on `portable`.
+Runs on `portable`. Category `data`. Tags: abs, sin, cos, sqrt, round, number.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `0` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `operation` | `string` | `"abs"` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `operation` | `string` | `"abs"` |  | The operation applied to the input. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.pop.FieldForce`
 
 POP Field Force — Pull particles along a field's gradient and around its contours. The calligraphy force.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, field, contour, tangent, attract.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `particles` | `geometry` |  |  |
-| `field` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `particles` | `geometry` |  |  |  |
+| `field` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `normal` | `float` | `0` | -100000…100000 |
-| `tangential` | `float` | `2600` | -100000…100000 |
-| `radius` | `float` | `20` | 0…10000 |
-| `level` | `float` | `0.28` | 0…1 |
-| `hold` | `float` | `5200` | 0…100000 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `normal` | `float` | `0` | -100000…100000 | Along N, toward the spine. Negative pushes away. |
+| `tangential` | `float` | `2600` | -100000…100000 | Perpendicular to N, around the outline. Sign picks the direction. |
+| `radius` | `float` | `20` | 0…10000 | How far a field sample reaches. |
+| `level` | `float` | `0.28` | 0…1 | The contour to hold, rather than climbing to the peak. |
+| `hold` | `float` | `5200` | 0…100000 | How hard to hold that contour. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.pop.NoiseForce`
 
 POP Noise Force — Push particles along a heading read from a noise field.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, turbulence, flow, wind, noise.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `particles` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `particles` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `amplitude` | `float` | `6` | 0…500 |
-| `frequency` | `float` | `0.3` | 0.001…10 |
-| `evolve` | `float` | `0` | -1000…1000 |
-| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 |
-| `seed` | `int` | `7` | 0…999999 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `amplitude` | `float` | `6` | 0…500 | Strength of the push. |
+| `frequency` | `float` | `0.3` | 0.001…10 | Size of the noise field: lower values give broader flow. |
+| `evolve` | `float` | `0` | -1000…1000 | How fast the noise field changes over time, in turns per second. |
+| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 | Seconds per step. |
+| `seed` | `int` | `7` | 0…999999 | Seed for the noise field. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.pop.Separate`
 
 POP Separate — Push neighbours apart within a radius.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, spacing, repel, neighbours.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `particles` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `particles` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `radius` | `float` | `0.5` | 0…100 |
-| `strength` | `float` | `4` | 0…500 |
-| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `radius` | `float` | `0.5` | 0…100 | Particles closer than this push each other apart. |
+| `strength` | `float` | `4` | 0…500 | How hard neighbours push apart. |
+| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 | Seconds per step. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.pop.Simulate`
 
 POP Simulate — Re-simulate a particle system from frame zero to this frame.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, forces, flow, trails, simulation, reference.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
-| `frame` | `float` | `1` |  |
-| `attract` | `geometry` |  |  |
-| `field` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `frame` | `float` | `1` |  |  |
+| `attract` | `geometry` |  |  |  |
+| `field` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `trail_length` | `int` | `14` | 1…500 |
-| `trail_increment` | `int` | `1` | 1…32 |
-| `substeps` | `int` | `1` | 1…32 |
-| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 |
-| `impulse` | `int` | `6` | 0…100000 |
-| `life` | `float` | `4` | 0…3600 |
-| `lifevar` | `float` | `0.4` | 0…1 |
-| `force` | `vec2` | `[0,0]` |  |
-| `airresist` | `float` | `0.4` | 0…20 |
-| `noise_amplitude` | `float` | `14` | 0…500 |
-| `noise_frequency` | `float` | `0.02` | 0.001…10 |
-| `noise_evolve` | `float` | `0.08` | -10…10 |
-| `field_normal` | `float` | `0` | -20000…20000 |
-| `field_tangential` | `float` | `0` | -20000…20000 |
-| `field_radius` | `float` | `24` | 0.5…2000 |
-| `field_level` | `float` | `0.35` | 0…1 |
-| `field_hold` | `float` | `0` | 0…40000 |
-| `birth_area` | `vec4` | `[0,0,0,0]` |  |
-| `birth_hue` | `vec2` | `[0,0]` | 0…1 |
-| `birth_saturation` | `float` | `0.6` | 0…1 |
-| `birth_value` | `float` | `1` | 0…1 |
-| `attract_amplitude` | `float` | `0` | 0…20000 |
-| `attract_radius` | `float` | `60` | 0…5000 |
-| `separate_radius` | `float` | `0` | 0…500 |
-| `separate_strength` | `float` | `12` | 0…500 |
-| `maxspeed` | `float` | `60` | 0…10000 |
-| `wrap` | `vec4` | `[0,0,0,0]` |  |
-| `seed` | `int` | `7` | 0…999999 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `trail_length` | `int` | `14` | 1…500 | Frames of history in the trails. |
+| `trail_increment` | `int` | `1` | 1…32 | Use every nth frame of history in the trails. |
+| `substeps` | `int` | `1` | 1…32 | Simulation steps per frame; more is steadier and slower. |
+| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 | Seconds per frame of simulation. |
+| `impulse` | `int` | `6` | 0…100000 | Particles born per frame. |
+| `life` | `float` | `4` | 0…3600 | Seconds a particle lives. |
+| `lifevar` | `float` | `0.4` | 0…1 | Random variation of the lifetime, 0..1 of the life. |
+| `force` | `vec2` | `[0,0]` |  | Constant force applied to every particle (x, y). |
+| `airresist` | `float` | `0.4` | 0…20 | Drag that slows particles; 0 is none. |
+| `noise_amplitude` | `float` | `14` | 0…500 | Strength of the noise push. |
+| `noise_frequency` | `float` | `0.02` | 0.001…10 | Size of the noise field: lower values give broader flow. |
+| `noise_evolve` | `float` | `0.08` | -10…10 | Turns per second of change in the noise field. |
+| `field_normal` | `float` | `0` | -20000…20000 | Force toward the spine of the field, up its gradient. |
+| `field_tangential` | `float` | `0` | -20000…20000 | Force around the outline, perpendicular to the gradient; the sign sets the direction. |
+| `field_radius` | `float` | `24` | 0.5…2000 | Field samples beyond this distance are ignored; also the grid cell size. |
+| `field_level` | `float` | `0.35` | 0…1 | Contour of the field to hold, 0..1. |
+| `field_hold` | `float` | `0` | 0…40000 | How firmly particles are held to the field level. |
+| `birth_area` | `vec4` | `[0,0,0,0]` |  | Scatter births across this box [minX, minY, maxX, maxY] instead of on the source points; all zero uses the points. |
+| `birth_hue` | `vec2` | `[0,0]` | 0…1 | Hue range for each particle's colour at birth, [from, to] in turns round the colour wheel. |
+| `birth_saturation` | `float` | `0.6` | 0…1 | Saturation of the birth colour, 0..1. |
+| `birth_value` | `float` | `1` | 0…1 | Brightness of the birth colour, 0..1. |
+| `attract_amplitude` | `float` | `0` | 0…20000 | How hard the attract targets pull. |
+| `attract_radius` | `float` | `60` | 0…5000 | Targets beyond this distance are ignored; 0 lets every target pull every particle. |
+| `separate_radius` | `float` | `0` | 0…500 | Particles closer than this push each other apart; 0 turns separation off. |
+| `separate_strength` | `float` | `12` | 0…500 | How hard neighbours push apart. |
+| `maxspeed` | `float` | `60` | 0…10000 | Speed limit for particles. |
+| `wrap` | `vec4` | `[0,0,0,0]` |  | Wrap particles round this box [minX, minY, maxX, maxY]; all zero is open space. |
+| `seed` | `int` | `7` | 0…999999 | Seed for the random choices; the same seed gives the same result. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
-| `trails` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `trails` | `geometry` |  |  |  |
 
 ### `cascade.pop.Solver`
 
 POP Solver — Advance a particle system by one timestep.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, step, forces, integrate.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `particles` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `particles` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `timestep_mode` | `string` | `"fixed"` |  |
-| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 |
-| `maxspeed` | `float` | `0` | 0…10000 |
-| `force` | `vec2` | `[0,0]` |  |
-| `airresist` | `float` | `0` | 0…20 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `timestep_mode` | `string` | `"fixed"` |  | Fixed gives the same result from the document alone; Variable follows the render rate. |
+| `timestep` | `float` | `0.041666666666666664` | 0.004166666666666667…1 | Seconds per step in Fixed mode. |
+| `maxspeed` | `float` | `0` | 0…10000 | Speed limit for particles; 0 means none. |
+| `force` | `vec2` | `[0,0]` |  | Constant force applied to every particle (x, y), such as gravity or wind. |
+| `airresist` | `float` | `0` | 0…20 | Drag that slows particles; 0 is none. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.pop.Source`
 
 POP Source — Birth particles from a geometry's points.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, birth, emit, points.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
-| `particles` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `particles` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `impulse` | `int` | `8` | 0…100000 |
-| `life` | `float` | `3` | 0…3600 |
-| `lifevar` | `float` | `0.3` | 0…1 |
-| `velocity` | `vec2` | `[0,0]` |  |
-| `seed` | `int` | `7` | 0…999999 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `impulse` | `int` | `8` | 0…100000 | Particles born per frame. |
+| `life` | `float` | `3` | 0…3600 | Seconds a particle lives. |
+| `lifevar` | `float` | `0.3` | 0…1 | Random variation of the lifetime, 0..1 of the life. |
+| `velocity` | `vec2` | `[0,0]` |  | Starting velocity of each particle (x, y). |
+| `seed` | `int` | `7` | 0…999999 | Seed for the random choices; the same seed gives the same particles. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.pop.Trail`
 
 POP Trail — Build trails from a Feedback container's history.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: particles, lines, history, polylines, streaks.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `history` | `array` |  |  |
-| `particles` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `history` | `array` |  |  |  |
+| `particles` | `geometry` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `result` | `string` | `"polylines"` |  |
-| `length` | `int` | `12` | 1…100000 |
-| `increment` | `int` | `1` | 1…1000 |
-| `velocityscale` | `float` | `1` | 0…100 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `result` | `string` | `"polylines"` |  | Polylines makes one line per particle; Preserve passes the points through. |
+| `length` | `int` | `12` | 1…100000 | Frames of history in each trail. |
+| `increment` | `int` | `1` | 1…1000 | Use every nth frame of history. |
+| `velocityscale` | `float` | `1` | 0…100 | Scales how far each trail point is stretched along the particle's velocity. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
 
 ### `cascade.scene.Light`
 
 Light — A light, following Houdini's /obj/hlight. Nothing shades with lights yet — the viewport draws wireframe and points.
 
-Runs on `portable`.
+Runs on `portable`. Category `generate`. Tags: 3d, lighting, point, distant, ambient.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `translate` | `vec3` | `[0,0,5]` |  |
-| `direction` | `vec3` | `[0,0,-1]` |  |
-| `color` | `color` | `[1,1,1,1]` |  |
-| `intensity` | `float` | `1` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `translate` | `vec3` | `[0,0,5]` |  | World position. Ignored for a distant or ambient light. |
+| `direction` | `vec3` | `[0,0,-1]` |  | Direction the light points. Used by distant and spot. |
+| `color` | `color` | `[1,1,1,1]` |  | Houdini light_color. |
+| `intensity` | `float` | `1` |  | Houdini light_intensity. |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `type` | `string` | `"point"` |  |
-| `coneangle` | `float` | `45` | 0…180 |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `type` | `string` | `"point"` |  | Houdini light_type. Distant is what other renderers call directional. |
+| `coneangle` | `float` | `45` | 0…180 | Degrees. Spot only. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `light` | `light` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `light` | `light` |  |  |  |
 
 ### `cascade.scene.Scene`
 
 Scene — Geometry, a camera and lights, assembled into a scene. Attach anything to the input.
 
-Runs on `portable`.
+Runs on `portable`. Category `layout`. Tags: assemble, 3d, camera, lights, geometry.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `inputs` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `inputs` | `any` |  |  | Geometry, one camera, and lights, in any order. Scenes are flattened. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `scene` | `scene` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `scene` | `scene` |  |  |  |
 
 ## Assertions
 
@@ -1611,102 +1628,102 @@ wired only into assertions still counts as the graph's final image for
 
 Assert Equals — Fails the run unless value equals expected (JSON-equal; numbers within tolerance); passes value through
 
-Runs on `portable`.
+Runs on `portable`. Category `analysis`. Tags: check, test, compare, validate, assert.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` | `null` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `null` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `expected` | `any` | `null` |  |
-| `tolerance` | `float` | `0` |  |
-| `message` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `expected` | `any` | `null` |  | The value the input must equal. |
+| `tolerance` | `float` | `0` |  | How far two numbers may differ and still count as equal. |
+| `message` | `string` | `""` |  | Text shown when the check fails. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `any` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  |  |
 
 ### `cascade.assert.NotBlank`
 
 Assert Not Blank — Fails the run when an image (PNG or PPM) is one flat colour or fully transparent; passes the image through
 
-Runs on `portable`.
+Runs on `portable`. Category `analysis`. Tags: check, test, image, empty, flat colour, validate, assert.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `tolerance` | `int` | `0` | 0…255 |
-| `message` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `tolerance` | `int` | `0` | 0…255 | How far pixels may differ and still count as one flat colour. |
+| `message` | `string` | `""` |  | Text shown when the check fails. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `image` | `image` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.assert.Range`
 
 Assert Range — Fails the run unless value is a finite number in [min, max]; passes value through
 
-Runs on `portable`.
+Runs on `portable`. Category `analysis`. Tags: check, test, bounds, validate, assert.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `float` | `0` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` | `0` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `min` | `float` | `0` |  |
-| `max` | `float` | `1` |  |
-| `message` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `min` | `float` | `0` |  | Lowest value allowed. |
+| `max` | `float` | `1` |  | Highest value allowed. |
+| `message` | `string` | `""` |  | Text shown when the check fails. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `float` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  |  |
 
 ### `cascade.assert.True`
 
 Assert True — Fails the run unless value is true (wire a condition, or give the prop an expression); passes value through
 
-Runs on `portable`.
+Runs on `portable`. Category `analysis`. Tags: check, test, condition, validate, assert.
 
 **Inputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `bool` | `false` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `bool` | `false` |  |  |
 
 **Props**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `message` | `string` | `""` |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `message` | `string` | `""` |  | Text shown when the check fails. |
 
 **Outputs**
 
-| name | type | default | range |
-| --- | --- | --- | --- |
-| `value` | `bool` |  |  |
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `bool` |  |  |  |
 
 ## Studio node libraries
 

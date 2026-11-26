@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type {
   NodeDefinition,
   NodeExecutionContext,
-} from '../../packages/contracts/src/index.js';
-import { createRuntime } from '../../packages/runtime/src/index.js';
-import { createNodeRuntimeHost } from '../../packages/runtime/src/node.js';
-import type { DefinitionNodeRegistration } from '../../packages/runtime/src/types.js';
+} from '../packages/contracts/src/index.js';
+import { createRuntime } from '../packages/runtime/src/index.js';
+import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
+import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
 
 const incrementDefinition = {
   apiVersion: 1,

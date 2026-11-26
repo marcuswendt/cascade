@@ -5,6 +5,8 @@ const switchDefinition = {
   runsOn: "portable",
   label: "Switch",
   description: "Selects one input by index",
+  category: "data",
+  tags: ["choose", "select", "branch", "route"],
   icon: "GitBranch",
   inputs: {
     inputs: { kind: "data", type: "any", variadic: true },
@@ -13,7 +15,7 @@ const switchDefinition = {
     output: { kind: "data", type: "any" },
   },
   props: {
-    index: { type: "int", default: 0, min: 0, step: 1 },
+    index: { type: "int", default: 0, min: 0, step: 1, description: "Which input to pass on, counting from 0." },
   },
 } as const;
 
@@ -22,6 +24,8 @@ const mergeDefinition = {
   runsOn: "portable",
   label: "Merge",
   description: "Collects inputs into an array",
+  category: "data",
+  tags: ["array", "collect", "list", "combine"],
   icon: "GitMerge",
   inputs: {
     inputs: { kind: "data", type: "any", variadic: true },
@@ -30,7 +34,7 @@ const mergeDefinition = {
     output: { kind: "data", type: "array" },
   },
   props: {
-    append: { type: "bool", default: false },
+    append: { type: "bool", default: false, description: "Add the inputs to the end of an incoming array instead of starting a new one." },
   },
 } as const;
 
@@ -39,6 +43,8 @@ const selectDefinition = {
   runsOn: "portable",
   label: "Select",
   description: "Selects an array item by index",
+  category: "data",
+  tags: ["array", "item", "index", "pick"],
   icon: "ListFilter",
   inputs: {
     array: { kind: "data", type: "array", default: [] },
@@ -48,8 +54,8 @@ const selectDefinition = {
     count: { kind: "data", type: "int" },
   },
   props: {
-    index: { type: "int", default: 0, min: 0, step: 1 },
-    wrap: { type: "bool", default: true },
+    index: { type: "int", default: 0, min: 0, step: 1, description: "Which item to take, counting from 0." },
+    wrap: { type: "bool", default: true, description: "Count past the end back round to the start instead of clamping to the last item." },
   },
 } as const;
 
@@ -58,6 +64,8 @@ const nullDefinition = {
   runsOn: "portable",
   label: "Null",
   description: "Passes its input through unchanged",
+  category: "data",
+  tags: ["passthrough", "output", "marker", "reroute"],
   icon: "Circle",
   inputs: {
     input: { kind: "data", type: "any", default: null },
@@ -79,12 +87,14 @@ const frozenDefinition = {
   runsOn: "portable",
   label: "Frozen",
   description: "Emits a frozen snapshot of a data source's chosen values",
+  category: "data",
+  tags: ["snapshot", "freeze", "cache", "static"],
   icon: "Snowflake",
   outputs: {
     value: { kind: "data", type: "any" },
   },
   props: {
-    value: { type: "any", default: null },
+    value: { type: "any", default: null, description: "The frozen value; set when a source is frozen." },
   },
 } as const;
 

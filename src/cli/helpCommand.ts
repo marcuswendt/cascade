@@ -17,10 +17,10 @@ import fs from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { NodeDefinition } from '../../packages/contracts/src/index.js';
+import { NODE_CATEGORIES, type NodeDefinition } from '../../packages/contracts/src/index.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
 
-export const HELP_NODE_USAGE = 'cascade help node [<type>] [--project <dir>] [--json]';
+export const HELP_NODE_USAGE = 'cascade help node [<type>] [--category <c>] [--search "<words>"] [--all] [--project <dir>] [--json]';
 
 interface NodeHelp {
   readonly module: string;
@@ -28,26 +28,80 @@ interface NodeHelp {
   readonly definition: NodeDefinition;
 }
 
+/** One line of the node list: what an agent scans to pick a node. */
+export interface NodeListing {
+  readonly module: string;
+  readonly summary: string;
+  readonly label?: string;
+  readonly description?: string;
+  readonly category?: string;
+  readonly tags: readonly string[];
+}
+
+export interface NodeListFilter {
+  readonly category?: string;
+  readonly search?: string;
+  readonly all?: boolean;
+}
+
+/** `ntl-*`, `nc-*` and `vikos-*` are client families: hidden like category `project`. */
+const PROJECT_FAMILY = /(^|[./])(ntl|nc|vikos)-/i;
+const isProjectNode = (node: NodeListing): boolean => node.category === 'project' || PROJECT_FAMILY.test(node.module);
+
+/**
+ * The list `cascade help node` prints. `--category` keeps one category;
+ * `--search` keeps nodes where every word appears in the name, label,
+ * description or tags. Project families are left out unless `--all` or
+ * `--category project`; `hidden` counts what that left out.
+ */
+export function filterNodes(nodes: readonly NodeListing[], { category, search, all }: NodeListFilter): { nodes: NodeListing[]; hidden: number } {
+  if (category && !(NODE_CATEGORIES as readonly string[]).includes(category)) {
+    throw new Error(`Unknown category "${category}". Categories: ${NODE_CATEGORIES.join(', ')}.`);
+  }
+  const words = (search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const showProjects = all || category === 'project';
+  let hidden = 0;
+  const kept = nodes.filter((node) => {
+    if (category && (category === 'project' ? !isProjectNode(node) : node.category !== category)) return false;
+    if (words.length) {
+      const haystack = [node.module, node.label, node.description, ...node.tags].join(' ').toLowerCase();
+      if (!words.every((word) => haystack.includes(word))) return false;
+    }
+    if (!showProjects && isProjectNode(node)) { hidden += 1; return false; }
+    return true;
+  });
+  return { nodes: kept, hidden };
+}
+
 export async function runHelpCommand(args: string[]): Promise<void> {
   const json = args.includes('--json');
+  const all = args.includes('--all');
+  const valueOf = (flag: string): string | undefined => {
+    const at = args.indexOf(flag);
+    return at === -1 ? undefined : args[at + 1];
+  };
   const projectIndex = args.indexOf('--project');
   const project = path.resolve(projectIndex === -1 ? '.' : args[projectIndex + 1] ?? '.');
   const operands: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === '--project') index += 1;
+    if (['--project', '--category', '--search'].includes(args[index]!)) index += 1;
     else if (!args[index]!.startsWith('-')) operands.push(args[index]!);
   }
   const [, topic, type] = operands;
   if (topic !== 'node') {
-    const { mainHelp } = await import('./verbs.js');
+    const { mainHelp } = await import('./helpText.js');
     console.log(mainHelp());
     return;
   }
 
   if (!type) {
-    const nodes = await listNodes(project);
-    if (json) print({ nodes });
-    else console.log(nodes.map((node) => `  ${node.module.padEnd(28)}${node.summary}`).join('\n') + `\n\n${HELP_NODE_USAGE}`);
+    const { nodes, hidden } = filterNodes(await listNodes(project), { category: valueOf('--category'), search: valueOf('--search'), all });
+    if (json) print({ nodes, hidden });
+    else {
+      const rows = nodes.map((node) => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`);
+      const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
+      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, HELP_NODE_USAGE].join('\n'));
+    }
     return;
   }
 
@@ -94,17 +148,24 @@ async function projectDefinition(project: string, name: string): Promise<NodeDef
   return definitions.get(`project.${name}`);
 }
 
-async function listNodes(project: string): Promise<{ module: string; summary: string }[]> {
-  const summary = (definition: NodeDefinition) => [definition.label, definition.description].filter(Boolean).join(' — ');
-  const builtins = headlessBuiltinRegistrations.map((registration) => ({ module: registration.moduleId, summary: summary(registration.definition) }));
+async function listNodes(project: string): Promise<NodeListing[]> {
+  const listing = (module: string, definition: NodeDefinition): NodeListing => ({
+    module,
+    summary: [definition.label, definition.description].filter(Boolean).join(' — '),
+    label: definition.label,
+    description: definition.description,
+    category: definition.category,
+    tags: definition.tags ?? [],
+  });
+  const builtins = headlessBuiltinRegistrations.map((registration) => listing(registration.moduleId, registration.definition));
   let names: string[] = [];
   try {
     names = (await fs.readdir(path.join(project, 'nodes'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   } catch { /* not a project */ }
-  const local: { module: string; summary: string }[] = [];
+  const local: NodeListing[] = [];
   for (const name of names) {
     const definition = await projectDefinition(project, name).catch(() => undefined);
-    local.push({ module: `project.${name}`, summary: definition ? summary(definition) : '(dynamic or unreadable definition)' });
+    local.push(definition ? listing(`project.${name}`, definition) : { module: `project.${name}`, summary: '(dynamic or unreadable definition)', tags: [] });
   }
   return [...builtins.sort((a, b) => a.module.localeCompare(b.module)), ...local];
 }
@@ -112,6 +173,7 @@ async function listNodes(project: string): Promise<{ module: string; summary: st
 export function formatNode({ module, source, definition }: NodeHelp): string {
   const lines = [`${module}${definition.label ? ` — ${definition.label}` : ''}${source === 'project' ? ' (project node)' : ''}`];
   if (definition.description) lines.push(definition.description);
+  if (definition.category || definition.tags?.length) lines.push([definition.category && `Category: ${definition.category}.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean).join(' '));
   lines.push('', `Runs on ${definition.runsOn}.${definition.capabilities?.length ? ` Capabilities: ${definition.capabilities.join(', ')}.` : ''}`);
   for (const [heading, group] of [['Inputs', definition.inputs], ['Props', definition.props], ['Outputs', definition.outputs]] as const) {
     const entries = Object.entries(group ?? {});

@@ -18,6 +18,17 @@ const STUDIO = ['tests/components/**/*.test.ts', 'tests/workflows/**/*.test.ts']
  * `npx vitest run --project e2e`.
  */
 const E2E = ['tests/e2e/**/*.e2e.test.ts'];
+
+/**
+ * Timing tests (wall-clock thresholds: they fail on a loaded machine and cost
+ * ~3.5 s of the ~14 s unit suite). They are their own `perf` project, defined
+ * only when CASCADE_PERF=1, so plain `vitest run`, `vitest related` and
+ * `verify` never run them. Run them with `npm run verify -- --perf` (or
+ * `npm run test:perf`) before a release, on a quiet machine. Count-based
+ * assertions (copies, lookups, scans) are not timings and live in tests/*.test.ts.
+ */
+const PERF = ['tests/performance/**/*.test.ts'];
+const withPerf = process.env.CASCADE_PERF === '1';
 const argv = process.argv.slice(2);
 const related = argv.includes('related');
 const withE2e = !related || argv.some((arg) => /(^|\/)(src\/cli|tests\/e2e)\//.test(arg));
@@ -52,12 +63,17 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
-          // CASCADE_SKIP_PERF=1 (set by `verify --push`) drops the timing
-          // assertions, which fail on a loaded machine. The CLI's --exclude
-          // does not reach a project's own exclude list, hence the variable.
-          exclude: ['**/node_modules/**', ...STUDIO, ...E2E, ...(process.env.CASCADE_SKIP_PERF ? ['tests/performance/**'] : [])],
+          exclude: ['**/node_modules/**', ...STUDIO, ...E2E, ...PERF],
         },
       },
+      ...(withPerf ? [{
+        extends: true,
+        test: {
+          name: 'perf',
+          environment: 'node',
+          include: PERF,
+        },
+      }] : []),
       ...(withE2e ? [{
         extends: true,
         test: {

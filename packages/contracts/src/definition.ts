@@ -14,6 +14,37 @@ import type {
   ValueForType,
 } from "./values.js";
 
+/**
+ * What a node is for, in one word, so a library of hundreds can be browsed and
+ * searched (`cascade help node --category <c>`, MCP `node_help`).
+ *
+ * - `load` brings a picture or file in; `export` writes one out;
+ * - `adjust` changes the pixels of one image (colour, blur, grain, transform);
+ * - `mask` makes or reshapes a matte; `composite` combines images;
+ * - `layout` places images on a page, sheet or grid; `type` sets text;
+ * - `generate` makes pixels or geometry from nothing; `upscale` raises resolution;
+ * - `video` is frames, clips and encoding; `analysis` measures or asserts;
+ * - `data` is values, bundles, series and routing that carry no picture;
+ * - `project` is a client or job family (`ntl-*`, `nc-*`, `vikos-*`): hidden
+ *   from the default list, shown with `--all` or `--category project`.
+ */
+export const NODE_CATEGORIES = [
+  "load",
+  "adjust",
+  "mask",
+  "composite",
+  "layout",
+  "type",
+  "generate",
+  "upscale",
+  "export",
+  "video",
+  "analysis",
+  "data",
+  "project",
+] as const;
+export type NodeCategory = (typeof NODE_CATEGORIES)[number];
+
 export type RuntimeEnvironment = "portable" | "browser" | "server";
 export type CapabilityForEnvironment<E extends RuntimeEnvironment> =
   E extends "portable"
@@ -255,7 +286,19 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    */
   readonly source?: "live";
   readonly label?: string;
+  /**
+   * What the node does, in one or two plain sentences a person (or an agent
+   * choosing between nodes) reads: the operation, not the implementation. Every
+   * library node has one; `cascade help node` prints it and `--search` matches it.
+   */
   readonly description?: string;
+  /** What the node is for: one of `NODE_CATEGORIES`. Every library node has one. */
+  readonly category?: NodeCategory;
+  /**
+   * Extra search words, lower case, one idea each (`["blur", "soften"]`): what
+   * someone might type that the name, label and description do not say.
+   */
+  readonly tags?: readonly string[];
   readonly icon?: string;
   readonly inputs?: Readonly<Record<string, InputDefinitionFor<E>>>;
   readonly outputs?: Readonly<Record<string, OutputDefinitionFor<E>>>;

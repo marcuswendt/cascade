@@ -1,3 +1,4 @@
+import { NODE_CATEGORIES } from "./definition.js";
 import { CORE_TYPES } from "./values.js";
 
 type Schema = Readonly<Record<string, unknown>>;
@@ -111,6 +112,8 @@ export const nodeDefinitionSchema = {
       gpuLimits: record({ type: "number", minimum: 0 }),
       label: description,
       description,
+      category: { enum: NODE_CATEGORIES },
+      tags: { type: "array", items: { type: "string", minLength: 1 } },
       icon: description,
       inputs: record({ anyOf: [trigger, data] }),
       outputs: record({ anyOf: [trigger, output] }),

@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createRuntime } from '../../packages/runtime/src/index.js';
-import { runtimeValueCopies } from '../../packages/runtime/src/runtime.js';
-import { createNodeRuntimeHost } from '../../packages/runtime/src/node.js';
-import type { DefinitionNodeRegistration, RuntimeValuePolicy } from '../../packages/runtime/src/types.js';
+import { createRuntime } from '../packages/runtime/src/index.js';
+import { runtimeValueCopies } from '../packages/runtime/src/runtime.js';
+import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
+import type { DefinitionNodeRegistration, RuntimeValuePolicy } from '../packages/runtime/src/types.js';
 
 type Context = { inputs: Record<string, unknown>; outputs: Record<string, { set(value: unknown): void }>; props: Record<string, unknown> };
 

@@ -15,6 +15,8 @@ const pickDefinition = {
   runsOn: "portable",
   label: "Pick",
   description: "Reads one field of a bundle",
+  category: "data",
+  tags: ["field", "bundle", "extract", "read"],
   icon: "ListFilter",
   inputs: {
     bundle: { kind: "data", type: "bundle" },
@@ -23,7 +25,7 @@ const pickDefinition = {
     value: { kind: "data", type: "any" },
   },
   props: {
-    field: { type: "string", default: "", label: "Field" },
+    field: { type: "string", default: "", label: "Field", description: "Name of the bundle field to read." },
   },
 } as const;
 
@@ -32,6 +34,8 @@ const packDefinition = {
   runsOn: "portable",
   label: "Pack",
   description: "Collects inputs into a bundle, one named field each",
+  category: "data",
+  tags: ["bundle", "collect", "named", "group"],
   icon: "Package",
   inputs: {
     inputs: { kind: "data", type: "any", variadic: true },

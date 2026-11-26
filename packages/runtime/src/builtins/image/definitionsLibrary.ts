@@ -4,27 +4,13 @@ import type { NodeDefinition } from "@cascade/contracts";
  * Round 3's general image nodes (Wave 3): export, tone, mask, vignette, frame
  * and colour conversion. Same shape as `definitions.ts`: literal and small,
  * bodies load behind a dynamic import (`index.ts`).
- *
- * METADATA: every node has its `description` and prop descriptions here. The
- * node `category` and `tags` that the metadata contract adds to definition-v1
- * live in `libraryMeta` below until that contract lands on this base: the
- * round lead moves each entry into its definition (`category`, `tags`) at
- * landing, and `libraryMeta` goes away.
  */
-
-export const libraryMeta = {
-  ExportBatch: { category: "export", tags: ["export", "save", "batch", "png", "jpeg", "tiff", "webp", "dpi", "icc", "print"] },
-  Levels: { category: "adjust", tags: ["levels", "tone", "gamma", "black point", "white point", "contrast"] },
-  Curves: { category: "adjust", tags: ["curves", "tone", "contrast", "spline", "channel"] },
-  Mask: { category: "mask", tags: ["mask", "matte", "luminance", "chroma key", "colour key", "rect", "ellipse", "feather", "cutout"] },
-  Vignette: { category: "adjust", tags: ["vignette", "darken edges", "falloff", "lens"] },
-  Frame: { category: "layout", tags: ["border", "frame", "mat", "bleed", "crop marks", "print", "margin"] },
-  IccProof: { category: "adjust", tags: ["icc", "colour management", "cmyk", "soft proof", "gamut", "print", "adobe rgb"] },
-} as const;
 
 export const exportBatchDefinition = {
   apiVersion: 1,
   label: "Export Batch",
+  category: "export",
+  tags: ["export", "save", "batch", "png", "jpeg", "tiff", "webp", "dpi", "icc", "print"],
   description:
     "Write many images to files with a name pattern, a format, a dpi and an ICC profile tag. Wire images in, or a list (Folder). Files land in `folder`, which must be .cascade-cache/ or a folder cascade.json \"writes\" declares (e.g. renders). Headless hosts only.",
   icon: "Download",
@@ -46,6 +32,7 @@ export const exportBatchDefinition = {
     },
     format: {
       type: "string", default: "png", label: "Format", control: "select",
+      description: "File format of every image written; also the file extension.",
       options: [
         { value: "png", label: "PNG" },
         { value: "jpeg", label: "JPEG" },
@@ -83,6 +70,8 @@ const channelOptions = [
 export const levelsDefinition = {
   apiVersion: 1,
   label: "Levels",
+  category: "adjust",
+  tags: ["levels", "tone", "gamma", "black point", "white point", "contrast"],
   description: "Black point, white point and gamma, then an output range, on all colour channels or one. Alpha is untouched.",
   icon: "SlidersHorizontal",
   runsOn: "portable",
@@ -90,18 +79,20 @@ export const levelsDefinition = {
   inputs: { image: { kind: "data", type: "image" } },
   outputs: { image: { kind: "data", type: "image" } },
   props: {
-    channel: { type: "string", default: "rgb", label: "Channel", control: "select", options: channelOptions },
+    channel: { type: "string", default: "rgb", label: "Channel", control: "select", options: channelOptions, description: "Adjust all colour channels together, or only red, green or blue." },
     inBlack: { type: "float", default: 0, min: 0, max: 1, step: 0.005, label: "Input black", description: "Values at or below this become black." },
     inWhite: { type: "float", default: 1, min: 0, max: 1, step: 0.005, label: "Input white", description: "Values at or above this become white." },
     gamma: { type: "float", default: 1, min: 0.1, max: 10, step: 0.01, label: "Gamma", description: "Above 1 lightens the midtones, below 1 darkens them." },
-    outBlack: { type: "float", default: 0, min: 0, max: 1, step: 0.005, label: "Output black" },
-    outWhite: { type: "float", default: 1, min: 0, max: 1, step: 0.005, label: "Output white" },
+    outBlack: { type: "float", default: 0, min: 0, max: 1, step: 0.005, label: "Output black", description: "The value black maps to; raise it to lift the shadows." },
+    outWhite: { type: "float", default: 1, min: 0, max: 1, step: 0.005, label: "Output white", description: "The value white maps to; lower it to dull the highlights." },
   },
 } as const satisfies NodeDefinition;
 
 export const curvesDefinition = {
   apiVersion: 1,
   label: "Curves",
+  category: "adjust",
+  tags: ["curves", "tone", "contrast", "spline", "channel"],
   description: "A smooth tone curve through control points, on all channels (master) and each of red, green and blue. Alpha is untouched.",
   icon: "Spline",
   runsOn: "portable",
@@ -122,6 +113,8 @@ export const curvesDefinition = {
 export const maskDefinition = {
   apiVersion: 1,
   label: "Mask",
+  category: "mask",
+  tags: ["mask", "matte", "luminance", "chroma key", "colour key", "rect", "ellipse", "feather", "cutout"],
   description:
     "Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.",
   icon: "VenetianMask",
@@ -132,6 +125,7 @@ export const maskDefinition = {
   props: {
     mode: {
       type: "string", default: "luminance", label: "Mode", control: "select",
+      description: "What the mask is made from: the image's brightness, a key colour, or a rectangle or ellipse.",
       options: [
         { value: "luminance", label: "Luminance" },
         { value: "color-key", label: "Colour key" },
@@ -147,7 +141,7 @@ export const maskDefinition = {
     shape: { type: "vec4", default: [0.1, 0.1, 0.8, 0.8], label: "Shape (x, y, w, h)", description: "Rectangle and ellipse: left, top, width and height as fractions of the image (0..1)." },
     size: { type: "vec2i", default: [1080, 1350], min: 1, max: 16384, label: "Size", description: "Shapes with no image wired: the mask's size." },
     feather: { type: "float", default: 0, min: 0, max: 500, step: 0.5, label: "Feather", description: "Gaussian softening of the mask edge, in pixels." },
-    invert: { type: "bool", default: false, label: "Invert" },
+    invert: { type: "bool", default: false, label: "Invert", description: "Swap shown and hidden: white becomes black." },
     cutout: { type: "bool", default: false, label: "Cutout", description: "Output the input with the mask multiplied into its alpha, not the grey mask." },
   },
 } as const satisfies NodeDefinition;
@@ -155,6 +149,8 @@ export const maskDefinition = {
 export const vignetteDefinition = {
   apiVersion: 1,
   label: "Vignette",
+  category: "adjust",
+  tags: ["vignette", "darken edges", "falloff", "lens"],
   description: "Darken (or tint) the edges of an image with a smooth elliptical falloff.",
   icon: "Circle",
   runsOn: "portable",
@@ -174,6 +170,8 @@ export const vignetteDefinition = {
 export const frameDefinition = {
   apiVersion: 1,
   label: "Frame",
+  category: "layout",
+  tags: ["border", "frame", "mat", "bleed", "crop marks", "print", "margin"],
   description:
     "Put an image on a mat, extend a bleed around the trim, and add crop marks in a slug: a print-ready border. The image keeps its pixels; the canvas grows.",
   icon: "Frame",
@@ -183,13 +181,13 @@ export const frameDefinition = {
   outputs: { image: { kind: "data", type: "image" } },
   props: {
     mat: { type: "int", default: 0, min: 0, max: 8192, label: "Mat", description: "Pixels of mat colour around the image, inside the trim." },
-    matColor: { type: "color", default: [1, 1, 1, 1], label: "Mat colour" },
+    matColor: { type: "color", default: [1, 1, 1, 1], label: "Mat colour", description: "Colour of the mat and the bleed." },
     bleed: { type: "int", default: 0, min: 0, max: 1024, label: "Bleed", description: "Pixels of mat colour beyond the trim edge, to be cut off." },
     cropMarks: { type: "bool", default: false, label: "Crop marks", description: "Draw marks at the four trim corners, outside the bleed." },
-    markLength: { type: "int", default: 24, min: 2, max: 1024, label: "Mark length" },
+    markLength: { type: "int", default: 24, min: 2, max: 1024, label: "Mark length", description: "Length of each crop mark, in pixels." },
     markOffset: { type: "int", default: 0, min: 0, max: 1024, label: "Mark offset", description: "Gap between the trim edge and the start of a mark. At least the bleed is used." },
-    markWeight: { type: "int", default: 1, min: 1, max: 32, label: "Mark weight" },
-    markColor: { type: "color", default: [0, 0, 0, 1], label: "Mark colour" },
+    markWeight: { type: "int", default: 1, min: 1, max: 32, label: "Mark weight", description: "Line thickness of each crop mark, in pixels." },
+    markColor: { type: "color", default: [0, 0, 0, 1], label: "Mark colour", description: "Colour of the crop marks." },
     slugColor: { type: "color", default: [1, 1, 1, 1], label: "Slug colour", description: "The paper outside the bleed, where the marks sit." },
   },
 } as const satisfies NodeDefinition;
@@ -197,6 +195,8 @@ export const frameDefinition = {
 export const iccProofDefinition = {
   apiVersion: 1,
   label: "ICC Soft Proof",
+  category: "adjust",
+  tags: ["icc", "colour management", "cmyk", "soft proof", "gamut", "print", "adobe rgb"],
   description:
     "Preview an image in a print or wide-gamut space: sRGB pixels go through the profile and come back as sRGB, so gamut clipping and dull CMYK show on screen. Embedding a profile in a file is Export Batch's icc. Headless hosts only.",
   icon: "Printer",

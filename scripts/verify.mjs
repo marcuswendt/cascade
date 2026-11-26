@@ -9,6 +9,10 @@
  * svelte-check, with the related tests taken from the files in the commits
  * being pushed rather than the working tree. Under 20 s.
  *
+ * `npm run verify -- --perf`: only the timing tests (tests/performance, the
+ * vitest `perf` project, off in every other run); the pre-release run, on a
+ * quiet machine.
+ *
  * Full: packages build -> types (src + tests, server) -> package types ->
  * node reference -> svelte-check -> vitest -> package tests -> Studio bundle
  * budget. Prints each step's time and the load average, since timings on a
@@ -21,6 +25,8 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const push = process.argv.includes('--push');
+/** `--perf`: only the timing tests (tests/performance, the `perf` project): the pre-release run. */
+const perf = process.argv.includes('--perf');
 const fast = push || process.argv.includes('--fast');
 /** Files named after `--` (the pre-push hook passes the pushed commits' files). */
 const givenFiles = process.argv.includes('--') ? process.argv.slice(process.argv.indexOf('--') + 1) : null;
@@ -77,8 +83,7 @@ const KNOWN_TEST_TYPE_ERRORS = {
   'tests/node-io.test.ts': 14,
   'tests/panel-param-writes.test.ts': 1,
   'tests/parameter-promotion.test.ts': 3,
-  'tests/performance/connections.perf.test.ts': 2,
-  'tests/performance/runtime-inputs.perf.test.ts': 2,
+  'tests/runtime-inputs-lookups.test.ts': 2,
   'tests/player-app.test.ts': 6,
   'tests/player-assets.test.ts': 1,
   'tests/pop-cache.test.ts': 4,
@@ -117,7 +122,27 @@ function changedFiles() {
   }
 }
 
-const svelteCheckArgs = [bin('svelte-check', 'bin', 'svelte-check'), '--tsconfig', './tsconfig.json', '--threshold', 'error', '--output', 'human'];
+/** Tests per vitest project, from a JSON report, by the same globs vitest.config.ts uses. */
+function printTestCounts(report) {
+  try {
+    const { testResults } = JSON.parse(fs.readFileSync(report, 'utf8'));
+    const counts = {};
+    for (const file of testResults) {
+      const relative = path.relative(root, file.name).split(path.sep).join('/');
+      const project = /^tests\/performance\//.test(relative) ? 'perf'
+        : /^tests\/e2e\//.test(relative) ? 'e2e'
+        : /^tests\/(components|workflows)\//.test(relative) ? 'studio'
+        : 'node';
+      counts[project] = (counts[project] ?? 0) + file.assertionResults.length;
+    }
+    console.log(`[verify] tests per project: ${Object.entries(counts).map(([project, count]) => `${project} ${count}`).join(', ')}`);
+    fs.rmSync(report, { force: true });
+  } catch {
+    // No report (the run failed to start): the failure is already printed.
+  }
+}
+
+const svelteCheckArgs =[bin('svelte-check', 'bin', 'svelte-check'), '--tsconfig', './tsconfig.json', '--threshold', 'error', '--output', 'human'];
 /** Push mode's background svelte-check: resolves to { status, output }. */
 let svelteCheck = null;
 
@@ -178,15 +203,39 @@ const steps = [
       // The `e2e` project (real CLI renders) only when the CLI or an e2e test
       // changed; vitest.config.ts applies the same rule when no project is named.
       const cli = files.some((file) => /^(src\/cli|tests\/e2e)\//.test(file));
-      // Push mode leaves out the timing assertions in tests/performance: they
-      // fail when another session loads the machine (a Graph.ts push failed one
-      // at load 52, 2026-11-09), and a push gate must not depend on load. Full
-      // verify still runs them.
-      const env = push ? { ...process.env, CASCADE_SKIP_PERF: '1' } : process.env;
-      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...files], { env });
+      // The timing tests (tests/performance) are the `perf` project, which only
+      // `verify --perf` runs: they fail when another session loads the machine
+      // (a Graph.ts push failed one at load 52, 2026-11-09).
+      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...files]);
     },
   },
-  { name: 'vitest', run: () => run(node, [vitest, 'run']), skip: fast },
+  {
+    // The `node`, `studio` and `e2e` projects; the timing tests are the `perf`
+    // project, which only `--perf` runs (vitest.config.ts). A JSON report beside
+    // the normal output gives the count per project.
+    name: 'vitest',
+    skip: fast || perf,
+    run: () => {
+      const report = path.join(os.tmpdir(), `cascade-verify-${process.pid}.json`);
+      try {
+        run(node, [vitest, 'run', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`]);
+      } finally {
+        printTestCounts(report);
+      }
+    },
+  },
+  {
+    name: 'vitest perf (timing tests)',
+    skip: !perf,
+    run: () => {
+      const report = path.join(os.tmpdir(), `cascade-verify-perf-${process.pid}.json`);
+      try {
+        run(node, [vitest, 'run', '--project', 'perf', '--reporter=default', '--reporter=json', `--outputFile.json=${report}`], { env: { ...process.env, CASCADE_PERF: '1' } });
+      } finally {
+        printTestCounts(report);
+      }
+    },
+  },
   {
     name: 'package tests',
     skip: fast,
@@ -212,7 +261,7 @@ const started = Date.now();
 let failed = null;
 console.log(`[verify] ${push ? 'push' : fast ? 'fast' : 'full'}; load ${load()}`);
 for (const step of steps) {
-  if (step.skip) continue;
+  if (step.skip || (perf && step.name !== 'vitest perf (timing tests)')) continue;
   const t0 = Date.now();
   console.log(`\n[verify] ${step.name}`);
   try {
