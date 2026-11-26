@@ -615,6 +615,27 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `image` | `image` |  |  |
 
+### `cascade.image.CairnAsset`
+
+Cairn Asset — An image asset held in Cairn, by address, optionally resized. Headless hosts only (cascade run, the MCP): they ask the cairn CLI for the file.
+
+Runs on `portable`.
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `address` | `string` | `""` |  |
+| `resolutionMode` | `string` | `"original"` |  |
+| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 |
+| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
 ### `cascade.image.Checkers`
 
 Checkers — A checkerboard.
@@ -631,7 +652,7 @@ Runs on `portable`.
 | `size` | `float` | `32` | 1…512 |
 | `divisions` | `int` | `16` | 1…512 |
 | `centered` | `bool` | `false` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
 
 **Outputs**
 
@@ -650,7 +671,7 @@ Runs on `portable`.
 | name | type | default | range |
 | --- | --- | --- | --- |
 | `color` | `color` | `[1,1,1,1]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
 
 **Outputs**
 
@@ -670,15 +691,18 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `image1` | `image` |  |  |
 | `image2` | `image` |  |  |
+| `mask` | `image` |  |  |
 
 **Props**
 
 | name | type | default | range |
 | --- | --- | --- | --- |
+| `place` | `vec2` | `[0,0]` | -16384…16384 |
+| `placeScale` | `float` | `1` | 0.01…20 |
 | `blendMode` | `string` | `"multiply"` |  |
 | `opacity` | `float` | `1` | 0…1 |
 | `outputResolution` | `string` | `"input1"` |  |
-| `customResolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `customResolution` | `vec2i` | `[512,512]` | 1…16384 |
 | `fitMode` | `string` | `"fill"` |  |
 
 **Outputs**
@@ -720,6 +744,53 @@ Runs on `portable`.
 | `image` | `image` |  |  |
 | `asset` | `asset` |  |  |
 
+### `cascade.image.Crop`
+
+Crop — Cut a rectangle out of an image (rect), or scale to cover a size and cut it around a focus point (cover).
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `mode` | `string` | `"rect"` |  |
+| `rect` | `vec4` | `[0,0,512,512]` |  |
+| `size` | `vec2i` | `[1080,1350]` | 1…16384 |
+| `focus` | `vec2` | `[0.5,0.5]` | 0…1 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.Folder`
+
+Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
+
+Runs on `portable`.
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `pattern` | `string` | `"assets/*.png"` |  |
+| `limit` | `int` | `0` | 0…100000 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `list` | `array` |  |  |
+| `count` | `int` |  |  |
+
 ### `cascade.image.Image`
 
 File — An image file from the project, or an image input, optionally resized.
@@ -738,8 +809,8 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `file` | `string` | `""` |  |
 | `resolutionMode` | `string` | `"original"` |  |
-| `maxResolution` | `vec2i` | `[2048,2048]` | 1…4096 |
-| `fixedResolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 |
+| `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 |
 
 **Outputs**
 
@@ -760,7 +831,7 @@ Runs on `portable`.
 | `seed` | `int` | `0` | 0…10000 |
 | `scale` | `float` | `0.01` | 0.001…1 |
 | `iterations` | `int` | `4` | 1…8 |
-| `resolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
 
 **Outputs**
 
@@ -806,7 +877,7 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `type` | `string` | `"horizontal"` |  |
 | `points` | `array` | `[{"position":0,"color":{"r":0,"g":0,"b":0},"interpolation":"linear"},{"position":1,"color":{"r":1,"g":1,"b":1},"interpolation":"linear"}]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
 
 **Outputs**
 
@@ -832,8 +903,38 @@ Runs on `portable`.
 | --- | --- | --- | --- |
 | `mode` | `string` | `"scale"` |  |
 | `scale` | `float` | `1` | 0.1…10 |
-| `width` | `int` | `512` | 1…4096 |
-| `height` | `int` | `512` | 1…4096 |
+| `width` | `int` | `512` | 1…16384 |
+| `height` | `int` | `512` | 1…16384 |
+
+**Outputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `image` | `image` |  |  |
+
+### `cascade.image.Stack`
+
+Stack — Combine many images in one pass: blend modes (multiply, overprint, screen…) or exposure (mean, max, min, sum). Each layer can step along an offset for smears.
+
+Runs on `portable`.
+
+**Inputs**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `images` | `image` |  |  |
+| `list` | `array` |  |  |
+
+**Props**
+
+| name | type | default | range |
+| --- | --- | --- | --- |
+| `mode` | `string` | `"multiply"` |  |
+| `opacity` | `float` | `1` | 0…1 |
+| `size` | `vec2i` | `[0,0]` | 0…16384 |
+| `fitMode` | `string` | `"fill"` |  |
+| `background` | `color` | `[1,1,1,1]` |  |
+| `step` | `vec2` | `[0,0]` | -4096…16384 |
 
 **Outputs**
 
@@ -860,7 +961,7 @@ Runs on `portable`.
 | `alignV` | `string` | `"middle"` |  |
 | `color` | `color` | `[1,1,1,1]` |  |
 | `backgroundColor` | `color` | `[0,0,0,0]` |  |
-| `resolution` | `vec2i` | `[512,512]` | 1…4096 |
+| `resolution` | `vec2i` | `[512,512]` | 1…16384 |
 | `offset` | `vec2` | `[0,0]` | -2048…2048 |
 | `rotation` | `float` | `0` | -180…180 |
 | `letterSpacing` | `float` | `0` | -50…100 |

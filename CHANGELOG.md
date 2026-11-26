@@ -18,6 +18,14 @@ Notable changes to Cascade. Newest first.
 - **`cascade.image.Folder`**: every file matching a pattern, natural order, as a
   `list` for Stack or Contact Sheet. New optional `assets.list(pattern)` on the
   headless host; a folder outside the project works through cascade.json `reads`.
+- **`cascade.image.CairnAsset`**: an image by Cairn address
+  (`cairn:asset/<id>@v5`, `@latest`, or bare for the newest), with Image's
+  resolution modes. New optional `assets.resolve(address)` on the headless host
+  (`cascade run`, MCP): it runs `cairn assets show <id> --json`, picks the
+  version's file and copies it into `.cascade-cache/cairn/`, so no absolute path
+  or `reads` entry is needed. Image assets only (other kinds error naming the
+  kind); Studio has no resolver and errors clearly. The `show --json` shape is
+  parsed tolerantly and was not checked against a real piece.
 - **Composite `mask` input and `place` / `placeScale`** to put a layer on the
   canvas without a Transform of the whole source.
 - Image node size caps raised from 4096 to 16384.

@@ -197,6 +197,26 @@ export const imageDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const cairnAssetDefinition = {
+  apiVersion: 1,
+  label: "Cairn Asset",
+  description: "An image asset held in Cairn, by address, optionally resized. Headless hosts only (cascade run, the MCP): they ask the cairn CLI for the file.",
+  icon: "FileImage",
+  runsOn: "portable",
+  capabilities: ["assets"],
+  inputs: {},
+  outputs: { image: { kind: "data", type: "image" } },
+  props: {
+    address: { type: "string", default: "", label: "Address", description: "cairn:asset/<id>@v5, cairn:asset/<id>@latest, or cairn:asset/<id> (the newest version). Image assets only." },
+    resolutionMode: {
+      type: "string", default: "original", label: "Resolution Mode", control: "select",
+      options: [{ value: "original", label: "Original" }, { value: "max", label: "Max Resolution" }, { value: "fixed", label: "Fixed Resolution" }],
+    },
+    maxResolution: { type: "vec2i", default: [2048, 2048], min: 1, max: 16384, label: "Max Resolution" },
+    fixedResolution: { type: "vec2i", default: [512, 512], min: 1, max: 16384, label: "Fixed Resolution" },
+  },
+} as const satisfies NodeDefinition;
+
 export const blurDefinition = {
   apiVersion: 1,
   label: "Blur",

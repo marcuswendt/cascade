@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import type { AssetCapability, AssetRef } from '../../packages/contracts/src/index.js';
 import type { ProjectRoot } from '../../server/src/project.js';
 import { createIoBridge, settleProjectImages } from './headlessIo.js';
+import { resolveCairnAddress, type RunCairn } from './cairnAssets.js';
 
 const CACHE_DIR = '.cascade-cache';
 
@@ -37,7 +38,7 @@ export function assetFileName(suggested: string | undefined): string {
   return safe || 'asset.bin';
 }
 
-export function createNodeAssetCapability(project: ProjectRoot): AssetCapability {
+export function createNodeAssetCapability(project: ProjectRoot, options: { runCairn?: RunCairn } = {}): AssetCapability {
   const io = createIoBridge(project);
   return {
     async read(ref) {
@@ -80,6 +81,19 @@ export function createNodeAssetCapability(project: ProjectRoot): AssetCapability
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
         .map((name) => (dir ? `${dir}/${name}` : name));
+    },
+
+    // A Cairn asset address to a readable file. Cairn's file lives outside the
+    // project, which absolute paths may not reach, so it is copied once into
+    // `.cascade-cache/cairn/` (content-addressed, like every other write) and
+    // the node reads that copy by its project-relative path. No `reads` entry
+    // is needed and no new path rule is opened.
+    async resolve(address) {
+      const found = await resolveCairnAddress(address, options.runCairn);
+      const ext = path.extname(found.source);
+      const name = assetFileName(`${path.basename(found.source, ext)}-v${found.version}${ext}`);
+      const written = await io.write(`${CACHE_DIR}/cairn/${name}`, await fs.readFile(found.source));
+      return { path: written, source: found.source, kind: found.kind, version: found.version };
     },
 
     async resolveUrl(ref) {

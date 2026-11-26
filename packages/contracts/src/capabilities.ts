@@ -98,6 +98,21 @@ export interface AssetCapability {
    * hold `*` and `?`. Optional: only the headless host provides it.
    */
   list?(pattern: string): Promise<string[]>;
+  /**
+   * A Cairn asset address (`cairn:asset/<id>@v5`, `@latest`, or bare) to an
+   * image a node can read. `path` is project-relative and readable through
+   * `read` (the headless host copies the version's file into
+   * `.cascade-cache/cairn/`, so nothing outside the project is opened);
+   * `source` is the absolute file Cairn holds. Optional: the headless host
+   * (`cascade run`, the MCP) provides it, Studio does not.
+   */
+  resolve?(address: string): Promise<ResolvedAsset>;
+}
+export interface ResolvedAsset {
+  readonly path: string;
+  readonly source: string;
+  readonly kind: string;
+  readonly version: number;
 }
 export interface MediaCapability {
   decodeImage(

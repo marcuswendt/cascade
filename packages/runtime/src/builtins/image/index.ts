@@ -3,6 +3,7 @@ import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 import type { DefinitionNodeRegistration } from "../../types.js";
 import {
   blurDefinition,
+  cairnAssetDefinition,
   checkersDefinition,
   colorDefinition,
   compositeDefinition,
@@ -48,7 +49,8 @@ export const noiseRegistration = lazy("Noise", noiseDefinition, async () => (awa
 export const rampRegistration = lazy("Ramp", rampDefinition, async () => (await import("./generators.js")).executeRamp);
 export const textRegistration = lazy("Text", textDefinition, async () => (await import("./text.js")).executeText);
 export const imageRegistration = lazy("Image", imageDefinition, async () => (await import("./file.js")).executeImage);
-export const blurRegistration = lazy("Blur", blurDefinition, async () => (await import("./filters.js")).executeBlur);
+export const cairnAssetRegistration = lazy("CairnAsset", cairnAssetDefinition, async () => (await import("./file.js")).executeCairnAsset);
+export const blurRegistration =lazy("Blur", blurDefinition, async () => (await import("./filters.js")).executeBlur);
 export const normalMapRegistration = lazy("NormalMap", normalMapDefinition, async () => (await import("./filters.js")).executeNormalMap);
 export const resizeRegistration = lazy("Resize", resizeDefinition, async () => (await import("./filters.js")).executeResize);
 export const transformRegistration = lazy("Transform", transformDefinition, async () => (await import("./filters.js")).executeTransform);
@@ -69,6 +71,7 @@ export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
     rampRegistration,
     textRegistration,
     imageRegistration,
+    cairnAssetRegistration,
     blurRegistration,
     normalMapRegistration,
     resizeRegistration,

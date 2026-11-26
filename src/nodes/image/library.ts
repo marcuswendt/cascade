@@ -14,6 +14,7 @@ export const imageLibrary: Library = {
       label: 'Create',
       nodes: [
         { name: 'File', icon: 'FileImage', description: 'Load images from files', type: 'Image' },
+        { name: 'Cairn Asset', icon: 'FileImage', description: 'An image asset from Cairn, by address (headless only)', type: 'CairnAsset' },
         { name: 'Color', icon: 'Square', description: 'Create a solid color canvas', type: 'Color' },
         { name: 'Checkers', icon: 'Grid', description: 'Generate a checkerboard pattern', type: 'Checkers' },
         { name: 'Noise', icon: 'Cloud', description: 'Generate procedural noise patterns', type: 'Noise' },
