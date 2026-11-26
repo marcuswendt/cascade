@@ -33,7 +33,7 @@ function s15(value: number): number {
 }
 
 /** A v2 display profile: three XYZ colourants, one gamma, a D50 white point. */
-export function matrixProfile(description: string, colourants: readonly (readonly [number, number, number])[], gamma: number): Buffer {
+function matrixProfile(description: string, colourants: readonly (readonly [number, number, number])[], gamma: number): Buffer {
   const text = (value: string) => Buffer.from(`${value}\0`, 'ascii');
   const pad4 = (buffer: Buffer) => Buffer.concat([buffer, Buffer.alloc((4 - (buffer.length % 4)) % 4)]);
   const xyz = (x: number, y: number, z: number) => {
@@ -108,7 +108,7 @@ export function matrixProfile(description: string, colourants: readonly (readonl
   return Buffer.concat([header, table, ...body]);
 }
 
-export function adobeRgbProfile(): Buffer {
+function adobeRgbProfile(): Buffer {
   return matrixProfile(
     'Adobe RGB (1998)',
     [[0.60974, 0.31111, 0.01947], [0.20528, 0.62567, 0.06087], [0.14919, 0.06322, 0.74457]],

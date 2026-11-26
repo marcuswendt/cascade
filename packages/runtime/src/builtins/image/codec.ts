@@ -52,10 +52,6 @@ export function codecOf(assets: AssetCapability, need: string): ImageCodec {
   return codec;
 }
 
-export function hasCodec(assets: AssetCapability): boolean {
-  return Boolean((assets as AssetCapability & { codec?: ImageCodec }).codec);
-}
-
 /** Stored bytes a canvas cannot decode but sharp can: TIFF, and the HEIF family (HEIC, AVIF). */
 export function needsCodec(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;

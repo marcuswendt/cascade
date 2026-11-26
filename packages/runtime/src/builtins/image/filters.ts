@@ -70,7 +70,7 @@ function boxBlurPass(data: Float32Array, w: number, h: number, r: number, wrap: 
   }
 }
 
-export function boxBlur(source: Planar, radius: number, wrapEdges: boolean): Planar {
+function boxBlur(source: Planar, radius: number, wrapEdges: boolean): Planar {
   if (radius <= 0) return source.clone();
   const boxes = boxesForGauss(radius, 3);
   const result = source.emptyClone();
