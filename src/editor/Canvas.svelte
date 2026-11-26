@@ -1,6 +1,9 @@
 <script lang="ts">
   import { captureGroupDrag, moveGroupDrag, findDropGroup, type GroupDrag } from './groupDrag';
   import { canStartConnection, resolveConnection } from './connectionDirection';
+  import { createPortLocator } from './canvas/portLocator';
+  import { pickDropPort, connectDroppedWire } from './canvas/connectionDrop';
+  import { collectFanInSources, connectFanInSources } from './canvas/variadicFanIn';
   import { computeGraphFocus, wireRole, nodeEmphasis } from './graphFocus';
   import { onMount, onDestroy, tick, createEventDispatcher, setContext } from 'svelte';
   import { PortGeometry, PORT_GEOMETRY_CONTEXT, annotationPortOffset } from './portGeometry';
@@ -9,6 +12,8 @@
   import { TextAnnotation } from '@/nodes/annotations/Text';
   import { annotationRegistry } from './annotations';
   import NodeUI from './NodeUI.svelte';
+  import ConnectionsLayer from './canvas/ConnectionsLayer.svelte';
+  import CanvasGrid from './canvas/CanvasGrid.svelte';
   import { StudioGraphController } from './StudioGraphController';
   import { graphStructure } from './stores/graphStructure';
   import { bumpNodeMotion } from './stores/nodeMotion';
@@ -859,11 +864,6 @@
     if (!to && hoveredNodeId !== null) hoveredNodeId = null;
   }
 
-  function isConnectionProcessing(conn: Connection): boolean {
-    const target = graph.getNode(conn.to.nodeId);
-    return target?.cookState === 'queued' || target?.cookState === 'cooking';
-  }
-
   // Dimmed first, focused last — see the each block below.
   $: orderedConnections = [
     ...connections.filter(c => wireRole(c, graphFocus, hoveredConnection?.connectionId) !== 'focus'),
@@ -1273,134 +1273,20 @@
             const toElement = graph.getElement(toNodeId);
 
             if (fromElement && toElement) {
-              // Find ports by ID
               const fromPort = fromElement.outputs.find(p => p.id === from.portId);
-
-              // For variadic ports, find the first available (unconnected) port in the group
-              let toPort;
-              if (variadicBase) {
-                // Find first unconnected variadic port, or create one if all are connected
-                const variadicPorts = toElement.inputs.filter(
-                  (p: any) => p.variadic && p.name.startsWith(`${variadicBase}_`) && !p.options?.hidden
-                );
-                toPort = variadicPorts.find((p: any) => p.connections.length === 0);
-
-                // If all ports are connected, sync to create a new one
-                if (!toPort && toElement.syncVariadicPorts) {
-                  toElement.syncVariadicPorts();
-                  const updatedPorts = toElement.inputs.filter(
-                    (p: any) => p.variadic && p.name.startsWith(`${variadicBase}_`) && !p.options?.hidden
-                  );
-                  toPort = updatedPorts.find((p: any) => p.connections.length === 0);
-                }
-
-                // Fallback to the first port if somehow no empty port found
-                if (!toPort) {
-                  toPort = toElement.inputs.find((p: any) => p.id === toPortId);
-                }
-              } else {
-                toPort = toElement.inputs.find((p: any) => p.id === toPortId);
-              }
+              const toPort = pickDropPort(toElement, toPortId, variadicBase);
 
               if (fromPort && toPort) {
                 try {
                   recordHistory();
 
-                  // Check if connecting to a variadic port and there are multiple selected elements
-                  const isVariadicTarget = toPort.variadic === true;
-                  const otherSelectedElements: Array<{ element: any; output: any }> = [];
+                  // A variadic target with other nodes selected fans them in too.
+                  const fanIn = toPort.variadic === true
+                    ? collectFanInSources(graph, selectedNodes, selectedAnnotations, from.nodeId, toElement.id)
+                    : [];
 
-                  if (isVariadicTarget) {
-                    // Get the target element's ID
-                    const targetId = toElement.id;
-
-                    // Collect other selected nodes (excluding the one being connected from AND the target)
-                    selectedNodes.forEach(nodeId => {
-                      if (nodeId !== from.nodeId && nodeId !== targetId) {
-                        const node = graph.getNode(nodeId);
-                        if (node && node.outputs.length > 0) {
-                          otherSelectedElements.push({ element: node, output: node.outputs[0] });
-                        }
-                      }
-                    });
-
-                    // Collect selected annotations with outputs (excluding source and target)
-                    selectedAnnotations.forEach(annId => {
-                      if (annId !== from.nodeId && annId !== targetId) {
-                        const ann = graph.getAnnotation(annId);
-                        if (ann && ann.outputs && ann.outputs.length > 0) {
-                          otherSelectedElements.push({ element: ann, output: ann.outputs[0] });
-                        }
-                      }
-                    });
-                  }
-
-                  // Check if connecting INTO a subnet - auto-create Input node
-                  if (toElement.isNetwork && toElement.isNetwork()) {
-                    // Create an Input node inside the subnet
-                    const inputNode = graph.addNode('Input', {
-                      x: -200,
-                      y: (toElement.children().length - toElement.children().filter((n: Node) => n.type === 'Input').length) * 80
-                    });
-                    inputNode.id = graph.generateUniqueNodeId('input');
-                    addChildToNetwork(toElement, inputNode);
-
-                    // Set the input index based on existing Input nodes
-                    const existingInputNodes = toElement.children().filter((n: Node) => n.type === 'Input');
-                    const inputIndex = existingInputNodes.length - 1; // -1 because we just added it
-                    if (inputNode.props.inputIndex) {
-                      inputNode.updateProp('inputIndex', inputIndex);
-                    }
-
-                    // Connect external source to subnet's input
-                    graph.connect(fromPort, toPort);
-
-                    // Update graph reactivity
-                    graph.nodes = [...graph.nodes];
-                  }
-                  // Check if connecting FROM a subnet - use its output
-                  else if (fromElement.isNetwork && fromElement.isNetwork()) {
-                    // Just make the connection - subnet's output is handled by SubnetNode.update()
-                    graph.connect(fromPort, toPort);
-                  }
-                  else {
-                    // Make the primary connection
-                    graph.connect(fromPort, toPort);
-                  }
-
-                  // If there are other selected elements and target is variadic, connect them too
-                  if (isVariadicTarget && otherSelectedElements.length > 0) {
-                    // Extract variadic base name from port name (e.g., "image_0" -> "image")
-                    const portNameMatch = toPort.name.match(/^(.+)_(\d+)$/);
-                    if (portNameMatch && toElement.syncVariadicPorts) {
-                      const baseName = portNameMatch[1];
-                      let currentIndex = parseInt(portNameMatch[2], 10) + 1;
-
-                      for (const { output } of otherSelectedElements) {
-                        // Sync variadic ports to ensure enough exist
-                        toElement.syncVariadicPorts();
-
-                        // Find or create the next variadic port
-                        const nextPortName = `${baseName}_${currentIndex}`;
-                        let nextPort = toElement.inputs.find((p: any) => p.name === nextPortName && !p.options?.hidden);
-
-                        if (!nextPort) {
-                          // Sync again and try to find it
-                          toElement.syncVariadicPorts();
-                          nextPort = toElement.inputs.find((p: any) => p.name === nextPortName && !p.options?.hidden);
-                        }
-
-                        if (nextPort) {
-                          try {
-                            graph.connect(output, nextPort);
-                            currentIndex++;
-                          } catch (err) {
-                            console.warn('Failed to connect additional element:', err);
-                          }
-                        }
-                      }
-                    }
-                  }
+                  connectDroppedWire(graph, toElement, fromPort, toPort, addChildToNetwork);
+                  connectFanInSources(graph, toElement, toPort, fanIn);
 
                   studioGraph.refresh({ connections: true });
                 } catch (err) {
@@ -3466,71 +3352,12 @@ export function execute(node, graph) {
     dispatch('openNodePanel', { x: e.clientX, y: e.clientY });
   }
   
-  /**
-   * Port elements by `nodeId\u0000portId`, filled on first lookup.
-   *
-   * Every wire asks for two port elements on every canvas render, and a
-   * canvas-wide attribute querySelector per end was ~690 ms of the 2.5 s
-   * startup stall at 100 nodes. An entry is trusted only while the element is
-   * still in this canvas and still carries the same ids; a port that unmounted
-   * or was re-pointed falls through to the query and is re-cached.
-   */
-  const portElements = new Map<string, HTMLElement>();
-
-  function getPortElement(nodeId: string, portId: string): HTMLElement | null {
-    if (!canvas) return null;
-
-    const key = `${nodeId}\u0000${portId}`;
-    const cached = portElements.get(key);
-    if (cached && cached.isConnected && cached.dataset.nodeId === nodeId
-        && cached.dataset.portId === portId && canvas.contains(cached)) {
-      return cached;
-    }
-
-    // First try to find the element directly
-    let element = canvas.querySelector(`[data-node-id="${nodeId}"][data-port-id="${portId}"]`) as HTMLElement;
-    if (element) {
-      portElements.set(key, element);
-      return element;
-    }
-    portElements.delete(key);
-
-    // If not found, check if this is a variadic port - look for a variadic group that contains this port
-    // The portId would be in the data-variadic-ports attribute
-    const variadicElements = canvas.querySelectorAll(`[data-node-id="${nodeId}"][data-variadic-ports]`);
-    for (const el of variadicElements) {
-      const variadicPorts = el.getAttribute('data-variadic-ports');
-      if (variadicPorts && variadicPorts.split(',').includes(portId)) {
-        return el as HTMLElement;
-      }
-    }
-
-    return null;
-  }
-  
-  /**
-   * A wire end in graph space, without reading layout.
-   *
-   * Nodes: position plus the port's measured offset (./portGeometry).
-   * Annotations: position plus the bottom-centre offset their templates use.
-   * Only a node that has never been measured, which is the first render
-   * after it mounts, falls back to the DOM; its ResizeObserver report then
-   * measures it and re-derives the wires. The trailing arguments are unused
-   * here and exist so the template re-evaluates when they change.
-   */
-  function wireEnd(nodeId: string, portId: string, portType: 'input' | 'output', ..._deps: unknown[]): { x: number; y: number } | null {
-    const element = graph.getElement(nodeId);
-    if (!element) return null;
-    if ((element as any).isAnnotation === true) {
-      const annotation = element as Annotation;
-      if (!annotation.outputs?.some(p => p.id === portId)) return null;
-      const offset = annotationPortOffset(annotation as any);
-      return { x: annotation.position.x + offset.dx, y: annotation.position.y + offset.dy };
-    }
-    const offset = portGeometry.offset(nodeId, portId);
-    if (offset) return { x: element.position.x + offset.dx, y: element.position.y + offset.dy };
-    return getPortPosition(nodeId, portId, portType);
-  }
+  const { getPortPosition, wireEnd } = createPortLocator({
+    graph: () => graph,
+    canvas: () => canvas,
+    transform: () => internalTransform,
+    portGeometry,
+  });
 
   if (import.meta.env.DEV && typeof window !== 'undefined') {
     // Debug assertion: computed wire ends against the DOM, in screen pixels.
@@ -3542,168 +3369,43 @@ export function execute(node, graph) {
       );
     };
   }
-
-  function getPortPosition(nodeId: string, portId: string, portType: 'input' | 'output'): { x: number; y: number } | null {
-    // Check if this is an annotation by looking up the element
-    const element = graph.getElement(nodeId);
-    const isAnnotationElement = (element as any)?.isAnnotation === true;
-
-    // Handle annotation ports - try to get actual DOM element position first
-    if (isAnnotationElement) {
-      const portElement = getPortElement(nodeId, portId);
-      if (portElement && canvas) {
-        // Get actual DOM position of the port element
-        const rect = portElement.getBoundingClientRect();
-        const canvasRect = canvas.getBoundingClientRect();
-
-        // Get the center of the port dot or pill
-        const dotElement = portElement.querySelector('.port-dot, .port-pill');
-        if (dotElement) {
-          const dotRect = dotElement.getBoundingClientRect();
-          return {
-            x: (dotRect.left + dotRect.width / 2 - canvasRect.left - internalTransform.x) / internalTransform.zoom,
-            y: (dotRect.top + dotRect.height / 2 - canvasRect.top - internalTransform.y) / internalTransform.zoom
-          };
-        }
-
-        // Fallback to port element center
-        return {
-          x: (rect.left + rect.width / 2 - canvasRect.left - internalTransform.x) / internalTransform.zoom,
-          y: (rect.top + rect.height / 2 - canvasRect.top - internalTransform.y) / internalTransform.zoom
-        };
-      }
-
-      // Fallback to calculated position if element not found
-      const annotation = element as Annotation | null;
-      if (!annotation || !annotation.outputs) return null;
-
-      const port = annotation.outputs.find(p => p.id === portId);
-      if (!port) return null;
-
-      // For all annotations, output ports are at the bottom center
-      const annotationWidth = annotation.size?.width ?? (annotation.type === 'Text' ? 540 : annotation.type === 'Image' ? 200 : 300);
-      const annotationHeight = annotation.size?.height ?? (annotation.type === 'Text' ? 60 : annotation.type === 'Image' ? 150 : 200);
-
-      // Bottom center for all annotation types
-      return {
-        x: annotation.position.x + annotationWidth / 2,
-        y: annotation.position.y + annotationHeight
-      };
-    }
-    
-    
-    const portElement = getPortElement(nodeId, portId);
-    if (!portElement) {
-      // Fallback to approximate position
-      const node = graph.getNode(nodeId);
-      if (!node) return null;
-      
-      const portIndex = portType === 'output'
-        ? node.outputs.findIndex(p => p.id === portId)
-        : node.inputs.findIndex(p => p.id === portId);
-      
-      if (portIndex === -1) return null;
-      
-      // Vertical layout: nodes with body 80x36px
-      // Input ports at top, output ports at bottom
-      // Ports are arranged horizontally with 4px gap
-      const portSpacing = 16; // 12px port + 4px gap
-      const portOffset = portIndex * portSpacing;
-      const nodeWidth = 80; // Body width from NodeUI.svelte
-      const nodeBodyHeight = 36; // Body height from NodeUI.svelte
-      const portRowHeight = 12; // Port row height from NodeUI.svelte
-      
-      // Node structure: port row (12px) -> body (36px) -> port row (12px) -> label
-      // Input ports are in the top port row
-      // Output ports are in the bottom port row
-      const centerX = node.position.x + nodeWidth / 2;
-      const inputY = node.position.y + portRowHeight / 2;
-      const outputY = node.position.y + portRowHeight + nodeBodyHeight + portRowHeight / 2;
-      
-      // Calculate port X position: center of node, then offset by port index
-      const totalPortWidth = (portType === 'input' ? node.inputs.length : node.outputs.length) * portSpacing;
-      const startX = centerX - totalPortWidth / 2 + portSpacing / 2;
-      const portX = startX + portIndex * portSpacing;
-      
-      return {
-        x: portX,
-        y: portType === 'input' ? inputY : outputY
-      };
-    }
-    
-    const rect = portElement.getBoundingClientRect();
-    const canvasRect = canvas.getBoundingClientRect();
-
-    // Get the center of the port dot or pill
-    // For vertical layout: input dots at top, output dots at bottom
-    const dotElement = portElement.querySelector('.port-dot, .port-pill');
-
-    if (dotElement) {
-      const dotRect = dotElement.getBoundingClientRect();
-      return {
-        x: (dotRect.left + dotRect.width / 2 - canvasRect.left - internalTransform.x) / internalTransform.zoom,
-        y: (dotRect.top + dotRect.height / 2 - canvasRect.top - internalTransform.y) / internalTransform.zoom
-      };
-    }
-
-    // Fallback if dot element not found - use port element center
-    return {
-      x: (rect.left + rect.width / 2 - canvasRect.left - internalTransform.x) / internalTransform.zoom,
-      y: (rect.top + rect.height / 2 - canvasRect.top - internalTransform.y) / internalTransform.zoom
+  
+  /**
+   * Start a wire from a port. `variadicBase` is left off the record when
+   * undefined, as the callers that never carried one always did.
+   */
+  function beginConnection(
+    nodeId: string,
+    portId: string,
+    portType: 'input' | 'output',
+    e: MouseEvent,
+    variadicBase?: string | null,
+  ) {
+    const pos = getPortPosition(nodeId, portId, portType);
+    if (!pos) return;
+    connectingFrom = variadicBase === undefined
+      ? { nodeId, portId, portType }
+      : { nodeId, portId, portType, variadicBase };
+    connectingPosition = pos;
+    const rect = canvas.getBoundingClientRect();
+    mousePosition = {
+      x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
+      y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
     };
   }
-  
+
   function handlePortMouseDown(nodeId: string, portId: string, portType: 'input' | 'output', e: MouseEvent) {
     e.stopPropagation();
 
-    // Check if this is an annotation
     const element = graph.getElement(nodeId);
     const isAnnotationElement = (element as any)?.isAnnotation === true;
 
-    // Handle annotation ports
-    if (isAnnotationElement) {
-      const annotation = element;
-      if (!annotation || !annotation.outputs) return;
-      
-      const port = annotation.outputs.find(p => p.id === portId);
-      if (!port) return;
-      
-      // Track if port is already connected (for disconnection on drag off canvas)
-      if (port.connections.length > 0) {
-        draggingFromConnectedPort = {
-          nodeId,
-          portId,
-          portType,
-          connectionIds: port.connections.map(c => c.id)
-        };
-      }
-      
-      // Either direction: a drag may begin on an output, or on an input that
-      // has no wire yet. See `connectionDirection.ts`.
-      if (!connectingFrom) {
-        const pos = getPortPosition(nodeId, portId, portType);
-        if (pos) {
-          connectingFrom = { nodeId, portId, portType, variadicBase: variadicBaseOf(e) };
-          connectingPosition = pos;
-          const rect = canvas.getBoundingClientRect();
-          mousePosition = {
-            x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-            y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-          };
-        }
-      }
-      return;
-    }
-    
-    const node = graph.getNode(nodeId);
-    if (!node) return;
-    
-    const port = portType === 'output' 
-      ? node.outputs.find(p => p.id === portId)
-      : node.inputs.find(p => p.id === portId);
-    
+    // Annotations only have outputs.
+    const port = isAnnotationElement
+      ? element?.outputs?.find(p => p.id === portId)
+      : (portType === 'output' ? graph.getNode(nodeId)?.outputs : graph.getNode(nodeId)?.inputs)?.find(p => p.id === portId);
     if (!port) return;
-    
+
     // Track if port is already connected (for disconnection on drag off canvas)
     if (port.connections.length > 0) {
       draggingFromConnectedPort = {
@@ -3713,7 +3415,12 @@ export function execute(node, graph) {
         connectionIds: port.connections.map(c => c.id)
       };
     }
-    
+
+    if (isAnnotationElement) {
+      if (!connectingFrom) beginConnection(nodeId, portId, portType, e, variadicBaseOf(e));
+      return;
+    }
+
     /**
      * A drag begins on an output, or on an UNCONNECTED input.
      *
@@ -3721,37 +3428,17 @@ export function execute(node, graph) {
      * connection, and an input started one only when it already had a wire,
      * which is the gesture for pulling that wire off. So dragging from an empty
      * input pin did nothing at all, and the branch below is why — it claimed
-     * inputs for disconnection only.
+     * inputs for disconnection only. See `connectionDirection.ts`.
      *
      * A connected input keeps the disconnect meaning, because pulling a wire
      * off is the more useful reading of that gesture and there is no other way
-     * to do it.
+     * to do it. It starts a wire too, without a variadic base.
      */
-    if (canStartConnection(portType, port.connections.length) && !connectingFrom) {
-      const pos = getPortPosition(nodeId, portId, portType);
-      if (pos) {
-        connectingFrom = { nodeId, portId, portType, variadicBase: variadicBaseOf(e) };
-        connectingPosition = pos;
-        const rect = canvas.getBoundingClientRect();
-        mousePosition = {
-          x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-          y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-        };
-      }
-    }
-    
-    // Also allow disconnecting from input ports by dragging
-    if (portType === 'input' && port.connections.length > 0 && !connectingFrom) {
-      const pos = getPortPosition(nodeId, portId, portType);
-      if (pos) {
-        connectingFrom = { nodeId, portId, portType };
-        connectingPosition = pos;
-        const rect = canvas.getBoundingClientRect();
-        mousePosition = {
-          x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-          y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-        };
-      }
+    if (connectingFrom) return;
+    if (canStartConnection(portType, port.connections.length)) {
+      beginConnection(nodeId, portId, portType, e, variadicBaseOf(e));
+    } else if (portType === 'input' && port.connections.length > 0) {
+      beginConnection(nodeId, portId, portType, e);
     }
   }
   
@@ -3810,70 +3497,13 @@ export function execute(node, graph) {
             recordHistory();
 
             // Check if connecting to a variadic port and there are multiple selected elements
-            const isVariadicTarget = 'variadic' in port && port.variadic === true;
-            const otherSelectedElements: Array<{ element: any; output: any }> = [];
-
-            if (isVariadicTarget) {
-              // Get the target node's ID
-              const targetId = nodeId;
-
-              // Collect other selected nodes (excluding the one being connected from AND the target)
-              selectedNodes.forEach(selectedNodeId => {
-                if (selectedNodeId !== from.nodeId && selectedNodeId !== targetId) {
-                  const selectedNode = graph.getNode(selectedNodeId);
-                  if (selectedNode && selectedNode.outputs.length > 0) {
-                    otherSelectedElements.push({ element: selectedNode, output: selectedNode.outputs[0] });
-                  }
-                }
-              });
-
-              // Collect selected annotations with outputs (excluding source and target)
-              selectedAnnotations.forEach(annId => {
-                if (annId !== from.nodeId && annId !== targetId) {
-                  const ann = graph.getAnnotation(annId);
-                  if (ann && ann.outputs && ann.outputs.length > 0) {
-                    otherSelectedElements.push({ element: ann, output: ann.outputs[0] });
-                  }
-                }
-              });
-            }
+            const fanIn = 'variadic' in port && port.variadic === true
+              ? collectFanInSources(graph, selectedNodes, selectedAnnotations, from.nodeId, nodeId)
+              : [];
 
             // Make the primary connection
             graph.connect(fromPort, port);
-
-            // If there are other selected elements and target is variadic, connect them too
-            if (isVariadicTarget && otherSelectedElements.length > 0) {
-              // Extract variadic base name from port name (e.g., "image_0" -> "image")
-              const portNameMatch = port.name.match(/^(.+)_(\d+)$/);
-              if (portNameMatch && node.syncVariadicPorts) {
-                const baseName = portNameMatch[1];
-                let currentIndex = parseInt(portNameMatch[2], 10) + 1;
-
-                for (const { output } of otherSelectedElements) {
-                  // Sync variadic ports to ensure enough exist
-                  node.syncVariadicPorts();
-
-                  // Find or create the next variadic port
-                  const nextPortName = `${baseName}_${currentIndex}`;
-                  let nextPort = node.inputs.find((p: any) => p.name === nextPortName && !p.options?.hidden);
-
-                  if (!nextPort) {
-                    // Sync again and try to find it
-                    node.syncVariadicPorts();
-                    nextPort = node.inputs.find((p: any) => p.name === nextPortName && !p.options?.hidden);
-                  }
-
-                  if (nextPort) {
-                    try {
-                      graph.connect(output, nextPort);
-                      currentIndex++;
-                    } catch (err) {
-                      console.warn('Failed to connect additional element:', err);
-                    }
-                  }
-                }
-              }
-            }
+            connectFanInSources(graph, node, port, fanIn);
 
             studioGraph.refresh({ connections: true });
           }
@@ -3885,18 +3515,7 @@ export function execute(node, graph) {
       draggingFromConnectedPort = null; // Reset when connection is completed
     } else {
       // Fallback: Start connection on click if mousedown didn't work
-      if (portType === 'output') {
-        const pos = getPortPosition(nodeId, portId, portType);
-        if (pos) {
-          connectingFrom = { nodeId, portId, portType };
-          connectingPosition = pos;
-          const rect = canvas.getBoundingClientRect();
-          mousePosition = {
-            x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-            y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-          };
-        }
-      }
+      if (portType === 'output') beginConnection(nodeId, portId, portType, e);
     }
   }
   
@@ -4362,125 +3981,24 @@ export function execute(node, graph) {
     ></div>
   {/if}
   
-  <!-- Background grid -->
-  <svg class="grid">
-    <defs>
-      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-        <circle class="grid-dot" cx="10" cy="10" r="0.5" />
-      </pattern>
-    </defs>
-    <rect class="grid-ground" width="100%" height="100%" />
-    <rect width="100%" height="100%" fill="url(#dots)" />
-  </svg>
+  <CanvasGrid />
   
   <!-- Connections layer -->
-  <svg 
-    class="connections-layer"
-    class:focus-hover={graphFocus.mode === 'hover'}
-    style="transform: translate({internalTransform.x}px, {internalTransform.y}px) scale({internalTransform.zoom})"
-  >
-    <!-- Existing connections.
-         Ordered so highlighted wires paint LAST. SVG has no z-index — a wire
-         at full brightness drawn first still ends up under every dimmed one
-         crossing it, which is the opposite of the point. -->
-    {#each orderedConnections as conn (conn.id)}
-      {@const fromNodePos = nodePositionById.get(conn.from.nodeId)}
-      {@const toNodePos = nodePositionById.get(conn.to.nodeId)}
-      <!-- {@const fromAnnPos = annotationPositions.find(ap => `ann_${ap.id}` === conn.from.nodeId)}
-      {@const toAnnPos = annotationPositions.find(ap => `ann_${ap.id}` === conn.to.nodeId)} -->
-      <!-- Pure arithmetic: node position plus a cached port offset. The
-           extra arguments are the reactive inputs the ends depend on. -->
-      {@const fromPos = wireEnd(conn.from.nodeId, conn.from.portId, 'output', fromNodePos, annotations, $portGeometryRevision)}
-      {@const toPos = wireEnd(conn.to.nodeId, conn.to.portId, 'input', toNodePos, annotations, $portGeometryRevision)}
-      {#if fromPos && toPos}
-        {@const fromElement = graph.getElement(conn.from.nodeId)}
-        {@const toElement = graph.getElement(conn.to.nodeId)}
-        {@const fromNode = fromElement && !(fromElement as any)?.isAnnotation ? fromElement : null}
-        {@const toNode = toElement && !(toElement as any)?.isAnnotation ? toElement : null}
-        {@const fromAnnotation = (fromElement as any)?.isAnnotation ? fromElement : null}
-        {@const fromPort = fromNode?.outputs.find(p => p.id === conn.from.portId) || fromAnnotation?.outputs?.find(p => p.id === conn.from.portId)}
-        {@const isActive = !(toNode as any)?.isInputActive || (toNode as any).isInputActive(conn.to.portId)}
-        {@const connectionColor = isActive ? (fromPort ? getPortColor(fromPort) : DATA_TYPE_COLORS.any) : DATA_TYPE_COLORS.inactive}
-        {@const role = wireRole(conn, graphFocus, hoveredConnection?.connectionId)}
-        {@const isHighlighted = role === 'focus'}
-        {@const midY = (fromPos.y + toPos.y) / 2}
-        {@const curveOffset = Math.abs(toPos.y - fromPos.y) * 0.5}
-        {@const isTrigger = conn.type === 'trigger'}
-        {@const isProcessing = isConnectionProcessing(conn)}
-        <!-- Invisible wider path for better hit testing -->
-        <path
-          d="M {fromPos.x} {fromPos.y} C {fromPos.x} {fromPos.y + curveOffset} {toPos.x} {toPos.y - curveOffset} {toPos.x} {toPos.y}"
-          fill="none"
-          stroke="transparent"
-          stroke-width="12"
-          class="connection-hit-area"
-          style="cursor: {(hoveredConnection?.connectionId === conn.id && ctrlPressed) ? 'pointer' : 'default'};"
-        />
-        <!-- Visible connection path. The colour is a declaration rather than a
-             `stroke` attribute, because a port colour is now a `var(--type-*)`.
-             Measured in Chrome 147: a presentation attribute DOES resolve
-             `var()` there — a bogus name falls back to `none`, a real one
-             paints — so this is not a Chrome bug being worked around. It is
-             that a declaration is the form CSS actually specifies for custom
-             properties, and the attribute form is browser behaviour nobody
-             promised. Same for the preview wire below. -->
-        <path
-          d="M {fromPos.x} {fromPos.y} C {fromPos.x} {fromPos.y + curveOffset} {toPos.x} {toPos.y - curveOffset} {toPos.x} {toPos.y}"
-          fill="none"
-          style="stroke: {isHighlighted ? connectionColor : 'var(--graph-wire-idle)'};{$nodePreviews && role === 'idle' ? ' stroke-opacity: 0.4;' : ''}"
-          stroke-dasharray={isProcessing ? "8 6" : (isTrigger ? "3 3" : "none")}
-          class="connection"
-          class:wire-focus={role === 'focus'}
-          class:wire-faded={role === 'faded'}
-          class:trigger-connection={isTrigger}
-          class:processing-connection={isProcessing}
-          class:inactive={!isActive}
-        />
-      {/if}
-    {/each}
-    
-    <!-- Scissors icon when hovering over connection with Ctrl -->
-    {#if hoveredConnection}
-      {@const pos = hoveredConnection.position}
-      <g transform="translate({pos.x}, {pos.y})">
-        <circle class="endpoint-marker" cx="0" cy="0" r="12" stroke-width="1" opacity="0.9" />
-        <!-- Scissors icon (simplified SVG path) -->
-        <path
-          class="endpoint-icon"
-          d="M -6,-4 L -6,4 M 6,-4 L 6,4 M -4,-6 L 4,6 M -4,6 L 4,-6"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          fill="none"
-        />
-      </g>
-    {/if}
-    
-    <!-- Connection preview (while dragging) -->
-    {#if connectingFrom && connectingPosition}
-      {@const from = connectingFrom}
-      {@const fromElement = graph.getElement(from.nodeId)}
-      {@const fromNode = fromElement && !(fromElement as any)?.isAnnotation ? fromElement : null}
-      {@const fromAnnotation = (fromElement as any)?.isAnnotation ? fromElement : null}
-      {@const fromPort = from.portType === 'output' 
-        ? (fromNode?.outputs.find(p => p.id === from.portId) || fromAnnotation?.outputs?.find(p => p.id === from.portId))
-        : fromNode?.inputs.find(p => p.id === from.portId)}
-      {@const previewColor = fromPort ? getPortColor(fromPort) : DATA_TYPE_COLORS.any}
-      {@const curveOffset = Math.abs(mousePosition.y - connectingPosition.y) * 0.5}
-      {@const isTrigger = from.portType === 'output' && (() => {
-        if (!fromNode) return false;
-        const port = fromNode.outputs.find(p => p.id === from.portId);
-        return port?.portType === 'trigger';
-      })()}
-      <path
-        d="M {connectingPosition.x} {connectingPosition.y} C {connectingPosition.x} {connectingPosition.y + curveOffset} {mousePosition.x} {mousePosition.y - curveOffset} {mousePosition.x} {mousePosition.y}"
-        fill="none"
-        style="stroke: {previewColor};"
-        stroke-width="2"
-        stroke-dasharray={isTrigger ? "3 3" : "4 4"}
-        class="connection-preview"
-      />
-    {/if}
-  </svg>
+  <ConnectionsLayer
+    {graph}
+    {orderedConnections}
+    {nodePositionById}
+    {annotations}
+    portGeometryRevision={$portGeometryRevision}
+    {graphFocus}
+    {hoveredConnection}
+    {ctrlPressed}
+    {connectingFrom}
+    {connectingPosition}
+    {mousePosition}
+    transform={internalTransform}
+    {wireEnd}
+  />
   
   <!-- Annotations Layer (v1.3) -->
   <div 
@@ -4600,22 +4118,6 @@ export function execute(node, graph) {
     user-select: none;
   }
 
-  .connection.processing-connection {
-    animation: cascade-connection-flow 0.7s linear infinite;
-  }
-
-  @keyframes cascade-connection-flow {
-    to {
-      stroke-dashoffset: -14;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .connection.processing-connection {
-      animation: none;
-    }
-  }
-  
   .canvas.select-tool {
     cursor: default;
   }
@@ -4706,97 +4208,11 @@ export function execute(node, graph) {
     color: var(--text-muted);
   }
 
-  .grid {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  /* Fill as CSS, not as a presentation attribute. `fill="var(--x)"` in markup
-     does not resolve, which is why these four colours survived the token pass
-     and the graph stayed black in light mode while every panel around it
-     turned. Anything painted with an SVG attribute is invisible to a sweep
-     that reads style blocks. */
-  .grid-ground {
-    fill: var(--surface-void);
-  }
-
-  .grid-dot {
-    fill: var(--border-faint);
-  }
-
-  .endpoint-marker {
-    fill: var(--surface-raised);
-    stroke: var(--border-divider);
-  }
-
-  .endpoint-icon {
-    stroke: var(--text-bright);
-  }
-  
-  .connections-layer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    transform-origin: top left;
-    /* Under the nodes (5), not over them. Drawn on top, every wire crossing a
-       node struck through its body and its name, and its 12px hit area ate
-       clicks and hovers meant for the node. */
-    z-index: 4;
-    overflow: visible;
-  }
-  
-  /* Wire levels live in theme.css (--graph-*). Opacity and width are CSS
-     rather than attributes so a role change is one class flip and a 120 ms
-     transition, never a running animation. */
-  .connection {
-    pointer-events: stroke;
-    cursor: pointer;
-    stroke-width: var(--graph-wire-width);
-    stroke-linecap: round;
-    stroke-opacity: var(--graph-wire-opacity-idle);
-    transition:
-      stroke-opacity var(--graph-focus-fade) ease-out,
-      stroke-width var(--graph-focus-fade) ease-out;
-  }
-
-  .connection.wire-focus {
-    stroke-width: var(--graph-wire-width-focus);
-    stroke-opacity: var(--graph-wire-opacity-focus);
-  }
-
-  .connection.wire-faded {
-    stroke-opacity: var(--graph-wire-opacity-faded);
-  }
-
-  .connections-layer.focus-hover .connection.wire-faded {
-    stroke-opacity: var(--graph-wire-opacity-hover-faded);
-  }
-
   /* Hover is the light version of selection: the focus is the same, the
      rest of the graph steps back less far. NodeUI reads these. */
   .nodes-container.focus-hover {
     --graph-node-opacity-faded: var(--graph-node-opacity-hover-faded);
     --graph-node-opacity-neighbour: 1;
-  }
-  
-  .connection.trigger-connection {
-    stroke-dasharray: 3 3;
-  }
-
-  .connection.inactive {
-    opacity: 0.5;
-  }
-
-  .connection-preview {
-    pointer-events: none;
-    opacity: 0.7;
   }
   
   .nodes-container {
