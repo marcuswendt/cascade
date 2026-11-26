@@ -1212,6 +1212,7 @@ class Graph implements LoadedCascadeGraph {
     const seed = nodeSeed(this.seed, node.id);
     await node.execute({
       nodeId: node.id,
+      ...(this.host.graphFile ? { graphFile: this.host.graphFile } : {}),
       inputs,
       outputs,
       props,

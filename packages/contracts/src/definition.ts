@@ -403,6 +403,13 @@ export interface NodeExecutionContext<D extends NodeDefinition> {
    * its own inputs. Do not parse it.
    */
   readonly nodeId: string;
+  /**
+   * The graph file this run came from (absolute), when the host knows it:
+   * `cascade run|render|cook` always do, Studio does not yet. It exists so a
+   * node that keeps an expensive result can put it beside the graph, in
+   * `<graph>.cache/<node-id>/`, where `cascade cache ls|clear` finds it.
+   */
+  readonly graphFile?: string;
   readonly inputs: Readonly<{
     [K in keyof Entries<D, "inputs">]: InputValue<Entries<D, "inputs">[K]>;
   }>;

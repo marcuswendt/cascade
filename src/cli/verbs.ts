@@ -506,6 +506,25 @@ export const VERBS: readonly Verb[] = [
       call: { kind: 'cli', argv: (_args, resolve) => ['locks', resolve('.')] },
     }],
   },
+  { ...lockVerb, name: 'cache ls', usage: '<graph-file> [<node>]', summary: 'List the caches beside a graph: <graph>.cache/<node>/<key>/' },
+  {
+    ...lockVerb, name: 'cache clear', usage: '<graph-file> [<node>] [--key <key>] [--tree] [--force]', summary: 'Clear a graph\'s caches (paid entries stay unless --force)',
+    mcp: [{
+      name: 'cache',
+      description: 'List or clear the caches beside a graph (cascade cache ls|clear): <graph>.cache/<node>/<key>/ with a manifest.json (input, engine, settings, size, cost, parent keys). `clear` keeps paid (protected) entries unless `force`; `tree` also clears every entry built from the cleared ones.',
+      inputSchema: object({
+        action: { type: 'string', enum: ['ls', 'clear'] }, graph: { type: 'string' }, node: { type: 'string' }, key: { type: 'string' },
+        tree: { type: 'boolean' }, force: { type: 'boolean' },
+      }, ['action', 'graph']),
+      call: {
+        kind: 'cli',
+        argv: (args, resolve) => [
+          'cache', String(args.action), resolve(String(args.graph)), ...(args.node ? [String(args.node)] : []),
+          ...(args.key ? ['--key', String(args.key)] : []), ...(args.tree ? ['--tree'] : []), ...(args.force ? ['--force'] : []),
+        ],
+      },
+    }],
+  },
   {
     ...lockVerb, name: 'ladder', usage: '<graph-file> <node> --name <name> --vary <node.prop>=<a,b,c> | --seeds <a,b,c> [--cairn <vault dir>]', summary: 'Cook 3-5 variants, write a labelled contact sheet and ladders/<id>.json; --cairn makes a tap-to-pick card',
     mcp: [{

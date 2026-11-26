@@ -82,6 +82,8 @@ export interface RuntimeHost {
     resolve(moduleId: string): Promise<NodeRegistration | null>;
   };
   readonly legacyShell?: LegacyShellBindingFactory;
+  /** The graph file being run, absolute, when the host knows it. Reaches nodes as `context.graphFile` so a cache can sit beside the graph. */
+  readonly graphFile?: string;
   now(): number;
   report(diagnostic: Diagnostic): void;
 }

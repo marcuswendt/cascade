@@ -37,6 +37,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | `render` | `cascade run <graph> --frames … [--fps] [--out] [--node]… [--scene]` |
 | `export` | `cascade export <graph> --plan \| --out <dir>` |
 | `share` | `cascade share <graph \| directory> [--name] [--scope] [--protected]` (deploys; `data.url` is the link) |
+| `cache` | `cascade cache ls\|clear <graph> [node]` |
 | `lock`, `replay`, `locks` | `cascade lock <graph> <node> --name`, `cascade replay <id> [--live]`, `cascade locks` |
 | `return` | `cascade return <lock> --asset <id> [--prompt]`: replays the lock, then `cairn assets version <asset> --file <render> --graph <graph> --lock <lock>`. `data.replay` is match or mismatch. |
 | `params` | `cascade params <graph>`: the published editor parameters with current values, then each node in chain order with its stored props; does not cook. What Cairn draws beside a render. |

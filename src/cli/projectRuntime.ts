@@ -70,7 +70,7 @@ interface PreparedGraph {
  */
 export function createProjectHost(file: string, registrations: DefinitionNodeRegistration[]): RuntimeHost {
   const project = new ProjectRoot(path.dirname(path.resolve(file)));
-  return createNodeRuntimeHost({
+  const host = createNodeRuntimeHost({
     modules: resolver(registrations),
     shell: project.shell as never,
     // `assets` is the browser's alone until it is given here, and
@@ -86,6 +86,7 @@ export function createProjectHost(file: string, registrations: DefinitionNodeReg
     files: createNodeFileCapability(project),
     gpu: createDawnGpuHost(),
   });
+  return Object.assign(host, { graphFile: path.resolve(file) });
 }
 
 /**

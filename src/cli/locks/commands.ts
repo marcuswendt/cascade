@@ -44,6 +44,15 @@ Locks: this exact render, from this code, these parameters and this seed.
       --graph <graph file> --lock <lock id>: the render becomes the piece's next
       version. A replay that differs from the lock still returns, flagged.
 
+Caches: what a node kept beside the graph, in <graph>.cache/<node>/<key>/.
+
+  cascade cache ls <graph> [<node>] [--json]
+      List the entries: node, key, engine, size, date, cost, parent entries.
+
+  cascade cache clear <graph> [<node>] [--key <key>] [--tree] [--force] [--json]
+      Remove entries. Paid (protected) entries stay unless --force; --tree also
+      removes every entry built from a cleared one.
+
 Ladders: three to five options side by side, and a lock at approval.
 
   cascade ladder <graph> <node> --name <name> [--vary <node.prop>=<a,b,c>]...
@@ -75,7 +84,7 @@ interface Parsed {
 }
 
 // `--verify` is accepted and changes nothing: a replay always compares.
-const SWITCHES = new Set(['--json', '--live', '--keep', '--allow-input-change', '--verify', '--verbose', '-v']);
+const SWITCHES = new Set(['--json', '--live', '--keep', '--allow-input-change', '--verify', '--verbose', '-v', '--force', '--tree']);
 
 function parse(args: readonly string[]): Parsed {
   const positional: string[] = [];
@@ -111,6 +120,7 @@ export async function runLockCommand(args: readonly string[]): Promise<void> {
     else if (command === 'ladder') await ladderCommand(parse(rest), json, print);
     else if (command === 'pick') await pickCommand(parse(rest), json, print);
     else if (command === 'return') await returnCommand(parse(rest), json, print);
+    else if (command === 'cache') await cacheCommand(rest[0], parse(rest.slice(1)), json, print);
     else throw new Error(`Unknown lock command: ${command}`);
   } catch (error) {
     // Under --json the envelope reports it as `ok: false`.
@@ -120,6 +130,28 @@ export async function runLockCommand(args: readonly string[]): Promise<void> {
   } finally {
     console.log = log;
   }
+}
+
+async function cacheCommand(action: string | undefined, parsed: Parsed, json: boolean, print: (value: unknown) => void): Promise<void> {
+  const [graph, node] = parsed.positional;
+  if ((action !== 'ls' && action !== 'clear') || !graph) throw new Error('cascade cache needs ls|clear <graph-file> [<node>]');
+  const { listCache, clearCache, cacheRoot } = await import('./graphCache.js');
+  const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
+  const line = (entry: Awaited<ReturnType<typeof listCache>>[number]) =>
+    `${entry.node}/${entry.key}  ${entry.engine ?? entry.kind ?? ''}  ${entry.size?.join('x') ?? ''}  ${megabytes(entry.bytes)}  ${entry.created ?? ''}${entry.cost?.paid ? '  PAID (protected)' : ''}${entry.parents.length ? `  from ${entry.parents.map((parent) => `${parent.node}/${parent.key}`).join(', ')}` : ''}`;
+  if (action === 'ls') {
+    const entries = await listCache(graph, node);
+    if (json) return print({ graph: path.resolve(graph), cache: cacheRoot(graph), entries });
+    if (!entries.length) return console.log(`No cache beside ${graph} (${cacheRoot(graph)})`);
+    for (const entry of entries) console.log(line(entry));
+    console.log(`${entries.length} entries, ${megabytes(entries.reduce((sum, entry) => sum + entry.bytes, 0))} in ${cacheRoot(graph)}`);
+    return;
+  }
+  const result = await clearCache(graph, { node, key: one(parsed, '--key'), force: parsed.switches.has('--force'), tree: parsed.switches.has('--tree') });
+  if (json) return print({ graph: path.resolve(graph), ...result });
+  for (const entry of result.removed) console.log(`cleared ${line(entry)}`);
+  for (const entry of result.kept) console.log(`kept (paid; --force clears it) ${line(entry)}`);
+  if (!result.removed.length && !result.kept.length) console.log('Nothing to clear.');
 }
 
 async function returnCommand(parsed: Parsed, json: boolean, print: (value: unknown) => void): Promise<void> {
