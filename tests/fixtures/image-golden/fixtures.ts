@@ -161,6 +161,46 @@ export const fixtures: readonly GoldenFixture[] = [
     mat: 4, matColor: [0.95, 0.93, 0.88, 1], bleed: 3, cropMarks: true, markLength: 6, markOffset: 5, markWeight: 1, slugColor: [1, 1, 1, 1],
   }),
   filter('lib-frame-translucent', 'cascade.image.Frame', { mat: 2, matColor: [0, 0.2, 0.4, 1] }, '{{input2}}'),
+  // Round 4 channel nodes: an image split and merged back with red and blue swapped.
+  {
+    name: 'lib-chan-split-merge-swap',
+    nodes: [
+      image('a', '{{input2}}'),
+      { id: 'split', module: 'cascade.image.SplitChannels' },
+      { id: 'out', module: 'cascade.image.MergeChannels' },
+    ],
+    connections: [
+      ['a', 'image', 'split', 'image'],
+      ['split', 'blue', 'out', 'red'],
+      ['split', 'green', 'out', 'green'],
+      ['split', 'red', 'out', 'blue'],
+      ['split', 'alpha', 'out', 'alpha'],
+    ],
+  },
+  // A base image cut out by a Mask rectangle wired into alpha.
+  {
+    name: 'lib-chan-merge-alpha-cutout',
+    nodes: [
+      image('a', '{{input}}'),
+      { id: 'mask', module: 'cascade.image.Mask', props: { mode: 'ellipse', shape: [0.1, 0.1, 0.8, 0.8], size: [48, 36], feather: 2 } },
+      { id: 'out', module: 'cascade.image.MergeChannels' },
+    ],
+    connections: [['a', 'image', 'out', 'image'], ['mask', 'image', 'out', 'alpha']],
+  },
+  // No base: one wired channel, the rest from the fill colour.
+  {
+    name: 'lib-chan-merge-fill',
+    nodes: [
+      { id: 'ramp', module: 'cascade.image.Ramp', props: { resolution: [40, 20] } },
+      { id: 'out', module: 'cascade.image.MergeChannels', props: { fill: [0.1, 0.4, 0.2, 0.8] } },
+    ],
+    connections: [['ramp', 'image', 'out', 'green']],
+  },
+  filter('lib-chan-invert-rgb', 'cascade.image.Invert', {}),
+  filter('lib-chan-invert-alpha', 'cascade.image.Invert', { channels: 'alpha' }, '{{input2}}'),
+  filter('lib-chan-invert-rgba', 'cascade.image.Invert', { channels: 'rgba' }, '{{input2}}'),
+  filter('lib-chan-feather-image', 'cascade.image.Feather', { radius: 2.5 }),
+  filter('lib-chan-feather-alpha', 'cascade.image.Feather', { radius: 3, target: 'alpha' }, '{{input2}}'),
 ];
 
 /** A fixture as a `.cascade` document, with the input files spelled for one harness. */

@@ -68,11 +68,118 @@ describe.skipIf(!sharp)('image codec', () => {
     expect(Array.from(back.data.slice(0, 3))).toEqual([10, 120, 200]);
   });
 
-  it('says to convert with sips when a HEIC cannot be decoded', async () => {
+  it('warns about orientation 3 when a HEIC cannot be decoded, and does not advise sips as the fix', async () => {
     // A header that names the HEIC brand over bytes libheif cannot make an image of.
     const bytes = new Uint8Array(64);
     bytes.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
-    await expect(codec.decode(bytes)).rejects.toThrow(/sips|heif|support|bitstream|Input/i);
+    const error = await codec.decode(bytes).then(() => null, (caught: Error) => caught);
+    expect(error).toBeTruthy();
+    // sharp's message varies by build; the advice only appears when libheif names the decoder.
+    if (/HEVC/.test(error!.message)) {
+      expect(error!.message).toMatch(/orientation 3/);
+      expect(error!.message).not.toMatch(/sips -s format jpeg/);
+    }
+  });
+
+  /** A noisy picture: quality changes its size only when there is detail to lose. */
+  function noisy(width: number, height: number): ImagePixels {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      data[i * 4] = (i * 7919) % 256;
+      data[i * 4 + 1] = (i * 104729) % 256;
+      data[i * 4 + 2] = (i * 1299709) % 256;
+      data[i * 4 + 3] = 255;
+    }
+    return { width, height, data };
+  }
+  const base = { quality: 90, dpi: 0, profile: 'none' as const, flatten: false, compression: 6 };
+
+  it.each(['jpeg', 'webp', 'avif'] as const)('%s: quality changes the size, the format is right', async (format) => {
+    const picture = noisy(64, 64);
+    const low = await codec.encode(picture, { ...base, format, quality: 20 });
+    const high = await codec.encode(picture, { ...base, format, quality: 95 });
+    expect((await sharp!(Buffer.from(low)).metadata()).format).toBe(format === 'jpeg' ? 'jpeg' : format === 'webp' ? 'webp' : 'heif');
+    expect(high.byteLength).toBeGreaterThan(low.byteLength);
+  });
+
+  it('jpeg: dpi is written and read back', async () => {
+    const bytes = await codec.encode(solid(8, 8, [90, 90, 90, 255]), { ...base, format: 'jpeg', dpi: 240 });
+    expect((await sharp!(Buffer.from(bytes)).metadata()).density).toBe(240);
+  });
+
+  it.each(['jpeg', 'webp', 'tiff', 'avif'] as const)('%s: an Adobe RGB profile is embedded', async (format) => {
+    const bytes = await codec.encode(solid(8, 8, [200, 80, 40, 255]), { ...base, format, profile: 'adobe-rgb' });
+    expect((await sharp!(Buffer.from(bytes)).metadata()).icc).toBeTruthy();
+    const none = await codec.encode(solid(8, 8, [200, 80, 40, 255]), { ...base, format, profile: 'none' });
+    expect((await sharp!(Buffer.from(none)).metadata()).icc).toBeFalsy();
+  });
+
+  it('tiff: quality is accepted and the pixels survive losslessly', async () => {
+    const picture = noisy(16, 16);
+    const bytes = await codec.encode(picture, { ...base, format: 'tiff', quality: 10 });
+    const back = await codec.decode(bytes);
+    expect(Array.from(back.data.slice(0, 16))).toEqual(Array.from(picture.data.slice(0, 16)));
+  });
+
+  /** A 4x2 picture, red top-left corner, in the given format with an EXIF orientation. */
+  async function oriented(format: 'avif' | 'png', orientation: number): Promise<Uint8Array> {
+    const raw = Buffer.alloc(4 * 2 * 3, 255);
+    raw.set([255, 0, 0], 0);
+    const image = sharp!(raw, { raw: { width: 4, height: 2, channels: 3 } }).withMetadata({ orientation });
+    return new Uint8Array(format === 'avif' ? await image.avif({ quality: 100, lossless: true }).toBuffer() : await image.png().toBuffer());
+  }
+  const redAt = (pixels: ImagePixels): { x: number; y: number } => {
+    for (let i = 0; i < pixels.width * pixels.height; i++) {
+      if (pixels.data[i * 4]! > 200 && pixels.data[i * 4 + 1]! < 80) return { x: i % pixels.width, y: Math.floor(i / pixels.width) };
+    }
+    return { x: -1, y: -1 };
+  };
+
+  it('AVIF orientation 3 turns once: the top-left corner lands bottom-right', async () => {
+    const pixels = await codec.decode(await oriented('avif', 3));
+    expect([pixels.width, pixels.height]).toEqual([4, 2]);
+    expect(redAt(pixels)).toEqual({ x: 3, y: 1 });
+  });
+
+  it('AVIF orientation 6 turns once: 90 degrees clockwise, so the corner lands top-right of a 2x4', async () => {
+    const pixels = await codec.decode(await oriented('avif', 6));
+    expect([pixels.width, pixels.height]).toEqual([2, 4]);
+    expect(redAt(pixels)).toEqual({ x: 1, y: 0 });
+  });
+
+  it('a P3-tagged picture decodes into sRGB: values come back where they went in', async () => {
+    const encoded = await codec.encode(solid(4, 4, [220, 90, 60, 255]), { ...base, format: 'png', profile: 'p3' });
+    // Stored in P3, the numbers differ from the sRGB ones.
+    const stored = firstPixel(Buffer.from(encoded));
+    expect(Math.abs(stored[0]! - 220) + Math.abs(stored[1]! - 90) + Math.abs(stored[2]! - 60)).toBeGreaterThan(6);
+    const back = await codec.decode(encoded);
+    expect(Math.abs(back.data[0]! - 220)).toBeLessThanOrEqual(3);
+    expect(Math.abs(back.data[1]! - 90)).toBeLessThanOrEqual(3);
+    expect(Math.abs(back.data[2]! - 60)).toBeLessThanOrEqual(3);
+  });
+
+  it('Export Batch writes each image with the node props through a fake context', async () => {
+    const { executeExportBatch } = await import('../packages/runtime/src/builtins/image/libraryOut.js');
+    const kept = new Map<string, ImagePixels>([['a/one.png', solid(8, 8, [10, 20, 30, 255])], ['a/two.png', solid(6, 4, [200, 100, 0, 255])]]);
+    const writes = new Map<string, Uint8Array>();
+    const outputs: Record<string, unknown> = {};
+    const context = {
+      nodeId: 'batch',
+      signal: undefined,
+      inputs: { images: [{ path: 'a/one.png' }, { path: 'a/two.png' }], list: undefined },
+      props: { folder: 'out/', pattern: '{name}-{n:2}', format: 'jpeg', quality: 80, dpi: 144, icc: 'adobe-rgb', flatten: false, compression: 6 },
+      capabilities: {
+        assets: { codec, imagePixels: (ref: { path: string }) => kept.get(ref.path) },
+        files: { write: async (target: string, bytes: Uint8Array) => { writes.set(target, bytes); } },
+      },
+      outputs: { list: { set: (value: unknown) => { outputs.list = value; } }, count: { set: (value: unknown) => { outputs.count = value; } } },
+    };
+    await executeExportBatch(context as never);
+    expect(outputs.list).toEqual(['out/one-01.jpg', 'out/two-02.jpg']);
+    expect(outputs.count).toBe(2);
+    const meta = await sharp!(Buffer.from(writes.get('out/two-02.jpg')!)).metadata();
+    expect([meta.format, meta.width, meta.height, meta.density]).toEqual(['jpeg', 6, 4, 144]);
+    expect(meta.icc).toBeTruthy();
   });
 
   it('soft-proofs sRGB red through CMYK: duller, same hue', async () => {

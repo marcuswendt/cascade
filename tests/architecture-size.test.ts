@@ -23,7 +23,9 @@ const LIMIT = 750;
 // and the Cache node's upstream skip (Marcus, Cloud Observatory p47); same expiry.
 // Raised 99,000 → 99,400 on 2026-11-26 for `cascade.core.Cache` itself (key arithmetic,
 // the host store, the skip pre-pass; Marcus, Cloud Observatory p47); same expiry.
-const SOURCE_LINES_CEILING = 99400;
+// Raised 99,400 → 99,700 on 2026-11-26 for the channel nodes (Split, Merge, Invert,
+// Feather; general-purpose image editing); same expiry.
+const SOURCE_LINES_CEILING = 99700;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

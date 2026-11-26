@@ -1,6 +1,7 @@
 import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
+import { featherDefinition, invertDefinition, mergeChannelsDefinition, splitChannelsDefinition } from "./definitionsChannels.js";
 import {
   curvesDefinition,
   exportBatchDefinition,
@@ -43,6 +44,7 @@ import {
  */
 export * from "./definitions.js";
 export * from "./definitionsLibrary.js";
+export * from "./definitionsChannels.js";
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -78,6 +80,11 @@ export const maskRegistration = lazy("Mask", maskDefinition, async () => (await 
 export const vignetteRegistration = lazy("Vignette", vignetteDefinition, async () => (await import("./library.js")).executeVignette);
 export const frameRegistration = lazy("Frame", frameDefinition, async () => (await import("./library.js")).executeFrame);
 
+export const splitChannelsRegistration = lazy("SplitChannels", splitChannelsDefinition, async () => (await import("./channels.js")).executeSplitChannels);
+export const mergeChannelsRegistration = lazy("MergeChannels", mergeChannelsDefinition, async () => (await import("./channels.js")).executeMergeChannels);
+export const invertRegistration = lazy("Invert", invertDefinition, async () => (await import("./channels.js")).executeInvert);
+export const featherRegistration = lazy("Feather", featherDefinition, async () => (await import("./channels.js")).executeFeather);
+
 export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
   Object.freeze([
     exportBatchRegistration,
@@ -85,6 +92,10 @@ export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
     levelsRegistration,
     curvesRegistration,
     maskRegistration,
+    splitChannelsRegistration,
+    mergeChannelsRegistration,
+    invertRegistration,
+    featherRegistration,
     vignetteRegistration,
     frameRegistration,
     cropRegistration,

@@ -196,10 +196,10 @@ async function encodePng(pixels: ImagePixels): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** Store pixels as this node's image output and return the value to set. */
-export async function writePixels(context: ImageNodeContext, pixels: ImagePixels): Promise<ImageRef> {
+/** Store pixels as this node's image output and return the value to set. `port` names the file when a node writes several images. */
+export async function writePixels(context: ImageNodeContext, pixels: ImagePixels, port?: string): Promise<ImageRef> {
   const assets = assetsOf(context);
-  const name = `${context.nodeId}.png`;
+  const name = port ? `${context.nodeId}.${port}.png` : `${context.nodeId}.png`;
   const options = { signal: context.signal };
   const stored = assets.keepImage
     ? await assets.keepImage(pixels, { suggestedName: name }, options)

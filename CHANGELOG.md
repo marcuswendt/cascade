@@ -4,6 +4,14 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Added
+
+- **Channel nodes**: `cascade.image.SplitChannels` (red, green, blue, alpha and luma as opaque grey images), `MergeChannels` (a grey image per channel, a base image and a fill colour; wire a Mask into alpha to cut a base out), `Invert` (colour, alpha or both) and `Feather` (blur a whole mask or only a cutout's alpha, up to 500 px). Golden fixtures `lib-chan-*` and unit tests cover them.
+
+### Changed
+
+- The HEIC-without-HEVC error no longer advises `sips -s format jpeg`: `sips` leaves the orientation 3 tag on upright pixels, so Cascade would turn the picture a second time. It now warns about orientation 3.
+
 ## 0.17.0 — 2026-11-26
 
 ### Added

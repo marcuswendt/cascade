@@ -94,7 +94,7 @@ export function execute() {}
     const type = JSON.parse(cli(['help', 'node', '--category', 'type', '--json']).stdout);
     expect(type.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Text']);
     const found = JSON.parse(cli(['help', 'node', '--search', 'gaussian', '--json']).stdout);
-    expect(found.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Blur']);
+    expect(found.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Blur', 'cascade.image.Feather']);
     const tool = VERBS.flatMap((verb) => verb.mcp ?? []).find((entry) => entry.name === 'node_help')!;
     expect(tool.call.kind === 'cli' && tool.call.argv({ category: 'load', search: 'a b', all: true }, () => '/p')).toEqual(['help', 'node', '--category', 'load', '--search', 'a b', '--all', '--project', '/p']);
   }, 60_000);

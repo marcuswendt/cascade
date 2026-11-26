@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -26,7 +26,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
 - **load**: `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
-- **mask**: `cascade.image.Mask`
+- **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
 - **type**: `cascade.image.Text`
 
 ## Deterministic nodes, with full declarations
@@ -874,6 +874,31 @@ Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff,
 | `list` | `array` |  |  | The project paths written, in order. |
 | `count` | `int` |  |  |  |
 
+### `cascade.image.Feather`
+
+Feather — Soften the edge of a mask (a grey image) or of a cutout's alpha with a Gaussian blur of any size, up to 500 pixels. Mask's own feather prop does the same while a mask is being made; this works on one that already exists.
+
+Runs on `portable`. Category `mask`. Tags: feather, soften, blur, mask, edge, alpha, cutout, gaussian.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | A grey mask, or a cutout with transparency. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `radius` | `float` | `8` | 0…500 | Softening distance in pixels; 0 passes the image through. |
+| `target` | `string` | `"image"` |  | The whole image (for a grey mask), or only its alpha channel so a cutout's colours stay sharp. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
 ### `cascade.image.Folder`
 
 Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
@@ -978,6 +1003,30 @@ Runs on `portable`. Category `load`. Tags: file, open, photo, png, jpeg, import.
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 
+### `cascade.image.Invert`
+
+Invert — Invert the tones of an image (white becomes black): the colour channels, the alpha channel, or all four. Invert a grey mask to swap shown and hidden. Alpha is left alone unless you choose it.
+
+Runs on `portable`. Category `adjust`. Tags: invert, negative, flip tones, reverse, mask, alpha.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `channels` | `string` | `"rgb"` |  | What to invert: the colour channels, the alpha channel (a cutout's opposite), or both. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
 ### `cascade.image.Levels`
 
 Levels — Black point, white point and gamma, then an output range, on all colour channels or one. Alpha is untouched.
@@ -1034,6 +1083,35 @@ Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, c
 | `feather` | `float` | `0` | 0…500 | Gaussian softening of the mask edge, in pixels. |
 | `invert` | `bool` | `false` |  | Swap shown and hidden: white becomes black. |
 | `cutout` | `bool` | `false` |  | Output the input with the mask multiplied into its alpha, not the grey mask. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.MergeChannels`
+
+Merge Channels — Build an image from grey images, one per channel: red, green, blue and alpha. A channel with nothing wired comes from the base image, or from the fill colour when there is no base. Wire a mask into alpha with a base image to cut the base out by the mask.
+
+Runs on `portable`. Category `mask`. Tags: channels, merge, combine, red, green, blue, alpha, set alpha, matte, mask in.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | Optional base: any channel with nothing wired is taken from it. It also sets the output size. |
+| `red` | `image` |  |  | Optional: its brightness becomes the red channel. |
+| `green` | `image` |  |  | Optional: its brightness becomes the green channel. |
+| `blue` | `image` |  |  | Optional: its brightness becomes the blue channel. |
+| `alpha` | `image` |  |  | Optional: its brightness becomes the alpha channel (white opaque), for example a Mask output. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `fill` | `color` | `[0,0,0,1]` |  | The value of a channel that has nothing wired and no base image (RGBA, 0..1). The default is opaque black. |
+| `fit` | `string` | `"stretch"` |  | How a channel image of another size is fitted to the output size. |
 
 **Outputs**
 
@@ -1134,6 +1212,28 @@ Runs on `portable`. Category `adjust`. Tags: scale, size, resample, dimensions, 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
+
+### `cascade.image.SplitChannels`
+
+Split Channels — Split an image into grey images: red, green, blue, alpha and luma (Rec. 709 brightness). Each output is white where the channel is full, so it wires straight into Composite's mask, a Levels or a Merge Channels.
+
+Runs on `portable`. Category `mask`. Tags: channels, split, red, green, blue, alpha, luma, matte, extract.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `red` | `image` |  |  | The red channel as an opaque grey image. |
+| `green` | `image` |  |  | The green channel as an opaque grey image. |
+| `blue` | `image` |  |  | The blue channel as an opaque grey image. |
+| `alpha` | `image` |  |  | The alpha channel as an opaque grey image: white is opaque. An image with no transparency gives white. |
+| `luma` | `image` |  |  | Brightness (0.2126 R + 0.7152 G + 0.0722 B) as an opaque grey image; alpha is not applied. |
 
 ### `cascade.image.Stack`
 
