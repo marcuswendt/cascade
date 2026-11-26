@@ -56,7 +56,7 @@ export async function listCache(graph: string, node?: string): Promise<CacheEntr
       if (manifest.format !== 'cascade.cache') continue;
       entries.push({
         node: name, key, path: directory, bytes: await folderBytes(directory),
-        kind: manifest.kind, engine: manifest.engine, created: manifest.created, size: manifest.size,
+        kind: manifest.kind, engine: typeof manifest.engine === 'string' ? manifest.engine : undefined, created: manifest.created, size: manifest.size,
         input: manifest.input, cost: manifest.cost, parents: manifest.parents ?? [],
         protected: Boolean(manifest.protected),
       });

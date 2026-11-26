@@ -107,6 +107,65 @@ export const frozenRegistration: DefinitionNodeRegistration<typeof frozenDefinit
   },
 };
 
+/**
+ * `cascade.core.Cache` — stores the value reaching it on disk, beside the graph,
+ * and on a later run reads it back instead of cooking everything upstream.
+ *
+ * The runtime supplies the behaviour (see `nodeCache.ts` and `executeRun`),
+ * because a hit has to skip nodes that are not this node's: the execute here
+ * only passes the value through, which is what a miss and a host without a
+ * store both want. Entries live in `<graph>.cache/<node-id>/<key>/` with a
+ * `manifest.json` naming the input files, their hashes, the modules, the cost
+ * and the parent caches, so caches layer and `cascade cache clear --tree`
+ * follows them.
+ */
+const cacheDefinition = {
+  apiVersion: 1,
+  runsOn: "portable",
+  label: "Cache",
+  description: "Keeps the value on disk beside the graph; a later run skips everything upstream",
+  category: "data",
+  tags: ["cache", "store", "freeze", "skip", "expensive"],
+  icon: "Database",
+  inputs: {
+    value: { kind: "data", type: "any", default: null },
+  },
+  outputs: {
+    value: { kind: "data", type: "any", description: "The stored value on a hit, the incoming value otherwise." },
+    cache: { kind: "data", type: "any", description: "Status: state (hit, computed, rebuilt, uncacheable, off), cached, key, path, bytes, created, seconds." },
+  },
+  props: {
+    mode: {
+      type: "string",
+      default: "auto",
+      label: "Mode",
+      description: "auto: read on a hit, compute and store on a miss. read-only: never compute, error on a miss. rebuild: compute and overwrite.",
+      control: "select",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "read-only", label: "Read only" },
+        { value: "rebuild", label: "Rebuild" },
+      ],
+    },
+    protect: {
+      type: "bool",
+      default: false,
+      label: "Protect",
+      description: "Keep this entry when `cascade cache clear` runs, unless forced. Set it for a paid or slow chain.",
+    },
+  },
+} as const;
+
+export const cacheRegistration: DefinitionNodeRegistration<typeof cacheDefinition> = {
+  kind: "definition-v1",
+  moduleId: "cascade.core.Cache",
+  definition: cacheDefinition,
+  loadExecute: async () => ({ inputs, outputs }) => {
+    outputs.value.set(inputs.value);
+    outputs.cache.set({ state: "off", cached: false });
+  },
+};
+
 export const switchRegistration: DefinitionNodeRegistration<typeof switchDefinition> = {
   kind: "definition-v1",
   moduleId: "cascade.core.Switch",

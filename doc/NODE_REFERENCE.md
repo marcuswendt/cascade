@@ -21,7 +21,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **data**: `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
@@ -33,6 +33,32 @@ Search from the CLI: `cascade help node --category <c>` or
 
 These are definition-v1: their declarations are literal, so what follows is
 exact rather than a description.
+
+### `cascade.core.Cache`
+
+Cache — Keeps the value on disk beside the graph; a later run skips everything upstream
+
+Runs on `portable`. Category `data`. Tags: cache, store, freeze, skip, expensive.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` | `null` |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"auto"` |  | auto: read on a hit, compute and store on a miss. read-only: never compute, error on a miss. rebuild: compute and overwrite. |
+| `protect` | `bool` | `false` |  | Keep this entry when `cascade cache clear` runs, unless forced. Set it for a paid or slow chain. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `any` |  |  | The stored value on a hit, the incoming value otherwise. |
+| `cache` | `any` |  |  | Status: state (hit, computed, rebuilt, uncacheable, off), cached, key, path, bytes, created, seconds. |
 
 ### `cascade.core.Camera`
 

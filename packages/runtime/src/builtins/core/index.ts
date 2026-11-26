@@ -3,7 +3,7 @@ import { packRegistration, pickRegistration } from "./bundle.js";
 import { cameraRegistration } from "./camera.js";
 import { randomRegistration } from "./random.js";
 import { remapRegistration } from "./remap.js";
-import { frozenRegistration, mergeRegistration, nullRegistration, selectRegistration, switchRegistration } from "./routing.js";
+import { cacheRegistration, frozenRegistration, mergeRegistration, nullRegistration, selectRegistration, switchRegistration } from "./routing.js";
 import {
   feedbackRegistration,
   inputRegistration,
@@ -14,6 +14,7 @@ import {
 import { timeRegistration } from "./time.js";
 
 export {
+  cacheRegistration,
   cameraRegistration,
   feedbackRegistration,
   frozenRegistration,
@@ -49,6 +50,7 @@ export const coreNodeRegistrations: readonly DefinitionNodeRegistration[] = Obje
   feedbackRegistration,
   previousRegistration,
   frozenRegistration,
+  cacheRegistration,
 ]);
 
 const registrationsById = new Map(

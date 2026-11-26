@@ -20,6 +20,7 @@
 import {
   cameraRegistration,
   feedbackRegistration,
+  cacheRegistration,
   frozenRegistration,
   mergeRegistration,
   nullRegistration,
@@ -41,6 +42,7 @@ registerDefinitionNodes([
   pickRegistration,
   packRegistration,
   frozenRegistration,
+  cacheRegistration,
   nullRegistration,
   randomRegistration,
   remapRegistration,

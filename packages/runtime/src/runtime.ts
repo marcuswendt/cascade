@@ -35,6 +35,8 @@ import type { PropBinding } from "./params/index.js";
 import { DEFAULT_FPS, MIN_FRAME } from "./expressions/time.js";
 import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
+import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
+import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import type {
   CascadeDocument,
   CascadeDocumentConnection,
@@ -53,10 +55,23 @@ import type {
   RunResult,
   RunTarget,
   RuntimeEvent,
+  RuntimeCacheHit,
   RuntimeCapabilities,
   RuntimeHost,
   RuntimeValuePolicy,
 } from "./types.js";
+
+/** What `cascade.core.Cache` nodes decided for the run in progress (see `planCaches`). */
+interface CachePlan {
+  readonly info: Map<string, CacheKeyInfo>;
+  readonly hits: Map<string, RuntimeCacheHit>;
+  /** Upstream nodes a hit makes unnecessary. */
+  readonly cut: Set<string>;
+  /** Caches that pass the value through, with why. */
+  readonly off: Map<string, string>;
+  readonly cookMs: Map<string, number>;
+}
+const noCachePlan = (): CachePlan => ({ info: new Map(), hits: new Map(), cut: new Set(), off: new Map(), cookMs: new Map() });
 
 interface RuntimeConnection extends ConnectionInspection {
   readonly kind: "data" | "trigger";
@@ -349,6 +364,7 @@ class Graph implements LoadedCascadeGraph {
   private readonly listeners = new Set<(event: RuntimeEvent) => void>();
   private readonly diagnostics: Diagnostic[] = [];
   private active?: ActiveRun;
+  private cachePlan: CachePlan = noCachePlan();
   private activeRun?: Promise<RunResult>;
   private disposal?: Promise<void>;
   private runCounter = 0;
@@ -853,8 +869,10 @@ class Graph implements LoadedCascadeGraph {
       );
       /** Nodes that cooked in this run, for `reuse: "strict"`. */
       const cooked = new Set<string>();
+      this.cachePlan = await this.planCaches(ordered);
       const skip = (node: RuntimeNode) =>
-        !!reuse && this.reusable(node) && !(reuse === "strict" && this.feedsFrom(node, cooked));
+        this.cachePlan.cut.has(node.id) ||
+        !!reuse &&this.reusable(node) && !(reuse === "strict" && this.feedsFrom(node, cooked));
       if (this.execution.concurrency > 1)
         await this.cookConcurrently(ordered, runId, signal, enqueue, skip, cooked);
       else
@@ -1017,8 +1035,112 @@ class Graph implements LoadedCascadeGraph {
     ) => void,
   ): Promise<void> {
     const scope = this.execution.nodeScope;
-    if (!scope) return this.cookNode(node, runId, signal, triggers, enqueue);
-    return scope(node.id, () => this.cookNode(node, runId, signal, triggers, enqueue));
+    const began = this.host.now();
+    try {
+      if (!scope) return await this.cookNode(node, runId, signal, triggers, enqueue);
+      return await scope(node.id, () => this.cookNode(node, runId, signal, triggers, enqueue));
+    } finally {
+      this.cachePlan.cookMs.set(node.id, this.host.now() - began);
+    }
+  }
+  /**
+   * Keys every `cascade.core.Cache` in the run, probes the host's store, and
+   * decides which upstream nodes a hit makes unnecessary. Runs before anything
+   * cooks, so a read-only miss fails the run before any work is spent.
+   */
+  private async planCaches(ordered: readonly RuntimeNode[]): Promise<CachePlan> {
+    const plan = noCachePlan();
+    const caches = ordered.filter((node) => node.moduleId === CACHE_MODULE);
+    if (!caches.length) return plan;
+    const store = this.host.cache;
+    if (!store) {
+      for (const cache of caches) plan.off.set(cache.id, "this host has no cache store");
+      return plan;
+    }
+    const triggerPort = (node: RuntimeNode) =>
+      [...Object.values(node.definition.inputs ?? {}), ...Object.values(node.definition.outputs ?? {})].some((port) => port.kind === "trigger");
+    const views = new Map<string, CacheNodeView>();
+    for (const node of this.nodes)
+      views.set(node.id, {
+        id: node.id,
+        moduleId: node.moduleId,
+        props: node.props,
+        inputs: node.inputs,
+        seed: nodeSeed(this.seed, node.id),
+        sources: Object.keys(node.definition.inputs ?? {}).flatMap((name) =>
+          (this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? []).map((connection) => ({
+            input: name,
+            nodeId: connection.source.nodeId,
+            output: connection.source.outputName,
+          })),
+        ),
+        stateful: !!node.parent || !!node.definition.container || triggerPort(node),
+      });
+    const keys = await keyCaches(views, caches.map((node) => node.id), store);
+    const hitInfo = new Map<string, CacheKeyInfo>();
+    for (const cache of caches) {
+      const info = keys.get(cache.id)!;
+      if (info.unsupported) {
+        plan.off.set(cache.id, `cannot key the upstream graph: ${info.unsupported}`);
+        continue;
+      }
+      plan.info.set(cache.id, info);
+      const mode = String(cache.props.mode ?? "auto");
+      if (mode === "rebuild") continue;
+      const hit = await store.read(cache.id, info.key);
+      if (hit) {
+        plan.hits.set(cache.id, hit);
+        hitInfo.set(cache.id, info);
+      } else if (mode === "read-only")
+        misuse("runtime/cache-miss", `${cache.id} is read-only and nothing is stored for key ${info.key}`);
+    }
+    const consumers = new Map<string, string[]>();
+    for (const connection of this.connections) {
+      const list = consumers.get(connection.source.nodeId) ?? [];
+      list.push(connection.target.nodeId);
+      consumers.set(connection.source.nodeId, list);
+    }
+    for (const id of exclusiveCone(hitInfo, consumers, new Set(ordered.map((node) => node.id)))) plan.cut.add(id);
+    return plan;
+  }
+  /** Sets a Cache node's outputs and tells listeners, for a hit or for the status after a miss. */
+  private async finishCache(node: RuntimeNode, pending: Map<string, unknown>): Promise<void> {
+    const plan = this.cachePlan;
+    const mode = String(node.props.mode ?? "auto");
+    const status = (value: Record<string, unknown>) =>
+      outputValue(value, { type: "any" }, `${node.id}.cache`, this.values);
+    const off = plan.off.get(node.id);
+    if (off !== undefined) {
+      pending.set("cache", status({ state: "off", cached: false, mode, reason: off }));
+      return;
+    }
+    const info = plan.info.get(node.id)!;
+    const seconds = Math.round(([...info.cone].reduce((total, id) => total + (plan.cookMs.get(id) ?? 0), 0) + (plan.cookMs.get(node.id) ?? 0))) / 1000;
+    const protect = node.props.protect === true;
+    try {
+      const written = await this.host.cache!.write(node.id, info.key, {
+        value: pending.get("value"),
+        protect,
+        manifest: {
+          format: "cascade.cache",
+          version: 1,
+          node: node.id,
+          key: info.key,
+          kind: "value",
+          input: { files: info.files },
+          engine: "cascade.core.Cache",
+          modules: info.modules,
+          settings: { mode, protect },
+          cost: { paid: false, seconds },
+          parents: info.parents,
+        },
+      });
+      if (written.value !== undefined) pending.set("value", outputValue(written.value, { type: "any" }, `${node.id}.value`, this.values));
+      pending.set("cache", status({ state: mode === "rebuild" ? "rebuilt" : "computed", cached: true, mode, key: info.key, path: written.path, bytes: written.bytes, created: written.created, seconds }));
+    } catch (error) {
+      if ((error as { code?: string }).code !== "cache/unstorable") throw error;
+      pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: (error as Error).message }));
+    }
   }
   private async cookNode(
     node: RuntimeNode,
@@ -1033,6 +1155,32 @@ class Graph implements LoadedCascadeGraph {
     ) => void,
   ): Promise<void> {
     this.emit({ type: "node:start", runId, nodeId: node.id });
+    const hit = this.cachePlan.hits.get(node.id);
+    if (hit) {
+      // A Cache hit: the value comes off disk and nothing upstream was cooked for it.
+      const info = this.cachePlan.info.get(node.id)!;
+      const cost = (hit.manifest.cost ?? {}) as { seconds?: number };
+      const values: Record<string, unknown> = {
+        value: hit.value,
+        cache: {
+          state: "hit",
+          cached: true,
+          mode: String(node.props.mode ?? "auto"),
+          key: info.key,
+          path: hit.path,
+          bytes: hit.bytes,
+          created: hit.manifest.created ?? null,
+          seconds: cost.seconds ?? null,
+        },
+      };
+      for (const [name, value] of Object.entries(values)) {
+        const stored = outputValue(value, { type: "any" }, `${node.id}.${name}`, this.values);
+        node.outputs.set(name, stored);
+        this.emit({ type: "node:output", runId, nodeId: node.id, outputName: name, value: this.expose(stored) });
+      }
+      this.emit({ type: "node:complete", runId, nodeId: node.id });
+      return;
+    }
     /**
      * `cascade.core.Previous` reads the carried state off its container, the
      * same way `cascade.core.Input` reads the parent's wired input: a boundary's
@@ -1243,6 +1391,7 @@ class Graph implements LoadedCascadeGraph {
           pendingData.set(name, child.outputs.get("output"));
       }
     }
+    if (node.moduleId === CACHE_MODULE) await this.finishCache(node, pendingData);
     for (const name of Object.keys(node.definition.outputs ?? {}))
       if (pendingData.has(name)) {
         const value = pendingData.get(name);

@@ -21,7 +21,9 @@ const LIMIT = 750;
 // (Cairn creative bench asks 3 and lock=); same expiry.
 // Raised 98,600 → 99,000 on 2026-11-26 for `cascade cache ls|clear`, `context.graphFile`
 // and the Cache node's upstream skip (Marcus, Cloud Observatory p47); same expiry.
-const SOURCE_LINES_CEILING = 99000;
+// Raised 99,000 → 99,400 on 2026-11-26 for `cascade.core.Cache` itself (key arithmetic,
+// the host store, the skip pre-pass; Marcus, Cloud Observatory p47); same expiry.
+const SOURCE_LINES_CEILING = 99400;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

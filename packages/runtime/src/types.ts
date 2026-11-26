@@ -75,6 +75,32 @@ export interface RuntimeCapabilities {
   readonly shell?: ShellCapability;
   readonly serverBridge?: ServerBridgeCapability;
 }
+/** A stored `cascade.core.Cache` entry, as the host returns it. */
+export interface RuntimeCacheHit {
+  readonly value: unknown;
+  readonly manifest: Readonly<Record<string, unknown>>;
+  readonly path: string;
+  readonly bytes: number;
+}
+export interface RuntimeCacheWrite {
+  readonly value: unknown;
+  readonly manifest: Readonly<Record<string, unknown>>;
+  /** Kept by `cascade cache clear` unless forced. */
+  readonly protect: boolean;
+}
+/**
+ * The host's side of `cascade.core.Cache`: content hashing and the entries
+ * beside the graph (`<graph>.cache/<node>/<key>/`). The runtime does the key
+ * arithmetic; this does the disk. `write` throws an error whose `code` is
+ * `"cache/unstorable"` for a value that is not plain JSON (or file refs).
+ */
+export interface RuntimeCacheStore {
+  digest(text: string): Promise<string>;
+  /** Content hash of the file `ref` names (relative to the graph), or null when it is not a file. */
+  hashFile(ref: string): Promise<string | null>;
+  read(nodeId: string, key: string): Promise<RuntimeCacheHit | null>;
+  write(nodeId: string, key: string, entry: RuntimeCacheWrite): Promise<{ readonly path: string; readonly bytes: number; readonly created: string; /** The stored value, with file refs pointing into the entry; handed downstream in place of the incoming one. */ readonly value?: unknown }>;
+}
 export interface RuntimeHost {
   readonly environment: "browser" | "server";
   readonly capabilities: RuntimeCapabilities;
@@ -84,6 +110,8 @@ export interface RuntimeHost {
   readonly legacyShell?: LegacyShellBindingFactory;
   /** The graph file being run, absolute, when the host knows it. Reaches nodes as `context.graphFile` so a cache can sit beside the graph. */
   readonly graphFile?: string;
+  /** Where `cascade.core.Cache` keeps values. Without one a Cache node passes its value through and reports `off`. */
+  readonly cache?: RuntimeCacheStore;
   now(): number;
   report(diagnostic: Diagnostic): void;
 }
