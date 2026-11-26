@@ -1,7 +1,11 @@
 import { isGeometrySerialized } from "./geometry.js";
 import { CORE_TYPES, type JsonValue } from "./values.js";
 import type { NodeCapabilityName } from "./capabilities.js";
-import type { NodeDefinition, RuntimeEnvironment } from "./definition.js";
+import {
+  NODE_CATEGORIES,
+  type NodeDefinition,
+  type RuntimeEnvironment,
+} from "./definition.js";
 
 export interface Diagnostic {
   readonly phase: string;
@@ -35,7 +39,7 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities gpuLimits source label description icon inputs outputs props",
+  "apiVersion runsOn container capabilities gpuLimits source label description category tags icon inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic min max step accept control options schema fields",
@@ -128,6 +132,23 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
     add("invalid-container", "container must be subnet or feedback", "container");
   if (value.source !== undefined && value.source !== "live")
     add("invalid-source", "source must be \"live\" when present", "source");
+  if (
+    value.category !== undefined &&
+    !(NODE_CATEGORIES as readonly unknown[]).includes(value.category)
+  )
+    add(
+      "invalid-category",
+      `category must be one of ${NODE_CATEGORIES.join(", ")}`,
+      "category",
+    );
+  if (
+    value.tags !== undefined &&
+    !(
+      Array.isArray(value.tags) &&
+      value.tags.every((tag) => typeof tag === "string" && tag.length > 0)
+    )
+  )
+    add("invalid-tags", "tags must be an array of non-empty strings", "tags");
 
   const allowed = ALLOWED[environment as RuntimeEnvironment] ?? [];
   if (value.capabilities !== undefined && !Array.isArray(value.capabilities))
