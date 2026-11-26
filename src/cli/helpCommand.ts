@@ -39,7 +39,7 @@ export async function runHelpCommand(args: string[]): Promise<void> {
   }
   const [, topic, type] = operands;
   if (topic !== 'node') {
-    const { mainHelp } = await import('./verbs.js');
+    const { mainHelp } = await import('./helpText.js');
     console.log(mainHelp());
     return;
   }

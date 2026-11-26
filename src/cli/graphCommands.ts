@@ -12,6 +12,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { GraphEditOperation, GraphRead } from '../../packages/runtime/src/edit/index.js';
 import { VERBS, graphOptions, type ParsedArguments } from './verbs.js';
+import { GRAPH_OPERATIONS } from './graphOperations.js';
 
 /**
  * `GraphFile` checks edits with the project's node definitions, which loads
@@ -60,8 +61,9 @@ export async function runGraphCommand(args: readonly string[], options: { json: 
 /** One command line to one operation, by the verb's row in verbs.ts. */
 function operationFor(name: string, operands: readonly string[], parsed: ParsedArguments): GraphEditOperation {
   const verb = VERBS.find((candidate) => candidate.handler === 'graph' && (candidate.name === name || candidate.aliases?.includes(name)));
-  if (!verb?.operation) throw new Error(`Unknown graph command: cascade ${name}. Run "cascade --help".`);
-  return verb.operation(operands, parsed);
+  const operation = verb && GRAPH_OPERATIONS[verb.name];
+  if (!operation) throw new Error(`Unknown graph command: cascade ${name}. Run "cascade --help".`);
+  return operation(operands, parsed);
 }
 
 /**

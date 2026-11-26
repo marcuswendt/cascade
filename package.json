@@ -148,6 +148,7 @@
     "verify": "node scripts/verify.mjs",
     "verify:fast": "node scripts/verify.mjs --fast",
     "verify:push": "node scripts/verify.mjs --push",
+    "test:perf": "node scripts/verify.mjs --perf",
     "prepare": "node scripts/install-hooks.mjs",
     "check:architecture": "vitest run tests/architecture-",
     "check:bundle": "node scripts/bundle-budget.mjs",

@@ -8,14 +8,18 @@
  * call it. `index.ts` dispatches from this table, `graphCommands.ts` parses
  * from it and `mcp.ts` builds its tool list from it, so a new verb is one row
  * here plus its handler and its line in doc/CLI_REFERENCE.md
- * (`tests/cli-verbs.test.ts` checks the docs).
+ * (`tests/cli-verbs.test.ts` checks the docs). A graph editing verb's operands
+ * become its edit operation in graphOperations.ts (by verb name); `--help` is
+ * built in helpText.ts.
  *
- * This file is on every command's start-up path: it must not import anything
- * heavier than a type. Handlers are loaded when their verb runs.
+ * This file is on every command's start-up path (with index.ts and
+ * jsonEnvelope.ts: tests/cli-cold-start.test.ts counts three modules): it must
+ * not import anything heavier than a type, and a new helper goes in one of the
+ * modules above, not in a new file imported from here. Handlers are loaded when
+ * their verb runs.
  */
 
 import type { GraphEditOperation } from '../../packages/runtime/src/edit/index.js';
-import { VIEW_VERBS } from './viewVerbs.js';
 
 /** Which module runs a verb. Each is loaded only when one of its verbs runs. */
 export type Handler =
@@ -83,8 +87,6 @@ export interface Verb {
   readonly version: 'main' | 'handler';
   /** Command-line options, without `--` (graph editing verbs; the others parse their own). */
   readonly options?: Readonly<Record<string, OptionKind>>;
-  /** Graph editing verbs: the command line as one edit operation. */
-  readonly operation?: (operands: readonly string[], parsed: ParsedArguments) => GraphEditOperation;
   readonly mcp?: readonly McpToolSpec[];
 }
 
@@ -186,7 +188,27 @@ export const VERBS: readonly Verb[] = [
       call: { kind: 'cli', argv: (args, resolve) => ['inspect', resolve(args.graph)] },
     }],
   },
-  ...VIEW_VERBS,
+  // viewCommands.ts
+  {
+    name: 'params', usage: '<graph-file> [--json]', summary: 'Published parameters and each node\'s stored props in chain order, without cooking (for a viewer)',
+    section: 'run', handler: 'view', json: 'keep', help: 'own', version: 'handler',
+    mcp: [{
+      name: 'params',
+      description: 'A graph\'s parameters as data (cascade params): the editor-published parameters with current values, then every top-level node in chain order (source to output) with its stored props. Does not cook. Cairn draws this beside a render.',
+      inputSchema: object({ graph }, ['graph']),
+      call: { kind: 'cli', argv: (args, resolve) => ['params', resolve(args.graph)] },
+    }],
+  },
+  {
+    name: 'open', usage: '<graph-file> [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
+    section: 'studio', handler: 'view', json: 'keep', help: 'own', version: 'handler',
+    mcp: [{
+      name: 'open',
+      description: 'Open a graph in Studio (cascade open): starts the project\'s managed Studio if it is not running and returns `url`, which opens that graph in the full editor. The browser is not launched from here.',
+      inputSchema: object({ graph }, ['graph']),
+      call: { kind: 'cli', argv: (args, resolve) => ['open', resolve(args.graph), '--no-open'] },
+    }],
+  },
   { name: 'parity', usage: '<graph-file> [--node <id>] [--seed N] [--tolerance N] [--no-studio]', summary: 'Cook headless twice and through Studio\'s path; report per-node differences', section: 'run', handler: 'parity', json: 'keep', help: 'main', version: 'handler' },
 
   // Sharing
@@ -264,19 +286,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'node add', usage: '<graph> <type> [--name <id>] [--in <subnet>] [--set k=v]... [--at x,y] [--comment <text>]', summary: 'Add a node by module id or short name',
     options: { name: 'value', in: 'value', set: 'list', at: 'value', comment: 'value' },
-    operation: (operands, { values, lists }) => {
-      const module = required(operands[0], 'cascade node add <graph> <type>');
-      const set = Object.fromEntries((lists.set ?? []).map((pair) => splitPair(pair, '--set', '=')));
-      return {
-        op: 'node.add',
-        module,
-        ...(values.name ? { id: values.name } : {}),
-        ...(values.in ? { in: values.in } : {}),
-        ...(values.at ? { position: point(values.at) } : {}),
-        ...(values.comment ? { comment: values.comment } : {}),
-        ...(Object.keys(set).length ? { set, fromText: true } : {}),
-      };
-    },
     mcp: [{
       name: 'node_add',
       description: 'Add a node. `type` is a module id (cascade.geo.Circle, project.InkVocabulary) or a short name (Circle, InkVocabulary). The node gets a stable kebab-case id unless `id` is given, and is placed next to what it is later wired to.',
@@ -301,7 +310,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'node rm', aliases: ['node remove'], usage: '<graph> <node> [--recursive]', summary: 'Remove a node and its wires',
     options: { recursive: 'flag' },
-    operation: (operands, { flags }) => ({ op: 'node.remove', id: required(operands[0], 'cascade node rm <graph> <node>'), recursive: flags.has('recursive') }),
     mcp: [{
       name: 'node_remove',
       description: 'Remove a node and the wires touching it. A subnet with children needs `recursive`.',
@@ -312,10 +320,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'node move', aliases: ['node mv'], usage: '<graph> <node>... [--to <subnet|root>] [--at x,y]', summary: 'Move nodes into a subnet, out to the top level, or across the canvas; params and wires stay',
     options: { to: 'value', at: 'value' },
-    operation: (operands, { values }) => ({
-      op: 'node.move', nodes: nonEmpty(operands, 'cascade node move <graph> <node>... [--to <subnet|root>] [--at x,y]'),
-      ...(values.to ? { to: values.to } : {}), ...(values.at ? { position: point(values.at) } : {}),
-    }),
     mcp: [{
       name: 'node_move',
       description: 'Move existing nodes without removing them: `to` a subnet id or "root" (rewires through subnet boundaries), and/or to a canvas `position` (the first node lands there, the rest keep their offsets). Parameters, comments and wires are kept. Nodes must share a subnet.',
@@ -332,12 +336,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'connect', usage: '<graph> <node.output> <node.input> [--no-layout]', summary: 'Wire two ports',
     options: { 'no-layout': 'flag' },
-    operation: (operands, { flags }) => ({
-      op: 'connect',
-      from: required(operands[0], 'cascade connect <graph> <node.output> <node.input>'),
-      to: required(operands[1], 'cascade connect <graph> <node.output> <node.input>'),
-      ...(flags.has('no-layout') ? { layout: false } : {}),
-    }),
     mcp: [{
       name: 'connect',
       description: 'Wire node.output to node.input. A port name may be omitted when the node has only one on that side. An input already fed is rewired. A node wired for the first time is moved next to its neighbour unless `layout` is false.',
@@ -347,9 +345,6 @@ export const VERBS: readonly Verb[] = [
   },
   {
     ...graphVerb, name: 'disconnect', usage: '<graph> <node.output> <node.input> | <node.input>', summary: 'Remove a wire',
-    operation: (operands) => operands[1]
-      ? { op: 'disconnect', from: operands[0]!, to: operands[1] }
-      : { op: 'disconnect', to: required(operands[0], 'cascade disconnect <graph> <node.output> <node.input>') },
     mcp: [{
       name: 'disconnect',
       description: 'Remove the wire from `from` to `to`, or with only `to`, whatever feeds that input.',
@@ -362,26 +357,6 @@ export const VERBS: readonly Verb[] = [
     usage: '<graph> <node.param> [<value>] [--expr <e> | --clear-expr]\n              [--key <frame>=<value>]... [--remove-key <frame>]... [--interp constant|linear|smooth] [--unset]',
     summary: 'Set a parameter value, expression or keyframes',
     options: { expr: 'value', 'clear-expr': 'flag', key: 'list', 'remove-key': 'list', interp: 'value', unset: 'flag' },
-    operation: (operands, { values, lists, flags }) => {
-      const target = required(operands[0], 'cascade set <graph> <node.param> <value>');
-      const keys = (lists.key ?? []).map((pair) => {
-        const [frame, value] = splitPair(pair, '--key', '=');
-        return { frame: Number(frame), value: Number(value) };
-      });
-      const operation: GraphEditOperation = {
-        op: 'set',
-        target,
-        ...(operands[1] !== undefined ? { value: operands[1], fromText: true } : {}),
-        ...(values.expr !== undefined ? { expression: values.expr } : {}),
-        ...(flags.has('clear-expr') ? { expression: null } : {}),
-        ...(keys.length ? { keys } : {}),
-        ...(lists['remove-key']?.length ? { removeKeys: lists['remove-key'].map(Number) } : {}),
-        ...(values.interp ? { interpolation: interpolation(values.interp) } : {}),
-        ...(flags.has('unset') ? { unset: true } : {}),
-      };
-      if (Object.keys(operation).length === 2) throw new Error('cascade set needs a value, --expr, --clear-expr, --key, --remove-key or --unset');
-      return operation;
-    },
     mcp: [{
       name: 'set',
       description: 'Set node.param: a value (JSON, checked against the declared type), an expression (null removes it), keyframes, or `unset` to return to the default. A value equal to the default is not stored.',
@@ -405,12 +380,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'subnet create', usage: '<graph> <node>... [--name <id>] [--label <text>]', summary: 'Group sibling nodes into a subnet',
     options: { name: 'value', label: 'value' },
-    operation: (operands, { values }) => ({
-      op: 'subnet.create',
-      nodes: nonEmpty(operands, 'cascade subnet create <graph> <node>...'),
-      ...(values.name ? { id: values.name } : {}),
-      ...(values.label ? { label: values.label } : {}),
-    }),
     mcp: [{
       name: 'subnet_create',
       description: 'Group sibling nodes into a new subnet; wires crossing its boundary go through new Input/Output nodes named after the port they carry.',
@@ -421,7 +390,6 @@ export const VERBS: readonly Verb[] = [
   {
     ...graphVerb, name: 'subnet move', usage: '<graph> <node>... --to <subnet|root>', summary: 'Move sibling nodes into a subnet or to the top level',
     options: { to: 'value' },
-    operation: (operands, { values }) => ({ op: 'subnet.move', nodes: nonEmpty(operands, 'cascade subnet move <graph> <node>... --to <subnet|root>'), to: required(values.to, '--to <subnet|root>') }),
     mcp: [{
       name: 'subnet_move',
       description: 'Move sibling nodes into another subnet, or to "root", rewiring through the subnet boundaries on the way.',
@@ -431,7 +399,6 @@ export const VERBS: readonly Verb[] = [
   },
   {
     ...graphVerb, name: 'subnet dissolve', usage: '<graph> <subnet>', summary: 'Lift a subnet\'s nodes back out and remove it',
-    operation: (operands) => ({ op: 'subnet.dissolve', id: required(operands[0], 'cascade subnet dissolve <graph> <subnet>') }),
     mcp: [{
       name: 'subnet_dissolve',
       description: 'Lift a subnet\'s nodes back into its parent and remove the subnet.',
@@ -630,120 +597,4 @@ export function graphOptions(): Record<OptionKind, Set<string>> {
 /** Every MCP tool with the verb it calls. */
 export function mcpTools(): { verb: Verb; tool: McpToolSpec }[] {
   return VERBS.flatMap((verb) => (verb.mcp ?? []).map((tool) => ({ verb, tool })));
-}
-
-// ---------------------------------------------------------------------------
-// Help
-
-const usageLine = (verb: Verb) => `  cascade ${verb.name}${verb.usage ? ` ${verb.usage}` : ''}`;
-
-export function graphCommandsHelp(): string {
-  return `
-Graph editing (every command takes --json; edits take --dry-run):
-${VERBS.filter((verb) => verb.section === 'graph').map(usageLine).join('\n')}
-`;
-}
-
-export function mainHelp(): string {
-  const listed = VERBS.filter((verb) => verb.section !== 'internal');
-  const before = listed.filter((verb) => verb.section !== 'graph' && verb.section !== 'locks' && verb.name !== 'parity');
-  const after = listed.filter((verb) => verb.section === 'locks' || verb.name === 'parity');
-  const summaries = listed.filter((verb) => verb.section !== 'graph');
-  const width = Math.max(...summaries.map((verb) => verb.name.length)) + 2;
-  return `
-Cascade Graph Execution CLI
-
-Usage:
-  cascade [project-directory | graph-file] [Studio options]
-${before.map(usageLine).join('\n')}
-${graphCommandsHelp()}
-${after.map(usageLine).join('\n')}
-
-Commands:
-${summaries.map((verb) => `  ${verb.name.padEnd(width)}${verb.summary}`).join('\n')}
-
-Options:
-  --host <address>         Bind Studio to an address or hostname
-  --port <number>          Bind Studio HTTP to an explicit port
-  --trusted-host <name>    Allow an exact remote browser hostname (repeatable)
-  --fallback-host <addr>   Bind this instead when --host does not resolve or is
-                           not on this machine (repeatable; default 127.0.0.1).
-                           The preferred host is retried and rebound when it returns
-  --no-open                Do not open Studio in a browser
-  --node <id>        Render only this node's output. Repeatable.
-  --entry-node <id>  Older spelling of --node, single valued
-  --frames <range>   Render a frame sequence: 1-100, 1-100x2 (step), 42, or
-                     timeline (the range saved with the graph)
-  --fps <number>     Frame rate to evaluate the range at (default: the graph's timeline fps)
-  --mp4 <file>       After --frames, encode the sequence as H.264 yuv420p (needs ffmpeg)
-  --crf <n>          Quality for --mp4, 0-51, lower is better (default 18)
-  --out <dir>        Save image outputs here, project-relative or absolute: the
-                     sequence with --frames (default: renders), else the still
-  --out-node <id>    Also save this (mid-graph) node's image outputs. Repeatable.
-  --env NAME=value   Set a variable for the run and its Python stages. Repeatable.
-  --json             Print one { ok, data, warnings } envelope (any command)
-  --seed <n>         Cook with this graph seed instead of the document's
-  --fresh            With --frames, cook every node on every frame (default: only what the frame changed)
-  --timeout <ms>     Bound a run in a supervised child process (exit 124 on timeout)
-  --validate-only   Validate only (same as 'validate' command)
-  --strict          Fail when a node names a module with no file (default: warn)
-  --verbose, -v      Show verbose output
-  --version          Show version
-  --help, -h         Show this help message
-
-Examples:
-  cascade .
-  cascade . --host KURO --port 3030
-  cascade new my-artwork
-  cascade node Multiply ./my-artwork
-  cascade run graph.cascade
-  cascade run graph.cascade --entry-node node_123
-  cascade validate graph.cascade
-  cascade run graph.cascade --frames 1-100
-  cascade run graph.cascade --frames 1-100x2 --fps 25 --out frames
-  cascade run graph.cascade --verbose
-
-A frame sequence is written as <out>/<node id>.<frame>.<ext> — one file per
-image output nothing downstream consumes (a Null passing an image counts), or
-per output of --node, plus those of each --out-node. A node with several image
-outputs adds the port: <node id>.<port>.<frame>.<ext>. Without --frames, --out
-writes <out>/<node id>[.<port>].<ext>, and run --json lists every image output
-in data.images either way.
-
-Every run writes a trace to .cascade/runs/: each node's time and every Python
-stage call with its cache key and state (hit, miss, off), and what each node
-and its stages printed while it cooked (also in run --json as data.logs). A
-failed run writes its trace too, and names it in the error. --verbose prints
-the stage lines as they happen.
-`;
-}
-
-// ---------------------------------------------------------------------------
-// Argument helpers for the operations above
-
-function required(value: string | undefined, usage: string): string {
-  if (!value) throw new Error(`usage: ${usage}`);
-  return value;
-}
-
-function nonEmpty(values: readonly string[], usage: string): string[] {
-  if (!values.length) throw new Error(`usage: ${usage}`);
-  return [...values];
-}
-
-function splitPair(pair: string, flag: string, separator: string): [string, string] {
-  const at = pair.indexOf(separator);
-  if (at <= 0) throw new Error(`${flag} takes name${separator}value (got "${pair}")`);
-  return [pair.slice(0, at), pair.slice(at + 1)];
-}
-
-function point(text: string): { x: number; y: number } {
-  const [x, y] = text.split(',').map(Number);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`--at takes x,y (got "${text}")`);
-  return { x: x!, y: y! };
-}
-
-function interpolation(text: string): 'constant' | 'linear' | 'smooth' {
-  if (text === 'constant' || text === 'linear' || text === 'smooth') return text;
-  throw new Error(`--interp is constant, linear or smooth (got "${text}")`);
 }

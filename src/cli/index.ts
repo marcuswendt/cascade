@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { runWithJsonEnvelope } from './jsonEnvelope.js';
-import { mainHelp, verbFor, type Handler } from './verbs.js';
+import { verbFor, type Handler } from './verbs.js';
 
 const VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version as string;
 
@@ -159,7 +159,7 @@ async function dispatch(args: string[]) {
     process.exit(0);
   }
 
-  console.log(mainHelp());
+  console.log((await import('./helpText.js')).mainHelp());
   process.exit(0);
 }
 
