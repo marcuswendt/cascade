@@ -4,6 +4,8 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+## 0.16.0 — 2026-11-26
+
 ### Added
 
 - **Studio deep link at a node and frame**: `cascade open <graph> --node <id>

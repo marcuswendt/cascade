@@ -105,7 +105,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.15.0, on npm as <code>@field/cascade</code>.</p>
+    <p class="release">Current release: 0.16.0, on npm as <code>@field/cascade</code>.</p>
   </header>
 
   <h2>What it is</h2>
@@ -281,6 +281,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.16.0 <span>26 Nov 2026</span></dt>
+    <dd><ul><li>Node metadata: every definition can carry a category, tags and prop descriptions; <code>cascade help node --category</code> and <code>--search</code> find them.</li><li>Node aliases: <code>replaces</code> and cascade.json <code>aliases</code> keep renamed nodes working; <code>cascade check --fix</code> rewrites old graphs.</li><li>Image library: Crop, Stack, Folder, Levels, Curves, Mask, Vignette, Frame, IccProof, ExportBatch and CairnAsset; TIFF and AVIF through sharp; a source image decodes once per run.</li><li>Studio deep links open at a node and frame.</li></ul></dd>
     <dt>0.15.0 <span>16 Nov 2026</span></dt>
     <dd><ul><li>Exported editors can play: <code>editor.playback { fps, frames }</code> adds Play/Pause, stepping the frame <code>cascade run --frames</code> steps and skipping frames rather than queueing.</li><li>Studio's Viewer shows a finished cook at once.</li></ul></dd>
     <dt>0.14.0 <span>16 Nov 2026</span></dt>
