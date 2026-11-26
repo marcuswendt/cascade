@@ -33,7 +33,7 @@ function definitionSection(moduleId, definition) {
   const lines = [`### \`${moduleId}\``, ''];
   const summary = [definition.label, definition.description].filter(Boolean).join(' — ');
   if (summary) lines.push(summary, '');
-  const meta = [definition.category && `Category \`${definition.category}\`.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean);
+  const meta = [definition.category && `Category \`${definition.category}\`.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`, definition.replaces?.length && `Replaces: ${definition.replaces.map((entry) => `\`${entry.module}\``).join(', ')}.`].filter(Boolean);
   lines.push([`Runs on \`${definition.runsOn}\`.`, ...meta].join(' '), '');
 
   for (const [heading, group] of [['Inputs', definition.inputs], ['Props', definition.props], ['Outputs', definition.outputs]]) {

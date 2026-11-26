@@ -45,7 +45,22 @@ export const NODE_CATEGORIES = [
 ] as const;
 export type NodeCategory = (typeof NODE_CATEGORIES)[number];
 
-export type RuntimeEnvironment = "portable" | "browser" | "server";
+/**
+ * How an old module id maps onto its keeper: `props` renames old prop names to
+ * new ones, `set` pins prop values the old node implied (an engine, a preset).
+ * A value the graph sets explicitly always wins over `set`.
+ */
+export interface NodeAlias {
+  /** Keeper module id; only used by a project `aliases` map. */
+  readonly module?: string;
+  readonly props?: Readonly<Record<string, string>>;
+  readonly set?: Readonly<Record<string, unknown>>;
+}
+/** One entry of a definition's `replaces`: the old module id plus its map. */
+export interface NodeReplacement extends NodeAlias {
+  readonly module: string;
+}
+export type RuntimeEnvironment ="portable" | "browser" | "server";
 export type CapabilityForEnvironment<E extends RuntimeEnvironment> =
   E extends "portable"
     ? "assets" | "media" | "gpu"
@@ -299,6 +314,12 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * someone might type that the name, label and description do not say.
    */
   readonly tags?: readonly string[];
+  /**
+   * Older module ids this node replaces (a rename or a fold). A graph naming
+   * one still loads, with a `node/deprecated-alias` warning; the old id is
+   * hidden from `help node` and this node lists it under "replaces".
+   */
+  readonly replaces?: readonly NodeReplacement[];
   readonly icon?: string;
   readonly inputs?: Readonly<Record<string, InputDefinitionFor<E>>>;
   readonly outputs?: Readonly<Record<string, OutputDefinitionFor<E>>>;

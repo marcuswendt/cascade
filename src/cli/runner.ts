@@ -1,7 +1,8 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { existsSync } from 'node:fs';
-import { checkProjectGraph, inspectProjectGraph, renderDeterministicProjectFrames, runDeterministicProjectGraph, validateProjectGraph } from './projectRuntime.js';
+import { checkProjectGraph, inspectProjectGraph, moduleDefinitions, renderDeterministicProjectFrames, runDeterministicProjectGraph, validateProjectGraph } from './projectRuntime.js';
+import { rewriteAliasedGraph } from './nodeAliases.js';
 import { setEmbeddedCompiler, setProjectModuleCompiler } from '../engine/nodeModuleLoader.js';
 import { compileEmbedded, compileProjectModule } from '../../server/src/compile.js';
 import { ProjectRoot } from '../../server/src/project.js';
@@ -63,6 +64,8 @@ export interface RunOptions {
    * dynamic path is deleted.
    */
   strict?: boolean;
+  /** `check --fix`: rewrite aliased node ids and prop spellings in the graph file. */
+  fix?: boolean;
   verbose?: boolean;
   /** `--frames 1-100`, `1-100x2`, or a single frame. Renders a sequence. */
   frames?: string;
@@ -148,6 +151,10 @@ export async function runGraph(options: RunOptions): Promise<void> {
   const projectRoot = path.dirname(path.resolve(file));
 
   if (validateOnly || checkOnly) {
+    if (options.fix && await rewriteAliasedGraph(path.resolve(file), moduleDefinitions)) {
+      console.log(`Rewrote ${file}: old node ids and prop spellings now use their keepers`);
+      graphData = JSON.parse(await fs.readFile(path.resolve(file), 'utf-8'));
+    }
     const unresolved = checkOnly
       ? await checkProjectGraph(file, graphData, strict)
       : await validateProjectGraph(file, graphData, strict);

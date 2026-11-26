@@ -114,6 +114,19 @@ export const nodeDefinitionSchema = {
       description,
       category: { enum: NODE_CATEGORIES },
       tags: { type: "array", items: { type: "string", minLength: 1 } },
+      replaces: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["module"],
+          properties: {
+            module: { type: "string", minLength: 1 },
+            props: { type: "object", additionalProperties: { type: "string", minLength: 1 } },
+            set: { type: "object" },
+          },
+        },
+      },
       icon: description,
       inputs: record({ anyOf: [trigger, data] }),
       outputs: record({ anyOf: [trigger, output] }),

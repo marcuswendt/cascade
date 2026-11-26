@@ -92,6 +92,12 @@ Notable changes to Cascade. Newest first.
   Remap, Merge and Select class nodes are gone and the same ids
   (`cascade.core.Null` and so on) resolve to the runtime definitions, so saved
   graphs load unchanged; a source-line ratchet in `tests/architecture-size.test.ts`.
+- Node aliases: a definition's `replaces: [{ module, props?, set? }]` and a
+  project `cascade.json` `aliases` map let a renamed or folded node keep old
+  graphs working (prop renames, pinned values, one `node/deprecated-alias`
+  warning per old id in `check`, `run`, `cook` and MCP; `help node` hides the old
+  id and lists "Replaces"; `cascade check --fix` rewrites the graph). `ppi` also
+  works for `dpi` and `go`/`approve` for `enabled`; ExportBatch uses it.
 
 ## 0.15.0 — 2026-11-16
 

@@ -837,7 +837,6 @@ Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff,
 | `format` | `string` | `"png"` |  | File format of every image written; also the file extension. |
 | `quality` | `int` | `90` | 1…100 | JPEG, WebP and AVIF. PNG and TIFF are lossless. |
 | `dpi` | `int` | `0` | 0…4800 | Pixels per inch written into the file (print size = pixels / dpi). 0: none. |
-| `ppi` | `int` | `0` | 0…4800 | Alias of dpi; used when dpi is 0. |
 | `icc` | `string` | `"none"` |  | none writes no profile. Others convert from sRGB into that space and embed its profile. |
 | `flatten` | `bool` | `false` |  | Drop transparency. JPEG always flattens. |
 | `compression` | `int` | `6` | 0…9 | 0 fastest, 9 smallest. |

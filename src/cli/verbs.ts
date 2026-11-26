@@ -175,8 +175,8 @@ export const VERBS: readonly Verb[] = [
     mcp: [{
       name: 'check',
       description: 'Statically check a graph: node definitions, port types and the host capabilities a run needs (cascade check).',
-      inputSchema: object({ graph, strict: { type: 'boolean' } }, ['graph']),
-      call: { kind: 'cli', argv: (args, resolve) => ['check', resolve(args.graph), ...(args.strict ? ['--strict'] : [])] },
+      inputSchema: object({ graph, strict: { type: 'boolean' }, fix: { type: 'boolean' } }, ['graph']),
+      call: { kind: 'cli', argv: (args, resolve) => ['check', resolve(args.graph), ...(args.strict ? ['--strict'] : []), ...(args.fix ? ['--fix'] : [])] },
     }],
   },
   {

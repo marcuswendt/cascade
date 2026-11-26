@@ -24,6 +24,7 @@ import { createDawnGpuHost } from './headlessGpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { installedStageLanes } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
+import { resolveGraphAliases } from './nodeAliases.js';
 
 /**
  * How a headless run executes: values trusted rather than walked (see
@@ -261,6 +262,17 @@ function reportUnresolved(prepared: PreparedGraph, strict = false): number {
   return count;
 }
 
+/**
+ * The document as the runtime should see it: renamed and folded modules and old
+ * prop spellings resolved, one `node/deprecated-alias` warning per old id. The
+ * file on disk is untouched (`cascade check --fix` rewrites it).
+ */
+async function aliased(file: string, document: any): Promise<any> {
+  const resolved = await resolveGraphAliases(file, document, moduleDefinitions);
+  for (const warning of resolved.warnings) console.warn(warning);
+  return resolved.document;
+}
+
 function usesDeterministicHost(document: any, prepared: PreparedGraph): boolean {
   const nodes = Array.isArray(document?.nodes) ? document.nodes as ProjectNode[] : [];
   const deterministicCount = nodes.filter((node) => prepared.deterministic.has(moduleId(node))).length;
@@ -276,6 +288,7 @@ export async function validateProjectGraph(
   document: any,
   strict = false,
 ): Promise<number> {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, false);
   const unresolved = reportUnresolved(prepared, strict);
   const nodes = document.nodes as ProjectNode[];
@@ -292,6 +305,7 @@ export async function checkProjectGraph(
   document: any,
   strict = false,
 ): Promise<number> {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, false);
   const unresolved = reportUnresolved(prepared, strict);
   const nodes = document.nodes as ProjectNode[];
@@ -317,6 +331,7 @@ export async function runDeterministicProjectGraph(
   /** Called after a completed run, before the runtime is disposed: saving outputs, checking assertions. */
   afterRun?: (graph: LoadedCascadeGraph) => Promise<void>,
 ): Promise<boolean> {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
   if (!usesDeterministicHost(document, prepared)) return false;
@@ -373,6 +388,7 @@ export async function cookProjectGraph(
   target?: string,
   observe?: GraphObserver,
 ): Promise<{ outputs: Map<string, ReadonlyMap<string, unknown>>; assets?: { read(ref: any, options: any): Promise<Uint8Array> } }> {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
   if (!usesDeterministicHost(document, prepared))
@@ -464,6 +480,7 @@ export async function renderDeterministicProjectFrames(
   document: any,
   options: DeterministicFrameRenderOptions,
 ): Promise<DeterministicFrameRenderResult | null> {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
   if (!usesDeterministicHost(document, prepared)) return null;
@@ -579,6 +596,7 @@ async function disposeProjectGpu(host: RuntimeHost): Promise<void> {
 }
 
 export async function inspectProjectGraph(file: string, document: any) {
+  document = await aliased(file, document);
   const prepared = await prepare(file, document, false);
   reportUnresolved(prepared);
   const registrations = new Map(
@@ -994,6 +1012,9 @@ export async function diagnoseGraph(
   const errors: string[] = [];
   const warnings: string[] = [];
   try {
+    const resolved = await resolveGraphAliases(file, document, moduleDefinitions);
+    document = resolved.document;
+    warnings.push(...resolved.warnings);
     const prepared = await prepare(file, document, false);
     for (const item of prepared.unresolved) warnings.push(line(item).trim());
     const nodes = document.nodes as ProjectNode[];

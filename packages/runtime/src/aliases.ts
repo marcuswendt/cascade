@@ -1,0 +1,154 @@
+/**
+ * Node aliases: a renamed or folded node keeps old graphs working.
+ *
+ * Two sources feed one table (old module id -> keeper plus a map): a keeper
+ * definition's `replaces`, and a project's cascade.json `aliases`. A graph is
+ * never rewritten here; `applyAliases` returns a resolved copy for load, check
+ * and cook, and `cascade check --fix` is the one thing that writes the result
+ * back. Pure data in and out, so the CLI, the server and Studio share it.
+ */
+import type { NodeAlias, NodeDefinition } from "@cascade/contracts";
+
+export const DEPRECATED_ALIAS = "node/deprecated-alias";
+export const DEPRECATED_PROP_ALIAS = "node/deprecated-prop-alias";
+
+/** Spellings a prop name also accepts, core-wide: the convention name is the key. */
+export const CONVENTION_PROP_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  dpi: ["ppi"],
+  enabled: ["go", "approve"],
+};
+
+export interface ResolvedAlias extends NodeAlias {
+  readonly module: string;
+}
+export type AliasTable = ReadonlyMap<string, ResolvedAlias>;
+
+interface GraphNode {
+  id?: string;
+  module?: string;
+  type?: string;
+  props?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/** The table a set of definitions contributes: every `replaces` entry points at its owner. */
+export function aliasTable(
+  definitions: Iterable<{ moduleId: string; definition: Pick<NodeDefinition, "replaces"> }>,
+  project?: unknown,
+): Map<string, ResolvedAlias> {
+  const table = new Map<string, ResolvedAlias>();
+  for (const { moduleId, definition } of definitions)
+    for (const entry of definition.replaces ?? [])
+      table.set(entry.module, { module: moduleId, props: entry.props, set: entry.set });
+  // The project's own map wins over a definition's: it is the more local statement.
+  if (project && typeof project === "object")
+    for (const [old, value] of Object.entries(project as Record<string, unknown>)) {
+      const entry = value as NodeAlias | null;
+      if (entry && typeof entry === "object" && typeof entry.module === "string" && entry.module)
+        table.set(old, { module: entry.module, props: entry.props, set: entry.set });
+    }
+  return table;
+}
+
+const moduleOf = (node: GraphNode): string =>
+  typeof node.module === "string" ? node.module : typeof node.type === "string" ? node.type : "";
+
+/** Follow old -> keeper (-> keeper...), composing prop maps and `set`; null when `id` is not an alias. */
+export function resolveAlias(id: string, table: AliasTable): ResolvedAlias | null {
+  let current = table.get(id);
+  if (!current) return null;
+  let module = current.module;
+  let props: Record<string, string> = { ...current.props };
+  let set: Record<string, unknown> = { ...current.set };
+  for (let hops = 0; hops < 8; hops++) {
+    const next = table.get(module);
+    if (!next || next.module === id) break;
+    props = { ...Object.fromEntries(Object.entries(props).map(([from, to]) => [from, next.props?.[to] ?? to])), ...next.props };
+    set = { ...Object.fromEntries(Object.entries(set).map(([key, value]) => [next.props?.[key] ?? key, value])), ...next.set };
+    module = next.module;
+  }
+  current = { module, props, set };
+  return current;
+}
+
+export interface AliasResult {
+  readonly document: any;
+  readonly warnings: string[];
+  /** Old id -> keeper id for every alias the document used. */
+  readonly replaced: ReadonlyMap<string, string>;
+}
+
+/**
+ * Resolve aliased module ids in a graph document (a copy; the input is not
+ * touched). `exists` says which ids are real modules: a real module is never
+ * treated as an alias, so the old file keeps winning until it is removed.
+ */
+export function applyAliases(document: any, table: AliasTable, exists: (id: string) => boolean = () => false): AliasResult {
+  const replaced = new Map<string, string>();
+  const warnings: string[] = [];
+  if (!document || !Array.isArray(document.nodes) || table.size === 0) return { document, warnings, replaced };
+  let changed = false;
+  const nodes = document.nodes.map((node: GraphNode) => {
+    const id = node ? moduleOf(node) : "";
+    if (!id || exists(id)) return node;
+    const alias = resolveAlias(id, table);
+    if (!alias) return node;
+    changed = true;
+    if (!replaced.has(id)) {
+      replaced.set(id, alias.module);
+      warnings.push(`${DEPRECATED_ALIAS}: ${id} is now ${alias.module}; the graph still loads, rename it (cascade check --fix rewrites the file)`);
+    }
+    const next: GraphNode = { ...node };
+    if (typeof node.module === "string") next.module = alias.module;
+    else next.type = alias.module;
+    const props: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(node.props ?? {})) props[alias.props?.[name] ?? name] = value;
+    for (const [name, value] of Object.entries(alias.set ?? {})) if (!(name in props)) props[name] = value;
+    if (node.props || Object.keys(props).length) next.props = props;
+    return next;
+  });
+  return { document: changed ? { ...document, nodes } : document, warnings, replaced };
+}
+
+/**
+ * `ppi` for `dpi`, `go`/`approve` for `enabled`: only where the node's
+ * definition declares the convention name and not the old one. `definitionFor`
+ * is asked once per module id.
+ */
+export function applyPropConventions(
+  document: any,
+  definitionFor: (moduleId: string) => Pick<NodeDefinition, "props"> | undefined,
+): AliasResult {
+  const warnings: string[] = [];
+  const replaced = new Map<string, string>();
+  if (!document || !Array.isArray(document.nodes)) return { document, warnings, replaced };
+  const old = new Set(Object.values(CONVENTION_PROP_ALIASES).flat());
+  const cache = new Map<string, Pick<NodeDefinition, "props"> | undefined>();
+  let changed = false;
+  const nodes = document.nodes.map((node: GraphNode) => {
+    if (!node?.props || !Object.keys(node.props).some((name) => old.has(name))) return node;
+    const id = moduleOf(node);
+    if (!cache.has(id)) cache.set(id, definitionFor(id));
+    const declared = cache.get(id)?.props;
+    if (!declared) return node;
+    let props: Record<string, unknown> | undefined;
+    for (const [convention, spellings] of Object.entries(CONVENTION_PROP_ALIASES)) {
+      if (!(convention in declared)) continue;
+      for (const spelling of spellings) {
+        if (spelling in declared || !(spelling in node.props)) continue;
+        props ??= { ...node.props };
+        if (!(convention in props)) props[convention] = props[spelling];
+        delete props[spelling];
+        const key = `${id}.${spelling}`;
+        if (!replaced.has(key)) {
+          replaced.set(key, convention);
+          warnings.push(`${DEPRECATED_PROP_ALIAS}: ${id} prop "${spelling}" is spelled "${convention}"; the old spelling still works`);
+        }
+      }
+    }
+    if (!props) return node;
+    changed = true;
+    return { ...node, props };
+  });
+  return { document: changed ? { ...document, nodes } : document, warnings, replaced };
+}

@@ -392,6 +392,30 @@ export const definition = {
 
 `cascade help node` lists nodes with their category, filters with `--category <c>` and `--search "<words>"`, and leaves out `project` nodes and the `ntl-*`, `nc-*` and `vikos-*` families unless you add `--all` (or ask for `--category project`). In this repository `tests/builtin-metadata.test.ts` fails when a built-in lacks a description, a category or a prop description.
 
+#### Rename or fold a node
+
+Never delete a module id that graphs may name. Leave an alias, so old graphs keep loading with a warning (`node/deprecated-alias`, naming the keeper) and the old id disappears from `cascade help node`, where the keeper lists it under "Replaces".
+
+On the keeper, when it replaced a node in the same library:
+
+```ts
+replaces: [
+  { module: 'project.upscale-magnific', props: { scale: 'factor' }, set: { engine: 'magnific' } },
+],
+```
+
+`module` is the old id. `props` renames old prop names to new ones (`{ "<old>": "<new>" }`). `set` pins values the old node implied (an engine, a preset); a value the graph sets itself wins. Chains (a replaced by b, b by c) compose. A module that still exists is never treated as an alias.
+
+When the keeper lives elsewhere (a commons node folded into core `cascade.image.Crop`), put the map in the project's `cascade.json`:
+
+```json
+{ "aliases": { "project.still-crop": { "module": "cascade.image.Crop", "props": { "w": "width" }, "set": { "anchor": "center" } } } }
+```
+
+The graph file is not rewritten on load. `cascade check <graph> --fix` (MCP `check` with `fix`) rewrites it to the keepers, once, when you want the warning gone.
+
+Prop spellings have core-wide aliases: a prop `dpi` also accepts `ppi`, and `enabled` also accepts `go` and `approve`, wherever a definition declares the convention name and not the old one (warning `node/deprecated-prop-alias`; `check --fix` renames them). Name a new prop `dpi` or `enabled`, not the old spelling.
+
 #### Prefer the vector types
 
 Anything with an x and a y is **one** `vec2`, not two floats. `vec3` and `vec4` likewise, with `vec2i`, `vec3i` and `vec4i` for integer counts and pixel sizes. Positions, offsets, sizes, scales, resolutions and colours with alpha are single ports.

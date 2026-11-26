@@ -43,7 +43,6 @@ export const exportBatchDefinition = {
     },
     quality: { type: "int", default: 90, min: 1, max: 100, label: "Quality", description: "JPEG, WebP and AVIF. PNG and TIFF are lossless." },
     dpi: { type: "int", default: 0, min: 0, max: 4800, label: "DPI", description: "Pixels per inch written into the file (print size = pixels / dpi). 0: none." },
-    ppi: { type: "int", default: 0, min: 0, max: 4800, label: "PPI", description: "Alias of dpi; used when dpi is 0." },
     icc: {
       type: "string", default: "none", label: "ICC profile", control: "select",
       description: "none writes no profile. Others convert from sRGB into that space and embed its profile.",

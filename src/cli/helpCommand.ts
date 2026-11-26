@@ -36,6 +36,8 @@ export interface NodeListing {
   readonly description?: string;
   readonly category?: string;
   readonly tags: readonly string[];
+  /** Older module ids this node replaces; they resolve with a warning and are not listed themselves. */
+  readonly replaces?: readonly string[];
 }
 
 export interface NodeListFilter {
@@ -64,7 +66,7 @@ export function filterNodes(nodes: readonly NodeListing[], { category, search, a
   const kept = nodes.filter((node) => {
     if (category && (category === 'project' ? !isProjectNode(node) : node.category !== category)) return false;
     if (words.length) {
-      const haystack = [node.module, node.label, node.description, ...node.tags].join(' ').toLowerCase();
+      const haystack = [node.module, node.label, node.description, ...node.tags, ...(node.replaces ?? [])].join(' ').toLowerCase();
       if (!words.every((word) => haystack.includes(word))) return false;
     }
     if (!showProjects && isProjectNode(node)) { hidden += 1; return false; }
@@ -156,6 +158,7 @@ async function listNodes(project: string): Promise<NodeListing[]> {
     description: definition.description,
     category: definition.category,
     tags: definition.tags ?? [],
+    ...(definition.replaces?.length ? { replaces: definition.replaces.map((entry) => entry.module) } : {}),
   });
   const builtins = headlessBuiltinRegistrations.map((registration) => listing(registration.moduleId, registration.definition));
   let names: string[] = [];
@@ -167,13 +170,21 @@ async function listNodes(project: string): Promise<NodeListing[]> {
     const definition = await projectDefinition(project, name).catch(() => undefined);
     local.push(definition ? listing(`project.${name}`, definition) : { module: `project.${name}`, summary: '(dynamic or unreadable definition)', tags: [] });
   }
-  return [...builtins.sort((a, b) => a.module.localeCompare(b.module)), ...local];
+  // An aliased old id is hidden: its keeper lists it under "replaces".
+  const manifest = await fs.readFile(path.join(project, 'cascade.json'), 'utf8').then((text) => JSON.parse(text).aliases, () => undefined);
+  const aliased = new Set<string>([
+    ...builtins.flatMap((node) => node.replaces ?? []),
+    ...local.flatMap((node) => node.replaces ?? []),
+    ...(manifest && typeof manifest === 'object' ? Object.keys(manifest) : []),
+  ]);
+  return [...builtins.sort((a, b) => a.module.localeCompare(b.module)), ...local].filter((node) => !aliased.has(node.module));
 }
 
 export function formatNode({ module, source, definition }: NodeHelp): string {
   const lines = [`${module}${definition.label ? ` — ${definition.label}` : ''}${source === 'project' ? ' (project node)' : ''}`];
   if (definition.description) lines.push(definition.description);
   if (definition.category || definition.tags?.length) lines.push([definition.category && `Category: ${definition.category}.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean).join(' '));
+  if (definition.replaces?.length) lines.push(`Replaces: ${definition.replaces.map((entry) => entry.module).join(', ')} (old graphs naming these still load, with a warning).`);
   lines.push('', `Runs on ${definition.runsOn}.${definition.capabilities?.length ? ` Capabilities: ${definition.capabilities.join(', ')}.` : ''}`);
   for (const [heading, group] of [['Inputs', definition.inputs], ['Props', definition.props], ['Outputs', definition.outputs]] as const) {
     const entries = Object.entries(group ?? {});

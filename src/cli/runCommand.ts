@@ -38,6 +38,8 @@ export async function runCommand(args: string[]): Promise<void> {
     inspectOnly?: boolean;
     /** Fail rather than warn when a node names a module with no file. */
     strict?: boolean;
+    /** `check --fix`: rewrite old node ids and prop spellings to their keepers. */
+    fix?: boolean;
     verbose?: boolean;
     frames?: string;
     fps?: number;
@@ -51,6 +53,7 @@ export async function runCommand(args: string[]): Promise<void> {
     file: fileArg,
     validateOnly: command === 'validate',
     strict: args.includes('--strict'),
+    fix: command === 'check' && args.includes('--fix'),
     checkOnly: command === 'check',
     inspectOnly: command === 'inspect'
   };

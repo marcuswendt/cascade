@@ -39,7 +39,7 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities gpuLimits source label description category tags icon inputs outputs props",
+  "apiVersion runsOn container capabilities gpuLimits source label description category tags replaces icon inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic min max step accept control options schema fields",
@@ -137,6 +137,26 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
     )
   )
     add("invalid-tags", "tags must be an array of non-empty strings", "tags");
+  if (value.replaces !== undefined) {
+    const entries = Array.isArray(value.replaces) ? value.replaces : null;
+    if (!entries) add("invalid-replaces", "replaces must be an array of { module, props?, set? }", "replaces");
+    else
+      entries.forEach((entry, index) => {
+        const where = `replaces[${index}]`;
+        const record = entry as Record<string, unknown> | null;
+        if (!record || typeof record !== "object" || Array.isArray(record) || typeof record.module !== "string" || !record.module)
+          return add("invalid-replaces", "each replaces entry needs a non-empty string module", where);
+        for (const key of Object.keys(record))
+          if (key !== "module" && key !== "props" && key !== "set")
+            add("invalid-replaces", `replaces entry has unknown field "${key}" (module, props, set)`, where);
+        const props = record.props as Record<string, unknown> | undefined;
+        if (props !== undefined && (typeof props !== "object" || props === null || Array.isArray(props) || Object.values(props).some((to) => typeof to !== "string" || !to)))
+          add("invalid-replaces", "props must map old prop names to new prop names (strings)", `${where}.props`);
+        const set = record.set as Record<string, unknown> | undefined;
+        if (set !== undefined && (typeof set !== "object" || set === null || Array.isArray(set)))
+          add("invalid-replaces", "set must be an object of prop values", `${where}.set`);
+      });
+  }
 
   const allowed = ALLOWED[environment as RuntimeEnvironment] ?? [];
   if (value.capabilities !== undefined && !Array.isArray(value.capabilities))

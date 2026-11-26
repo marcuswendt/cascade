@@ -59,7 +59,7 @@ export async function executeExportBatch(context: NodeExecutionContext<typeof ex
     const bytes = await codec.encode(pixels, {
       format,
       quality: props.quality,
-      dpi: props.dpi > 0 ? props.dpi : props.ppi,
+      dpi: props.dpi,
       profile: props.icc as IccProfile,
       flatten: props.flatten,
       compression: props.compression,
