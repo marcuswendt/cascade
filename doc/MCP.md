@@ -39,7 +39,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | `share` | `cascade share <graph \| directory> [--name] [--scope] [--protected]` (deploys; `data.url` is the link) |
 | `lock`, `replay`, `locks` | `cascade lock <graph> <node> --name`, `cascade replay <id> [--live]`, `cascade locks` |
 | `params` | `cascade params <graph>`: the published editor parameters with current values, then each node in chain order with its stored props; does not cook. What Cairn draws beside a render. |
-| `open` | `cascade open <graph>`: starts the project's managed Studio if needed and returns `url` (`/?graph=<file>`) that opens that graph in the full editor. The tool never launches a browser. |
+| `open` | `cascade open <graph>`: starts the project's managed Studio if needed and returns `url` (`/?graph=<file>`) that opens that graph in the full editor. Optional `node` (id or subnet path) and `frame` add `&node=` and `&frame=`: Studio selects and centres that node, shows it in the viewer and seeks the timeline. The tool never launches a browser. |
 | `ladder`, `pick` | `cascade ladder <graph> <node> --name --vary node.prop=a,b,c \| --seeds a,b,c` (`vary` is `{ "node.prop": [a, b, c] }`; `cairn`, an absolute vault directory, returns `data.cairnChoice`, a tap-to-pick card for the Cairn chat: see [Picking in Cairn](CLI_REFERENCE.md#picking-a-ladder-variant-in-cairn)), `cascade pick <ladder> <n>` (on "Picked: … (pick:<id>:<n>)", `ladder` <id>, `variant` <n>) |
 | `node_help` | `cascade help node [<type>]` (a node type's declaration; every type without one) |
 | `doctor` | `cascade doctor [--fix]` (Python environment, stage interpreter, ffmpeg, canvas; `fix` builds the environment) |

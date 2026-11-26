@@ -6,6 +6,12 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- **Studio deep link at a node and frame**: `cascade open <graph> --node <id>
+  --frame <n>` (and the MCP `open` tool's `node` and `frame`) print
+  `/?graph=…&node=…&frame=…`. Studio selects that node (an id or a subnet path),
+  centres the canvas on it, shows it in the viewer and seeks the timeline once
+  the graph has cooked. An unknown node or out-of-range frame is ignored with a
+  console warning. `lock=` is parsed but not acted on.
 - **Shared API keys** (`@field/cascade-kit/keys`, `python/cascade_keys.py`): a
   key resolves from the process env, then `<project>/.env` (an override), then
   the shared store `~/Documents/Cascade/commons/.env`. `cascade doctor` gains an

@@ -5,6 +5,8 @@
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
   import { cascade } from '@/engine/cascade';
+  import { parseDeepLink, frameInRange } from './utils/deepLink';
+  import { setCurrentFrame } from './editor/stores/frameStore';
   import { settingsDialogRequest, clearSettingsDialogRequest } from './editor/stores/uiEventStore';
   import { loadExecutionLocus } from './editor/stores/executionLocus';
   import ColorPalette from './editor/components/ColorPalette.svelte';
@@ -852,6 +854,32 @@
   }
 
   /**
+   * `?node=<id>` and `?frame=<n>` (from `cascade open --node --frame`): after
+   * the graph has loaded and cooked, seek the timeline, then select the node,
+   * centre on it and let the viewer show it. Either one that does not resolve
+   * is ignored with a console warning. `lock=` is not acted on.
+   */
+  async function applyDeepLink(): Promise<void> {
+    const link = parseDeepLink(window.location.search);
+    if (!graph || (link.node === undefined && link.frame === undefined && link.lock === undefined)) return;
+    if (link.lock !== undefined) console.info('[DeepLink] lock= is not supported in Studio yet; ignoring', link.lock);
+    if (link.frame !== undefined) {
+      const start = graph.timeline?.start ?? 1;
+      const end = graph.timeline?.end ?? 250;
+      if (!frameInRange(link.frame, start, end)) {
+        console.warn(`[DeepLink] frame ${link.frame} is outside the timeline ${start}-${end}; ignoring`);
+      } else {
+        setCurrentFrame(link.frame);
+        cascade.markTimeDependentDirty();
+        await cookGraph().catch(err => console.warn('Graph execution failed:', err));
+      }
+    }
+    if (link.node !== undefined && !dockviewContainerRef?.focusNode?.(link.node)) {
+      console.warn(`[DeepLink] no node "${link.node}" in this graph; ignoring`);
+    }
+  }
+
+  /**
    * Reload the open document because it changed on disk.
    *
    * This is what makes the agent console work the way Marcus asked for — the
@@ -1171,6 +1199,7 @@
             dockviewContainerRef.centerOnNodes();
           }
         }, 100);
+        if (projectGraph) setTimeout(() => void applyDeepLink(), 300);
       } catch (error) {
         console.error('Failed to load default graph:', error);
         // Fallback: create empty graph

@@ -21,13 +21,30 @@ export const VIEW_VERBS = [
     }],
   },
   {
-    name: 'open', usage: '<graph-file> [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
+    name: 'open', usage: '<graph-file> [--node <id>] [--frame <n>] [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
     section: 'studio', handler: 'view', json: 'keep', help: 'own', version: 'handler',
     mcp: [{
       name: 'open',
       description: 'Open a graph in Studio (cascade open): starts the project\'s managed Studio if it is not running and returns `url`, which opens that graph in the full editor. The browser is not launched from here.',
-      inputSchema: onlyGraph,
-      call: { kind: 'cli', argv: (args: Args, resolve: Resolve) => ['open', resolve(args.graph), '--no-open'] },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          graph,
+          node: { type: 'string', description: 'Node id (or subnet path such as /sub/blur1) to select, centre on and show in the viewer' },
+          frame: { type: 'number', description: 'Timeline frame to seek to' },
+        },
+        required: ['graph'],
+        additionalProperties: false,
+      },
+      call: {
+        kind: 'cli',
+        argv: (args: Args, resolve: Resolve) => [
+          'open', resolve(args.graph),
+          ...(args.node ? ['--node', String(args.node)] : []),
+          ...(args.frame !== undefined ? ['--frame', String(args.frame)] : []),
+          '--no-open',
+        ],
+      },
     }],
   },
 ] as const;

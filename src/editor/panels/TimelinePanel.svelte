@@ -7,7 +7,7 @@
   import { Transport } from './timeline/transport';
   import { collectTracks, moveKey, type ChannelTrack } from './timeline/channels';
   import { timelineFocus } from '../stores/timelineFocus';
-  import { setCurrentFrame } from '../stores/frameStore';
+  import { currentFrame, setCurrentFrame } from '../stores/frameStore';
   import { frameAt, frameToX, frameTicks, hitTestKey, type TimelineView } from './timeline/timeline-math';
 
   export let panelId: string;
@@ -86,6 +86,15 @@
       pendingFrame = null;
       if (next !== null && next !== target) void cookAt(next);
     }
+  }
+
+  // A seek from outside the panel (a `?frame=` deep link) moves the engine's
+  // frame through the store; follow it so the playhead shows where we are. The
+  // cook is the caller's, so this only moves the display and the transport.
+  $: if (!playing && !dragging && $currentFrame !== frame) {
+    frame = $currentFrame;
+    frameField = String(frame);
+    transport.setFrame(frame, performance.now());
   }
 
   function showFrame(target: number): void {

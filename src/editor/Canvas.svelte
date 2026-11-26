@@ -3206,6 +3206,43 @@ export function execute(node, graph) {
     internalTransform = { ...internalTransform };
   }
 
+  /**
+   * Deep link: select one node by id (or subnet path `/sub/blur1`), enter the
+   * network it lives in, and centre the canvas on it. Returns false, leaving
+   * the canvas untouched, when no such node exists.
+   */
+  export function focusNode(target: string): boolean {
+    let found: Node | undefined;
+    if (target.includes('/')) {
+      let current: Node | undefined;
+      for (const segment of target.split('/').filter(Boolean)) {
+        const pool: Node[] = current ? current.children() : graph.nodes.filter(n => !n.parent);
+        current = pool.find(n => n.id === segment);
+        if (!current) break;
+      }
+      found = current;
+    } else {
+      found = graph.nodes.find(n => n.id === target);
+    }
+    if (!found || !canvas) return false;
+
+    currentNetwork = found.parent ?? null;
+    selectedAnnotations = [];
+    selectedNodes = [found.id];
+    selectedNode = found;
+    dispatch('nodeSelect', { node: found });
+
+    const rect = canvas.getBoundingClientRect();
+    const zoom = Math.min(Math.max(internalTransform.zoom, 0.5), 1);
+    const nodeWidth = $nodePreviews ? 240 : 120;
+    const nodeHeight = $nodePreviews ? 180 : 80;
+    internalTransform.zoom = zoom;
+    internalTransform.x = rect.width / 2 - (found.position.x + nodeWidth / 2) * zoom;
+    internalTransform.y = rect.height / 2 - (found.position.y + nodeHeight / 2) * zoom;
+    internalTransform = { ...internalTransform };
+    return true;
+  }
+
   // Select all nodes and annotations (toggle: if all selected, deselect all)
   export function selectAll() {
     const allNodesSelected = graph.nodes.length > 0 &&
