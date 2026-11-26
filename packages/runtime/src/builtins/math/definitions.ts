@@ -162,7 +162,7 @@ function label(value: string): string {
     .join(" ");
 }
 
-export const binaryDefinition = {
+const binaryDefinition = {
   apiVersion: 1,
   label: "Binary Math",
   description:
@@ -199,7 +199,7 @@ export function executeBinary(
   context.outputs.value.set(combine(context.inputs.a, context.inputs.b, operate));
 }
 
-export const unaryDefinition = {
+const unaryDefinition = {
   apiVersion: 1,
   label: "Unary Math",
   description: "One value, one operation. Trigonometry is in radians.",
@@ -234,7 +234,7 @@ export function executeUnary(
   context.outputs.value.set(map(context.inputs.value, operate));
 }
 
-export const clampDefinition = {
+const clampDefinition = {
   apiVersion: 1,
   label: "Clamp",
   description: "Hold a value between two bounds.",
@@ -258,7 +258,7 @@ export function executeClamp(
   context.outputs.value.set(combine(lower, context.inputs.max, Math.min));
 }
 
-export const mixDefinition = {
+const mixDefinition = {
   apiVersion: 1,
   label: "Mix",
   description: "Blend between two values. Houdini's lerp.",
@@ -296,7 +296,7 @@ export function executeMix(
   );
 }
 
-export const compareDefinition = {
+const compareDefinition = {
   apiVersion: 1,
   label: "Compare",
   description: "Test two values. Outputs a bool, for a Switch.",
@@ -383,14 +383,3 @@ export const mathNodeRegistrations: readonly DefinitionNodeRegistration[] =
     mixRegistration,
     compareRegistration,
   ]);
-
-/** `[moduleId, definition]` pairs, the shape a host's palette builder wants. */
-export const mathNodeDefinitions = Object.freeze([
-  ["cascade.math.Binary", binaryDefinition],
-  ["cascade.math.Unary", unaryDefinition],
-  ["cascade.math.Clamp", clampDefinition],
-  ["cascade.math.Mix", mixDefinition],
-  ["cascade.math.Compare", compareDefinition],
-] as const);
-
-export { BINARY, UNARY, COMPARE };

@@ -129,7 +129,7 @@ export function applyParameterChange(
 }
 
 /** The value as stored in the document, or `undefined` when nothing is. */
-export function readStored(node: EditableNode, name: string, field: ParameterField): unknown {
+function readStored(node: EditableNode, name: string, field: ParameterField): unknown {
   if (field === "props") return node.props?.[name];
   const inputs = node.inputs;
   if (Array.isArray(inputs)) {

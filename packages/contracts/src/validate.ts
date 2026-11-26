@@ -441,13 +441,3 @@ function bundleDiagnostics(
   }
   return result;
 }
-
-export function assertNodeDefinition(
-  value: unknown,
-): asserts value is NodeDefinition {
-  const diagnostics = validateNodeDefinition(value);
-  if (diagnostics.length)
-    throw new TypeError(
-      diagnostics.map((item) => `${item.code}: ${item.message}`).join("\n"),
-    );
-}

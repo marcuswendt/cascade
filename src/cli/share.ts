@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { deployVercel, exportEditor, scanForLeaks, vercelConfig, type Deployer } from './editorExport.js';
 
-export const SHARE_USAGE = 'cascade share <graph-file | site-directory> [--name <slug>] [--scope <team>] [--protected] [--json]';
+const SHARE_USAGE = 'cascade share <graph-file | site-directory> [--name <slug>] [--scope <team>] [--protected] [--json]';
 
 export interface ShareOptions {
   /** The slug; the Vercel project is `cascade-<slug>`. Defaults to the editor id or the directory name. */
@@ -107,7 +107,7 @@ export async function share(target: string, options: ShareOptions = {}): Promise
 }
 
 /** Write or replace the record for this source in `<project>/shares.json`. */
-export async function recordShare(projectRoot: string, record: ShareRecord): Promise<string> {
+async function recordShare(projectRoot: string, record: ShareRecord): Promise<string> {
   const file = path.join(projectRoot, 'shares.json');
   const existing = await readShares(projectRoot);
   const shares = [...existing.shares.filter((item) => item.source !== record.source), record]

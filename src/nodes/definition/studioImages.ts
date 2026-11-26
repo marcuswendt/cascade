@@ -23,7 +23,7 @@
  */
 import type { ImagePixels } from '../../../packages/contracts/src/index.js';
 
-export const STUDIO_IMAGE_ROOT = '.cascade-studio/';
+const STUDIO_IMAGE_ROOT = '.cascade-studio/';
 const PER_NAME = 3;
 const BUDGET_BYTES = 512 * 1024 * 1024;
 

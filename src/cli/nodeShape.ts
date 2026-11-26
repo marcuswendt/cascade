@@ -23,7 +23,7 @@ import type * as TypeScript from 'typescript';
 import type { Diagnostic } from '../../packages/contracts/src/index.js';
 
 export const LONG_EXECUTE_LINES = 150;
-export const MIXED_JOB_COUNT = 4;
+const MIXED_JOB_COUNT = 4;
 
 export type NodeJob = 'load' | 'generate' | 'colour' | 'draw' | 'export';
 const JOB_ORDER: readonly NodeJob[] = ['load', 'generate', 'colour', 'draw', 'export'];

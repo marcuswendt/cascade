@@ -17,7 +17,7 @@ export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'auto';
 /** Studio was dark for its whole life, so an unreadable system falls back to dark. */
 export const FALLBACK_RESOLVED_THEME: ResolvedTheme = 'dark';
 
-export function isThemePreference(value: unknown): value is ThemePreference {
+function isThemePreference(value: unknown): value is ThemePreference {
   return typeof value === 'string' && (THEME_PREFERENCES as readonly string[]).includes(value);
 }
 

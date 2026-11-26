@@ -68,7 +68,7 @@ function nextFrame(): Promise<void> {
  * browser can only paint it between tasks, so wait for that image's load
  * (or error), then a frame. No Viewer image on screen: a frame is enough.
  */
-export function viewerImagePainted(doc: Document = document, timeoutMs = PAINT_WAIT_MS): Promise<void> {
+function viewerImagePainted(doc: Document = document, timeoutMs = PAINT_WAIT_MS): Promise<void> {
   if (!doc.querySelector('img[data-cascade-src]')) return nextFrame();
   return new Promise<void>(resolve => {
     const done = () => {

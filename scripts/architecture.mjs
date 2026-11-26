@@ -180,13 +180,54 @@ export function duplicatedLines() {
   return { total, byFile };
 }
 
+/**
+ * Named value exports (not types) whose name appears in no other code file (source, tests,
+ * scripts, config). Same-file use does not count: an export only its own file
+ * uses should lose the `export` keyword. Regex over the text, so a name that
+ * happens to be spelled elsewhere counts as used (the count errs low).
+ * Returns [{ file, name, kit }].
+ */
+export function unusedExports() {
+  const sourceFiles = listFiles(SOURCE_DIRS, /\.(ts|svelte)$/);
+  const corpusFiles = listFiles(['src', 'packages', 'server', 'scripts', 'tests'], CODE);
+  const text = new Map(corpusFiles.map((file) => [file, read(file)]));
+  // Values only (functions, consts, classes, enums): an exported type costs nothing at run time.
+  const declaration = /^export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|class|enum|abstract class)\s+([A-Za-z_$][\w$]*)/gm;
+  const list = /^export\s+\{([^}]*)\}/gm;
+  const out = [];
+  for (const file of sourceFiles) {
+    if (/\/(main|index)\.ts$/.test(file)) continue;
+    const source = text.get(file);
+    const names = new Set();
+    for (const match of source.matchAll(declaration)) names.add(match[1]);
+    for (const match of source.matchAll(list)) {
+      for (const part of match[1].split(',')) {
+        if (/^\s*type\s/.test(part)) continue;
+        const name = part.trim().split(/\s+as\s+/).pop().trim();
+        if (name) names.add(name);
+      }
+    }
+    for (const name of names) {
+      const word = new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`);
+      let used = false;
+      for (const [other, body] of text) {
+        if (other !== file && word.test(body)) { used = true; break; }
+      }
+      if (!used) out.push({ file, name, kit: file.startsWith('packages/kit/') });
+    }
+  }
+  return out;
+}
+
 /** Production source lines (ts, svelte, css) in src, packages/*\/src and server/src. */
 export function sourceLines() {
   const files = listFiles(['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'server/src'], /\.(ts|svelte|css)$/);
   return files.reduce((sum, file) => sum + read(file).split('\n').length, 0);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--unused')) {
+  for (const { file, name, kit } of unusedExports()) console.log(`${kit ? 'kit ' : '    '}${file} ${name}`);
+} else if (import.meta.url === `file://${process.argv[1]}`) {
   const graph = importGraph();
   const cycles = importCycles(graph);
   console.log(JSON.stringify({
@@ -197,5 +238,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     unimported: unimportedFiles(graph),
     filesOver750: filesOver(750),
     duplicatedLines: duplicatedLines().total,
+    unusedExports: unusedExports().filter((entry) => !entry.kit).length,
   }, null, 1));
 }

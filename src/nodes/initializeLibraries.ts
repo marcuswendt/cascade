@@ -32,10 +32,3 @@ export async function initializeNodeLibraries(): Promise<void> {
 
   initialized = true;
 }
-
-/**
- * Check if libraries have been initialized
- */
-export function areLibrariesInitialized(): boolean {
-  return initialized;
-}

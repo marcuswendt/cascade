@@ -42,11 +42,11 @@ export interface PythonEnvStatus {
 const RELATIVE_DIRECTORY = path.join('.cascade-cache', 'python', 'venv');
 const MARKER = 'cascade-env.json';
 
-export function pythonEnvDirectory(root: string): string {
+function pythonEnvDirectory(root: string): string {
   return path.join(root, RELATIVE_DIRECTORY);
 }
 
-export function pythonEnvInterpreter(root: string): string {
+function pythonEnvInterpreter(root: string): string {
   const directory = pythonEnvDirectory(root);
   return process.platform === 'win32' ? path.join(directory, 'Scripts', 'python.exe') : path.join(directory, 'bin', 'python');
 }
@@ -77,7 +77,7 @@ export function readPythonEnv(root: string): PythonEnvSpec | null {
 }
 
 /** What the marker must say for the venv to be current. */
-export function pythonEnvKey(root: string, spec: PythonEnvSpec): string {
+function pythonEnvKey(root: string, spec: PythonEnvSpec): string {
   const requirements = typeof spec.requirements === 'string'
     ? `file ${spec.requirements}\n${fs.readFileSync(containedPath(root, spec.requirements, 'python.requirements'), 'utf8')}`
     : `list\n${spec.requirements.join('\n')}`;

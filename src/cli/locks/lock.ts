@@ -43,7 +43,7 @@ import { digest, digestFile, getObject, putObject, short, stableJson, type Diges
 
 const run = promisify(execFile);
 
-export const LOCKS_DIR = 'locks';
+const LOCKS_DIR = 'locks';
 /** Long side of the preview kept beside a lock: enough to recognise the piece. */
 const PREVIEW_SIZE = 800;
 

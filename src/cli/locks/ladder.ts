@@ -39,7 +39,7 @@ import {
 import { collectSources, storeSources } from './snapshot.js';
 import { digest, getObject, putObject, stableJson, type Digest } from './store.js';
 
-export const LADDERS_DIR = 'ladders';
+const LADDERS_DIR = 'ladders';
 /** A ladder is for choosing by eye; past this a sheet stops being readable. */
 const MAX_VARIANTS = 12;
 const LADDER_KEY_ORDER = ['format', 'version', 'id', 'name', 'note', 'created', 'graph', 'vary', 'seeds'];

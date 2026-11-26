@@ -61,7 +61,7 @@ export function serializeGraph(document: unknown, style: FileStyle): string {
   return style.trailingNewline ? `${text}\n` : text;
 }
 
-export function detectStyle(text: string, document: unknown): FileStyle | null {
+function detectStyle(text: string, document: unknown): FileStyle | null {
   return STYLES.find((style) => serializeGraph(document, style) === text) ?? null;
 }
 

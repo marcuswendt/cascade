@@ -42,11 +42,6 @@ export function bundleFieldType(definition: BundleFieldDefinition | undefined): 
   return typeof definition === "string" ? definition : definition.type;
 }
 
-/** The description a field declaration carries, if any. */
-export function bundleFieldDescription(definition: BundleFieldDefinition | undefined): string | undefined {
-  return typeof definition === "object" && definition ? definition.description : undefined;
-}
-
 /**
  * Whether two bundle ports may be wired. A port without a schema is generic and
  * takes any bundle; two named schemas must agree.
@@ -60,17 +55,6 @@ export function isBundleValue(value: unknown): value is Bundle {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
-}
-
-/**
- * A field path as an expression writes it: `format.dpi` is field `dpi` of the
- * port `format`. Only the first dot splits, so a field name never needs
- * escaping. Null when there is no dot to split on.
- */
-export function splitBundlePath(name: string): { port: string; field: string } | null {
-  const dot = name.indexOf(".");
-  if (dot <= 0 || dot === name.length - 1) return null;
-  return { port: name.slice(0, dot), field: name.slice(dot + 1) };
 }
 
 /**

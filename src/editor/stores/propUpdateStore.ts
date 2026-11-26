@@ -11,13 +11,3 @@ export function incrementPropUpdateCounter(nodeId: string) {
     return newCounters;
   });
 }
-
-export function getPropUpdateCounter(nodeId: string | null): number {
-  if (!nodeId) return 0;
-  let counter = 0;
-  propUpdateCounters.subscribe(counters => {
-    counter = counters.get(nodeId) || 0;
-  })();
-  return counter;
-}
-

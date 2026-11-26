@@ -53,7 +53,7 @@ export interface GridColours {
  * the near-universal convention, and the one a Houdini user will read without
  * being told. Recorded as observed in `Houdini Scene View reference`.
  */
-export const DEFAULT_GRID_COLOURS: GridColours = {
+const DEFAULT_GRID_COLOURS: GridColours = {
   line: [0.5, 0.5, 0.5, 0.16],
   ruler: [0.5, 0.5, 0.5, 0.3],
   axisX: [0.85, 0.3, 0.3, 0.75],

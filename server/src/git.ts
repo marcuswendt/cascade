@@ -19,7 +19,7 @@ async function git(cwd: string, args: string[]): Promise<{ stdout: string; stder
  * brand-new project scaffolded fresh has nothing to commit to yet — this
  * makes `cascade .` work from an empty directory too, without a separate
  * manual `git init` step. Never re-inits an existing repo. */
-export async function ensureGitRepo(root: string): Promise<void> {
+async function ensureGitRepo(root: string): Promise<void> {
   if (fssync.existsSync(path.join(root, '.git'))) return;
   await git(root, ['init']);
 }

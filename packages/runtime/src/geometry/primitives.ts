@@ -54,7 +54,7 @@ export function bezierSegments(
 }
 
 /** Half-open vertex range `[start, end)` of one primitive. */
-export function vertexRange(
+function vertexRange(
   geometry: Geometry,
   primitive: number,
 ): readonly [number, number] {
@@ -62,11 +62,6 @@ export function vertexRange(
     geometry.topology.offsets[primitive],
     geometry.topology.offsets[primitive + 1],
   ];
-}
-
-export function vertexCountOf(geometry: Geometry, primitive: number): number {
-  const [start, end] = vertexRange(geometry, primitive);
-  return end - start;
 }
 
 /** The point indices a primitive's vertices reference, in vertex order. */

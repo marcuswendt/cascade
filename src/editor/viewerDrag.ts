@@ -31,14 +31,14 @@ export function viewerTitle(nodeId: string | null, annotationLabel: string | nul
 
 /** True when a press on `target` is a press on a node body, not on a port,
  *  button or field inside it (those start connections or edit values). */
-export function nodeBodyUnder(target: EventTarget | null): HTMLElement | null {
+function nodeBodyUnder(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   if (target.closest('[data-port-id], button, input, textarea, select, [contenteditable="true"]')) return null;
   const node = target.closest('.node[data-node-id]');
   return node instanceof HTMLElement ? node : null;
 }
 
-export function viewerDropTargetAt(x: number, y: number, doc: Document = document): HTMLElement | null {
+function viewerDropTargetAt(x: number, y: number, doc: Document = document): HTMLElement | null {
   const hit = doc.elementFromPoint(x, y);
   const target = hit?.closest('[data-viewer-drop]');
   return target instanceof HTMLElement ? target : null;

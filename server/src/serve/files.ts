@@ -29,7 +29,7 @@ export interface ServicePaths {
   readonly log: string;
 }
 
-export function serveRoot(): string {
+function serveRoot(): string {
   return process.env.CASCADE_SERVE_DIR ?? path.join(os.homedir(), '.cascade', 'serve');
 }
 

@@ -22,7 +22,7 @@
 import type { SerializedDockview } from 'dockview';
 
 export const LEGACY_LAYOUT_KEY = 'cascade-dockview-layout';
-export const LEGACY_FOLD_KEY = 'cascade-dockview-folds';
+const LEGACY_FOLD_KEY = 'cascade-dockview-folds';
 
 export interface StoredWorkspace {
   version: 1;
@@ -45,11 +45,7 @@ let pending: StoredWorkspace | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let unloadHooked = false;
 
-export const SAVE_DEBOUNCE_MS = 400;
-
-export function getWorkspaceScope(): WorkspaceScope | null {
-  return scope;
-}
+const SAVE_DEBOUNCE_MS = 400;
 
 /** Test seam, and what `prepareWorkspace` sets. */
 export function setWorkspaceScope(next: WorkspaceScope | null): void {

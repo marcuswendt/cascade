@@ -28,9 +28,9 @@ import type { DefinitionNodeRegistration } from "../../types.js";
  * that this namespace has a **type** behind it — `scene`, in the core type list
  * — and a type is the thing a namespace is allowed to be named after.
  */
-export const SCENE_NAMESPACE = "cascade.scene";
+const SCENE_NAMESPACE = "cascade.scene";
 
-export function sceneModuleId(name: string): string {
+function sceneModuleId(name: string): string {
   return `${SCENE_NAMESPACE}.${name}`;
 }
 
@@ -64,7 +64,7 @@ export function sceneModuleId(name: string): string {
  * sub-scenes gives the same result as assembling their contents — and it is
  * what lets a big graph build a scene in parts.
  */
-export const sceneDefinition = {
+const sceneDefinition = {
   apiVersion: 1,
   label: "Scene",
   description:
@@ -88,7 +88,7 @@ export const sceneDefinition = {
   props: {},
 } as const;
 
-export function executeScene(
+function executeScene(
   context: NodeExecutionContext<typeof sceneDefinition>,
 ): void {
   const geometry: Geometry[] = [];
@@ -159,7 +159,7 @@ function describe(value: unknown): string {
  * later invalidates every serialized scene and every node that builds one; the
  * node is the cheap half of a decision already taken in the type.
  */
-export const lightDefinition = {
+const lightDefinition = {
   apiVersion: 1,
   label: "Light",
   description:
@@ -223,7 +223,7 @@ export const lightDefinition = {
   },
 } as const;
 
-export function executeLight(
+function executeLight(
   context: NodeExecutionContext<typeof lightDefinition>,
 ): void {
   const type = context.props.type;
@@ -256,12 +256,5 @@ export const lightRegistration = {
 
 export const sceneNodeRegistrations: readonly DefinitionNodeRegistration[] =
   Object.freeze([sceneRegistration, lightRegistration]);
-
-/** `[moduleId, definition]` pairs, for a host building a node palette. The same
- *  shape `geoNodeDefinitions` and `popNodeDefinitions` have. */
-export const sceneNodeDefinitions = Object.freeze([
-  [sceneModuleId("Scene"), sceneDefinition],
-  [sceneModuleId("Light"), lightDefinition],
-] as const);
 
 export type { Scene };

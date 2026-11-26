@@ -54,7 +54,7 @@ const packDefinition = {
 } as const;
 
 /** The field names Pack gives its inputs. */
-export function packFieldNames(names: string, count: number): string[] {
+function packFieldNames(names: string, count: number): string[] {
   const declared = String(names ?? "")
     .split(",")
     .map((name) => name.trim());

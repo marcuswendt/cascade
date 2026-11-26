@@ -20,7 +20,7 @@ export interface Point {
 }
 
 /** Studio's own spacing (`autoLayout.ts`): rows 190 apart, columns 260. */
-export const DEFAULT_STEP: Point = Object.freeze({ x: 0, y: 190 });
+const DEFAULT_STEP: Point = Object.freeze({ x: 0, y: 190 });
 const COLUMN_GAP = 260;
 const ROW_GAP = 190;
 /** Where Studio's layout starts an empty canvas. */

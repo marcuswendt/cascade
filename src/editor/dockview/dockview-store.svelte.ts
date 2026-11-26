@@ -76,7 +76,7 @@ export function groupResizeAxis(grid: SerializedDockview['grid'], groupId: strin
 }
 
 // Panel types available for creation
-export const BUILT_IN_PANEL_TYPES: { type: PanelType; label: string; icon: string }[] = [
+const BUILT_IN_PANEL_TYPES: { type: PanelType; label: string; icon: string }[] = [
   { type: 'graph', label: 'Graph', icon: '⬡' },
   { type: 'viewer', label: 'Viewer', icon: '👁' },
   { type: 'inspector', label: 'Parameters', icon: '⚙' },
@@ -104,9 +104,9 @@ export function setProjectPanelTypes(panels: ProjectPanelMeta[]): void {
  * truth: the class on the group element is derived from this, never set beside
  * it.
  */
-export const foldedGroups: Writable<FoldMap> = writable(new Map());
+const foldedGroups: Writable<FoldMap> = writable(new Map());
 
-export function isGroupFolded(groupId: string): boolean {
+function isGroupFolded(groupId: string): boolean {
   return get(foldedGroups).has(groupId);
 }
 

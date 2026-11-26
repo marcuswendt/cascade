@@ -189,7 +189,7 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
   }, () => { /* reported by the 'error' handler above */ });
 }
 
-export const DEFAULT_STUDIO_PORT = 3030;
+const DEFAULT_STUDIO_PORT = 3030;
 
 /**
  * The port Studio binds. An explicit `--port` or `PORT` is kept as given (a
@@ -207,7 +207,7 @@ export async function defaultStudioPort(host: string | undefined, port: number |
 }
 
 /** A path, or a bare project name under the configured projects root. */
-export function resolveProjectTarget(target: string): string {
+function resolveProjectTarget(target: string): string {
   if (fs.existsSync(path.resolve(target))) return path.resolve(target);
   const projectTarget = path.resolve(loadConfig().projectsRoot, target);
   return fs.existsSync(projectTarget) ? projectTarget : path.resolve(target);

@@ -26,7 +26,7 @@ import { geoModuleId } from "./namespace.js";
  * `fillMode` prop and the writer converts to text through `Color.toHex`. The
  * reason "no fill" is a mode rather than a zero alpha is in `SvgExportOptions`.
  */
-export async function executeSvgExport(
+async function executeSvgExport(
   context: NodeExecutionContext<typeof svgExportDefinition>,
 ): Promise<void> {
   const { props } = context;

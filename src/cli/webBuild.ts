@@ -25,7 +25,7 @@ interface ProjectModule {
   definition: NodeDefinition;
 }
 
-export const installRoot = fileURLToPath(new URL('../../', import.meta.url));
+const installRoot = fileURLToPath(new URL('../../', import.meta.url));
 const forbiddenModules = new Set(builtinModules.map(name => name.replace(/^node:/, '')));
 
 /** Compile a trusted project without loading its executors or copying its directory. */

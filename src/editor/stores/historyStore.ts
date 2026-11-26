@@ -37,7 +37,7 @@ const DEBOUNCE_MS = 300;
  * Record a snapshot of the current graph state before an edit
  * Call this BEFORE making changes to the graph
  */
-export function recordSnapshot(
+function recordSnapshot(
   graph: Graph,
   selectedNodeId: string | null,
   selectedAnnotationId: string | null,
@@ -174,11 +174,4 @@ export function clearHistory(): void {
     future: []
   });
   lastRecordTime = 0;
-}
-
-/**
- * Get the current history state (for debugging)
- */
-export function getHistoryState(): HistoryState {
-  return get(historyState);
 }

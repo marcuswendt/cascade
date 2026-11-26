@@ -56,7 +56,7 @@
 /** Position attribute name, by convention rather than by privilege. */
 export const POSITION_ATTRIBUTE = "P";
 
-export const ATTRIBUTE_LEVELS = [
+const ATTRIBUTE_LEVELS = [
   "point",
   "vertex",
   "primitive",
@@ -333,7 +333,7 @@ export function attributeArrayFrom(
 }
 
 /** A plain-number copy of an attribute array, for the interchange form. */
-export function attributeNumbers(data: AttributeArray): number[] {
+function attributeNumbers(data: AttributeArray): number[] {
   const result = new Array<number>(data.length);
   for (let index = 0; index < data.length; index += 1)
     result[index] = data[index]!;
@@ -344,13 +344,6 @@ export function isStringAttribute(
   attribute: AnyAttribute,
 ): attribute is StringAttribute {
   return attribute.storage === "string";
-}
-
-/** How many elements an attribute covers, from its own arrays alone. */
-export function attributeElementCount(attribute: AnyAttribute): number {
-  return isStringAttribute(attribute)
-    ? attribute.data.length
-    : attribute.data.length / attribute.size;
 }
 
 /** The number of elements at a level, or 1 for `detail`. */
@@ -559,7 +552,7 @@ export function createGeometry(parts: GeometryParts): Geometry {
  * alone because `Object.freeze` throws on a non-empty array buffer view, which
  * is why the copy-on-write rule above is a convention rather than a guarantee.
  */
-export function freezeGeometry(geometry: Geometry): Geometry {
+function freezeGeometry(geometry: Geometry): Geometry {
   for (const level of ["point", "vertex", "primitive"] as const) {
     const set = geometry[level];
     for (const attribute of Object.values(set)) {

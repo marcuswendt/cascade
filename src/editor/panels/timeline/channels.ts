@@ -90,7 +90,7 @@ export function readKeys(parm: ParmLike): ChannelKey[] {
 }
 
 /** Every parameter name a node exposes, from both parameter systems. */
-export function parameterNames(node: NodeLike): string[] {
+function parameterNames(node: NodeLike): string[] {
   const names = new Set<string>();
   for (const name of Object.keys(node.props ?? {})) names.add(name);
   for (const parameter of node.parameters ?? []) {
@@ -126,7 +126,7 @@ export function collectTracks(graph: GraphLike | null | undefined): ChannelTrack
 }
 
 /** Resolve one track's parm wrapper again at edit time — never hold one. */
-export function findParm(graph: GraphLike | null | undefined, nodeId: string, param: string): ParmLike {
+function findParm(graph: GraphLike | null | undefined, nodeId: string, param: string): ParmLike {
   const node = (graph?.nodes ?? []).find(candidate => candidate.id === nodeId);
   if (!node || typeof node.parm !== 'function') return null;
   try {

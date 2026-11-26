@@ -89,7 +89,7 @@ function birthRandom(seed: number, sample: number): number {
   return n - Math.floor(n);
 }
 
-export function executeSource(
+function executeSource(
   context: NodeExecutionContext<typeof sourceDefinition>,
 ): void {
   const props = context.props;
@@ -871,14 +871,14 @@ export function executeSimulate(
   );
 }
 
-export const simulateRegistration = {
+const simulateRegistration = {
   kind: "definition-v1",
   moduleId: "cascade.pop.Simulate",
   definition: simulateDefinition,
   loadExecute: async () => executeSimulate,
 } satisfies DefinitionNodeRegistration<typeof simulateDefinition>;
 
-export const sourceRegistration = {
+const sourceRegistration = {
   kind: "definition-v1",
   moduleId: "cascade.pop.Source",
   definition: sourceDefinition,
@@ -906,14 +906,14 @@ export const separateRegistration = {
   loadExecute: async () => executeSeparate,
 } satisfies DefinitionNodeRegistration<typeof separateDefinition>;
 
-export const fieldForceRegistration = {
+const fieldForceRegistration = {
   kind: "definition-v1",
   moduleId: "cascade.pop.FieldForce",
   definition: fieldForceDefinition,
   loadExecute: async () => executeFieldForce,
 } satisfies DefinitionNodeRegistration<typeof fieldForceDefinition>;
 
-export const trailRegistration = {
+const trailRegistration = {
   kind: "definition-v1",
   moduleId: "cascade.pop.Trail",
   definition: trailDefinition,

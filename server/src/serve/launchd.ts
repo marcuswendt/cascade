@@ -22,7 +22,7 @@ export function launchdLabel(id: string): string {
   return `io.field.cascade.${id}`;
 }
 
-export function launchAgentsDir(): string {
+function launchAgentsDir(): string {
   return process.env.CASCADE_LAUNCH_AGENTS_DIR ?? path.join(os.homedir(), 'Library', 'LaunchAgents');
 }
 

@@ -34,7 +34,3 @@ export function typeRenderer(type: string | undefined): TypeRendererEntry | null
   if (!type) return null;
   return renderers.get(type) ?? null;
 }
-
-export function hasTypeRenderer(type: string | undefined): boolean {
-  return Boolean(type && renderers.has(type));
-}

@@ -15,7 +15,7 @@ import { geoModuleId } from "./namespace.js";
  * them, which is the Cascade equivalent of a Houdini parameter being animatable.
  * The enumerated choice is a prop, as `Remap`'s `clamp` is.
  */
-export function executeRectangle(
+function executeRectangle(
   context: NodeExecutionContext<typeof rectangleDefinition>,
 ): void {
   context.outputs.geometry.set(
@@ -33,7 +33,7 @@ export const rectangleRegistration = {
   loadExecute: async () => executeRectangle,
 } satisfies DefinitionNodeRegistration<typeof rectangleDefinition>;
 
-export function executeCircle(
+function executeCircle(
   context: NodeExecutionContext<typeof circleDefinition>,
 ): void {
   context.outputs.geometry.set(

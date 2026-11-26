@@ -15,7 +15,7 @@ import { geoModuleId } from "./namespace.js";
  * The widening rules for a colliding attribute name belong to `mergeGeometries`
  * and are not re-decided here.
  */
-export function executeMerge(
+function executeMerge(
   context: NodeExecutionContext<typeof mergeDefinition>,
 ): void {
   context.outputs.geometry.set(

@@ -82,7 +82,7 @@ export function parseAsset(json: unknown, id: string): CairnAsset {
 }
 
 /** The version's file as an absolute local path. */
-export function localFile(file: string): string {
+function localFile(file: string): string {
   if (/^file:\/\//i.test(file)) return fileURLToPath(file);
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(file)) throw new Error(`cascade: Cairn gave a remote file (${file}); only local files are read`);
   if (!path.isAbsolute(file)) throw new Error(`cascade: Cairn gave a relative file path (${file}); expected an absolute one`);

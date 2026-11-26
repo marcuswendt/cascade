@@ -297,7 +297,7 @@ export function gpuLimitShortfall(
 }
 
 /** Getter-backed supported-limits objects cannot be normalized with spread. */
-export function readGpuLimits(source: unknown): Record<string, number> {
+function readGpuLimits(source: unknown): Record<string, number> {
   if (!source || typeof source !== "object") return {};
   const names = new Set<string>(Object.keys(source));
   for (

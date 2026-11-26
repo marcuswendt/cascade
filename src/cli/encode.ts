@@ -19,7 +19,7 @@ import type { FrameSpec } from './frames.js';
 const run = promisify(execFile);
 
 /** Default quality: visually lossless for flat generative work, small enough to send. */
-export const DEFAULT_CRF = 18;
+const DEFAULT_CRF = 18;
 
 export interface EncodedVideo {
   /** Project-relative. */

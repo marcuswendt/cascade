@@ -36,8 +36,8 @@ export interface BufferReplay<T> {
   readonly nextSeq: number;
 }
 
-export const MAX_BUFFERED_EVENTS = 2_000;
-export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+const MAX_BUFFERED_EVENTS = 2_000;
+const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
 /** A rough cost for one event: its text plus a fixed allowance for the object
  *  and its other fields. Approximate on purpose — the cap is a guard rail, not

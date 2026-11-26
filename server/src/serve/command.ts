@@ -32,7 +32,7 @@ import { guiDomain, launchctl, launchdLabel, plistPath, renderPlist } from './la
 import { runSupervisor, type ServeOptions, type SupervisorRecord } from './supervisor.js';
 import type { ServerState } from './state.js';
 
-export const SERVE_USAGE = `Usage:
+const SERVE_USAGE = `Usage:
   cascade serve start   [project] [--port N] [--host H] [--fallback-host H]... [--trusted-host H]...
   cascade serve stop    [project]
   cascade serve restart [project] [same options as start]

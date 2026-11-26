@@ -26,7 +26,7 @@ const resolved = writable<ResolvedTheme>(FALLBACK_RESOLVED_THEME);
  */
 export const resolvedTheme = readonly(resolved);
 
-export const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
 export interface ThemeMediaQuery {
   matches: boolean;
@@ -44,7 +44,7 @@ export interface ThemeControllerOptions {
   };
 }
 
-export function applyResolvedTheme(
+function applyResolvedTheme(
   root: Pick<HTMLElement, 'setAttribute'>,
   resolved: ResolvedTheme
 ): void {

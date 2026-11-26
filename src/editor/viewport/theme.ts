@@ -41,7 +41,7 @@ export interface ViewportTheme {
  * Hex is handled too, because the token values in `theme.css` are hex and a
  * caller may pass one directly rather than through the DOM.
  */
-export function parseCssColour(text: string, fallback: Vec4): Vec4 {
+function parseCssColour(text: string, fallback: Vec4): Vec4 {
   const value = text.trim();
   if (!value) return fallback;
 

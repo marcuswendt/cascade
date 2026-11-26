@@ -5,7 +5,7 @@
  * when a cleanup lands, never raise it.
  */
 import { describe, expect, it } from 'vitest';
-import { duplicatedLines, importGraph, unimportedFiles } from '../scripts/architecture.mjs';
+import { duplicatedLines, importGraph, unimportedFiles, unusedExports } from '../scripts/architecture.mjs';
 
 /** Loaded by something other than an import: a build entry, an export-map
  *  entry or a bin. `main.ts` and `index.ts` files are entries by name. */
@@ -27,6 +27,14 @@ const ENTRY_POINTS = [
  *  on 2026-11-07 once the class image library went. */
 const DUPLICATED_LINES_CEILING = 1421;
 
+/** Value exports (functions, consts, classes) named in no other file, outside
+ *  packages/kit (whether the kit is a public API is undecided). 154 on
+ *  2026-11-26 before the cleanup. Only goes down: delete the export, or the
+ *  function when nothing in its own file uses it either. The leftovers belong
+ *  to the image I/O lane and to the core twins' deletion. List them with
+ *  `node scripts/architecture.mjs --unused`. */
+const UNUSED_EXPORTS_CEILING = 30;
+
 describe('architecture: dead code', () => {
   it('has no source file that nothing imports', () => {
     const dead = unimportedFiles(importGraph()).filter((file) => !ENTRY_POINTS.includes(file));
@@ -36,6 +44,14 @@ describe('architecture: dead code', () => {
   it('lists only entry points that exist and are still unimported', () => {
     const unimported = new Set(unimportedFiles(importGraph()));
     expect(ENTRY_POINTS.filter((file) => !unimported.has(file))).toEqual([]);
+  });
+
+  it(`keeps unused value exports at or under ${UNUSED_EXPORTS_CEILING}`, () => {
+    const unused = unusedExports().filter((entry: { kit: boolean }) => !entry.kit);
+    expect(
+      unused.length,
+      `unused exports rose; delete the export (or the function): ${unused.map((entry: { file: string; name: string }) => `${entry.file} ${entry.name}`).join(', ')}`,
+    ).toBeLessThanOrEqual(UNUSED_EXPORTS_CEILING);
   });
 
   it(`keeps duplicated lines at or under ${DUPLICATED_LINES_CEILING}`, () => {

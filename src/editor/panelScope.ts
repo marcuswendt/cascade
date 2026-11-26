@@ -29,7 +29,7 @@ function depth(element: Element): number {
  * The scope element that owns the keyboard, or null when the pointer is over
  * nothing scoped and focus is outside every scope.
  */
-export function keyboardScopeElement(doc: Document = document): HTMLElement | null {
+function keyboardScopeElement(doc: Document = document): HTMLElement | null {
   const scopes = Array.from(doc.querySelectorAll<HTMLElement>('[data-panel-scope]'));
   if (scopes.length === 0) return null;
 

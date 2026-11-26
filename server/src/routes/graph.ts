@@ -168,7 +168,7 @@ export function createGraphRouter(project: ProjectRoot): Router {
 }
 
 /** `<stem>.workspace.json` beside `<stem>.cascade`, confined to the project. */
-export function workspacePath(project: ProjectRoot, filename: string, slot: 'failed' | null = null): string {
+function workspacePath(project: ProjectRoot, filename: string, slot: 'failed' | null = null): string {
   if (!filename.endsWith('.cascade') || filename !== path.basename(filename)) {
     throw new PathSafetyError(`not a .cascade file: ${filename}`);
   }

@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 /** Where the store lives inside a project. Commit it with the locks. */
-export const OBJECTS_DIR = path.join('.cascade', 'objects');
+const OBJECTS_DIR = path.join('.cascade', 'objects');
 
 /** `sha256:<64 hex>`: the one spelling of a hash in a lock file. */
 export type Digest = `sha256:${string}`;

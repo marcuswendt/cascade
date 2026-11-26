@@ -78,7 +78,7 @@ export interface RenderResult {
 }
 
 /** Half preview, full final: the scale the H.264 is encoded at. */
-export const PREVIEW_SCALE = 0.5;
+const PREVIEW_SCALE = 0.5;
 
 /** Cores minus a few: the machine keeps room for Studio, the gateway and ffmpeg. */
 export function defaultWorkers(cores = os.availableParallelism()): number {
@@ -210,7 +210,7 @@ function isContentNamed(source: string): boolean {
   return /(?:^|\/)\.cascade-cache\//.test(clean) && /^[^.]*\.[0-9a-f]{12}(?:\.[^/]*)?$/.test(path.posix.basename(clean));
 }
 
-export function fixedPathMessage(shared: { nodeId: string; source: string }[], a: number, b: number): string {
+function fixedPathMessage(shared: { nodeId: string; source: string }[], a: number, b: number): string {
   const nodes = shared.map(({ nodeId, source }) => `"${nodeId}" (${source})`).join(', ');
   return `Cannot render in parallel: ${shared.length === 1 ? 'node' : 'nodes'} ${nodes} wrote frames ${a} and ${b} to the same file, `
     + 'so workers would overwrite each other\'s frames and the sequence would silently mix them up. '

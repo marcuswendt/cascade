@@ -24,8 +24,3 @@ export function registerStandardNodes(): void {
   registerNodeClasses('core', coreNodeClasses);
   registered = true;
 }
-
-/** Whether the class-based standard library has been registered here. */
-export function standardNodesRegistered(): boolean {
-  return registered;
-}

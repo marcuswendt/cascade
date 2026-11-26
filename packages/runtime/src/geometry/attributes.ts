@@ -55,25 +55,6 @@ export function hasAttribute(
   return Object.prototype.hasOwnProperty.call(geometry[level], name);
 }
 
-/** Names at a level, in insertion order. */
-export function attributeNames(
-  geometry: Geometry,
-  level: ElementLevel,
-): readonly string[] {
-  return Object.keys(geometry[level]);
-}
-
-export function requireAttribute(
-  geometry: Geometry,
-  level: ElementLevel,
-  name: string,
-): AnyAttribute {
-  const attribute = geometry[level][name];
-  if (attribute === undefined)
-    geometryError("missing-attribute", `${level}.${name} is not present`);
-  return attribute;
-}
-
 /** A numeric attribute when present, with consumer-specific arity validation. */
 export function numericAttribute(
   attribute: AnyAttribute | undefined,

@@ -45,8 +45,8 @@ export interface LogSummary extends LogLine {
 }
 
 /** Lines kept per node and per line, so a node printing per mark cannot bloat the trace. */
-export const MAX_NODE_LOGS = 500;
-export const MAX_LOG_LINE = 2000;
+const MAX_NODE_LOGS = 500;
+const MAX_LOG_LINE = 2000;
 
 export interface TracedRun {
   readonly runId: string;
@@ -254,7 +254,7 @@ function safeJson(value: unknown): string {
 }
 
 /** Traces kept per project; the oldest go first. Names sort by time. */
-export const KEPT_TRACES = 200;
+const KEPT_TRACES = 200;
 
 function pruneTraces(directory: string): void {
   const traces = fs.readdirSync(directory).filter((name) => name.endsWith('.json')).sort();

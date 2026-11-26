@@ -141,7 +141,7 @@ async function decodeFile(full: string): Promise<{ width: number; height: number
 
 const IMAGE_FILE = /\.(png|jpe?g|webp|tiff?)$/i;
 
-export async function snapshotValue(project: ProjectRoot, value: unknown): Promise<Snapshot> {
+async function snapshotValue(project: ProjectRoot, value: unknown): Promise<Snapshot> {
   if (value === undefined || value === null) return { kind: 'missing' };
   const planar = planarImage(value);
   if (planar) {

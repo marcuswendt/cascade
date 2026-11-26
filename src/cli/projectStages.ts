@@ -60,7 +60,7 @@ export interface ProjectStageOptions {
  * core), else `CASCADE_STAGE_WORKERS`, else `cascade.json`
  * `exec.stages.workers`, else sized from the machine (2–4).
  */
-export function stageWorkerCount(config: { workers?: number }, poolSize?: number): number {
+function stageWorkerCount(config: { workers?: number }, poolSize?: number): number {
   if (poolSize !== undefined) return Math.max(1, Math.floor(poolSize));
   const fromEnv = Number(process.env.CASCADE_STAGE_WORKERS);
   if (Number.isInteger(fromEnv) && fromEnv >= 1) return fromEnv;

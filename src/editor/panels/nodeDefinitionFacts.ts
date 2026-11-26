@@ -106,7 +106,7 @@ function emptyFacts(moduleId: string): DefinitionFacts {
 }
 
 /** The module id a node carries, or the best available stand-in. */
-export function moduleIdOf(node: Node): string {
+function moduleIdOf(node: Node): string {
   const stored = (node as unknown as { modulePath?: unknown }).modulePath;
   if (typeof stored === 'string' && stored) return stored;
   return node.type.includes('.') ? node.type : typeToPackagePath(node.type);
@@ -221,7 +221,7 @@ async function readCompiledModule(folder: string): Promise<{ definition: NodeDef
 }
 
 /** Drop a module's cached read, for when the file-watcher says it changed. */
-export function invalidateDefinitionFacts(folder: string): void {
+function invalidateDefinitionFacts(folder: string): void {
   compiledCache.delete(folder);
   sourceCache.delete(folder);
   pathCache.delete(folder);
@@ -266,7 +266,7 @@ function fetchPath(folder: string): Promise<string | null> {
  * export spellings are present — and the declared shape comes from the compiled
  * module, where the values are real rather than parsed.
  */
-export function classifySource(source: string): { flavour: NodeFlavour; hasLegacyExecute: boolean } {
+function classifySource(source: string): { flavour: NodeFlavour; hasLegacyExecute: boolean } {
   const hasDefinition = /export\s+(?:const|let|var)\s+definition\b/.test(source)
     || /export\s*\{[^}]*\bdefinition\b[^}]*\}/.test(source);
   const hasLegacyExecute = /export\s+(?:async\s+)?function\s+execute\b/.test(source)

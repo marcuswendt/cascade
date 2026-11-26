@@ -1,6 +1,6 @@
 import { createGpuHost, requestDeviceWithAdapterLimits } from '../../packages/runtime/src/gpu.js';
 
-export const MISSING_GPU_MESSAGE = 'Cascade cannot load the optional Dawn WebGPU renderer. Install "webgpu@0.6.0" on a supported platform and run again.';
+const MISSING_GPU_MESSAGE = 'Cascade cannot load the optional Dawn WebGPU renderer. Install "webgpu@0.6.0" on a supported platform and run again.';
 
 /** Native loading belongs to the Node host, never the neutral runtime. Static
  * checks construct this host without loading a binary or requesting a device.

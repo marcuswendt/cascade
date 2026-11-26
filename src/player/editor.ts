@@ -196,7 +196,7 @@ html.ce-phone,html.ce-phone body{overflow-x:hidden;max-width:100%;overscroll-beh
 /** Phone layout: narrow, or a coarse pointer on a short (landscape) screen. */
 const PHONE = '(max-width: 760px), (pointer: coarse) and (max-height: 540px)';
 /** The page is laid out at the device width and never scaled; only the preview zooms. */
-export const VIEWPORT = 'width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1';
+const VIEWPORT = 'width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1';
 /** Transport glyphs as SVG in the text colour: a ▶ character turns into a coloured emoji on iOS. */
 const PLAY_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>';
 const PAUSE_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg>';
@@ -223,7 +223,7 @@ export async function startEditor(options: StartEditorOptions): Promise<EditorCo
   }
 }
 
-export class EditorController {
+class EditorController {
   private readonly parameters: readonly PublishedParameter[];
   private readonly byId: Map<string, PublishedParameter>;
   private readonly defaults: Record<string, JsonValue | undefined>;

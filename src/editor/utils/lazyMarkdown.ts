@@ -14,7 +14,7 @@ type Render = typeof renderMarkdown;
 let loaded: Render | null = null;
 let loading: Promise<Render> | null = null;
 
-export function loadMarkdown(): Promise<Render> {
+function loadMarkdown(): Promise<Render> {
   loading ??= import('./renderMarkdown').then(module => (loaded = module.renderMarkdown));
   return loading;
 }

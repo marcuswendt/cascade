@@ -17,7 +17,7 @@ import { geoModuleId } from "./namespace.js";
  * This and `Merge` are the pair that fails loudly if the attribute model does
  * not compose, which is why both are in the first six rather than the second.
  */
-export function executeCopyToPoints(
+function executeCopyToPoints(
   context: NodeExecutionContext<typeof copyToPointsDefinition>,
 ): void {
   const source = context.inputs.source;

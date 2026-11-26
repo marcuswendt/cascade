@@ -15,8 +15,6 @@ import { short } from './store.js';
 import { createLadder, parseValues, pickVariant } from './ladder.js';
 import { checkCardSize, writeLadderCard } from './ladderCard.js';
 
-export const LOCK_COMMANDS = ['lock', 'locks', 'replay', 'ladder', 'pick'] as const;
-
 export const LOCK_HELP = `
 Locks: this exact render, from this code, these parameters and this seed.
 

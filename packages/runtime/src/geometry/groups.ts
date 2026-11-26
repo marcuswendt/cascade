@@ -25,10 +25,6 @@ export function groupMask(
   return geometry[KEYS[level]][name];
 }
 
-export function inGroup(mask: Uint8Array, index: number): boolean {
-  return mask[index] === 1;
-}
-
 /** The members of a mask, ascending. Enumerate only when you must. */
 export function groupIndices(mask: Uint8Array): number[] {
   const indices: number[] = [];
@@ -69,26 +65,6 @@ export function setGroup(
     }
   }
   const groups = { ...geometry[KEYS[level]], [name]: mask };
-  return createGeometry({
-    pointCount: geometry.pointCount,
-    point: geometry.point,
-    vertex: geometry.vertex,
-    primitive: geometry.primitive,
-    detail: geometry.detail,
-    topology: geometry.topology,
-    pointGroups: level === "point" ? groups : geometry.pointGroups,
-    primitiveGroups: level === "primitive" ? groups : geometry.primitiveGroups,
-  });
-}
-
-export function removeGroup(
-  geometry: Geometry,
-  level: GroupLevel,
-  name: string,
-): Geometry {
-  if (groupMask(geometry, level, name) === undefined) return geometry;
-  const groups: Record<string, Uint8Array> = { ...geometry[KEYS[level]] };
-  delete groups[name];
   return createGeometry({
     pointCount: geometry.pointCount,
     point: geometry.point,

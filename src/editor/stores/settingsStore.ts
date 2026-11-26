@@ -60,10 +60,6 @@ export function setSettings(settings: UserSettings): void {
   settingsStore.set(sanitizeSettings(settings));
 }
 
-export function getEditorFontSize(): number {
-  return get(settingsStore).editor.fontSize;
-}
-
 export function getThemePreference(): ThemePreference {
   return get(settingsStore).appearance.theme;
 }
@@ -72,13 +68,6 @@ export function updateAppearanceSettings(updates: Partial<UserSettings['appearan
   settingsStore.update(settings => sanitizeSettings({
     ...settings,
     appearance: { ...settings.appearance, ...updates }
-  }));
-}
-
-export function updateEditorSettings(updates: Partial<UserSettings['editor']>): void {
-  settingsStore.update(settings => sanitizeSettings({
-    ...settings,
-    editor: { ...settings.editor, ...updates }
   }));
 }
 

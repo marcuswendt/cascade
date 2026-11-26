@@ -144,14 +144,6 @@ export function reconcilePanelLock(panelId: string, graph: Graph | undefined): v
   }
 }
 
-export function getPanelLockState(panelId: string): PanelLockState | undefined {
-  return get(panelLockStore).get(panelId);
-}
-
-export function isPanelLocked(panelId: string): boolean {
-  return get(panelLockStore).get(panelId)?.isLocked ?? false;
-}
-
 export function setSharedContext(context: PanelContext): void {
   sharedContextStore.set(context);
 }
@@ -179,10 +171,6 @@ export function registerLazyPanelComponent(
   defaultTitle: string
 ): void {
   componentRegistry.set(type, { lazy: true, loader, defaultTitle });
-}
-
-export function getPanelComponent(type: string): PanelComponentEntry | undefined {
-  return componentRegistry.get(type);
 }
 
 export function resolvePanelParams(

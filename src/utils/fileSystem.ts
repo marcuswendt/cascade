@@ -17,7 +17,7 @@ export function serializeGraph(graph: Graph): string {
 /**
  * Save graph as JSON file (browser download fallback)
  */
-export function saveGraph(graph: Graph, filename: string = 'graph.cascade') {
+function saveGraph(graph: Graph, filename: string = 'graph.cascade') {
   const compactJsonString = serializeGraph(graph);
   const blob = new Blob([compactJsonString], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -99,14 +99,6 @@ export function triggerFileInput(accept: string = '.cascade'): Promise<File | nu
     };
     input.click();
   });
-}
-
-/**
- * Get filename from path or default
- */
-export function getFilenameFromPath(path: string): string {
-  const parts = path.split('/');
-  return parts[parts.length - 1] || 'Untitled';
 }
 
 /**

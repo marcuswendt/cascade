@@ -75,7 +75,7 @@ export const TOOLS: readonly Tool[] = mcpTools().map(({ verb, tool }) => ({
 }));
 
 /** The context a call runs in: its own `project`, or the server's. */
-export function contextForCall(args: Record<string, any>, server: McpContext): { args: Record<string, any>; context: McpContext } {
+function contextForCall(args: Record<string, any>, server: McpContext): { args: Record<string, any>; context: McpContext } {
   const { project, ...rest } = args;
   if (project === undefined || project === null || project === '') return { args: rest, context: server };
   if (typeof project !== 'string') throw new Error('project must be a path to a project directory');

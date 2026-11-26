@@ -22,7 +22,7 @@ import type { Server } from 'node:http';
 const HOST_UNAVAILABLE = new Set(['ENOTFOUND', 'EAI_AGAIN', 'EAI_NONAME', 'EAI_FAIL', 'EADDRNOTAVAIL']);
 
 export const DEFAULT_FALLBACK_HOSTS: readonly string[] = Object.freeze(['127.0.0.1']);
-export const DEFAULT_HOST_RETRY_MS = 10_000;
+const DEFAULT_HOST_RETRY_MS = 10_000;
 
 export function isHostUnavailable(error: unknown): boolean {
   return HOST_UNAVAILABLE.has((error as NodeJS.ErrnoException | undefined)?.code ?? '');
