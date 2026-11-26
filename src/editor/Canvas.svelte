@@ -1,6 +1,9 @@
 <script lang="ts">
   import { captureGroupDrag, moveGroupDrag, findDropGroup, type GroupDrag } from './groupDrag';
   import { canStartConnection, resolveConnection } from './connectionDirection';
+  import { focusInTextField, collectClipboardSelection, buildClipboardPayload, pasteClipboardData } from './canvas/clipboardOps';
+  import { collapseNodesIntoSubnet, extractSubnetContents } from './canvas/subnetOps';
+  import { autoConnectSelectedNodes, placeNewNode, initializeNewNode } from './canvas/nodeCreation';
   import { createPortLocator } from './canvas/portLocator';
   import { pickDropPort, connectDroppedWire } from './canvas/connectionDrop';
   import { collectFanInSources, connectFanInSources } from './canvas/variadicFanIn';
@@ -21,9 +24,6 @@
   import { ownsKeyboard } from './panelScope';
   import type { Node } from '@/nodes/Node';
   import type { Connection } from '@/types/node.types';
-  import { packagePathToType, getNodeClass } from '@/utils/nodeTypeUtils';
-  import { loadEmbeddedModule, loadProjectModule } from '@/engine/nodeModuleLoader';
-  import { adaptModule } from '@/nodes/definition/projectDefinition';
   import { isFileDrag } from './dragKind';
   import { getPortColor, getConnectionColor, DATA_TYPE_COLORS } from '@/utils/portColors';
   import { recordSnapshotImmediate } from './stores/historyStore';
@@ -363,136 +363,10 @@
 
     recordHistory();
 
-    // Get the nodes to collapse
     const nodesToCollapse = selectedNodes.map(id => graph.getNode(id)).filter(Boolean) as Node[];
     if (nodesToCollapse.length === 0) return;
 
-    const nodeIdsToCollapse = new Set(nodesToCollapse.map(n => n.id));
-
-    // Calculate bounding box to position the subnet
-    const bounds = {
-      minX: Math.min(...nodesToCollapse.map(n => n.position.x)),
-      minY: Math.min(...nodesToCollapse.map(n => n.position.y)),
-      maxX: Math.max(...nodesToCollapse.map(n => n.position.x)),
-      maxY: Math.max(...nodesToCollapse.map(n => n.position.y))
-    };
-
-    // Find connections crossing the boundary
-    const incomingConnections: { conn: any; targetNode: Node; targetPort: any }[] = [];
-    const outgoingConnections: { conn: any; sourceNode: Node; sourcePort: any; targetNode: Node; targetPort: any }[] = [];
-
-    graph.connections.forEach(conn => {
-      const fromInside = nodeIdsToCollapse.has(conn.from.nodeId);
-      const toInside = nodeIdsToCollapse.has(conn.to.nodeId);
-
-      if (!fromInside && toInside) {
-        // Incoming: external -> internal
-        const targetNode = graph.getNode(conn.to.nodeId);
-        const targetPort = targetNode?.inputs.find(p => p.id === conn.to.portId);
-        if (targetNode && targetPort) {
-          incomingConnections.push({ conn, targetNode, targetPort });
-        }
-      } else if (fromInside && !toInside) {
-        // Outgoing: internal -> external
-        const sourceNode = graph.getNode(conn.from.nodeId);
-        const sourcePort = sourceNode?.outputs.find(p => p.id === conn.from.portId);
-        const targetNode = graph.getNode(conn.to.nodeId);
-        const targetPort = targetNode?.inputs.find(p => p.id === conn.to.portId);
-        if (sourceNode && sourcePort && targetNode && targetPort) {
-          outgoingConnections.push({ conn, sourceNode, sourcePort, targetNode, targetPort });
-        }
-      }
-    });
-
-    // Create a new subnet at the center of selected nodes
-    const subnet = graph.addNode('Subnet', {
-      x: (bounds.minX + bounds.maxX) / 2,
-      y: (bounds.minY + bounds.maxY) / 2
-    });
-
-    // Set parent to current network if we're inside one
-    if (currentNetwork) {
-      addChildToNetwork(currentNetwork, subnet);
-    }
-
-    // Move nodes into the subnet (set parent, adjust positions)
-    nodesToCollapse.forEach(node => {
-      // Adjust position relative to subnet center
-      node.position = {
-        x: node.position.x - subnet.position.x,
-        y: node.position.y - subnet.position.y
-      };
-      addChildToNetwork(subnet, node);
-    });
-
-    // Handle incoming connections: create Input nodes
-    const inputNodeMap = new Map<string, Node>(); // sourcePortId -> Input node
-    incomingConnections.forEach((incoming, index) => {
-      // Create an Input node inside the subnet
-      const inputNode = graph.addNode('Input', {
-        x: bounds.minX - subnet.position.x - 150,
-        y: bounds.minY - subnet.position.y + (index * 80)
-      });
-      addChildToNetwork(subnet, inputNode);
-
-      // Set input index
-      if (inputNode.props.inputIndex) {
-        inputNode.updateProp('inputIndex', index);
-      }
-
-      // Remove the old connection
-      graph.disconnect(incoming.conn.id);
-
-      // Connect Input node's output to the original target inside subnet
-      const inputNodeOutput = inputNode.outputs[0];
-      if (inputNodeOutput && incoming.targetPort) {
-        graph.connect(inputNodeOutput, incoming.targetPort);
-      }
-
-      inputNodeMap.set(incoming.conn.from.portId, inputNode);
-    });
-
-    // Add input ports to subnet for each incoming connection
-    // and wire external sources to subnet inputs
-    if (incomingConnections.length > 0) {
-      // For now, use the first incoming connection for the subnet's default input
-      // More sophisticated handling would add multiple input ports
-      const firstIncoming = incomingConnections[0];
-      const externalSourceNode = graph.getNode(firstIncoming.conn.from.nodeId);
-      const externalSourcePort = externalSourceNode?.outputs.find(p => p.id === firstIncoming.conn.from.portId);
-
-      if (externalSourcePort && subnet.inputs[0]) {
-        graph.connect(externalSourcePort, subnet.inputs[0]);
-      }
-    }
-
-    // Handle outgoing connections: use the output node of the subnet
-    // Find or set the cooking node
-    let outputSourceNode: Node | null = null;
-    if (outgoingConnections.length > 0) {
-      // Use the source of the first outgoing connection as the output
-      outputSourceNode = outgoingConnections[0].sourceNode;
-      outputSourceNode.setCook(true);
-    } else if (nodesToCollapse.length > 0) {
-      // No outgoing - set the last node as cooking
-      const lastNode = nodesToCollapse[nodesToCollapse.length - 1];
-      lastNode.setCook(true);
-      outputSourceNode = lastNode;
-    }
-
-    // Rewire outgoing connections: from subnet's output to external targets
-    outgoingConnections.forEach(outgoing => {
-      // Remove old connection
-      graph.disconnect(outgoing.conn.id);
-
-      // Connect subnet's output to external target
-      const subnetOutput = subnet.outputs[0];
-      if (subnetOutput && outgoing.targetPort) {
-        graph.connect(subnetOutput, outgoing.targetPort);
-      }
-    });
-
-    studioGraph.refresh({ nodes: true, connections: true });
+    const subnet = collapseNodesIntoSubnet({ graph, studioGraph, currentNetwork, addChildToNetwork }, nodesToCollapse);
 
     // Select the new subnet
     selectedNodes = [subnet.id];
@@ -510,152 +384,12 @@
 
     recordHistory();
 
-    const children = [...subnetNode.children()];
-    const subnetParent = subnetNode.parent;
-
-    // Find Input and Output nodes (we'll delete these, not extract them)
-    const inputNodes = children.filter(n => n.type === 'Input');
-    const outputNodes = children.filter(n => n.type === 'Output');
-    const regularNodes = children.filter(n => n.type !== 'Input' && n.type !== 'Output');
-
-    if (regularNodes.length === 0) return;
-
-    // Find connections to the subnet from outside (these feed Input nodes)
-    const subnetInputConnections: { conn: any; inputIndex: number }[] = [];
-    graph.connections.forEach(conn => {
-      if (conn.to.nodeId === subnetNode.id) {
-        // Find which input port index
-        const portIndex = subnetNode.inputs.findIndex(p => p.id === conn.to.portId);
-        if (portIndex !== -1) {
-          subnetInputConnections.push({ conn, inputIndex: portIndex });
-        }
-      }
-    });
-
-    // Find connections from the subnet to outside (these come from Output/cooking node)
-    const subnetOutputConnections: { conn: any; outputIndex: number }[] = [];
-    graph.connections.forEach(conn => {
-      if (conn.from.nodeId === subnetNode.id) {
-        const portIndex = subnetNode.outputs.findIndex(p => p.id === conn.from.portId);
-        if (portIndex !== -1) {
-          subnetOutputConnections.push({ conn, outputIndex: portIndex });
-        }
-      }
-    });
-
-    // Build mapping: inputIndex -> what Input nodes connect to inside
-    const inputToInternalTarget = new Map<number, { node: Node; port: any }[]>();
-    inputNodes.forEach(inputNode => {
-      const inputIndex = inputNode.evalParm('inputIndex') ?? 0;
-      // Find what the Input node's output connects to
-      const targets: { node: Node; port: any }[] = [];
-      graph.connections.forEach(conn => {
-        if (conn.from.nodeId === inputNode.id) {
-          const targetNode = graph.getNode(conn.to.nodeId);
-          const targetPort = targetNode?.inputs.find(p => p.id === conn.to.portId);
-          if (targetNode && targetPort) {
-            targets.push({ node: targetNode, port: targetPort });
-          }
-        }
-      });
-      if (!inputToInternalTarget.has(inputIndex)) {
-        inputToInternalTarget.set(inputIndex, []);
-      }
-      inputToInternalTarget.get(inputIndex)!.push(...targets);
-    });
-
-    // Find the output source node (cooking node or Output node's input)
-    let outputSourceNode: Node | null = null;
-    let outputSourcePort: any = null;
-
-    const cookingNode = subnetNode.children().find(n => n.cook);
-    const outputNode = outputNodes[0];
-
-    if (outputNode) {
-      // Output node - find what connects to its input
-      graph.connections.forEach(conn => {
-        if (conn.to.nodeId === outputNode.id) {
-          const sourceNode = graph.getNode(conn.from.nodeId);
-          const sourcePort = sourceNode?.outputs.find(p => p.id === conn.from.portId);
-          if (sourceNode && sourcePort) {
-            outputSourceNode = sourceNode;
-            outputSourcePort = sourcePort;
-          }
-        }
-      });
-    } else if (cookingNode) {
-      outputSourceNode = cookingNode;
-      outputSourcePort = cookingNode.outputs[0];
-    }
-
-    // Move regular nodes out of the subnet to its parent
-    regularNodes.forEach(node => {
-      // Adjust position back to world coordinates
-      node.position = {
-        x: node.position.x + subnetNode.position.x,
-        y: node.position.y + subnetNode.position.y
-      };
-
-      graph.reparentElement(node, subnetParent);
-    });
-
-    // Delete Input/Output nodes and their connections
-    [...inputNodes, ...outputNodes].forEach(node => {
-      // Remove connections involving this node
-      const connectionsToRemove = graph.connections.filter(
-        conn => conn.from.nodeId === node.id || conn.to.nodeId === node.id
-      );
-      connectionsToRemove.forEach(conn => graph.disconnect(conn.id));
-
-      // Remove from graph
-      graph.removeNode(node.id);
-    });
-
-    // Rewire external inputs to internal nodes
-    subnetInputConnections.forEach(({ conn, inputIndex }) => {
-      const targets = inputToInternalTarget.get(inputIndex) || [];
-      const sourceNode = graph.getNode(conn.from.nodeId);
-      const sourcePort = sourceNode?.outputs.find(p => p.id === conn.from.portId);
-
-      // Remove old connection to subnet
-      graph.disconnect(conn.id);
-
-      // Connect to each internal target
-      if (sourcePort) {
-        targets.forEach(({ port }) => {
-          graph.connect(sourcePort, port);
-        });
-      }
-    });
-
-    // Rewire subnet output to extracted nodes' output
-    subnetOutputConnections.forEach(({ conn }) => {
-      const targetNode = graph.getNode(conn.to.nodeId);
-      const targetPort = targetNode?.inputs.find(p => p.id === conn.to.portId);
-
-      // Remove old connection from subnet
-      graph.disconnect(conn.id);
-
-      // Connect from the output source node
-      if (outputSourcePort && targetPort) {
-        graph.connect(outputSourcePort, targetPort);
-      }
-    });
-
-    // Remove any remaining connections to/from the subnet
-    const remainingConns = graph.connections.filter(
-      conn => conn.from.nodeId === subnetNode.id || conn.to.nodeId === subnetNode.id
-    );
-    remainingConns.forEach(conn => graph.disconnect(conn.id));
-
-    // Delete the subnet
-    graph.removeNode(subnetNode.id);
-
-    studioGraph.refresh({ nodes: true, connections: true });
+    const extracted = extractSubnetContents({ graph, studioGraph, currentNetwork, addChildToNetwork }, subnetNode);
+    if (!extracted) return;
 
     // Select the extracted nodes
-    selectedNodes = regularNodes.map(n => n.id);
-    selectedNode = regularNodes[0] ?? null;
+    selectedNodes = extracted.map(n => n.id);
+    selectedNode = extracted[0] ?? null;
     dispatch('nodeSelect', { node: selectedNode });
   }
   let spacePressed = false;
@@ -2185,82 +1919,26 @@
   }
 
   async function handleCut() {
-    const target = document.activeElement as HTMLElement;
-    // Don't cut if focus is in an input or textarea
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-      return;
-    }
+    if (focusInTextField()) return;
 
-    const nodesToCut: Node[] = [];
-    const annotationsToCut: CanvasAnnotation[] = [];
-    
-    // Collect selected nodes
-    if (selectedNodes.length > 0) {
-      selectedNodes.forEach(nodeId => {
-        const node = graph.getNode(nodeId);
-        if (node) {
-          nodesToCut.push(node);
-        }
-      });
-    }
-    
-    // Collect selected annotations
-    if (selectedAnnotations.length > 0) {
-      selectedAnnotations.forEach(annotationId => {
-        const annotation = graph.getAnnotation(annotationId);
-        if (annotation) {
-          annotationsToCut.push(annotation);
-        }
-      });
-    } else if (selectedAnnotation) {
-      const annotation = graph.getAnnotation(selectedAnnotation);
-      if (annotation) {
-        annotationsToCut.push(annotation);
-      }
-    }
-    
-    // If nothing is selected, return
-    if (nodesToCut.length === 0 && annotationsToCut.length === 0) {
-      return;
-    }
+    const selection = collectClipboardSelection(graph, selectedNodes, selectedAnnotations, selectedAnnotation);
+    if (selection.nodes.length === 0 && selection.annotations.length === 0) return;
 
     // Record history before cut operation
     recordHistory();
-    
-    // Serialize nodes with their properties
-    const nodeData = nodesToCut.map(node => node.toJSON());
-    
-    // Get connections between selected nodes only
-    const selectedNodeIds = new Set(nodesToCut.map(n => n.id));
-    const connectionsToCut = graph.connections.filter(conn => {
-      return selectedNodeIds.has(conn.from.nodeId) && selectedNodeIds.has(conn.to.nodeId);
-    });
-    
-    // Create clipboard data
-    const clipboardData = {
-      type: 'cascade/cut',
-      nodes: nodeData,
-      connections: connectionsToCut,
-      annotations: graph.toJSON().annotations?.filter((annotation: any) => annotationsToCut.some(item => item.id === annotation.id))
-    };
-    
+
+    const clipboardData = buildClipboardPayload(graph, 'cascade/cut', selection);
+
     try {
       await writeCascadeClipboard(JSON.stringify(clipboardData));
-      
-      // Remove nodes from graph
-      nodesToCut.forEach(node => {
-        graph.removeNode(node.id);
-      });
-      
-      // Remove annotations from graph
-      annotationsToCut.forEach(annotation => {
-        graph.removeAnnotation(annotation.id);
-      });
-      
+
+      selection.nodes.forEach(node => graph.removeNode(node.id));
+      selection.annotations.forEach(annotation => graph.removeAnnotation(annotation.id));
+
       // Update graph reactivity
       graph.nodes = [...graph.nodes];
       graph.annotations = [...graph.annotations];
-      
+
       // Clear selection
       selectedNodes = [];
       selectedAnnotations = [];
@@ -2274,75 +1952,20 @@
   }
 
   async function handleCopy() {
-    const target = document.activeElement as HTMLElement;
-    // Don't copy if focus is in an input or textarea
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-      return;
-    }
+    if (focusInTextField()) return;
 
-    const nodesToCopy: Node[] = [];
-    const annotationsToCopy: CanvasAnnotation[] = [];
-
-    // Collect selected nodes
-    if (selectedNodes.length > 0) {
-      selectedNodes.forEach(nodeId => {
-        const node = graph.getNode(nodeId);
-        if (node) {
-          nodesToCopy.push(node);
-        }
-      });
-    }
-
-    // Collect selected annotations
-    if (selectedAnnotations.length > 0) {
-      selectedAnnotations.forEach(annotationId => {
-        const annotation = graph.getAnnotation(annotationId);
-        if (annotation) {
-          annotationsToCopy.push(annotation);
-        }
-      });
-    } else if (selectedAnnotation) {
-      const annotation = graph.getAnnotation(selectedAnnotation);
-      if (annotation) {
-        annotationsToCopy.push(annotation);
-      }
-    }
-
-    // If nothing is selected, return
-    if (nodesToCopy.length === 0 && annotationsToCopy.length === 0) {
-      return;
-    }
-
-    // Serialize nodes with their properties
-    const nodeData = nodesToCopy.map(node => node.toJSON());
-
-    // Get connections between selected nodes only
-    const selectedNodeIds = new Set(nodesToCopy.map(n => n.id));
-    const connectionsToCopy = graph.connections.filter(conn => {
-      return selectedNodeIds.has(conn.from.nodeId) && selectedNodeIds.has(conn.to.nodeId);
-    });
-
-    // Create clipboard data
-    const clipboardData = {
-      type: 'cascade/copy',
-      nodes: nodeData,
-      connections: connectionsToCopy,
-      annotations: graph.toJSON().annotations?.filter((annotation: any) => annotationsToCopy.some(item => item.id === annotation.id))
-    };
+    const selection = collectClipboardSelection(graph, selectedNodes, selectedAnnotations, selectedAnnotation);
+    if (selection.nodes.length === 0 && selection.annotations.length === 0) return;
 
     try {
-      await writeCascadeClipboard(JSON.stringify(clipboardData));
+      await writeCascadeClipboard(JSON.stringify(buildClipboardPayload(graph, 'cascade/copy', selection)));
     } catch (err) {
       console.error('Failed to copy to clipboard:', err);
     }
   }
 
   async function handlePaste() {
-    const target = document.activeElement as HTMLElement;
-    // Don't paste if focus is in an input or textarea
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-      return;
-    }
+    if (focusInTextField()) return;
 
     try {
       const text = await readCascadeClipboard();
@@ -2355,131 +1978,10 @@
 
       recordHistory();
 
-      const nodeIdMap = new Map<string, string>();
-      const newNodes: Node[] = [];
-      const pasteOffset = 50;
-
-      // Paste nodes
-      if (clipboardData.nodes && clipboardData.nodes.length > 0) {
-        for (const nodeData of clipboardData.nodes) {
-          // Position is serialized as [x, y] array in toJSON()
-          const posX = Array.isArray(nodeData.position) ? nodeData.position[0] : nodeData.position.x;
-          const posY = Array.isArray(nodeData.position) ? nodeData.position[1] : nodeData.position.y;
-          const newNode = graph.addNode(nodeData.type, {
-            x: posX + pasteOffset,
-            y: posY + pasteOffset
-          });
-
-          // Generate unique ID and update the graph's element map
-          // Pass oldId to exclude it from uniqueness check (addNode already created a temp ID)
-          const oldId = newNode.id;
-          const newId = graph.generateUniqueNodeId(nodeData.id, oldId);
-          nodeIdMap.set(nodeData.id, newId);
-          studioGraph.renameElement(oldId, newId);
-
-          // Copy properties
-          newNode.code = nodeData.code || '';
-          newNode.comment = nodeData.comment || '';
-          newNode.bypass = nodeData.bypass || false;
-
-          // Set parent to current network level
-          if (currentNetwork) {
-            graph.reparentElement(newNode, currentNetwork);
-          }
-
-          newNodes.push(newNode);
-
-          // Execute the node to initialize ports
-          if (newNode.code) {
-            try {
-              await graph.execute(newNode);
-            } catch (e) {
-              console.warn('Failed to execute pasted node:', e);
-            }
-          }
-        }
-
-        // Restore props after all nodes are created (so we can remap paths)
-        for (let i = 0; i < clipboardData.nodes.length; i++) {
-          const nodeData = clipboardData.nodes[i];
-          const newNode = newNodes[i];
-
-          if (nodeData.props) {
-            Object.entries(nodeData.props).forEach(([key, propData]: [string, any]) => {
-              if (newNode.props[key]) {
-                // Handle expression data format: { value, expression }
-                if (propData && typeof propData === 'object' && 'expression' in propData) {
-                  // Remap node IDs in expression paths
-                  let expr = propData.expression as string;
-                  nodeIdMap.forEach((newId, oldId) => {
-                    // Replace node ID references in ch(), chs(), chv() paths
-                    const pathPatterns = [
-                      new RegExp(`(ch[sv]?\\s*\\(\\s*['"][^'"]*/)${oldId}(/[^'"]*['"]\\s*\\))`, 'g'),
-                      new RegExp(`(ch[sv]?\\s*\\(\\s*['"]\\.\\./)${oldId}(['"]\\s*\\))`, 'g'),
-                    ];
-                    pathPatterns.forEach(pattern => {
-                      expr = expr.replace(pattern, `$1${newId}$2`);
-                    });
-                  });
-
-                  newNode.props[key] = {
-                    ...newNode.props[key],
-                    value: propData.value,
-                    expression: expr
-                  };
-                } else {
-                  // Simple value
-                  newNode.updateProp(key, propData);
-                }
-              }
-            });
-          }
-        }
-      }
-
-      // Recreate connections with new IDs
-      if (clipboardData.connections && clipboardData.connections.length > 0) {
-        for (const conn of clipboardData.connections) {
-          const fromId = nodeIdMap.get(conn.from.nodeId);
-          const toId = nodeIdMap.get(conn.to.nodeId);
-
-          if (fromId && toId) {
-            const fromNode = graph.getNode(fromId);
-            const toNode = graph.getNode(toId);
-
-            if (fromNode && toNode) {
-              const fromPort = fromNode.outputs.find(p => p.id === conn.from.portId);
-              const toPort = toNode.inputs.find(p => p.id === conn.to.portId);
-
-              if (fromPort && toPort) {
-                graph.connect(fromPort, toPort);
-              }
-            }
-          }
-        }
-      }
-
-      // Paste frame membership through the same id map as its copied contents.
-      const annotationCopies = clipboardData.annotations || [];
-      const annotationIdMap = new Map<string, string>(annotationCopies.map((item: any) => [item.id, `annotation_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`]));
-      for (const annotationData of annotationCopies) {
-        const newId = annotationIdMap.get(annotationData.id)!;
-        const position = annotationData.position;
-        const translate = (point: {x: number; y: number} | [number, number]) => ({x: (Array.isArray(point) ? point[0] : point.x) + pasteOffset, y: (Array.isArray(point) ? point[1] : point.y) + pasteOffset});
-        graph.addAnnotation({
-          ...annotationData,
-          id: newId,
-          parent: undefined,
-          position: translate(Array.isArray(position) ? {x: position[0], y: position[1]} : position),
-          endPosition: annotationData.endPosition ? translate(annotationData.endPosition) : undefined,
-          points: annotationData.points?.map(translate),
-          containedElements: annotationData.containedElements?.flatMap((id: string) => {
-            const mapped = nodeIdMap.get(id) || annotationIdMap.get(id);
-            return mapped ? [mapped] : [];
-          }),
-        });
-        if (currentNetwork) addChildToNetwork(currentNetwork, graph.getAnnotation(newId)!);
-      }
+      const newNodes = await pasteClipboardData(
+        { graph, studioGraph, currentNetwork, addChildToNetwork },
+        clipboardData,
+      );
 
       // Update graph reactivity
       graph.nodes = [...graph.nodes];
@@ -2491,7 +1993,6 @@
         selectedNode = newNodes[0];
         dispatch('nodeSelect', { node: newNodes[0] });
       }
-
     } catch (err) {
       // Not our clipboard data or invalid JSON - ignore
       console.debug('Paste failed or not Cascade data:', err);
@@ -2621,54 +2122,6 @@
     }
   }
 
-  /**
-   * Auto-connect selected nodes/annotations to a newly created node.
-   * For variadic inputs: connects all selected sources
-   * For regular inputs: connects sources in order to available inputs
-   */
-  function autoConnectSelectedNodes(sourceNodes: Node[], targetNode: Node): void {
-    if (!graph) return;
-
-    // Get outputs from source nodes (prefer 'output' named port, otherwise first output)
-    const sourceOutputs = sourceNodes
-      .map(node => node.outputs.find(p => p.name === 'output') || node.outputs[0])
-      .filter(Boolean);
-
-    if (sourceOutputs.length === 0) return;
-
-    if (targetNode.variadic) {
-      // Connect all sources to variadic inputs
-      sourceOutputs.forEach((output, index) => {
-        targetNode.syncVariadicPorts();
-        const inputs = targetNode.getVariadicInputs();
-        const input = inputs[index];
-        if (input && output) {
-          try {
-            graph.connect(output, input);
-          } catch (e) {
-            // Skip failed connections (type mismatch, etc.)
-          }
-        }
-      });
-    } else {
-      // Connect to regular inputs (non-hidden, unconnected)
-      const availableInputs = targetNode.inputs.filter(p =>
-        p.connections.length === 0 && !p.options?.hidden
-      );
-
-      sourceOutputs.forEach((output, index) => {
-        const input = availableInputs[index];
-        if (input && output) {
-          try {
-            graph.connect(output, input);
-          } catch (e) {
-            // Skip failed connections (type mismatch, etc.)
-          }
-        }
-      });
-    }
-  }
-
   export async function addNode(detail: {
     type: string;
     category: string | null;
@@ -2713,36 +2166,11 @@
       return;
     }
 
-    // Place a new node *below* the selected one, aligned to it.
-    //
-    // Marcus, 2026-09-07: "make these graphs naturally flow better visually."
-    // Cascade graphs read top to bottom — a source at the top, a render at the
-    // bottom — so the next node almost always belongs under the current one,
-    // and the old diagonal nudge left a staircase to tidy up by hand.
-    // Left-aligned rather than centred, because a column of aligned nodes is
-    // what makes the flow legible.
-    const BELOW_GAP = 90;
+    // Place a new node below the selected one (see placeNewNode)
     const anchor = previouslySelectedNodeIds.length === 1
       ? graph.getNode(previouslySelectedNodeIds[0])
       : null;
-
-    if (anchor) {
-      centerX = anchor.position.x;
-      centerY = anchor.position.y + BELOW_GAP;
-    }
-
-    // Whatever the starting point, do not stack two nodes on the same spot:
-    // step down until the slot is clear rather than sideways.
-    const tolerance = 50;
-    let guard = 0;
-    while (guard < 64 && graph.nodes.some(node => {
-      const dx = Math.abs(node.position.x - centerX);
-      const dy = Math.abs(node.position.y - centerY);
-      return dx < tolerance && dy < tolerance;
-    })) {
-      centerY += BELOW_GAP;
-      guard += 1;
-    }
+    ({ x: centerX, y: centerY } = placeNewNode(graph, { x: centerX, y: centerY }, anchor));
 
     const newNode = graph.addNode(nodeType, { x: centerX, y: centerY });
 
@@ -2751,95 +2179,9 @@
       addChildToNetwork(currentNetwork, newNode);
     }
 
-    // Class-based nodes (stdlib) are already initialized by their constructor
-    // Custom nodes need code and compilation
-    const isClassBased = getNodeClass(nodeType) !== null;
-
-    // A `project.*` type is an *instance of a module that already exists* on
-    // disk, not a new custom node. Falling through to the branch below gave it
-    // the blank-node template and compiled that as embedded code, so adding a
-    // second brand-orb from the Create menu produced "node is not defined" and
-    // "Failed to initialize node: {}" beside three working instances of the
-    // same module. Wired the way Graph.fromJSON wires the ones already in the
-    // document: module path, project source, and no code of its own, because
-    // the real content lives in nodes/<Name>/index.ts.
-    if (!isClassBased && nodeType.startsWith('project.')) {
-      (newNode as any).modulePath = nodeType;
-      (newNode as any).sourceType = 'project';
-      newNode.code = '';
-      try {
-        newNode.resetPortTracking();
-        const compiled = await loadProjectModule(nodeType);
-        // Same dispatch Graph.fromJSON uses, so a node added from the Create
-        // menu cooks exactly as the ones already in the document do — a
-        // definition-v1 module through the definition adapter, a dynamic one
-        // through execute(node, graph).
-        newNode.setFunction(adaptModule(newNode, nodeType, compiled));
-        newNode.markDirty();
-      } catch (error) {
-        console.error(`Failed to load project module ${nodeType}:`, error);
-      }
+    if (await initializeNewNode(graph, newNode, nodeType, customConfig?.code) === 'project') {
       recordHistory();
       return newNode;
-    }
-
-    if (!isClassBased) {
-      // Custom node: set default code template and compile
-      // Use custom config code if provided, otherwise use default template
-      const defaultCode = customConfig?.code || getDefaultNodeCode(nodeType);
-      newNode.code = defaultCode;
-
-      // Register custom node with module resolver for proper serialization
-      if (nodeType.startsWith('local.')) {
-        graph.moduleResolver.createEmbeddedModule(nodeType, defaultCode, 'user');
-      }
-
-      // Compile and execute the node code to initialize props and ports
-      try {
-        newNode.resetPortTracking();
-        const compiled = await loadEmbeddedModule(defaultCode);
-        newNode.setFunction(adaptModule(newNode, nodeType, compiled));
-
-        // Ensure node can execute (not bypassed and temporarily cooking)
-        // This is necessary because shouldExecute() checks if node is cooking when there are other cooking nodes
-        const wasBypassed = newNode.bypass;
-        const wasCooking = newNode.cook;
-        if (wasBypassed) {
-          newNode.setBypass(false);
-        }
-        // Temporarily set cooking to ensure execution happens during initialization
-        if (!wasCooking) {
-          newNode.setCook(true);
-        }
-        
-        // Execute the node code to define props
-        await graph.execute(newNode);
-        
-        // Restore bypass and cooking state
-        if (wasBypassed) {
-          newNode.setBypass(true);
-        }
-        if (!wasCooking) {
-          newNode.setCook(false);
-        }
-        
-        newNode.cleanupUnusedPorts();
-        
-        // Force reactivity for inputs/outputs and props
-        newNode.inputs = [...newNode.inputs];
-        newNode.outputs = [...newNode.outputs];
-        
-        // Force reactivity on props by creating a new object reference
-        // This must happen BEFORE selecting the node so inspector sees the props
-        // Create a completely new props object to ensure Svelte detects the change
-        const newProps = { ...newNode.props };
-        newNode.props = newProps;
-        newNode.markDirty();
-        
-      } catch (err) {
-        console.error('Failed to initialize node:', err);
-        newNode.error = err as Error;
-      }
     }
 
     // Auto-connect previously selected nodes and annotations to the new node
@@ -2855,7 +2197,7 @@
     const allSelectedSources: Node[] = [...previouslySelectedNodes, ...previouslySelectedAnnotations];
 
     if (allSelectedSources.length > 0) {
-      autoConnectSelectedNodes(allSelectedSources, newNode);
+      autoConnectSelectedNodes(graph, allSelectedSources, newNode);
     }
 
     studioGraph.refresh({ nodes: true, connections: true });
@@ -2880,30 +2222,6 @@
     selectedNodes = [newNode.id];
     selectedNode = newNode;
     dispatch('nodeSelect', { node: newNode });
-  }
-  
-  // Helper function to get default code template for custom nodes
-  function getDefaultNodeCode(type: string): string {
-    const shortType = packagePathToType(type);
-    // `export function execute(node, graph)`, not top-level statements. The
-    // previous template declared its ports at module top level, which is the
-    // pre-ESM shape: the loader imports a real module now and requires that
-    // export, so `node` was genuinely undefined and a brand-new custom node
-    // failed with "node is not defined" the moment it was created. Kept in step
-    // with the identical template in CodeEditor.svelte.
-    return `// ${shortType} - Custom Node
-//
-// Ports and parameters are declared inside execute(); it runs once to discover
-// them and again whenever the node cooks.
-export function execute(node, graph) {
-  const input = node.in('input', null).value;
-
-  const value = node.param('value', 1.0, { min: 0, max: 10, step: 0.1, type: 'float' }).value;
-
-  const output = node.out('output');
-  output.setValue(input ?? value);
-}
-`;
   }
   
   // Update selectedNodes when selectedNode changes externally (but avoid cycles)
