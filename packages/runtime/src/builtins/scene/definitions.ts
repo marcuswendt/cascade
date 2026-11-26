@@ -69,6 +69,8 @@ export const sceneDefinition = {
   label: "Scene",
   description:
     "Geometry, a camera and lights, assembled into a scene. Attach anything to the input.",
+  category: "layout",
+  tags: ["assemble", "3d", "camera", "lights", "geometry"],
   icon: "Box",
   runsOn: "portable",
   inputs: {
@@ -162,6 +164,8 @@ export const lightDefinition = {
   label: "Light",
   description:
     "A light, following Houdini's /obj/hlight. Nothing shades with lights yet — the viewport draws wireframe and points.",
+  category: "generate",
+  tags: ["3d", "lighting", "point", "distant", "ambient"],
   icon: "Lightbulb",
   runsOn: "portable",
   inputs: {

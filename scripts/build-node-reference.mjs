@@ -20,23 +20,26 @@ import { ASSERT_NAMESPACE } from '../packages/runtime/src/builtins/assert/index.
 import { coreLibrary } from '../src/nodes/core/library.ts';
 import { geoLibrary } from '../src/nodes/geo/library.ts';
 
+const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+
 function portRow(name, port) {
-  if (port.kind === 'trigger') return `| \`${name}\` | trigger | | |`;
+  if (port.kind === 'trigger') return `| \`${name}\` | trigger | | | |`;
   const range = [port.min, port.max].every((v) => v !== undefined) ? `${port.min}…${port.max}` : '';
-  const dflt = port.default === undefined ? '' : `\`${JSON.stringify(port.default)}\``;
-  return `| \`${name}\` | \`${port.type}\` | ${dflt} | ${range} |`;
+  const dflt = port.default === undefined ? '' : `\`${cell(JSON.stringify(port.default))}\``;
+  return `| \`${name}\` | \`${port.type}\` | ${dflt} | ${range} | ${cell(port.description)} |`;
 }
 
 function definitionSection(moduleId, definition) {
   const lines = [`### \`${moduleId}\``, ''];
   const summary = [definition.label, definition.description].filter(Boolean).join(' — ');
   if (summary) lines.push(summary, '');
-  lines.push(`Runs on \`${definition.runsOn}\`.`, '');
+  const meta = [definition.category && `Category \`${definition.category}\`.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean);
+  lines.push([`Runs on \`${definition.runsOn}\`.`, ...meta].join(' '), '');
 
   for (const [heading, group] of [['Inputs', definition.inputs], ['Props', definition.props], ['Outputs', definition.outputs]]) {
     const entries = Object.entries(group ?? {});
     if (!entries.length) continue;
-    lines.push(`**${heading}**`, '', '| name | type | default | range |', '| --- | --- | --- | --- |');
+    lines.push(`**${heading}**`, '', '| name | type | default | range | description |', '| --- | --- | --- | --- | --- |');
     for (const [name, port] of entries) lines.push(portRow(name, port));
     lines.push('');
   }
@@ -52,6 +55,19 @@ function libraryIndex(library) {
     if (names) lines.push(`**${category.label}.** ${names}`, '');
   }
   return lines.join('\n');
+}
+
+/** Built-ins by category, so a task ("blur", "export") finds its node without reading every section. */
+function categoryIndex() {
+  const byCategory = new Map();
+  for (const { moduleId, definition } of builtinNodeRegistrations) {
+    const key = definition.category ?? 'uncategorised';
+    byCategory.set(key, [...(byCategory.get(key) ?? []), moduleId]);
+  }
+  return [...byCategory.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([category, ids]) => `- **${category}**: ${ids.sort().map((id) => `\`${id}\``).join(', ')}`)
+    .join('\n');
 }
 
 const isAssert = (registration) => registration.moduleId.startsWith(ASSERT_NAMESPACE);
@@ -77,6 +93,14 @@ For the \`.cascade\` document format, expressions, and how to write a node, see
 \`AGENTS.md\`. **Note in particular that anything time-based is an expression
 rather than a node** — \`sin($T) * 40\` in a parameter — so there is no oscillator
 node and none is needed.
+
+## Built-ins by category
+
+Every built-in has a description, a category and a description on each prop.
+Search from the CLI: \`cascade help node --category <c>\` or
+\`cascade help node --search "<words>"\` (MCP \`node_help\`).
+
+${categoryIndex()}
 
 ## Deterministic nodes, with full declarations
 

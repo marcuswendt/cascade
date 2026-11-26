@@ -46,6 +46,8 @@ const sourceDefinition = {
   apiVersion: 1,
   label: "POP Source",
   description: "Birth particles from a geometry's points.",
+  category: "generate",
+  tags: ["particles", "birth", "emit", "points"],
   icon: "Sparkles",
   runsOn: "portable",
   inputs: {
@@ -54,11 +56,11 @@ const sourceDefinition = {
   },
   outputs: { geometry: { kind: "data", type: "geometry" } },
   props: {
-    impulse: { type: "int", default: 8, min: 0, max: 100000 },
-    life: { type: "float", default: 3, min: 0, max: 3600, step: 0.1 },
-    lifevar: { type: "float", default: 0.3, min: 0, max: 1, step: 0.01 },
-    velocity: { type: "vec2", default: [0, 0] },
-    seed: { type: "int", default: 7, min: 0, max: 999999 },
+    impulse: { type: "int", default: 8, min: 0, max: 100000, description: "Particles born per frame." },
+    life: { type: "float", default: 3, min: 0, max: 3600, step: 0.1, description: "Seconds a particle lives." },
+    lifevar: { type: "float", default: 0.3, min: 0, max: 1, step: 0.01, description: "Random variation of the lifetime, 0..1 of the life." },
+    velocity: { type: "vec2", default: [0, 0], description: "Starting velocity of each particle (x, y)." },
+    seed: { type: "int", default: 7, min: 0, max: 999999, description: "Seed for the random choices; the same seed gives the same particles." },
   },
 } as const satisfies NodeDefinition;
 
@@ -132,6 +134,8 @@ const solverDefinition = {
   apiVersion: 1,
   label: "POP Solver",
   description: "Advance a particle system by one timestep.",
+  category: "generate",
+  tags: ["particles", "step", "forces", "integrate"],
   icon: "Play",
   runsOn: "portable",
   inputs: { particles: { kind: "data", type: "geometry" } },
@@ -149,6 +153,7 @@ const solverDefinition = {
      * silent: it belongs in the cache key, and `cascade check` should say so.
      */
     timestep_mode: {
+      description: "Fixed gives the same result from the document alone; Variable follows the render rate.",
       type: "string",
       default: "fixed",
       control: "select",
@@ -157,10 +162,10 @@ const solverDefinition = {
         { value: "fps", label: "Variable - derived from the render rate" },
       ],
     },
-    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240 },
-    maxspeed: { type: "float", default: 0, min: 0, max: 10000, step: 0.5 },
-    force: { type: "vec2", default: [0, 0] },
-    airresist: { type: "float", default: 0, min: 0, max: 20, step: 0.05 },
+    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240, description: "Seconds per step in Fixed mode." },
+    maxspeed: { type: "float", default: 0, min: 0, max: 10000, step: 0.5, description: "Speed limit for particles; 0 means none." },
+    force: { type: "vec2", default: [0, 0], description: "Constant force applied to every particle (x, y), such as gravity or wind." },
+    airresist: { type: "float", default: 0, min: 0, max: 20, step: 0.05, description: "Drag that slows particles; 0 is none." },
   },
 } as const satisfies NodeDefinition;
 
@@ -203,16 +208,18 @@ const noiseForceDefinition = {
   apiVersion: 1,
   label: "POP Noise Force",
   description: "Push particles along a heading read from a noise field.",
+  category: "generate",
+  tags: ["particles", "turbulence", "flow", "wind", "noise"],
   icon: "Wind",
   runsOn: "portable",
   inputs: { particles: { kind: "data", type: "geometry" } },
   outputs: { geometry: { kind: "data", type: "geometry" } },
   props: {
-    amplitude: { type: "float", default: 6, min: 0, max: 500, step: 0.5 },
-    frequency: { type: "float", default: 0.3, min: 0.001, max: 10, step: 0.01 },
-    evolve: { type: "float", default: 0, min: -1000, max: 1000, step: 0.01 },
-    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240 },
-    seed: { type: "int", default: 7, min: 0, max: 999999 },
+    amplitude: { type: "float", default: 6, min: 0, max: 500, step: 0.5, description: "Strength of the push." },
+    frequency: { type: "float", default: 0.3, min: 0.001, max: 10, step: 0.01, description: "Size of the noise field: lower values give broader flow." },
+    evolve: { type: "float", default: 0, min: -1000, max: 1000, step: 0.01, description: "How fast the noise field changes over time, in turns per second." },
+    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240, description: "Seconds per step." },
+    seed: { type: "int", default: 7, min: 0, max: 999999, description: "Seed for the noise field." },
   },
 } as const satisfies NodeDefinition;
 
@@ -254,14 +261,16 @@ const separateDefinition = {
   apiVersion: 1,
   label: "POP Separate",
   description: "Push neighbours apart within a radius.",
+  category: "generate",
+  tags: ["particles", "spacing", "repel", "neighbours"],
   icon: "Move3d",
   runsOn: "portable",
   inputs: { particles: { kind: "data", type: "geometry" } },
   outputs: { geometry: { kind: "data", type: "geometry" } },
   props: {
-    radius: { type: "float", default: 0.5, min: 0, max: 100, step: 0.01 },
-    strength: { type: "float", default: 4, min: 0, max: 500, step: 0.1 },
-    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240 },
+    radius: { type: "float", default: 0.5, min: 0, max: 100, step: 0.01, description: "Particles closer than this push each other apart." },
+    strength: { type: "float", default: 4, min: 0, max: 500, step: 0.1, description: "How hard neighbours push apart." },
+    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240, description: "Seconds per step." },
   },
 } as const satisfies NodeDefinition;
 
@@ -308,6 +317,8 @@ const fieldForceDefinition = {
   label: "POP Field Force",
   description:
     "Pull particles along a field's gradient and around its contours. The calligraphy force.",
+  category: "generate",
+  tags: ["particles", "field", "contour", "tangent", "attract"],
   icon: "Waves",
   runsOn: "portable",
   inputs: {
@@ -419,6 +430,8 @@ const trailDefinition = {
   apiVersion: 1,
   label: "POP Trail",
   description: "Build trails from a Feedback container's history.",
+  category: "generate",
+  tags: ["particles", "lines", "history", "polylines", "streaks"],
   icon: "Activity",
   runsOn: "portable",
   inputs: {
@@ -430,6 +443,7 @@ const trailDefinition = {
   outputs: { geometry: { kind: "data", type: "geometry" } },
   props: {
     result: {
+      description: "Polylines makes one line per particle; Preserve passes the points through.",
       type: "string",
       default: "polylines",
       control: "select",
@@ -439,9 +453,9 @@ const trailDefinition = {
       ],
       label: "Result",
     },
-    length: { type: "int", default: 12, min: 1, max: 100000, label: "Length" },
-    increment: { type: "int", default: 1, min: 1, max: 1000, label: "Increment" },
-    velocityscale: { type: "float", default: 1, min: 0, max: 100, step: 0.01, label: "Velocity Scale" },
+    length: { type: "int", default: 12, min: 1, max: 100000, label: "Length", description: "Frames of history in each trail." },
+    increment: { type: "int", default: 1, min: 1, max: 1000, label: "Increment", description: "Use every nth frame of history." },
+    velocityscale: { type: "float", default: 1, min: 0, max: 100, step: 0.01, label: "Velocity Scale", description: "Scales how far each trail point is stretched along the particle's velocity." },
   },
 } as const satisfies NodeDefinition;
 
@@ -482,6 +496,8 @@ const simulateDefinition = {
   apiVersion: 1,
   label: "POP Simulate",
   description: "Re-simulate a particle system from frame zero to this frame.",
+  category: "generate",
+  tags: ["particles", "forces", "flow", "trails", "simulation", "reference"],
   icon: "Rewind",
   runsOn: "portable",
   inputs: {
@@ -545,9 +561,9 @@ const simulateDefinition = {
   },
   props: {
     /** Frames of history in the trails. Houdini's Trail `length`. */
-    trail_length: { type: "int", default: 14, min: 1, max: 500 },
+    trail_length: { type: "int", default: 14, min: 1, max: 500, description: "Frames of history in the trails." },
     /** Use every nth frame. Houdini's `increment`. */
-    trail_increment: { type: "int", default: 1, min: 1, max: 32 },
+    trail_increment: { type: "int", default: 1, min: 1, max: 32, description: "Use every nth frame of history in the trails." },
     /**
      * Re-simulation, and why this is the first implementation rather than a
      * placeholder for a cached one.
@@ -560,24 +576,24 @@ const simulateDefinition = {
      * a checkpoint cache makes it fast later without changing a single output,
      * which is exactly the property a cache should have.
      */
-    substeps: { type: "int", default: 1, min: 1, max: 32 },
-    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240 },
+    substeps: { type: "int", default: 1, min: 1, max: 32, description: "Simulation steps per frame; more is steadier and slower." },
+    timestep: { type: "float", default: 1 / 24, min: 1 / 240, max: 1, step: 1 / 240, description: "Seconds per frame of simulation." },
     /** Per frame, as on Source. */
-    impulse: { type: "int", default: 6, min: 0, max: 100000 },
-    life: { type: "float", default: 4, min: 0, max: 3600, step: 0.1 },
-    lifevar: { type: "float", default: 0.4, min: 0, max: 1, step: 0.01 },
-    force: { type: "vec2", default: [0, 0] },
-    airresist: { type: "float", default: 0.4, min: 0, max: 20, step: 0.05 },
-    noise_amplitude: { type: "float", default: 14, min: 0, max: 500, step: 0.5 },
-    noise_frequency: { type: "float", default: 0.02, min: 0.001, max: 10, step: 0.001 },
+    impulse: { type: "int", default: 6, min: 0, max: 100000, description: "Particles born per frame." },
+    life: { type: "float", default: 4, min: 0, max: 3600, step: 0.1, description: "Seconds a particle lives." },
+    lifevar: { type: "float", default: 0.4, min: 0, max: 1, step: 0.01, description: "Random variation of the lifetime, 0..1 of the life." },
+    force: { type: "vec2", default: [0, 0], description: "Constant force applied to every particle (x, y)." },
+    airresist: { type: "float", default: 0.4, min: 0, max: 20, step: 0.05, description: "Drag that slows particles; 0 is none." },
+    noise_amplitude: { type: "float", default: 14, min: 0, max: 500, step: 0.5, description: "Strength of the noise push." },
+    noise_frequency: { type: "float", default: 0.02, min: 0.001, max: 10, step: 0.001, description: "Size of the noise field: lower values give broader flow." },
     /** Turns per second of field evolution. */
-    noise_evolve: { type: "float", default: 0.08, min: -10, max: 10, step: 0.01 },
+    noise_evolve: { type: "float", default: 0.08, min: -10, max: 10, step: 0.01, description: "Turns per second of change in the noise field." },
     /** Toward the spine, up the field's gradient. */
-    field_normal: { type: "float", default: 0, min: -20000, max: 20000, step: 1 },
+    field_normal: { type: "float", default: 0, min: -20000, max: 20000, step: 1, description: "Force toward the spine of the field, up its gradient." },
     /** Around the outline, perpendicular to the gradient. Sign picks which way. */
-    field_tangential: { type: "float", default: 0, min: -20000, max: 20000, step: 1 },
+    field_tangential: { type: "float", default: 0, min: -20000, max: 20000, step: 1, description: "Force around the outline, perpendicular to the gradient; the sign sets the direction." },
     /** Field samples beyond this are ignored, and it is the grid's cell size. */
-    field_radius: { type: "float", default: 24, min: 0.5, max: 2000, step: 0.5 },
+    field_radius: { type: "float", default: 24, min: 0.5, max: 2000, step: 0.5, description: "Field samples beyond this distance are ignored; also the grid cell size." },
     /**
      * The contour to hold, as a field level 0..1, with `field_hold` as how
      * firmly.
@@ -588,8 +604,8 @@ const simulateDefinition = {
      * pulling them to the spine instead collapses each letter to a point, and
      * pure tangential flow lets every particle converge onto one level set.
      */
-    field_level: { type: "float", default: 0.35, min: 0, max: 1, step: 0.01 },
-    field_hold: { type: "float", default: 0, min: 0, max: 40000, step: 10 },
+    field_level: { type: "float", default: 0.35, min: 0, max: 1, step: 0.01, description: "Contour of the field to hold, 0..1." },
+    field_hold: { type: "float", default: 0, min: 0, max: 40000, step: 10, description: "How firmly particles are held to the field level." },
     /**
      * Scatter births across this box instead of on the source geometry's
      * points, `[minX, minY, maxX, maxY]`. All zero uses the points.
@@ -601,7 +617,7 @@ const simulateDefinition = {
      * the letterforms puts every particle where it is already going, so
      * nothing travels and the field has nothing to reveal.
      */
-    birth_area: { type: "vec4", default: [0, 0, 0, 0] },
+    birth_area: { type: "vec4", default: [0, 0, 0, 0], description: "Scatter births across this box [minX, minY, maxX, maxY] instead of on the source points; all zero uses the points." },
     /**
      * A colour per particle, drawn at birth and fixed for its life.
      *
@@ -613,21 +629,21 @@ const simulateDefinition = {
      * narrow span is usually what a piece wants, because a full-spectrum
      * random set reads as a test pattern rather than as a palette.
      */
-    birth_hue: { type: "vec2", default: [0, 0], min: 0, max: 1, step: 0.01 },
-    birth_saturation: { type: "float", default: 0.6, min: 0, max: 1, step: 0.01 },
-    birth_value: { type: "float", default: 1, min: 0, max: 1, step: 0.01 },
+    birth_hue: { type: "vec2", default: [0, 0], min: 0, max: 1, step: 0.01, description: "Hue range for each particle's colour at birth, [from, to] in turns round the colour wheel." },
+    birth_saturation: { type: "float", default: 0.6, min: 0, max: 1, step: 0.01, description: "Saturation of the birth colour, 0..1." },
+    birth_value: { type: "float", default: 1, min: 0, max: 1, step: 0.01, description: "Brightness of the birth colour, 0..1." },
     /** How hard the targets pull. Houdini's POP Attract strength. */
-    attract_amplitude: { type: "float", default: 0, min: 0, max: 20000, step: 1 },
+    attract_amplitude: { type: "float", default: 0, min: 0, max: 20000, step: 1, description: "How hard the attract targets pull." },
     /** Beyond this distance a target is ignored, which is what keeps the pull
      *  local and the cost bounded. 0 means every target pulls every particle. */
-    attract_radius: { type: "float", default: 60, min: 0, max: 5000, step: 1 },
-    separate_radius: { type: "float", default: 0, min: 0, max: 500, step: 0.5 },
-    separate_strength: { type: "float", default: 12, min: 0, max: 500, step: 0.5 },
-    maxspeed: { type: "float", default: 60, min: 0, max: 10000, step: 1 },
+    attract_radius: { type: "float", default: 60, min: 0, max: 5000, step: 1, description: "Targets beyond this distance are ignored; 0 lets every target pull every particle." },
+    separate_radius: { type: "float", default: 0, min: 0, max: 500, step: 0.5, description: "Particles closer than this push each other apart; 0 turns separation off." },
+    separate_strength: { type: "float", default: 12, min: 0, max: 500, step: 0.5, description: "How hard neighbours push apart." },
+    maxspeed: { type: "float", default: 60, min: 0, max: 10000, step: 1, description: "Speed limit for particles." },
     /** `[minX, minY, maxX, maxY]`, or all zero for open space. The original
      *  piece is toroidal. */
-    wrap: { type: "vec4", default: [0, 0, 0, 0] },
-    seed: { type: "int", default: 7, min: 0, max: 999999 },
+    wrap: { type: "vec4", default: [0, 0, 0, 0], description: "Wrap particles round this box [minX, minY, maxX, maxY]; all zero is open space." },
+    seed: { type: "int", default: 7, min: 0, max: 999999, description: "Seed for the random choices; the same seed gives the same result." },
   },
 } as const satisfies NodeDefinition;
 

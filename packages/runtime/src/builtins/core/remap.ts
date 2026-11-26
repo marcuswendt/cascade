@@ -6,6 +6,8 @@ export const remapDefinition = {
   apiVersion: 1,
   label: "Remap",
   description: "Map a number from one range into another.",
+  category: "data",
+  tags: ["range", "map", "scale", "normalize", "number"],
   icon: "ArrowRightLeft",
   runsOn: "portable",
   inputs: {

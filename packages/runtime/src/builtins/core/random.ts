@@ -6,6 +6,8 @@ export const randomDefinition = {
   apiVersion: 1,
   label: "Random",
   description: "Generate a deterministic unit value from an explicit seed.",
+  category: "data",
+  tags: ["seed", "noise", "deterministic", "number"],
   icon: "Dice5",
   runsOn: "portable",
   inputs: {

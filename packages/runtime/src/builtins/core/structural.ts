@@ -5,6 +5,8 @@ const inputDefinition = {
   runsOn: "portable",
   label: "Input",
   description: "Defines a public graph or subnet input",
+  category: "data",
+  tags: ["subnet", "port", "public", "interface"],
   icon: "LogIn",
   inputs: {
     value: { kind: "data", type: "any", default: null },
@@ -13,9 +15,9 @@ const inputDefinition = {
     output: { kind: "data", type: "any" },
   },
   props: {
-    inputIndex: { type: "int", default: 0, min: 0, step: 1 },
-    inputName: { type: "string", default: "" },
-    dataType: { type: "string", default: "any" },
+    inputIndex: { type: "int", default: 0, min: 0, step: 1, description: "Position of this input among the graph's or subnet's inputs." },
+    inputName: { type: "string", default: "", description: "Name shown for this input." },
+    dataType: { type: "string", default: "any", description: "The type of value this input accepts; any accepts every type." },
   },
 } as const;
 
@@ -24,6 +26,8 @@ const outputDefinition = {
   runsOn: "portable",
   label: "Output",
   description: "Defines a public graph or subnet output",
+  category: "data",
+  tags: ["subnet", "port", "public", "interface"],
   icon: "LogOut",
   inputs: {
     input: { kind: "data", type: "any", default: null },
@@ -32,9 +36,9 @@ const outputDefinition = {
     output: { kind: "data", type: "any" },
   },
   props: {
-    outputIndex: { type: "int", default: 0, min: 0, step: 1 },
-    outputName: { type: "string", default: "" },
-    dataType: { type: "string", default: "any" },
+    outputIndex: { type: "int", default: 0, min: 0, step: 1, description: "Position of this output among the graph's or subnet's outputs." },
+    outputName: { type: "string", default: "", description: "Name shown for this output." },
+    dataType: { type: "string", default: "any", description: "The type of value this output carries; any carries every type." },
   },
 } as const;
 
@@ -44,6 +48,8 @@ const subnetDefinition = {
   container: "subnet",
   label: "Subnet",
   description: "Contains a nested deterministic graph",
+  category: "data",
+  tags: ["group", "container", "nested", "network"],
   icon: "Folder",
 } as const;
 
@@ -96,6 +102,8 @@ const feedbackDefinition = {
   label: "Feedback",
   description:
     "Runs its contents once per step, carrying the previous result forward.",
+  category: "data",
+  tags: ["loop", "iterate", "history", "simulation", "container"],
   icon: "Repeat",
   inputs: {
     initial: {
@@ -182,6 +190,8 @@ const previousDefinition = {
   label: "Previous",
   description:
     "The previous step's state, inside a Feedback container. The first step gets the container's initial value.",
+  category: "data",
+  tags: ["feedback", "last frame", "state", "history"],
   icon: "Rewind",
   inputs: {
     initial: {

@@ -21,6 +21,8 @@ export const cameraDefinition = {
   apiVersion: 1,
   label: "Camera",
   description: "A camera, following Houdini's /obj/cam.",
+  category: "data",
+  tags: ["view", "projection", "perspective", "orthographic", "scene"],
   icon: "Video",
   runsOn: "portable",
   inputs: {
@@ -96,6 +98,7 @@ export const cameraDefinition = {
       description: "The aspect of one pixel, not of the frame.",
     },
     projection: {
+      description: "Perspective, or orthographic with no foreshortening.",
       type: "string",
       default: "perspective",
       label: "Projection",
@@ -112,8 +115,8 @@ export const cameraDefinition = {
       label: "Ortho Width",
       description: "Width of the orthographic frame in world units.",
     },
-    near: { type: "float", default: 0.001, min: 0, label: "Near Clip" },
-    far: { type: "float", default: 10000, min: 0, label: "Far Clip" },
+    near: { type: "float", default: 0.001, min: 0, label: "Near Clip", description: "Nearest distance drawn, in world units." },
+    far: { type: "float", default: 10000, min: 0, label: "Far Clip", description: "Farthest distance drawn, in world units." },
   },
 } as const satisfies NodeDefinition;
 

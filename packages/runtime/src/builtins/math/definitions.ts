@@ -167,6 +167,8 @@ export const binaryDefinition = {
   label: "Binary Math",
   description:
     "Two values, one operation. Component-wise, and a scalar broadcasts against a vector.",
+  category: "data",
+  tags: ["add", "subtract", "multiply", "divide", "arithmetic", "number"],
   icon: "Plus",
   runsOn: "portable",
   inputs: {
@@ -176,6 +178,7 @@ export const binaryDefinition = {
   outputs: { value: { kind: "data", type: "any" } },
   props: {
     operation: {
+      description: "The operation applied to the two inputs.",
       type: "string",
       default: "add",
       control: "select",
@@ -200,6 +203,8 @@ export const unaryDefinition = {
   apiVersion: 1,
   label: "Unary Math",
   description: "One value, one operation. Trigonometry is in radians.",
+  category: "data",
+  tags: ["abs", "sin", "cos", "sqrt", "round", "number"],
   icon: "FunctionSquare",
   runsOn: "portable",
   inputs: {
@@ -208,6 +213,7 @@ export const unaryDefinition = {
   outputs: { value: { kind: "data", type: "any" } },
   props: {
     operation: {
+      description: "The operation applied to the input.",
       type: "string",
       default: "abs",
       control: "select",
@@ -232,6 +238,8 @@ export const clampDefinition = {
   apiVersion: 1,
   label: "Clamp",
   description: "Hold a value between two bounds.",
+  category: "data",
+  tags: ["limit", "bounds", "min", "max", "number"],
   icon: "Brackets",
   runsOn: "portable",
   inputs: {
@@ -254,6 +262,8 @@ export const mixDefinition = {
   apiVersion: 1,
   label: "Mix",
   description: "Blend between two values. Houdini's lerp.",
+  category: "data",
+  tags: ["lerp", "interpolate", "blend", "number"],
   icon: "Blend",
   runsOn: "portable",
   inputs: {
@@ -290,6 +300,8 @@ export const compareDefinition = {
   apiVersion: 1,
   label: "Compare",
   description: "Test two values. Outputs a bool, for a Switch.",
+  category: "data",
+  tags: ["equal", "greater", "less", "condition", "test", "bool"],
   icon: "Equal",
   runsOn: "portable",
   inputs: {
@@ -299,6 +311,7 @@ export const compareDefinition = {
   outputs: { result: { kind: "data", type: "bool" } },
   props: {
     operation: {
+      description: "The test applied to the two inputs.",
       type: "string",
       default: "greater",
       control: "select",

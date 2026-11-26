@@ -366,6 +366,32 @@ export const definition = {
 } as const satisfies NodeDefinition;
 ```
 
+#### Describe the node: description, category, tags
+
+Every library node (core `cascade.*` and every node in commons) carries the same metadata, because `cascade help node` and the MCP `node_help` tool are how an agent finds a node instead of writing Python:
+
+```ts
+export const definition = {
+  apiVersion: 1,
+  label: 'Blur',
+  description: 'Soften an image with a box or Gaussian blur.', // what it does, one or two plain sentences
+  category: 'adjust',                                          // one of NODE_CATEGORIES
+  tags: ['soften', 'gaussian', 'defocus'],                     // lower-case search words the text above does not say
+  runsOn: 'portable',
+  inputs: { image: { kind: 'data', type: 'image' } },
+  props: { radius: { type: 'float', default: 5, min: 0, max: 100, description: 'Blur size in pixels.' } },
+  outputs: { image: { kind: 'data', type: 'image' } }
+} as const satisfies NodeDefinition;
+```
+
+- `description` (string, at least a few words): the operation, not the implementation.
+- `category` (one of `load`, `adjust`, `mask`, `composite`, `layout`, `type`, `generate`, `upscale`, `export`, `video`, `analysis`, `data`, `project`; exported as `NODE_CATEGORIES` from `cascade/contracts`): `load` brings a picture or file in and `export` writes one out; `adjust` changes the pixels of one image; `mask` makes or reshapes a matte and `composite` combines images; `layout` places images on a page or grid and `type` sets text; `generate` makes pixels or geometry from nothing and `upscale` raises resolution; `video` is frames, clips and encoding; `analysis` measures or asserts; `data` is values, bundles and routing with no picture; `project` is a client or job family (`ntl-*`, `nc-*`, `vikos-*`), hidden from the default list.
+- `tags` (optional array of lower-case strings): words someone might type. `cascade help node --search "<words>"` matches name, label, description and tags.
+- Every prop and input has a `description`. A prop with a range or unit says it ("Blur size in pixels.").
+- Ports are typed: `image`, `vec2`, `float` and so on, never an untyped blob where a type exists.
+
+`cascade help node` lists nodes with their category, filters with `--category <c>` and `--search "<words>"`, and leaves out `project` nodes and the `ntl-*`, `nc-*` and `vikos-*` families unless you add `--all` (or ask for `--category project`). In this repository `tests/builtin-metadata.test.ts` fails when a built-in lacks a description, a category or a prop description.
+
 #### Prefer the vector types
 
 Anything with an x and a y is **one** `vec2`, not two floats. `vec3` and `vec4` likewise, with `vec2i`, `vec3i` and `vec4i` for integer counts and pixel sizes. Positions, offsets, sizes, scales, resolutions and colours with alpha are single ports.

@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { findNode, formatNode } from '@/cli/helpCommand';
+import { filterNodes, findNode, formatNode } from '@/cli/helpCommand';
+import { VERBS } from '@/cli/verbs';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -61,6 +62,41 @@ export function execute() {}
     // The image library was class-based until 2026-11-07; now it prints like any built-in.
     const blur = JSON.parse(cli(['help', 'node', 'cascade.image.Blur', '--json']).stdout);
     expect(blur).toMatchObject({ ok: true, data: { module: 'cascade.image.Blur', definition: { runsOn: 'portable', props: { radius: { type: 'float' } } } } });
+  }, 60_000);
+
+  it('prints description, category and tags for a node', async () => {
+    const text = formatNode((await findNode('Blur', os.tmpdir()))!);
+    expect(text).toContain('Category: adjust.');
+    expect(text).toContain('Tags: soften');
+    expect(text).toContain('radius  float, default 5, range 0…100  — Blur size in pixels.');
+  });
+
+  it('filters the list by category and by search words, and hides project families', () => {
+    const nodes = [
+      { module: 'cascade.image.Blur', summary: 'Blur', label: 'Blur', description: 'Soften an image.', category: 'adjust', tags: ['gaussian'] },
+      { module: 'cascade.image.Text', summary: 'Text', label: 'Text', description: 'Type on an image.', category: 'type', tags: ['font'] },
+      { module: 'commons.ntl-frame', summary: 'Frame', label: 'Frame', description: 'A client frame.', category: 'project', tags: [] },
+      { module: 'commons.nc-sheet', summary: 'Sheet', label: 'Sheet', description: 'Soften a sheet.', tags: [] },
+    ];
+    const names = (filter: Parameters<typeof filterNodes>[1]) => filterNodes(nodes, filter).nodes.map((node) => node.module);
+    expect(names({})).toEqual(['cascade.image.Blur', 'cascade.image.Text']);
+    expect(filterNodes(nodes, {}).hidden).toBe(2);
+    expect(names({ all: true })).toHaveLength(4);
+    expect(names({ category: 'type' })).toEqual(['cascade.image.Text']);
+    expect(names({ category: 'project' })).toEqual(['commons.ntl-frame', 'commons.nc-sheet']);
+    expect(names({ search: 'soften image' })).toEqual(['cascade.image.Blur']);
+    expect(names({ search: 'GAUSSIAN' })).toEqual(['cascade.image.Blur']);
+    expect(names({ search: 'soften', all: true })).toEqual(['cascade.image.Blur', 'commons.nc-sheet']);
+    expect(() => filterNodes(nodes, { category: 'nonsense' })).toThrow(/Categories: load, adjust/);
+  });
+
+  it('lists by --category and --search through the CLI, and node_help passes the same flags', () => {
+    const type = JSON.parse(cli(['help', 'node', '--category', 'type', '--json']).stdout);
+    expect(type.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Text']);
+    const found = JSON.parse(cli(['help', 'node', '--search', 'gaussian', '--json']).stdout);
+    expect(found.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Blur']);
+    const tool = VERBS.flatMap((verb) => verb.mcp ?? []).find((entry) => entry.name === 'node_help')!;
+    expect(tool.call.kind === 'cli' && tool.call.argv({ category: 'load', search: 'a b', all: true }, () => '/p')).toEqual(['help', 'node', '--category', 'load', '--search', 'a b', '--all', '--project', '/p']);
   }, 60_000);
 
   it('ships what it reads in the package', () => {

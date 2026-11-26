@@ -37,6 +37,23 @@ Notable changes to Cascade. Newest first.
   a lerp to image2's alpha. Colour over an opaque base is unchanged; the 23
   composite goldens were re-captured because their inputs carry partial alpha.
 
+### Changed
+
+- **Node metadata contract.** Definition-v1 gains `category` (one of
+  `NODE_CATEGORIES`: load, adjust, mask, composite, layout, type, generate,
+  upscale, export, video, analysis, data, project) and `tags` (lower-case search
+  words); the validator and JSON schema accept them. All 58 built-ins now carry a
+  description, a category and a description on every prop, enforced by
+  `tests/builtin-metadata.test.ts`.
+- **`cascade help node` and MCP `node_help`** print description, category and
+  tags, and take `--category <c>`, `--search "<words>"` (matches name, label,
+  description and tags) and `--all`. `project` nodes and the `ntl-*`, `nc-*`,
+  `vikos-*` families are hidden unless `--all` or `--category project`.
+  `doc/NODE_REFERENCE.md` gains a by-category index, tags and a description column.
+- Internal: `src/cli/verbs.ts` is back under 600 lines, the cold-start module
+  ceiling is back to 3, and wall-clock timing tests moved to a `perf` project
+  (`npm run verify -- --perf`).
+
 ## 0.15.0 — 2026-11-16
 
 ### Added

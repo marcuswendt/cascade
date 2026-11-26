@@ -7,6 +7,8 @@ export const rectangleDefinition = {
   apiVersion: 1,
   label: "Rectangle",
   description: "A closed four-point polygon, counter-clockwise from bottom-left.",
+  category: "generate",
+  tags: ["box", "polygon", "shape", "square"],
   icon: "Square",
   runsOn: "portable",
   inputs: {
@@ -21,6 +23,8 @@ export const circleDefinition = {
   label: "Circle",
   description:
     "A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.",
+  category: "generate",
+  tags: ["ellipse", "round", "polygon", "shape"],
   icon: "Circle",
   runsOn: "portable",
   inputs: {
@@ -53,6 +57,8 @@ export const transformDefinition = {
   apiVersion: 1,
   label: "Transform",
   description: "Translate, rotate and scale geometry about a pivot.",
+  category: "adjust",
+  tags: ["move", "rotate", "scale", "geometry", "pivot"],
   icon: "Move",
   runsOn: "portable",
   inputs: {
@@ -74,6 +80,8 @@ export const mergeDefinition = {
   apiVersion: 1,
   label: "Merge",
   description: "Concatenate geometries, taking the union of their attributes.",
+  category: "composite",
+  tags: ["combine", "concatenate", "union", "geometry"],
   icon: "GitMerge",
   runsOn: "portable",
   inputs: { inputs: { kind: "data", type: "geometry", variadic: true } },
@@ -84,6 +92,8 @@ export const copyToPointsDefinition = {
   apiVersion: 1,
   label: "Copy to Points",
   description: "Instance one geometry onto every point of another.",
+  category: "generate",
+  tags: ["instance", "scatter", "copy", "points", "stamp"],
   icon: "Copy",
   runsOn: "portable",
   inputs: {
@@ -111,6 +121,8 @@ export const svgExportDefinition = {
   apiVersion: 1,
   label: "SVG Export",
   description: "Write geometry as an SVG document, one group element per group.",
+  category: "export",
+  tags: ["vector", "plotter", "svg", "write", "file"],
   icon: "FileDown",
   runsOn: "portable",
   capabilities: ["assets"],
@@ -120,7 +132,7 @@ export const svgExportDefinition = {
     asset: { kind: "data", type: "asset" },
   },
   props: {
-    filename: { type: "string", default: "geometry.svg", label: "Filename" },
+    filename: { type: "string", default: "geometry.svg", label: "Filename", description: "Name of the SVG file written." },
     width: {
       type: "float",
       default: 0,
@@ -128,8 +140,8 @@ export const svgExportDefinition = {
       label: "Width",
       description: "0 derives the width from the geometry bounds.",
     },
-    height: { type: "float", default: 0, min: 0, label: "Height" },
-    margin: { type: "float", default: 0, label: "Margin" },
+    height: { type: "float", default: 0, min: 0, label: "Height", description: "Document height in user units; 0 follows the geometry's aspect from the width." },
+    margin: { type: "float", default: 0, label: "Margin", description: "Space kept around the geometry, in user units." },
     /**
      * An explicit world rectangle, `[minX, minY, maxX, maxY]`, instead of the
      * geometry's own bounds. All zero derives them as before.
@@ -137,7 +149,7 @@ export const svgExportDefinition = {
      * A frame sequence needs it: derived bounds give every frame its own
      * viewBox, so a growing drawing appears to zoom out over the animation.
      */
-    bounds: { type: "vec4", default: [0, 0, 0, 0], label: "Bounds" },
+    bounds: { type: "vec4", default: [0, 0, 0, 0], label: "Bounds", description: "Fixed area to export as [minX, minY, maxX, maxY]; all zero fits the geometry." },
     /** A ground behind the drawing. Fully transparent leaves the document
      *  transparent, which is what plotter work wants. */
     background: {
@@ -204,6 +216,8 @@ export const renderDefinition = {
   apiVersion: 1,
   label: "Render",
   description: "Draw a scene through a camera, as a raster.",
+  category: "generate",
+  tags: ["raster", "draw", "camera", "scene", "preview", "image"],
   icon: "Camera",
   runsOn: "portable",
   capabilities: ["assets"],
@@ -240,17 +254,17 @@ export const renderDefinition = {
     /** Pixels. Separate from the camera's own `resolution`, which describes
      *  the frame the projection assumes — so a preview renders small and frames
      *  identically to the full-size render. */
-    size: { type: "vec2i", default: [1280, 720], min: 16, max: 8192 },
-    filename: { type: "string", default: "render.png", label: "Filename" },
-    background: { type: "color", default: [0, 0, 0, 0], label: "Background" },
+    size: { type: "vec2i", default: [1280, 720], min: 16, max: 8192, description: "Output size in pixels (width, height)." },
+    filename: { type: "string", default: "render.png", label: "Filename", description: "Name of the image written." },
+    background: { type: "color", default: [0, 0, 0, 0], label: "Background", description: "Background colour (RGBA, 0..1); the default is transparent." },
     /** Fallback for a primitive with no `Cd`, exactly as SvgExport's is. */
-    stroke: { type: "color", default: [0, 0, 0, 1], label: "Stroke" },
-    strokeWidth: { type: "float", default: 1, min: 0, max: 200, step: 0.05 },
-    opacity: { type: "float", default: 1, min: 0, max: 1, step: 0.01 },
+    stroke: { type: "color", default: [0, 0, 0, 1], label: "Stroke", description: "Line colour for primitives that carry no colour of their own." },
+    strokeWidth: { type: "float", default: 1, min: 0, max: 200, step: 0.05, description: "Line width in pixels." },
+    opacity: { type: "float", default: 1, min: 0, max: 1, step: 0.01, description: "Overall opacity, 0..1." },
     /** Points no primitive claimed. Off by default: a trail system has
      *  thousands of vertices and a dot on every one buries the strokes. */
-    drawPoints: { type: "bool", default: false, label: "Draw Loose Points" },
-    pointRadius: { type: "float", default: 1.5, min: 0, max: 50, step: 0.1 },
+    drawPoints: { type: "bool", default: false, label: "Draw Loose Points", description: "Draw points that no primitive uses; off by default so trails stay clean." },
+    pointRadius: { type: "float", default: 1.5, min: 0, max: 50, step: 0.1, description: "Radius of loose points in pixels." },
   },
 } as const satisfies NodeDefinition;
 
@@ -276,6 +290,8 @@ export const fromRectsDefinition = {
   apiVersion: 1,
   label: "From Rects",
   description: "Convert rects into geometry, one closed polygon each, keeping the tag.",
+  category: "generate",
+  tags: ["rects", "boxes", "polygon", "detection", "layout"],
   icon: "Frame",
   runsOn: "portable",
   inputs: {

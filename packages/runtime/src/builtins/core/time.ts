@@ -45,6 +45,8 @@ export const timeDefinition = {
   apiVersion: 1,
   label: "Time",
   description: "The current frame and time, as values the graph can read.",
+  category: "data",
+  tags: ["frame", "clock", "seconds", "animation", "fps"],
   icon: "Clock",
   runsOn: "portable",
   inputs: {},

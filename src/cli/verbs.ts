@@ -540,12 +540,12 @@ export const VERBS: readonly Verb[] = [
 
   // A node's declaration from the installed package (helpCommand.ts).
   {
-    name: 'help node', usage: '[<type>] [--project <dir>]', summary: 'Print a node type\'s inputs, props, outputs and description, or list every node type', section: 'agents', handler: 'help', json: 'keep', help: 'own', version: 'handler',
+    name: 'help node', usage: '[<type>] [--category <c>] [--search "<words>"] [--all] [--project <dir>]', summary: 'Print a node type\'s description, category, tags, inputs, props and outputs, or list node types (filter with --category or --search; --all adds client project families)', section: 'agents', handler: 'help', json: 'keep', help: 'own', version: 'handler',
     mcp: [{
       name: 'node_help',
-      description: 'A node type\'s declaration: inputs, props and outputs with types, defaults and ranges, and its description (cascade help node). `type` is a module id or short name; without it, every node type this build and the project know.',
-      inputSchema: object({ type: { type: 'string' } }, []),
-      call: { kind: 'cli', argv: (args, resolve) => ['help', 'node', ...(args.type ? [String(args.type)] : []), '--project', resolve('.')] },
+      description: 'A node type\'s declaration: description, category, tags, inputs, props and outputs with types, defaults and ranges (cascade help node). `type` is a module id or short name; without it, the node types this build and the project know. `category` (load, adjust, mask, composite, layout, type, generate, upscale, export, video, analysis, data, project) or `search` (words matched against name, label, description and tags) narrow the list; `all` also shows client project families (ntl-*, nc-*, vikos-*), hidden by default.',
+      inputSchema: object({ type: { type: 'string' }, category: { type: 'string' }, search: { type: 'string' }, all: { type: 'boolean' } }, []),
+      call: { kind: 'cli', argv: (args, resolve) => ['help', 'node', ...(args.type ? [String(args.type)] : []), ...(args.category ? ['--category', String(args.category)] : []), ...(args.search ? ['--search', String(args.search)] : []), ...(args.all ? ['--all'] : []), '--project', resolve('.')] },
     }],
   },
 
