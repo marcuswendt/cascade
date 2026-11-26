@@ -105,7 +105,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.16.0, on npm as <code>@field/cascade</code>.</p>
+    <p class="release">Current release: 0.17.0, on npm as <code>@field/cascade</code>.</p>
   </header>
 
   <h2>What it is</h2>
@@ -281,6 +281,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.17.0 <span>26 Nov 2026</span></dt>
+    <dd><ul><li>Cache node: <code>cascade.core.Cache</code> keys everything upstream, stores the value beside the graph in <code>&lt;graph&gt;.cache/</code> and skips the upstream cook on a hit; modes auto, read-only and rebuild.</li><li><code>cascade cache ls|clear</code> lists and clears entries, with <code>--tree</code> for layered caches.</li><li><code>cascade return</code> sends a lock back to Cairn as a new asset version; <code>cascade open --lock</code>.</li></ul></dd>
     <dt>0.16.0 <span>26 Nov 2026</span></dt>
     <dd><ul><li>Node metadata: every definition can carry a category, tags and prop descriptions; <code>cascade help node --category</code> and <code>--search</code> find them.</li><li>Node aliases: <code>replaces</code> and cascade.json <code>aliases</code> keep renamed nodes working; <code>cascade check --fix</code> rewrites old graphs.</li><li>Image library: Crop, Stack, Folder, Levels, Curves, Mask, Vignette, Frame, IccProof, ExportBatch and CairnAsset; TIFF and AVIF through sharp; a source image decodes once per run.</li><li>Studio deep links open at a node and frame.</li></ul></dd>
     <dt>0.15.0 <span>16 Nov 2026</span></dt>

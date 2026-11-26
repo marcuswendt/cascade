@@ -4,6 +4,15 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+## 0.17.0 — 2026-11-26
+
+### Added
+
+- **`cascade.core.Cache`**: a keyed value store beside the graph. The runtime keys the whole upstream cone (module, resolved props, seed, wire keys, file content hashes), probes the host store before any cook and, on a hit, skips the upstream nodes nothing else reads. Modes `auto`, `read-only` (a miss fails before anything is spent) and `rebuild`; `protect` keeps an entry through `cache clear`. Outputs `value` and `cache` (state, key, path, size, created, seconds). Headless host only: Studio does not call the store yet, so the node passes through and reports `off`. A cone containing a Subnet, Input, Feedback or trigger node is `uncacheable`; values must be plain JSON plus file refs.
+- **`cascade cache ls|clear <graph> [node] [--key] [--tree] [--force]`** and the MCP `cache` tool: entries live in `<graph>.cache/<node>/<key>/` with a `manifest.json` (format `cascade.cache`) that records parent keys, so layered caches clear as a tree. Protected entries need `--force`.
+- **`context.graphFile`** on the headless host, so a node can place files beside the graph.
+- **`cascade return`**: replays a lock and sends it to Cairn as a new asset version (`cairn assets version --graph --lock`). `cascade open --lock` opens the lock's node.
+
 ## 0.16.0 — 2026-11-26
 
 ### Added
