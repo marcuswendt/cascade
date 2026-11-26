@@ -15,7 +15,7 @@ import {
   hasPixels,
   surfaceAvailable,
   surfaceProviderName,
-} from '@/nodes/image/surface';
+} from '@/utils/renderSurface';
 
 const disposers: (() => void)[] = [];
 afterEach(() => {

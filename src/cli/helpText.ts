@@ -77,6 +77,11 @@ Examples:
   cascade run graph.cascade --frames 1-100x2 --fps 25 --out frames
   cascade run graph.cascade --verbose
 
+Node libraries: core, geo, math, pop, scene, image and assert are always on.
+The optional audio, anim and video libraries load only when cascade.json lists
+them ("libraries": ["video"]); cascade check fails on a node from one that is
+not declared.
+
 A frame sequence is written as <out>/<node id>.<frame>.<ext> — one file per
 image output nothing downstream consumes (a Null passing an image counts), or
 per output of --node, plus those of each --out-node. A node with several image

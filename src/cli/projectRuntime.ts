@@ -26,6 +26,7 @@ import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { installedStageLanes } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
+import { assertLibrariesDeclared } from './projectLibraries.js';
 
 /**
  * How a headless run executes: values trusted rather than walked (see
@@ -291,6 +292,7 @@ export async function validateProjectGraph(
   strict = false,
 ): Promise<number> {
   document = await aliased(file, document);
+  await assertLibrariesDeclared(file, document);
   const prepared = await prepare(file, document, false);
   const unresolved = reportUnresolved(prepared, strict);
   const nodes = document.nodes as ProjectNode[];
@@ -308,6 +310,7 @@ export async function checkProjectGraph(
   strict = false,
 ): Promise<number> {
   document = await aliased(file, document);
+  await assertLibrariesDeclared(file, document);
   const prepared = await prepare(file, document, false);
   const unresolved = reportUnresolved(prepared, strict);
   const nodes = document.nodes as ProjectNode[];

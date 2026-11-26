@@ -8,7 +8,7 @@
 import { Node } from '../../Node.js';
 import type { Graph } from '../../Graph.js';
 import type { InputPort, OutputPort } from '@/types/node.types';
-import { createSurface, hasPixels } from '../../image/surface.js';
+import { createSurface, hasPixels } from '@/utils/renderSurface';
 
 function previewWanted(): boolean {
 	return typeof document !== 'undefined';

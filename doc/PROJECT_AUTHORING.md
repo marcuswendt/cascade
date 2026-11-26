@@ -196,6 +196,18 @@ The initiating node ID is captured as `api.sourceNodeId`; `setParam` uses the sa
 }
 ```
 
+### Node libraries
+
+Built-in nodes live in libraries, one `cascade.<library>.<Node>` namespace each. The standard libraries are always on: `core`, `geo`, `math`, `pop`, `scene`, `image`, `assert`. Existing graphs and commons need no change. The optional libraries `audio`, `anim` and `video` load only when the project declares them:
+
+```json
+{ "libraries": ["video"] }
+```
+
+`cascade check` (and `validate`) fails with `library/undeclared` when a graph uses a node from an optional library the project has not declared. Standard names may be listed and do nothing; an unknown name is an error.
+
+For library authors: each library folder holds a `library.json` manifest (`name`, `version`, `dependsOn`, `changelog`). A library may import only itself, `core` and the libraries it lists in `dependsOn`; platform code (contracts, engine, `src/utils`) is open to all. `tests/architecture-libraries.test.ts` fails on any other import, and its allowlist is empty and only shrinks.
+
 ### Reading another project's data
 
 File reads stay inside the project: a `..` path or a symlink out of it is
