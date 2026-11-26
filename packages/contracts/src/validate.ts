@@ -1,5 +1,5 @@
 import { isGeometrySerialized } from "./geometry.js";
-import { CORE_TYPES, type JsonValue } from "./values.js";
+import { CORE_TYPES, TYPE_COMPONENTS, type JsonValue } from "./values.js";
 import type { NodeCapabilityName } from "./capabilities.js";
 import {
   NODE_CATEGORIES,
@@ -90,19 +90,7 @@ function defaultMatches(type: string, value: unknown): boolean {
   if (type === "int") return typeof value === "number";
   if (type === "bool") return typeof value === "boolean";
   if (type === "string") return typeof value === "string";
-  const lengths: Record<string, number> = {
-    vec2: 2,
-    vec3: 3,
-    vec4: 4,
-    vec2i: 2,
-    vec3i: 3,
-    vec4i: 4,
-    mat2: 4,
-    mat3: 9,
-    mat4: 16,
-    color: 4,
-  };
-  const length = lengths[type];
+  const length = TYPE_COMPONENTS[type];
   return (
     length === undefined ||
     (Array.isArray(value) &&

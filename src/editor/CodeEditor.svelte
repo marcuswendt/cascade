@@ -28,7 +28,7 @@
 declare namespace Cascade {
   type PortType = 'trigger' | 'param';
   type DataType = 'number' | 'string' | 'boolean' | 'color' | 'asset' | 'array' | 'object' | 'any';
-  type PropControlType = 'number' | 'int' | 'slider' | 'text' | 'textarea' | 'color' | 'image' | 'boolean' | 'select' | 'vector' | 'vec2' | 'vec3' | 'vec2i' | 'vec3i' | 'range' | 'button' | 'folder' | 'group';
+  import type { PropControlType } from '@/types/node.types';
 
   interface PortOptions {
     type?: DataType;

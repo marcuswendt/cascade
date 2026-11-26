@@ -7,6 +7,7 @@ import {
   isBundleValue,
   selectBundleFields,
   suggestName,
+  TYPE_COMPONENTS,
   unknownFieldMessage,
   validateNodeDefinition,
   type BundleFieldDefinitions,
@@ -2746,19 +2747,6 @@ function cloneValue(value: unknown, ancestors: WeakSet<object>): unknown {
   return Object.freeze(clone);
 }
 
-const TUPLE_LENGTHS: Readonly<Record<string, number>> = {
-  vec2: 2,
-  vec3: 3,
-  vec4: 4,
-  vec2i: 2,
-  vec3i: 3,
-  vec4i: 4,
-  mat2: 4,
-  mat3: 9,
-  mat4: 16,
-  color: 4,
-};
-
 /**
  * An output value, checked against its declaration. A bundle with declared
  * fields may only set those, and each one must be a valid value of its type.
@@ -2814,7 +2802,7 @@ function runtimeValue(
     if (allowUndefined) return undefined;
     misuse("runtime/value-type", `${path} requires a ${type} value`);
   }
-  const tupleLength = TUPLE_LENGTHS[type];
+  const tupleLength = TYPE_COMPONENTS[type];
   const valid =
     (type === "float" && typeof value === "number" && Number.isFinite(value)) ||
     (type === "int" && typeof value === "number" && Number.isInteger(value)) ||

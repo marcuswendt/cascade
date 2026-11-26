@@ -1,8 +1,8 @@
 import {
   canConnectTypes,
   CORE_TYPES as CONTRACT_CORE_TYPES,
-  IMPLICIT_TYPE_CONVERSIONS,
   normalizeCascadeType,
+  TYPE_COMPONENTS,
   type CascadeType,
   type CoreType,
   type ImageRef,
@@ -22,47 +22,13 @@ export type { CascadeType, CoreType, ImageRef, Mesh, Polyline } from '@cascade/c
  * and anything unnamespaced is core by definition.
  */
 
-/** Scalars. `float` and `int` are distinct because an int wants a stepper and a
- *  float wants a drag field, and because vec2i exists. */
-export const SCALAR_TYPES = ['float', 'int', 'bool', 'string'] as const;
-
-/** Float and integer vectors, GLSL naming. */
-export const VECTOR_TYPES = ['vec2', 'vec3', 'vec4', 'vec2i', 'vec3i', 'vec4i'] as const;
-
-/** Column-major, GLSL convention: mat4[0] is the first COLUMN. */
-export const MATRIX_TYPES = ['mat2', 'mat3', 'mat4'] as const;
-
 /**
- * Pixels.
- *
- * `image` is file-backed and portable: a descriptor naming a file plus the
- * metadata needed to read it. It crosses the language boundary — Python writes
- * one, a browser node reads it, either can consume the other's.
- *
- * `texture` is a live GPU handle inside one browser session. It exists so a
- * chain of WebGL nodes can hand work along without a file round trip per link;
- * it cannot leave the page, and converting to an image is what makes it durable.
+ * The type list itself lives in contracts (`CORE_TYPES`). Matrices are
+ * column-major, GLSL convention. `image` is a file-backed descriptor that
+ * crosses the language boundary; `texture` is a live GPU handle inside one
+ * browser session. `curves` is an alias of `polyline`, not a second type.
+ * Colour is kept apart from vec4: it wants a swatch and carries a colour space.
  */
-export const IMAGE_TYPES = ['image', 'texture'] as const;
-
-/**
- * Geometry.
- *
- * `points`   — a point set, Nx2 or Nx3.
- * `lines`    — independent segments, pairs of endpoints. Not a chain.
- * `polyline` — connected chains, open or closed. A smoothed curve is one of
- *              these; `curves` is kept as an alias rather than a second type,
- *              because two names for one concept is how mask/field/plane/image
- *              turned into four things that all meant the same.
- * `mesh`     — vertices plus indices, with optional normals and uvs.
- * `rects`    — axis-aligned rectangles, optionally tagged.
- */
-export const GEOMETRY_TYPES = ['geometry', 'points', 'lines', 'polyline', 'mesh', 'rects'] as const;
-
-/** Colour is kept apart from vec4: it means something different, it wants a
- *  swatch rather than four number fields, and it carries a colour space. */
-export const OTHER_TYPES = ['color', 'camera', 'scene', 'light', 'asset', 'array', 'object', 'bundle', 'any'] as const;
-
 export const CORE_TYPES = CONTRACT_CORE_TYPES;
 
 const CORE_SET = new Set<string>(CORE_TYPES);
@@ -72,27 +38,17 @@ export function isCoreType(type: string): type is CoreType {
 }
 
 /** `archive.item` -> `archive`; a core type has no namespace. */
-export function typeNamespace(type: string): string | null {
+function typeNamespace(type: string): string | null {
   const dot = type.indexOf('.');
   return dot > 0 ? type.slice(0, dot) : null;
 }
 
 // ---------------------------------------------------------------- structure
 
-/** How many components a vector or matrix carries, for editors and validation. */
-export const TYPE_COMPONENTS: Record<string, number> = {
-  vec2: 2, vec3: 3, vec4: 4,
-  vec2i: 2, vec3i: 3, vec4i: 4,
-  mat2: 4, mat3: 9, mat4: 16,
-  color: 4,
-};
-
-/** Vector and matrix values are plain number arrays — JSON-native, the same
- *  shape on both sides of the language boundary, and directly uploadable as a
- *  uniform. No wrapper objects. */
-export function isNumericTuple(type: string): boolean {
-  return type in TYPE_COMPONENTS;
-}
+/** How many components a vector or matrix carries, for editors; the table lives in contracts.
+ *  Vector and matrix values are plain number arrays, the same shape on both sides of the
+ *  language boundary and directly uploadable as a uniform. */
+export { TYPE_COMPONENTS };
 
 /** Integer vectors round rather than refuse, so a computed size is usable. */
 export function isIntegerType(type: string): boolean {
@@ -100,17 +56,6 @@ export function isIntegerType(type: string): boolean {
 }
 
 // ---------------------------------------------------------------- conversion
-
-/**
- * What may flow into what without an explicit conversion node.
- *
- * The rule throughout: widening is implicit, narrowing is not. An int vector
- * feeds a float vector because nothing is lost; the reverse silently discards
- * the fractional part, so it has to be asked for. And `texture` does not
- * implicitly become `image` — that is a GPU readback, which is expensive enough
- * that it should appear in the graph rather than happen invisibly.
- */
-export const IMPLICIT_CONVERSIONS = IMPLICIT_TYPE_CONVERSIONS;
 
 /** Compatibility name retained for the Studio code while contracts owns the rule. */
 export const normalizeType = normalizeCascadeType;
@@ -193,16 +138,10 @@ export type ImageDepth = ImageRef['depth'];
 export type ColorSpace = ImageRef['space'];
 
 /**
- * The value on an `image` port. Pixels stay in a file; this is the reference
- * plus what a reader needs to interpret it without opening it.
- *
- * A mask is an image: `{ channels: 'a', depth: 'f32' }`. So is a density field
- * or a height field. There is no separate field type, which is what stops the
- * mask/field/plane/image family from splitting into four near-identical things.
+ * The value on an `image` port is a reference to pixels in a file plus what a
+ * reader needs to interpret it without opening it. A mask is an image:
+ * `{ channels: 'a', depth: 'f32' }`, so is a density or height field.
  */
-export const CHANNEL_COUNT: Record<ImageChannels, number> = {
-  r: 1, a: 1, rg: 2, rgb: 3, rgba: 4,
-};
 
 export function isImageRef(value: unknown): value is ImageRef {
   return Boolean(

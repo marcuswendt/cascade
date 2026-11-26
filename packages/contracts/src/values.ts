@@ -41,6 +41,20 @@ export const CORE_TYPES = [
   "any",
 ] as const;
 
+/** How many numbers a vector, matrix or colour value carries; the one table validation, the runtime and Studio share. */
+export const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
+  vec2: 2,
+  vec3: 3,
+  vec4: 4,
+  vec2i: 2,
+  vec3i: 3,
+  vec4i: 4,
+  mat2: 4,
+  mat3: 9,
+  mat4: 16,
+  color: 4,
+};
+
 export type CoreType = (typeof CORE_TYPES)[number];
 export type NamespacedType = `${string}.${string}`;
 export type CascadeType = CoreType | NamespacedType;
