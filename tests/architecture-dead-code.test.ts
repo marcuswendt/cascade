@@ -25,7 +25,7 @@ const ENTRY_POINTS = [
 /** Lines in a repeated 10-line window across src, packages and server/src.
  *  2,360 on 2026-11-06 before the formatter and dead components went; 1,421
  *  on 2026-11-07 once the class image library went. */
-const DUPLICATED_LINES_CEILING = 1212;
+const DUPLICATED_LINES_CEILING = 1142;
 
 /** Value exports (functions, consts, classes) named in no other file, outside
  *  packages/kit (whether the kit is a public API is undecided). 154 on

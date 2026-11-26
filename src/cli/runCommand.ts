@@ -7,6 +7,7 @@
 import * as fs from 'fs/promises';
 import { superviseProcess } from './supervise.js';
 import { parseEnvArgs } from './runEnv.js';
+import type { RunOptions } from './runner.js';
 
 export async function runCommand(args: string[]): Promise<void> {
   const command = args[0];
@@ -27,29 +28,8 @@ export async function runCommand(args: string[]): Promise<void> {
   }
 
   // Parse options
-  const options: {
-    file: string;
-    entryNode?: string;
-    nodes?: string[];
-    outNodes?: string[];
-    env?: Record<string, string>;
-    validateOnly?: boolean;
-    checkOnly?: boolean;
-    inspectOnly?: boolean;
-    /** Fail rather than warn when a node names a module with no file. */
-    strict?: boolean;
-    /** `check --fix`: rewrite old node ids and prop spellings to their keepers. */
-    fix?: boolean;
-    verbose?: boolean;
-    frames?: string;
-    fps?: number;
-    out?: string;
-    json?: boolean;
-    seed?: number;
-    fresh?: boolean;
-    mp4?: string;
-    crf?: number;
-  } = {
+  // Type-only: erased at build, so the runner still loads lazily below.
+  const options: RunOptions = {
     file: fileArg,
     validateOnly: command === 'validate',
     strict: args.includes('--strict'),

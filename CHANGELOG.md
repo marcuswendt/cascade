@@ -98,6 +98,10 @@ Notable changes to Cascade. Newest first.
   warning per old id in `check`, `run`, `cook` and MCP; `help node` hides the old
   id and lists "Replaces"; `cascade check --fix` rewrites the graph). `ppi` also
   works for `dpi` and `go`/`approve` for `enabled`; ExportBatch uses it.
+- Internal (round 3, Studio): `Canvas.svelte` 4,833 → 3,566 lines. Wires,
+  port locating, drop handling, the grid, clipboard, subnet and node creation
+  moved to `src/editor/canvas/`; the variadic fan-in written twice (drag and
+  click) is one module. Studio behaviour is unchanged.
 
 ## 0.15.0 — 2026-11-16
 
