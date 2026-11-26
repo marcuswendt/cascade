@@ -14,6 +14,7 @@ import { validateNodeModuleArchitecture } from '../../packages/runtime/src/defin
 import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeHost } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
+import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { createNodeFileCapability } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
@@ -794,10 +795,10 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   // Built beside the real name and renamed into place: `render --workers`
   // starts several processes that compile the same node at once, and one of
   // them importing another's half-written bundle fails as a syntax error.
-  const staging = `${output}.${process.pid}.${Date.now()}.tmp`;
-  await build({
+  const built = await build({
     entryPoints: [moduleFile],
-    outfile: staging,
+    outfile: output,
+    write: false,
     bundle: true,
     packages: 'external',
     platform: 'node',
@@ -806,7 +807,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     sourcemap: 'inline',
     plugins: [cliImageModule()],
   });
-  await fs.rename(staging, output);
+  await writeFileAtomic(output, built.outputFiles[0].contents);
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`);
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
   return loaded.execute;

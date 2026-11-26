@@ -13,6 +13,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { writeFileAtomic } from '../../../server/src/atomicWrite.js';
+
 /** Where the store lives inside a project. Commit it with the locks. */
 const OBJECTS_DIR = path.join('.cascade', 'objects');
 
@@ -44,9 +46,7 @@ export async function putObject(projectRoot: string, bytes: Uint8Array | string)
   await fs.mkdir(path.dirname(file), { recursive: true });
   // Write then rename, so a crash never leaves a truncated object under a
   // name that claims to be the hash of the whole thing.
-  const partial = `${file}.${process.pid}.partial`;
-  await fs.writeFile(partial, bytes);
-  await fs.rename(partial, file);
+  await writeFileAtomic(file, bytes);
   return id;
 }
 

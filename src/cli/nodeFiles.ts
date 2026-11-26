@@ -1,9 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { CascadeAbortSignal, FileCapability } from '@cascade/contracts';
 
+import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import type { ProjectRoot } from '../../server/src/project.js';
 
 /**
@@ -106,12 +106,7 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
   };
 
   /** Whole or not at all: render workers share the cache. */
-  const writeWhole = async (full: string, data: Uint8Array): Promise<void> => {
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    const staging = `${full}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    await fs.writeFile(staging, data);
-    await fs.rename(staging, full);
-  };
+  const writeWhole = (full: string, data: Uint8Array): Promise<void> => writeFileAtomic(full, data, { makeDirectory: true });
 
   const keyed = (key: string): string => {
     if (typeof key !== 'string' || key.length > 512 || !KEY.test(key))

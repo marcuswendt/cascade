@@ -36,6 +36,7 @@ import path from 'node:path';
 import type { ImagePixels, IoBridge } from '../../server/src/runtime/io.js';
 import { installIoBridge } from '../../server/src/runtime/io.js';
 import type { ProjectRoot } from '../../server/src/project.js';
+import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 
 const CACHE_DIR = '.cascade-cache';
 
@@ -110,12 +111,7 @@ export async function encodePixelsPng(pixels: ImagePixels, options: PngOptions =
 
 /** Write a file whole or not at all: render workers share one cache, and a
  *  reader must never open another process's half-written PNG. */
-async function writeWhole(full: string, data: Uint8Array): Promise<void> {
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  const staging = `${full}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  await fs.writeFile(staging, data);
-  await fs.rename(staging, full);
-}
+const writeWhole = (full: string, data: Uint8Array): Promise<void> => writeFileAtomic(full, data, { makeDirectory: true });
 
 /**
  * Pixel bytes held in memory per project before the oldest images whose file
