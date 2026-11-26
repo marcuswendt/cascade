@@ -12,6 +12,7 @@ import { duplicatedLines, importGraph, unimportedFiles } from '../scripts/archit
 const ENTRY_POINTS = [
   'packages/contracts/src/schema.ts', // cascade/contracts/schema
   'packages/kit/src/cli.ts', // cascade-kit bin
+  'packages/kit/src/keys.ts', // @field/cascade-kit/keys
   'packages/kit/src/video.ts', // @field/cascade-kit/video
   'server/src/cli.ts', // server dev entry (npm --prefix server run dev)
   'server/src/runtime/gpu.ts', // cascade/gpu

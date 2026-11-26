@@ -21,9 +21,10 @@ import { build, type Metafile } from 'esbuild';
 
 /**
  * Source modules on the start-up path: index.ts, verbs.ts, jsonEnvelope.ts,
- * measured 2026-11-06 (before: 225 modules in one 1.2 MB file).
+ * measured 2026-11-06 (before: 225 modules in one 1.2 MB file), plus
+ * viewVerbs.ts (the params/open table rows: data only, imports nothing), c4f0925.
  */
-const STARTUP_MODULES_CEILING = 3;
+const STARTUP_MODULES_CEILING = 4;
 /** npm packages imported on the start-up path (before: typescript, esbuild, sharp, express, multer). */
 const STARTUP_PACKAGES_CEILING = 0;
 

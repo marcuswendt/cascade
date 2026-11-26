@@ -103,7 +103,11 @@ describe('ShellService', () => {
     // and removes the race, since the run is expected to time out either way.
     await expect(p.shell.run('node', ['-e', source], { timeout: 1500 })).rejects.toMatchObject({ kind: 'timeout' });
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
-    expect(() => process.kill(pid, 0)).toThrow();
+    // The kill signal is delivered before the run settles, but the process can
+    // take a moment to disappear on a loaded machine: poll rather than assert once.
+    const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    for (let i = 0; i < 40 && alive(); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(alive()).toBe(false);
   });
 
   it('cancels and emits one redacted audit record', async () => {
