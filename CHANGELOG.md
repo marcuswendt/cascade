@@ -84,6 +84,14 @@ Notable changes to Cascade. Newest first.
 - Internal: `src/cli/verbs.ts` is back under 600 lines, the cold-start module
   ceiling is back to 3, and wall-clock timing tests moved to a `perf` project
   (`npm run verify -- --perf`).
+- Internal (round 3, shape): 124 dead exports and functions removed with a
+  dead-export ratchet (`node scripts/architecture.mjs --unused`); one
+  `writeFileAtomic` for the four CLI staging writes; shared dialog and panel
+  chrome (`DialogFrame`, `infoPanel.css`, `AnnotationOutputPorts`); one
+  `TYPE_COMPONENTS` table in contracts instead of three; the core Null, Random,
+  Remap, Merge and Select class nodes are gone and the same ids
+  (`cascade.core.Null` and so on) resolve to the runtime definitions, so saved
+  graphs load unchanged; a source-line ratchet in `tests/architecture-size.test.ts`.
 
 ## 0.15.0 — 2026-11-16
 

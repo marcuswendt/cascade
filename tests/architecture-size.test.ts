@@ -4,9 +4,18 @@
  * a file to the list — split the new one instead.
  */
 import { describe, expect, it } from 'vitest';
-import { filesOver } from '../scripts/architecture.mjs';
+import { filesOver, sourceLines } from '../scripts/architecture.mjs';
 
 const LIMIT = 750;
+
+/**
+ * Production source lines (ts, svelte, css in src, packages/*\/src, server/src)
+ * only go down: lower this to the new measurement in the commit that removes
+ * code. Measure with `node scripts/architecture.mjs` (the `sourceLines` field).
+ * Round 3 plan target: 95,600 before the image library landed (+2.4k), 90,000
+ * after the Canvas split and the runtime.ts split.
+ */
+const SOURCE_LINES_CEILING = 98250;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
@@ -37,6 +46,10 @@ describe('architecture: file size', () => {
   it(`adds no file over ${LIMIT} lines`, () => {
     const fresh = large.filter(([file]) => !KNOWN_LARGE_FILES.includes(file)).map(([file, lines]) => `${file} (${lines})`);
     expect(fresh, `over ${LIMIT} lines: split it along its seams`).toEqual([]);
+  });
+
+  it(`keeps production source at or under ${SOURCE_LINES_CEILING} lines`, () => {
+    expect(sourceLines()).toBeLessThanOrEqual(SOURCE_LINES_CEILING);
   });
 
   it('lists only files still over the limit', () => {
