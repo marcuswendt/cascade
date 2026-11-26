@@ -39,6 +39,11 @@ Locks: this exact render, from this code, these parameters and this seed.
   cascade locks [<project-dir>] [--json]
       List the project's locks.
 
+  cascade return <lock> --asset <cairn asset id> [--prompt <text>] [--live] [--project <dir>] [--json]
+      Replay the lock, then run cairn assets version <asset> --file <render>
+      --graph <graph file> --lock <lock id>: the render becomes the piece's next
+      version. A replay that differs from the lock still returns, flagged.
+
 Ladders: three to five options side by side, and a lock at approval.
 
   cascade ladder <graph> <node> --name <name> [--vary <node.prop>=<a,b,c>]...
@@ -105,6 +110,7 @@ export async function runLockCommand(args: readonly string[]): Promise<void> {
     else if (command === 'lock') await lockCommand(parse(rest), json, print);
     else if (command === 'ladder') await ladderCommand(parse(rest), json, print);
     else if (command === 'pick') await pickCommand(parse(rest), json, print);
+    else if (command === 'return') await returnCommand(parse(rest), json, print);
     else throw new Error(`Unknown lock command: ${command}`);
   } catch (error) {
     // Under --json the envelope reports it as `ok: false`.
@@ -114,6 +120,20 @@ export async function runLockCommand(args: readonly string[]): Promise<void> {
   } finally {
     console.log = log;
   }
+}
+
+async function returnCommand(parsed: Parsed, json: boolean, print: (value: unknown) => void): Promise<void> {
+  const target = parsed.positional[0];
+  const asset = one(parsed, '--asset');
+  if (!target || !asset) throw new Error('cascade return needs <lock> --asset <cairn asset id>');
+  const { returnLock } = await import('./cairnReturn.js');
+  const result = await returnLock({
+    lock: target, asset, project: one(parsed, '--project'), prompt: one(parsed, '--prompt'), live: parsed.switches.has('--live'),
+  });
+  if (json) return print(result);
+  console.log(`Returned ${result.lock} to ${result.asset}: ${result.file}`);
+  if (result.replay === 'mismatch') console.log("  warning: the replay does not match the lock's fingerprints");
+  if (result.cairn) console.log(result.cairn);
 }
 
 async function lockCommand(parsed: Parsed, json: boolean, print: (value: unknown) => void): Promise<void> {

@@ -36,6 +36,7 @@ describe('Studio deep link', () => {
     const resolve = (f: string) => `/p/${f}`;
     expect(argv({ graph: 'g.cascade' }, resolve)).toEqual(['open', '/p/g.cascade', '--no-open']);
     expect(argv({ graph: 'g.cascade', node: 'blur1', frame: 0 }, resolve)).toEqual(['open', '/p/g.cascade', '--node', 'blur1', '--frame', '0', '--no-open']);
-    expect(Object.keys((tool.inputSchema as any).properties)).toEqual(['graph', 'node', 'frame']);
+    expect(argv({ graph: 'g.cascade', lock: 'poster-v2' }, resolve)).toEqual(['open', '/p/g.cascade', '--lock', 'poster-v2', '--no-open']);
+    expect(Object.keys((tool.inputSchema as any).properties)).toEqual(['graph', 'node', 'frame', 'lock']);
   });
 });

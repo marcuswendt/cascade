@@ -3,8 +3,9 @@
  *
  * Pure on purpose: `cascade open` builds the URL and Studio parses it, and both
  * go through this file so they cannot drift. `node` is a node id, or a subnet
- * path (`/subnet1/blur2`) when the node sits inside a subnet. `lock` is parsed
- * and carried but Studio does not act on it yet.
+ * path (`/subnet1/blur2`) when the node sits inside a subnet. `lock` is a lock id:
+ * `cascade open --lock` reads the lock and puts its node in `node`, so Studio
+ * only carries `lock`.
  */
 
 export interface DeepLink {

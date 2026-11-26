@@ -17,7 +17,9 @@ const LIMIT = 750;
  */
 // Raised 98,100 → 98,441 on 2026-11-26 for node aliases (round 3 A3); expires
 // with the runtime.ts split, which must bring it back under 98,100.
-const SOURCE_LINES_CEILING = 98441;
+// Raised 98,441 → 98,600 on 2026-11-26 for `cascade return` and `open --lock`
+// (Cairn creative bench asks 3 and lock=); same expiry.
+const SOURCE_LINES_CEILING = 98600;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

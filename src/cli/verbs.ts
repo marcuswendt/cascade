@@ -200,7 +200,7 @@ export const VERBS: readonly Verb[] = [
     }],
   },
   {
-    name: 'open', usage: '<graph-file> [--node <id>] [--frame <n>] [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
+    name: 'open', usage: '<graph-file> [--node <id>] [--frame <n>] [--lock <id>] [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
     section: 'studio', handler: 'view', json: 'keep', help: 'own', version: 'handler',
     mcp: [{
       name: 'open',
@@ -209,6 +209,7 @@ export const VERBS: readonly Verb[] = [
         graph,
         node: { type: 'string', description: 'Node id (or subnet path such as /sub/blur1) to select, centre on and show in the viewer' },
         frame: { type: 'number', description: 'Timeline frame to seek to' },
+        lock: { type: 'string', description: 'Lock id made from this graph: opens on its node (node overrides) and carries lock= in the URL' },
       }, ['graph']),
       call: {
         kind: 'cli',
@@ -216,6 +217,7 @@ export const VERBS: readonly Verb[] = [
           'open', resolve(args.graph),
           ...(args.node ? ['--node', String(args.node)] : []),
           ...(args.frame !== undefined ? ['--frame', String(args.frame)] : []),
+          ...(args.lock ? ['--lock', String(args.lock)] : []),
           '--no-open',
         ],
       },
@@ -471,6 +473,23 @@ export const VERBS: readonly Verb[] = [
         argv: (args, resolve) => [
           'replay', String(args.lock).endsWith('.json') ? resolve(args.lock) : args.lock, '--project', resolve('.'),
           ...(args.out ? ['--out', resolve(args.out)] : []),
+          ...(args.live ? ['--live'] : []),
+        ],
+        timeoutMs: () => 60 * 60_000,
+      },
+    }],
+  },
+  {
+    ...lockVerb, name: 'return', usage: '<lock-id> --asset <cairn asset id> [--prompt <text>]', summary: "Render a lock and return it to Cairn as the asset's next version",
+    mcp: [{
+      name: 'return',
+      description: 'Render a lock and hand it back to Cairn (cascade return): replays the lock, then runs `cairn assets version <asset> --file <render> --graph <graph> --lock <lock>`. `data.replay` is match or mismatch.',
+      inputSchema: object({ lock: { type: 'string' }, asset: { type: 'string', description: 'Cairn asset id' }, prompt: { type: 'string' }, live: { type: 'boolean' } }, ['lock', 'asset']),
+      call: {
+        kind: 'cli',
+        argv: (args, resolve) => [
+          'return', String(args.lock).endsWith('.json') ? resolve(args.lock) : args.lock, '--asset', String(args.asset), '--project', resolve('.'),
+          ...(args.prompt ? ['--prompt', String(args.prompt)] : []),
           ...(args.live ? ['--live'] : []),
         ],
         timeoutMs: () => 60 * 60_000,

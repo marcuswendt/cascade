@@ -857,12 +857,12 @@
    * `?node=<id>` and `?frame=<n>` (from `cascade open --node --frame`): after
    * the graph has loaded and cooked, seek the timeline, then select the node,
    * centre on it and let the viewer show it. Either one that does not resolve
-   * is ignored with a console warning. `lock=` is not acted on.
+   * is ignored with a console warning. `lock=` is resolved by `cascade open --lock`
+   * into `node=` before the URL is built, so Studio only carries it.
    */
   async function applyDeepLink(): Promise<void> {
     const link = parseDeepLink(window.location.search);
     if (!graph || (link.node === undefined && link.frame === undefined && link.lock === undefined)) return;
-    if (link.lock !== undefined) console.info('[DeepLink] lock= is not supported in Studio yet; ignoring', link.lock);
     if (link.frame !== undefined) {
       const start = graph.timeline?.start ?? 1;
       const end = graph.timeline?.end ?? 250;

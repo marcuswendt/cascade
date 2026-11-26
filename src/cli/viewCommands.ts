@@ -125,6 +125,22 @@ export interface OpenOptions {
   readonly node?: string;
   /** A frame to seek the timeline to. */
   readonly frame?: number;
+  /**
+   * A lock id from the graph's project. It must have been made from this graph;
+   * it supplies the node (unless `node` is given) and rides in the URL as `lock=`.
+   */
+  readonly lock?: string;
+}
+
+/** The node and id a lock names, checked against the graph it is opened on. */
+export async function resolveOpenLock(graph: string, lockId: string): Promise<{ id: string; node: string }> {
+  const { readLock } = await import('./locks/lock.js');
+  const project = path.dirname(graph);
+  const { lock } = await readLock(project, lockId);
+  if (path.resolve(project, lock.graph.file) !== graph) {
+    throw new Error(`Lock ${lock.id} was made from ${lock.graph.file}, not ${path.basename(graph)}; open that graph instead`);
+  }
+  return { id: lock.id, node: lock.graph.node };
 }
 
 export async function openGraph(file: string, options: OpenOptions): Promise<OpenResult> {
@@ -132,6 +148,7 @@ export async function openGraph(file: string, options: OpenOptions): Promise<Ope
   if (!graph.endsWith('.cascade')) throw new Error(`A graph file ends in .cascade: ${file}`);
   if (!fs.existsSync(graph)) throw new Error(`No graph at ${graph}`);
   const project = path.dirname(graph);
+  const lock = options.lock ? await resolveOpenLock(graph, options.lock) : undefined;
 
   const { servicePaths } = await import('../../server/src/serve/files.js');
   const { statusOf } = await import('../../server/src/serve/command.js');
@@ -148,26 +165,27 @@ export async function openGraph(file: string, options: OpenOptions): Promise<Ope
   }
   if (!status.url) throw new Error(`Studio for ${project} is not listening yet; see ${status.logFile}`);
 
-  const url = buildDeepLinkUrl(status.url, { graph: path.basename(graph), node: options.node, frame: options.frame });
+  const url = buildDeepLinkUrl(status.url, { graph: path.basename(graph), node: options.node ?? lock?.node, frame: options.frame, lock: lock?.id });
   if (options.browser) spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
   return { graph, project, url, started, opened: options.browser };
 }
 
 export const VIEW_USAGE = `Usage:
   cascade params <graph-file> [--json]
-  cascade open <graph-file> [--node <id>] [--frame <n>] [--no-open] [--json]
+  cascade open <graph-file> [--node <id>] [--frame <n>] [--lock <id>] [--no-open] [--json]
 
 params  Published parameters and each node's stored props, in chain order. Does not cook.
 open    Start Studio for the graph's folder if it is not running and open it on that graph.
         --node selects that node (a subnet path like /sub/blur works), centres the canvas on it and shows it in the viewer.
         --frame seeks the timeline to that frame. Studio ignores an unknown node or an out-of-range frame.
+        --lock <id> opens on the node a lock was made from (the lock must come from this graph); --node overrides the node.
         --no-open prints the URL only.`;
 
 /** Run `params` or `open` from its command line (args[0] is the verb). */
 export async function runViewCommand(args: readonly string[]): Promise<void> {
   const [verb, ...rest] = args;
   const json = rest.includes('--json');
-  const valueFlags = new Set(['--node', '--frame']);
+  const valueFlags = new Set(['--node', '--frame', '--lock']);
   const flagValue = (name: string): string | undefined => {
     const at = rest.indexOf(name);
     if (at < 0) return undefined;
@@ -189,7 +207,7 @@ export async function runViewCommand(args: readonly string[]): Promise<void> {
   const rawFrame = flagValue('--frame');
   const frame = rawFrame === undefined ? undefined : Number(rawFrame);
   if (frame !== undefined && !Number.isFinite(frame)) throw new Error(`--frame must be a number, got ${rawFrame}`);
-  const result = await openGraph(file, { browser: !rest.includes('--no-open'), node: flagValue('--node'), frame });
+  const result = await openGraph(file, { browser: !rest.includes('--no-open'), node: flagValue('--node'), frame, lock: flagValue('--lock') });
   if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else console.log(`${result.url}${result.started ? '  (started Studio)' : ''}`);
 }
