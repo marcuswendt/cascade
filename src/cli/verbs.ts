@@ -200,13 +200,25 @@ export const VERBS: readonly Verb[] = [
     }],
   },
   {
-    name: 'open', usage: '<graph-file> [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
+    name: 'open', usage: '<graph-file> [--node <id>] [--frame <n>] [--no-open] [--json]', summary: 'Start Studio for the graph\'s folder if needed and open it on that graph',
     section: 'studio', handler: 'view', json: 'keep', help: 'own', version: 'handler',
     mcp: [{
       name: 'open',
       description: 'Open a graph in Studio (cascade open): starts the project\'s managed Studio if it is not running and returns `url`, which opens that graph in the full editor. The browser is not launched from here.',
-      inputSchema: object({ graph }, ['graph']),
-      call: { kind: 'cli', argv: (args, resolve) => ['open', resolve(args.graph), '--no-open'] },
+      inputSchema: object({
+        graph,
+        node: { type: 'string', description: 'Node id (or subnet path such as /sub/blur1) to select, centre on and show in the viewer' },
+        frame: { type: 'number', description: 'Timeline frame to seek to' },
+      }, ['graph']),
+      call: {
+        kind: 'cli',
+        argv: (args, resolve) => [
+          'open', resolve(args.graph),
+          ...(args.node ? ['--node', String(args.node)] : []),
+          ...(args.frame !== undefined ? ['--frame', String(args.frame)] : []),
+          '--no-open',
+        ],
+      },
     }],
   },
   { name: 'parity', usage: '<graph-file> [--node <id>] [--seed N] [--tolerance N] [--no-studio]', summary: 'Cook headless twice and through Studio\'s path; report per-node differences', section: 'run', handler: 'parity', json: 'keep', help: 'main', version: 'handler' },

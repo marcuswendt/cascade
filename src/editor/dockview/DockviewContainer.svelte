@@ -104,6 +104,14 @@
     }
   }
 
+  /** Deep link: select and centre one node (id or subnet path). False when it does not exist. */
+  export function focusNode(target: string): boolean {
+    const graphPanelEl = document.querySelector('[data-panel-type="graph"]');
+    const result = { found: false };
+    graphPanelEl?.dispatchEvent(new CustomEvent('focusNode', { detail: { target, result } }));
+    return result.found;
+  }
+
   export function selectAll() {
     const graphPanelEl = document.querySelector('[data-panel-type="graph"]');
     if (graphPanelEl) {

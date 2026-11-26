@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { buildDeepLinkUrl } from '../utils/deepLink.js';
 
 const MAX_NODES = 200;
 const MAX_TEXT = 120;
@@ -118,7 +119,15 @@ export interface OpenResult {
   readonly opened: boolean;
 }
 
-export async function openGraph(file: string, options: { browser: boolean }): Promise<OpenResult> {
+export interface OpenOptions {
+  readonly browser: boolean;
+  /** A node id, or a subnet path, to select and centre on. */
+  readonly node?: string;
+  /** A frame to seek the timeline to. */
+  readonly frame?: number;
+}
+
+export async function openGraph(file: string, options: OpenOptions): Promise<OpenResult> {
   const graph = path.resolve(file);
   if (!graph.endsWith('.cascade')) throw new Error(`A graph file ends in .cascade: ${file}`);
   if (!fs.existsSync(graph)) throw new Error(`No graph at ${graph}`);
@@ -139,24 +148,34 @@ export async function openGraph(file: string, options: { browser: boolean }): Pr
   }
   if (!status.url) throw new Error(`Studio for ${project} is not listening yet; see ${status.logFile}`);
 
-  const url = `${status.url}/?graph=${encodeURIComponent(path.basename(graph))}`;
+  const url = buildDeepLinkUrl(status.url, { graph: path.basename(graph), node: options.node, frame: options.frame });
   if (options.browser) spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
   return { graph, project, url, started, opened: options.browser };
 }
 
 export const VIEW_USAGE = `Usage:
   cascade params <graph-file> [--json]
-  cascade open <graph-file> [--no-open] [--json]
+  cascade open <graph-file> [--node <id>] [--frame <n>] [--no-open] [--json]
 
 params  Published parameters and each node's stored props, in chain order. Does not cook.
 open    Start Studio for the graph's folder if it is not running and open it on that graph.
+        --node selects that node (a subnet path like /sub/blur works), centres the canvas on it and shows it in the viewer.
+        --frame seeks the timeline to that frame. Studio ignores an unknown node or an out-of-range frame.
         --no-open prints the URL only.`;
 
 /** Run `params` or `open` from its command line (args[0] is the verb). */
 export async function runViewCommand(args: readonly string[]): Promise<void> {
   const [verb, ...rest] = args;
   const json = rest.includes('--json');
-  const file = rest.find((arg) => !arg.startsWith('--'));
+  const valueFlags = new Set(['--node', '--frame']);
+  const flagValue = (name: string): string | undefined => {
+    const at = rest.indexOf(name);
+    if (at < 0) return undefined;
+    const value = rest[at + 1];
+    if (value === undefined || value.startsWith('--')) throw new Error(`${name} needs a value\n${VIEW_USAGE}`);
+    return value;
+  };
+  const file = rest.find((arg, index) => !arg.startsWith('--') && !valueFlags.has(rest[index - 1] ?? ''));
   if (!file) throw new Error(VIEW_USAGE);
 
   if (verb === 'params') {
@@ -167,7 +186,10 @@ export async function runViewCommand(args: readonly string[]): Promise<void> {
     for (const node of result.chain) console.log(`  ${node.id}  ${node.type}  ${JSON.stringify(node.props)}`);
     return;
   }
-  const result = await openGraph(file, { browser: !rest.includes('--no-open') });
+  const rawFrame = flagValue('--frame');
+  const frame = rawFrame === undefined ? undefined : Number(rawFrame);
+  if (frame !== undefined && !Number.isFinite(frame)) throw new Error(`--frame must be a number, got ${rawFrame}`);
+  const result = await openGraph(file, { browser: !rest.includes('--no-open'), node: flagValue('--node'), frame });
   if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else console.log(`${result.url}${result.started ? '  (started Studio)' : ''}`);
 }

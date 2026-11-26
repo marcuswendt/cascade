@@ -93,6 +93,10 @@
     }
   }
 
+  export function focusNode(target: string): boolean {
+    return canvasRef?.focusNode ? canvasRef.focusNode(target) : false;
+  }
+
   export function selectAll() {
     if (canvasRef && canvasRef.selectAll) {
       canvasRef.selectAll();
@@ -128,6 +132,10 @@
     wrapperEl?.addEventListener('centerOnNodes', () => {
       centerOnNodes();
     });
+
+    wrapperEl?.addEventListener('focusNode', ((e: CustomEvent<{ target: string; result: { found: boolean } }>) => {
+      e.detail.result.found = focusNode(e.detail.target);
+    }) as EventListener);
 
     wrapperEl?.addEventListener('selectAll', () => {
       selectAll();
