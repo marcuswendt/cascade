@@ -1,5 +1,6 @@
 import type { AssetCapability, CascadeAbortSignal, ImagePixels, ImageRef } from "@cascade/contracts";
 
+import { codecOf, needsCodec } from "./codec.js";
 import { Planar, type RGBA } from "./planar.js";
 
 /**
@@ -116,11 +117,68 @@ export function readPixelsFromCanvas(canvas: Surface): ImagePixels {
   return { width: canvas.width, height: canvas.height, data: context.getImageData(0, 0, canvas.width, canvas.height).data };
 }
 
+/**
+ * Stored bytes to pixels: through the canvas, except TIFF and the HEIF family,
+ * which the host's codec reads (sharp). The codec applies the file's EXIF
+ * orientation itself, once; the canvas path never sees those formats.
+ */
+async function decodeStored(assets: AssetCapability, bytes: Uint8Array, path: string): Promise<ImagePixels> {
+  if (!needsCodec(bytes)) return decodePixels(bytes);
+  try {
+    return await codecOf(assets, `cascade.image: reading ${path}`).decode(bytes);
+  } catch (error) {
+    throw new Error(`cascade.image: could not read ${path}: ${(error as Error).message}`);
+  }
+}
+
+/** Decoded source images a run holds at most (bytes of RGBA); older ones are decoded again if asked for. */
+const DECODE_CACHE_BYTES = 384 * 1024 * 1024;
+
+interface RunDecodes {
+  readonly entries: Map<string, Promise<ImagePixels>>;
+  bytes: number;
+}
+
+/**
+ * Decoded project sources, per run. A run's abort signal is one object shared
+ * by every node of that run (and dropped with it), so a source several nodes
+ * read (a layer of two stacks and a contact sheet) is decoded once, and a
+ * file edited between runs is read afresh. Only sources: pixels the host
+ * keeps (`imagePixels`) never come here, since the host already holds them.
+ */
+const runDecodes = new WeakMap<object, RunDecodes>();
+
+/** Decode a stored image once per run: a read of a path already decoded returns the same pixels. */
+async function decodeOncePerRun(context: ImageNodeContext, ref: { path: string }, assets: AssetCapability): Promise<ImagePixels> {
+  const signal = context.signal as unknown as object;
+  if (!signal || typeof signal !== "object") return decodeStored(assets, await assets.read(ref, { signal: context.signal }), ref.path);
+  let run = runDecodes.get(signal);
+  if (!run) runDecodes.set(signal, (run = { entries: new Map(), bytes: 0 }));
+  const held = run.entries.get(ref.path);
+  if (held) return held;
+  const decoded = assets.read(ref, { signal: context.signal }).then((bytes) => decodeStored(assets, bytes, ref.path));
+  run.entries.set(ref.path, decoded);
+  try {
+    const pixels = await decoded;
+    run.bytes += pixels.data.byteLength;
+    // Drop the oldest until under the cap, never the one just decoded.
+    for (const [path, entry] of run.entries) {
+      if (run.bytes <= DECODE_CACHE_BYTES || path === ref.path) break;
+      run.entries.delete(path);
+      void entry.then((old) => { run.bytes -= old.data.byteLength; }, () => {});
+    }
+    return pixels;
+  } catch (error) {
+    run.entries.delete(ref.path);
+    throw error;
+  }
+}
+
 export async function readPixels(context: ImageNodeContext, ref: { path: string }): Promise<ImagePixels> {
   const assets = assetsOf(context);
   const kept = assets.imagePixels?.(ref);
   if (kept) return kept;
-  return decodePixels(await assets.read(ref, { signal: context.signal }));
+  return decodeOncePerRun(context, ref, assets);
 }
 
 /** An image input as a `Planar`, or null when nothing is wired. */

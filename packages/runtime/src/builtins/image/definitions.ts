@@ -505,6 +505,7 @@ export const folderDefinition = {
   },
   props: {
     pattern: { type: "string", default: "assets/*.png", label: "Pattern", description: "A project-relative path; the last part may use * and ?. A folder outside the project works when cascade.json \"reads\" names it." },
+    extensions: { type: "string", default: "", label: "Extensions", description: "Keep only these file types, comma-separated without dots (\"png,jpg,tif\"); case does not matter. Empty: every match." },
     limit: { type: "int", default: 0, min: 0, max: 100000, label: "Limit", description: "0: all of them." },
   },
 } as const satisfies NodeDefinition;

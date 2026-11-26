@@ -214,6 +214,11 @@ export async function executeFolder(context: NodeExecutionContext<typeof folderD
   const assets = context.capabilities.assets;
   if (!assets.list) throw new Error("cascade.image.Folder: this host cannot list a folder (headless `cascade run` and the MCP can)");
   let files = await assets.list(context.props.pattern);
+  const wanted = (context.props.extensions ?? "")
+    .split(",")
+    .map((extension) => extension.trim().replace(/^\./, "").toLowerCase())
+    .filter(Boolean);
+  if (wanted.length > 0) files = files.filter((file) => wanted.includes(file.slice(file.lastIndexOf(".") + 1).toLowerCase()));
   if (context.props.limit > 0) files = files.slice(0, context.props.limit);
   context.outputs.list.set(files);
   context.outputs.count.set(files.length);

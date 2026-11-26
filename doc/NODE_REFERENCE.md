@@ -18,14 +18,15 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`
+- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
-- **export**: `cascade.geo.SvgExport`
+- **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
-- **layout**: `cascade.image.ContactSheet`, `cascade.scene.Scene`
+- **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
 - **load**: `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
+- **mask**: `cascade.image.Mask`
 - **type**: `cascade.image.Text`
 
 ## Deterministic nodes, with full declarations
@@ -787,6 +788,67 @@ Runs on `portable`. Category `adjust`. Tags: cut, trim, frame, aspect, reframe, 
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 
+### `cascade.image.Curves`
+
+Curves — A smooth tone curve through control points, on all channels (master) and each of red, green and blue. Alpha is untouched.
+
+Runs on `portable`. Category `adjust`. Tags: curves, tone, contrast, spline, channel.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `master` | `array` | `[[0,0],[1,1]]` |  | [x, y] points in 0..1, input to output, for example [[0,0],[0.25,0.18],[0.75,0.84],[1,1]]. A monotone spline passes through them. |
+| `red` | `array` | `[[0,0],[1,1]]` |  | As master, for the red channel only. |
+| `green` | `array` | `[[0,0],[1,1]]` |  | As master, for the green channel only. |
+| `blue` | `array` | `[[0,0],[1,1]]` |  | As master, for the blue channel only. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.ExportBatch`
+
+Export Batch — Write many images to files with a name pattern, a format, a dpi and an ICC profile tag. Wire images in, or a list (Folder). Files land in `folder`, which must be .cascade-cache/ or a folder cascade.json "writes" declares (e.g. renders). Headless hosts only.
+
+Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff, webp, dpi, icc, print.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `images` | `image` |  |  |  |
+| `list` | `array` |  |  | More images after the wired ones: image values or project-relative paths. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `folder` | `string` | `".cascade-cache/export"` |  | Where files go: .cascade-cache/… or a folder declared in cascade.json "writes". |
+| `pattern` | `string` | `"{name}"` |  | File name without extension. {name}: the source file's name (or the node id and number for a generated image); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension. |
+| `format` | `string` | `"png"` |  | File format of every image written; also the file extension. |
+| `quality` | `int` | `90` | 1…100 | JPEG, WebP and AVIF. PNG and TIFF are lossless. |
+| `dpi` | `int` | `0` | 0…4800 | Pixels per inch written into the file (print size = pixels / dpi). 0: none. |
+| `ppi` | `int` | `0` | 0…4800 | Alias of dpi; used when dpi is 0. |
+| `icc` | `string` | `"none"` |  | none writes no profile. Others convert from sRGB into that space and embed its profile. |
+| `flatten` | `bool` | `false` |  | Drop transparency. JPEG always flattens. |
+| `compression` | `int` | `6` | 0…9 | 0 fastest, 9 smallest. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `list` | `array` |  |  | The project paths written, in order. |
+| `count` | `int` |  |  |  |
+
 ### `cascade.image.Folder`
 
 Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
@@ -798,6 +860,7 @@ Runs on `portable`. Category `load`. Tags: directory, glob, batch, frames, files
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `pattern` | `string` | `"assets/*.png"` |  | A project-relative path; the last part may use * and ?. A folder outside the project works when cascade.json "reads" names it. |
+| `extensions` | `string` | `""` |  | Keep only these file types, comma-separated without dots ("png,jpg,tif"); case does not matter. Empty: every match. |
 | `limit` | `int` | `0` | 0…100000 | 0: all of them. |
 
 **Outputs**
@@ -806,6 +869,62 @@ Runs on `portable`. Category `load`. Tags: directory, glob, batch, frames, files
 | --- | --- | --- | --- | --- |
 | `list` | `array` |  |  |  |
 | `count` | `int` |  |  |  |
+
+### `cascade.image.Frame`
+
+Frame — Put an image on a mat, extend a bleed around the trim, and add crop marks in a slug: a print-ready border. The image keeps its pixels; the canvas grows.
+
+Runs on `portable`. Category `layout`. Tags: border, frame, mat, bleed, crop marks, print, margin.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mat` | `int` | `0` | 0…8192 | Pixels of mat colour around the image, inside the trim. |
+| `matColor` | `color` | `[1,1,1,1]` |  | Colour of the mat and the bleed. |
+| `bleed` | `int` | `0` | 0…1024 | Pixels of mat colour beyond the trim edge, to be cut off. |
+| `cropMarks` | `bool` | `false` |  | Draw marks at the four trim corners, outside the bleed. |
+| `markLength` | `int` | `24` | 2…1024 | Length of each crop mark, in pixels. |
+| `markOffset` | `int` | `0` | 0…1024 | Gap between the trim edge and the start of a mark. At least the bleed is used. |
+| `markWeight` | `int` | `1` | 1…32 | Line thickness of each crop mark, in pixels. |
+| `markColor` | `color` | `[0,0,0,1]` |  | Colour of the crop marks. |
+| `slugColor` | `color` | `[1,1,1,1]` |  | The paper outside the bleed, where the marks sit. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.IccProof`
+
+ICC Soft Proof — Preview an image in a print or wide-gamut space: sRGB pixels go through the profile and come back as sRGB, so gamut clipping and dull CMYK show on screen. Embedding a profile in a file is Export Batch's icc. Headless hosts only.
+
+Runs on `portable`. Category `adjust`. Tags: icc, colour management, cmyk, soft proof, gamut, print, adobe rgb.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `profile` | `string` | `"cmyk"` |  | The space to proof in. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
 
 ### `cascade.image.Image`
 
@@ -827,6 +946,69 @@ Runs on `portable`. Category `load`. Tags: file, open, photo, png, jpeg, import.
 | `resolutionMode` | `string` | `"original"` |  | Original keeps the file's size; Max Resolution only shrinks a larger image; Fixed Resolution resizes to the given size. |
 | `maxResolution` | `vec2i` | `[2048,2048]` | 1…16384 | Largest width and height allowed in Max Resolution mode. |
 | `fixedResolution` | `vec2i` | `[512,512]` | 1…16384 | Width and height in Fixed Resolution mode. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.Levels`
+
+Levels — Black point, white point and gamma, then an output range, on all colour channels or one. Alpha is untouched.
+
+Runs on `portable`. Category `adjust`. Tags: levels, tone, gamma, black point, white point, contrast.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `channel` | `string` | `"rgb"` |  | Adjust all colour channels together, or only red, green or blue. |
+| `inBlack` | `float` | `0` | 0…1 | Values at or below this become black. |
+| `inWhite` | `float` | `1` | 0…1 | Values at or above this become white. |
+| `gamma` | `float` | `1` | 0.1…10 | Above 1 lightens the midtones, below 1 darkens them. |
+| `outBlack` | `float` | `0` | 0…1 | The value black maps to; raise it to lift the shadows. |
+| `outWhite` | `float` | `1` | 0…1 | The value white maps to; lower it to dull the highlights. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.Mask`
+
+Mask — Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.
+
+Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, colour key, rect, ellipse, feather, cutout.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | Needed by luminance and colour key; shapes use it only for the size. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"luminance"` |  | What the mask is made from: the image's brightness, a key colour, or a rectangle or ellipse. |
+| `low` | `float` | `0.2` | 0…1 | Luminance: at or below this the mask is 0. |
+| `high` | `float` | `0.8` | 0…1 | Luminance: at or above this the mask is 1. |
+| `keyColor` | `color` | `[0,1,0,1]` |  | Colour key: the colour to key out (green screen). |
+| `tolerance` | `float` | `0.25` | 0…1.5 | Colour key: distance in RGB (0 to ~1.7) fully keyed out. |
+| `softness` | `float` | `0.1` | 0…1.5 | Colour key: extra distance over which the key fades in. |
+| `shape` | `vec4` | `[0.1,0.1,0.8,0.8]` |  | Rectangle and ellipse: left, top, width and height as fractions of the image (0..1). |
+| `size` | `vec2i` | `[1080,1350]` | 1…16384 | Shapes with no image wired: the mask's size. |
+| `feather` | `float` | `0` | 0…500 | Gaussian softening of the mask edge, in pixels. |
+| `invert` | `bool` | `false` |  | Swap shown and hidden: white becomes black. |
+| `cutout` | `bool` | `false` |  | Output the input with the mask multiplied into its alpha, not the grey mask. |
 
 **Outputs**
 
@@ -1014,6 +1196,35 @@ Runs on `portable`. Category `adjust`. Tags: rotate, move, scale, flip, pivot, o
 | `customPivot` | `vec2` | `[0.5,0.5]` | 0…1 | Custom pivot as a fraction of the image (0..1, top-left origin). |
 | `filter` | `string` | `"bilinear"` |  | Nearest keeps hard pixels; Bilinear smooths. |
 | `wrap` | `string` | `"clamp"` |  | What shows outside the image: edge colour, tiling, mirrored tiling or transparency. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+### `cascade.image.Vignette`
+
+Vignette — Darken (or tint) the edges of an image with a smooth elliptical falloff.
+
+Runs on `portable`. Category `adjust`. Tags: vignette, darken edges, falloff, lens.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `strength` | `float` | `0.5` | 0…1 | How far the corners go toward the colour: 0 none, 1 fully. |
+| `radius` | `float` | `0.6` | 0…1.5 | Where the falloff starts, as a fraction of the distance from the centre to a corner. |
+| `softness` | `float` | `0.5` | 0.01…1.5 | How long the falloff is, in the same units. |
+| `roundness` | `float` | `0` | 0…1 | 0 follows the image's aspect ratio, 1 is a circle. |
+| `center` | `vec2` | `[0.5,0.5]` | 0…1 | Fractions of the width and height. |
+| `color` | `color` | `[0,0,0,1]` |  | What the edges go toward; white gives a light vignette. |
 
 **Outputs**
 
