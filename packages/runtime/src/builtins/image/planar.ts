@@ -167,11 +167,77 @@ function pixelCount(width: number, height: number): number {
   return count;
 }
 
-/** A plain resample to a new size, every channel, opaque when there was no alpha. */
-export function resample(source: Planar, width: number, height: number): Planar {
+/** For each output cell along one axis, the first source index and the overlap weights (summing to 1). */
+function areaWeights(sourceSize: number, targetSize: number): { start: Int32Array; weights: Float32Array[] } {
+  const scale = sourceSize / targetSize;
+  const start = new Int32Array(targetSize);
+  const weights: Float32Array[] = [];
+  for (let i = 0; i < targetSize; i++) {
+    const from = i * scale;
+    const to = Math.min(sourceSize, (i + 1) * scale);
+    const first = Math.floor(from);
+    const last = Math.min(sourceSize - 1, Math.ceil(to) - 1);
+    const w = new Float32Array(last - first + 1);
+    let total = 0;
+    for (let s = first; s <= last; s++) {
+      const overlap = Math.min(to, s + 1) - Math.max(from, s);
+      w[s - first] = overlap;
+      total += overlap;
+    }
+    for (let k = 0; k < w.length; k++) w[k] = w[k]! / total;
+    start[i] = first;
+    weights.push(w);
+  }
+  return { start, weights };
+}
+
+/**
+ * Area-average reduction: every output pixel is the coverage-weighted mean of
+ * the source pixels under it, so a 4000×3000 photo at 1080 wide keeps its
+ * fine detail as tone and not as aliasing. Separable, one pass per axis.
+ */
+function areaResample(source: Planar, width: number, height: number): Planar {
   const result = Planar.rgba(width, height);
+  const columns = areaWeights(source.width, width);
+  const rows = areaWeights(source.height, height);
+  const across = new Float32Array(width * source.height);
+  for (let c = 0; c < Math.min(source.channelCount, 4); c++) {
+    const src = source.channels[c]!;
+    for (let y = 0; y < source.height; y++) {
+      const base = y * source.width;
+      for (let x = 0; x < width; x++) {
+        const w = columns.weights[x]!;
+        const first = base + columns.start[x]!;
+        let sum = 0;
+        for (let k = 0; k < w.length; k++) sum += src[first + k]! * w[k]!;
+        across[y * width + x] = sum;
+      }
+    }
+    const dst = result.channels[c]!;
+    for (let y = 0; y < height; y++) {
+      const w = rows.weights[y]!;
+      const first = rows.start[y]!;
+      for (let x = 0; x < width; x++) {
+        let sum = 0;
+        for (let k = 0; k < w.length; k++) sum += across[(first + k) * width + x]! * w[k]!;
+        dst[y * width + x] = sum;
+      }
+    }
+  }
+  if (source.channelCount < 4) result.fill(3, 1);
+  return result;
+}
+
+/**
+ * A plain resample to a new size, every channel, opaque when there was no
+ * alpha. Bilinear, except that a reduction to half the size or less on both
+ * axes is area-averaged, because point-sampling a large photo down aliases.
+ */
+export function resample(source: Planar, width: number, height: number): Planar {
   const scaleX = source.width / width;
   const scaleY = source.height / height;
+  if (scaleX >= 2 && scaleY >= 2) return areaResample(source, width, height);
+  const result = Planar.rgba(width, height);
   for (let c = 0; c < Math.min(source.channelCount, 4); c++) {
     const dst = result.channels[c]!;
     for (let y = 0; y < height; y++) {

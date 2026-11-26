@@ -1,6 +1,7 @@
-import type { NodeExecutionContext } from "@cascade/contracts";
+import type { ImagePixels, NodeExecutionContext } from "@cascade/contracts";
 
 import type { contactSheetDefinition } from "./definitions.js";
+import { readPixels } from "./io.js";
 
 /**
  * `cascade.image.ContactSheet` — several images as one labelled grid.
@@ -130,11 +131,12 @@ interface SheetSurface {
 /** The host's canvas, read here and nowhere else (see `cascade.geo.Render`). */
 function host(): {
   surface: (width: number, height: number) => SheetSurface;
-  decode: (bytes: Uint8Array) => Promise<Bitmap>;
+  decode: (source: SheetImage) => Promise<Bitmap>;
 } {
   const globals = globalThis as {
     OffscreenCanvas?: new (width: number, height: number) => SheetSurface;
     createImageBitmap?: (source: unknown) => Promise<Bitmap>;
+    ImageData?: new (data: Uint8ClampedArray, width: number, height: number) => unknown;
     Blob?: new (parts: unknown[]) => unknown;
   };
   const Canvas = globals.OffscreenCanvas;
@@ -145,9 +147,21 @@ function host(): {
   const BlobType = globals.Blob;
   return {
     surface: (width, height) => new Canvas(width, height),
-    decode: (bytes) => createBitmap(new BlobType([bytes])),
+    decode: async (source) => {
+      if (source instanceof Uint8Array) return createBitmap(new BlobType([source]));
+      // Pixels the run already holds: drawn from a canvas, with no decode.
+      if (!globals.ImageData) throw new Error("cascade.image.ContactSheet needs ImageData, which this host does not provide");
+      const held = new Canvas(source.width, source.height);
+      const context = held.getContext("2d") as unknown as { putImageData(data: unknown, x: number, y: number): void } | null;
+      if (!context) throw new Error("cascade.image.ContactSheet: no 2D context");
+      context.putImageData(new globals.ImageData(source.data, source.width, source.height), 0, 0);
+      return held as unknown as Bitmap;
+    },
   };
 }
+
+/** One sheet image: encoded bytes, or pixels a run already holds. */
+type SheetImage = Uint8Array | ImagePixels;
 
 function css(colour: readonly number[] | undefined, fallback: readonly number[]): string {
   const [r = 0, g = 0, b = 0, a = 1] = colour ?? fallback;
@@ -156,7 +170,7 @@ function css(colour: readonly number[] | undefined, fallback: readonly number[])
 
 /** Encoded images (PNG, JPEG, WebP) in, one PNG sheet out. */
 export async function composeContactSheet(
-  images: readonly Uint8Array[],
+  images: readonly SheetImage[],
   options: ContactSheetOptions = {},
 ): Promise<{ bytes: Uint8Array; layout: SheetLayout }> {
   const canvas = host();
@@ -210,10 +224,8 @@ export async function executeContactSheet(
   const references = [...context.inputs.images, ...(context.inputs.list ?? [])]
     .map(imageReference)
     .filter((reference): reference is { path: string } => reference !== undefined);
-  const bytes: Uint8Array[] = [];
-  for (const reference of references) {
-    bytes.push(await context.capabilities.assets.read(reference, { signal: context.signal }));
-  }
+  const bytes: ImagePixels[] = [];
+  for (const reference of references) bytes.push(await readPixels(context, reference));
   const { bytes: sheet, layout } = await composeContactSheet(bytes, {
     columns: props.columns,
     gap: props.gap,
