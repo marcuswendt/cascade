@@ -21,7 +21,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
@@ -698,6 +698,79 @@ Runs on `portable`. Category `data`. Tags: frame, clock, seconds, animation, fps
 | `frame` | `int` |  |  | The whole frame. Houdini's $F. |
 | `fframe` | `float` |  |  | The fractional frame, for sub-frame motion. Houdini's $FF. |
 | `time` | `float` |  |  | The playhead in seconds. |
+
+### `cascade.gen.Blender`
+
+Blender — Render with Blender headless: a .blend file, or a Python script that builds the scene, with parameters, a frame range, and a still or a frame sequence out. Needs cascade.json `commands` { "blender": "blender" } (or the app path on macOS) and a `writes` folder for the output.
+
+Runs on `server`. Category `data`. Tags: blender, render, 3d, bpy, cycles, eevee, still, frames, frame sequence, blend, script, headless, turntable.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `blend` | `string` | `""` |  | Project path of a .blend to open. Empty starts from Blender's default scene (cube, camera, light) when a script is given. |
+| `script` | `string` | `""` |  | Project path of a .py run inside Blender after the file loads. It reads parameters with cascade_params() (a dict) and builds or edits the scene; the node does the render. |
+| `code` | `string` | `""` |  | Python source run like `script` (use when there is no file). cascade_params() is defined before it runs. |
+| `params` | `object` | `{}` |  | JSON handed to the script as cascade_params(). Part of what the node reports. |
+| `frame` | `int` | `1` | 0…100000 | The frame for a still. |
+| `frameStart` | `int` | `0` | 0…100000 | With End frame above Start, renders that range instead of a still. 0 on both: a still at Frame. |
+| `frameEnd` | `int` | `0` | 0…100000 | Last frame of a range. |
+| `engine` | `string` | `""` |  | Empty keeps the file's own engine. Cycles is slow to start; Workbench is the fast preview. |
+| `width` | `int` | `0` | 0…16384 | Render width in pixels. 0 keeps the file's. |
+| `height` | `int` | `0` | 0…16384 | Render height in pixels. 0 keeps the file's. |
+| `format` | `string` | `"PNG"` |  | Image format of the output. |
+| `folder` | `string` | `".cascade-cache/gen/blender"` |  | Where frames go: .cascade-cache/… or a folder cascade.json "writes" declares. |
+| `name` | `string` | `"render"` |  | File name stem. A still is <name>.png; a range is <name>_0001.png and on. |
+| `command` | `string` | `"blender"` |  | The alias under cascade.json "commands". Point it at `blender` on PATH or at /Applications/Blender.app/Contents/MacOS/Blender. |
+| `timeout` | `int` | `600` | 5…3600 | Longest Blender may run (the shell caps it at 600). |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | The still, or the first frame of a range. |
+| `path` | `string` |  |  | Project path of the still, or of the first frame. |
+| `files` | `array` |  |  | Project paths of every frame written. |
+| `report` | `string` |  |  | The command that ran, the frames and the time. |
+
+### `cascade.gen.Model`
+
+Model — One paid model call (fal, Gemini, Magnific or Topaz) behind a switch and an approval code. Off by default: it reports the provider, model, cost estimate and the approval code to pass, and calls nothing. Results are cached by input content and settings, so a re-cook is free. The mock provider never leaves the machine (for tests and dry runs).
+
+Runs on `server`. Category `data`. Tags: model, ai, generate, generative, fal, gemini, nano banana, magnific, topaz, upscale, video model, paid, approval, cost, image to video, world model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `images` | `image` |  |  | Images sent with the call (fal: the first becomes image_url; Gemini: inline parts; Magnific and Topaz: the image to upscale). Their bytes are part of the cache key. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `provider` | `string` | `"mock"` |  | Which service. mock answers locally; the others cost money and need their key (FAL_KEY, GOOGLE_API_KEY or GEMINI_API_KEY, MAGNIFIC_KEY, TOPAZ_API_KEY) in the environment or an .env. |
+| `model` | `string` | `""` |  | fal: the endpoint (minimax/h3-max/camera-controls). Gemini: the model id (gemini-2.5-flash-image). Topaz: an enhance model name or empty. Magnific: not used. |
+| `inputs` | `object` | `{}` |  | Named inputs for the call: { prompt: "..." }. Merged into the request body; part of the cache key. |
+| `params` | `object` | `{}` |  | Settings for the call: { duration: 6, resolution: "768P" } for fal, { scale_factor: "2x" } for Magnific, { output_width, output_height } for Topaz. Part of the cache key. |
+| `estimateUsd` | `float` | `0` | 0…1000 | When the built-in estimate is unknown or stale, say what you expect to spend. 0 uses the built-in estimate. |
+| `enabled` | `bool` | `false` |  | Master switch. Off: report only, no call, no cost. |
+| `approve` | `string` | `""` |  | Paste the code from the report. The call runs only when enabled is on and this matches the code for this exact call. |
+| `cacheMode` | `string` | `"auto"` |  | auto reads the cached result or makes it; read-only never calls and errors when nothing is cached; rebuild calls again (the new result replaces the old). |
+| `folder` | `string` | `".cascade-cache/gen"` |  | Where downloaded media goes: .cascade-cache/… or a folder cascade.json "writes" declares. |
+| `timeout` | `int` | `900` | 10…7200 | Longest wait for a queued job. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `report` | `string` |  |  | What would run or did run: provider, model, cost estimate, cache line and the approval code a paid call needs. |
+| `code` | `string` |  |  | The approval code for exactly this call. Pass it in `approve` and switch `enabled` on. |
+| `called` | `bool` |  |  | True only when this cook reached the provider. |
+| `result` | `object` |  |  | The provider's response (media urls, text), without secrets. |
+| `files` | `array` |  |  | Project paths of the media the call produced, in order. |
+| `cache` | `object` |  |  | state (hit, computed, unapproved, off), key, estimateUsd, provider, model. |
 
 ### `cascade.geo.Circle`
 
