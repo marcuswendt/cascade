@@ -263,7 +263,7 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
   const node = props.node.trim();
   const range = `${props.start}-${last - 1}`;
   try {
-    const result = await media.capabilities.shell.run("cascade", ["run", props.graph, "--frames", range, "--fps", String(clip.fps), "--out", folder, ...(node ? ["--out-node", node] : [])], { timeout: 6 * 60 * 60_000, signal: media.signal });
+    const result = await media.capabilities.shell.run("cascade", ["run", props.graph, "--frames", range, "--out", folder, ...(node ? ["--out-node", node] : [])], { timeout: 6 * 60 * 60_000, signal: media.signal });
     if (result.code !== 0) throw new Error(result.stderr.trim().split("\n").slice(-4).join(" | "));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -273,7 +273,8 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
     throw new Error(`${who("PerFrame")}: rendering ${props.graph} over ${range} failed: ${message}`);
   }
   const names = await media.capabilities.files.list(folder, { signal: media.signal });
-  const frames = names.filter((name) => /\.\d+\.png$/.test(name)).sort();
+  // files.list returns bare names: put the folder back so ffmpeg and the fingerprint find them.
+  const frames = names.filter((name) => /\.\d+\.png$/.test(name)).sort().map((name) => `${folder}/${name.split("/").pop()}`);
   if (!frames.length) throw new Error(`${who("PerFrame")}: ${props.graph} wrote no numbered frames to ${folder}. Name the image node to render in "node".`);
   const match = /^(.*)\.(\d+)\.png$/.exec(frames[0]!)!;
   const pattern = `${match[1]}.%0${match[2]!.length}d.png`;
