@@ -25,6 +25,7 @@ interface Globals {
   crypto: { subtle: { digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer> } };
   setTimeout(callback: () => void, ms: number): unknown;
   process?: { env?: Record<string, string | undefined> };
+  console?: { info(text: string): void };
 }
 const g = (): Globals => globalThis as unknown as Globals;
 
@@ -38,4 +39,6 @@ export const fromBase64 = (text: string): string => g().atob(text);
 export const digest = (data: Uint8Array): Promise<ArrayBuffer> => g().crypto.subtle.digest("SHA-256", data);
 export const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => { g().setTimeout(resolve, ms); });
 export const processEnv = (): Record<string, string | undefined> => g().process?.env ?? {};
+/** Print a line the run trace captures per node (`run --json` data.logs). */
+export const logLine = (text: string): void => g().console?.info(text);
 export const hostOf = (url: string): string => /^[a-z]+:\/\/([^/]+)/i.exec(url)?.[1] ?? "the provider";

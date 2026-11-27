@@ -1,7 +1,7 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
 import { encodePng, imageReference, output, readPixels, readPlanar } from "../image/io.js";
-import { decodeText, encodeText, httpFetch, processEnv, sleepMs } from "./platform.js";
+import { decodeText, encodeText, httpFetch, logLine, processEnv, sleepMs } from "./platform.js";
 import {
   blenderArgs, checkBlenderPlan, combinedScript, FORMAT_EXT, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
 } from "./blender.js";
@@ -71,6 +71,7 @@ export async function executeModel(context: NodeExecutionContext<typeof modelDef
     { enabled: props.enabled, approve: props.approve, cacheMode: props.cacheMode, timeoutMs: props.timeout * 1000, folder: props.folder },
     io,
   );
+  logLine(outcome.report); // in `run --json` data.logs, so an agent sees the report without opening the graph
   context.outputs.report.set(outcome.report);
   context.outputs.code.set(outcome.code);
   context.outputs.called.set(outcome.called);
@@ -114,5 +115,7 @@ export async function executeBlender(context: NodeExecutionContext<typeof blende
     const first = await readPlanar(context, { path: written[0]! });
     if (first) await output(context, first);
   }
-  context.outputs.report.set(`blender ${blenderArgs(plan).slice(0, -2).join(" ")} : ${written.length} frame${written.length === 1 ? "" : "s"} in ${((Date.now() - started) / 1000).toFixed(1)} s, first ${written[0]}`);
+  const report = `blender ${blenderArgs(plan).slice(0, -2).join(" ")} : ${written.length} frame${written.length === 1 ? "" : "s"} in ${((Date.now() - started) / 1000).toFixed(1)} s, first ${written[0]}`;
+  logLine(report);
+  context.outputs.report.set(report);
 }
