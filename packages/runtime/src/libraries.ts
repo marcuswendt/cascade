@@ -19,7 +19,7 @@
 export const STANDARD_LIBRARIES = ['core', 'geo', 'math', 'pop', 'scene', 'image', 'assert'] as const;
 
 /** Load only when declared in `cascade.json` `libraries`. */
-export const OPTIONAL_LIBRARIES = ['audio', 'anim', 'video'] as const;
+export const OPTIONAL_LIBRARIES = ['audio', 'anim', 'video', 'gen'] as const;
 
 const MODULE_LIBRARY = /^cascade\.([a-z][a-z0-9]*)\.[A-Za-z]/;
 
