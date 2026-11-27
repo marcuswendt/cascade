@@ -65,6 +65,24 @@ export function hashText(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
 }
 
+/** UTF-8 bytes of a string (this package has no TextEncoder in its lib). */
+export function textToBytes(text: string): Uint8Array {
+  const bytes: number[] = [];
+  const encoded = encodeURIComponent(text);
+  for (let index = 0; index < encoded.length; index++) {
+    if (encoded[index] === "%") { bytes.push(parseInt(encoded.slice(index + 1, index + 3), 16)); index += 2; }
+    else bytes.push(encoded.charCodeAt(index));
+  }
+  return Uint8Array.from(bytes);
+}
+
+/** A string from bytes written by `textToBytes`. */
+export function bytesToText(bytes: Uint8Array): string {
+  let encoded = "";
+  for (const byte of bytes) encoded += `%${byte.toString(16).padStart(2, "0")}`;
+  try { return decodeURIComponent(encoded); } catch { return ""; }
+}
+
 /** The path of a clip, track or plain string input; null when nothing usable is wired. */
 export function pathOf(value: unknown): string | null {
   if (typeof value === "string") return value.trim() || null;

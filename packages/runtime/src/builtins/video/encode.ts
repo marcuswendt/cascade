@@ -4,6 +4,8 @@ import type { encodeDefinition } from "./definitions.js";
 import {
   VIDEO_CACHE,
   asTrack,
+  bytesToText,
+  textToBytes,
   conform,
   describeClip,
   fingerprint,
@@ -130,7 +132,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   const stamp = `${VIDEO_CACHE}/encode-${hashText(out)}.key`;
   const { files, } = media.capabilities;
   const stampBytes = await files.read(stamp, { signal: media.signal }).catch(() => null);
-  const current = stampBytes ? new TextDecoder().decode(stampBytes) === key : false;
+  const current = stampBytes ? bytesToText(stampBytes) === key : false;
   const written = await files.stat(out, { signal: media.signal }).catch(() => null);
   let skipped = false;
 
@@ -138,7 +140,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     skipped = true;
   } else {
     await files.write(`${VIDEO_CACHE}/.keep`, new Uint8Array(), { signal: media.signal });
-    if (listFile) await files.write(listFile, new TextEncoder().encode(listText), { signal: media.signal });
+    if (listFile) await files.write(listFile, textToBytes(listText), { signal: media.signal });
     const audioInput = audio ? ["-i", audio.path] : [];
     const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
     const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
@@ -146,7 +148,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
       "-nostdin", "-y", "-loglevel", "error", ...input, ...audioInput, ...maps,
       "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(props.preset, crf, withAudio), ...cap, out,
     ]);
-    await files.write(stamp, new TextEncoder().encode(key), { signal: media.signal });
+    await files.write(stamp, textToBytes(key), { signal: media.signal });
   }
 
   const clip = await describeClip(media, WHO, out);
