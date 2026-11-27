@@ -145,6 +145,10 @@ export const textDefinition = {
   icon: "Type",
   runsOn: "portable",
   capabilities: ["assets"],
+  inputs: {
+    content: { kind: "data", type: "string", description: "Used instead of the Text prop when wired, such as the string from Text Animate." },
+    fade: { kind: "data", type: "float", description: "Multiplies Opacity when wired, 0 to 1, such as the opacity from Sequence or Keyframes." },
+  },
   outputs: { image: { kind: "data", type: "image" } },
   props: {
     text: { type: "string", default: "Hello, World!", label: "Text", control: "textarea", description: "The text to draw; line breaks start a new line." },

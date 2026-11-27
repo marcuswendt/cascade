@@ -25,7 +25,9 @@ const LIMIT = 750;
 // the host store, the skip pre-pass; Marcus, Cloud Observatory p47); same expiry.
 // Raised 99,400 → 99,700 on 2026-11-26 for the channel nodes (Split, Merge, Invert,
 // Feather; general-purpose image editing); same expiry.
-const SOURCE_LINES_CEILING = 99700;
+// Raised 99,700 → 100,300 on 2026-11-27 for the `anim` library (Keyframes, Ease, Wiggle,
+// TextAnimate, Sequence; unified node library round 4); same expiry.
+const SOURCE_LINES_CEILING = 100300;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

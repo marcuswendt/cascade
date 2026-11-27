@@ -92,7 +92,7 @@ export function execute() {}
 
   it('lists by --category and --search through the CLI, and node_help passes the same flags', () => {
     const type = JSON.parse(cli(['help', 'node', '--category', 'type', '--json']).stdout);
-    expect(type.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Text']);
+    expect(type.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.anim.TextAnimate', 'cascade.image.Text']);
     const found = JSON.parse(cli(['help', 'node', '--search', 'gaussian', '--json']).stdout);
     expect(found.data.nodes.map((node: { module: string }) => node.module)).toEqual(['cascade.image.Blur', 'cascade.image.Feather']);
     const tool = VERBS.flatMap((verb) => verb.mcp ?? []).find((entry) => entry.name === 'node_help')!;
