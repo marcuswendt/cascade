@@ -16,13 +16,12 @@ import type { NodeDefinition } from "@cascade/contracts";
 export const contactSheetDefinition = {
   apiVersion: 1,
   label: "Contact Sheet",
-  description: "Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG.",
+  description: "Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG. Frames of a video: wire cascade.video.Frames into `list`.",
   category: "layout",
   tags: ["contact sheet", "side by side", "compare", "grid", "proof", "thumbnails", "labels", "overview", "folder", "poster", "montage", "video frames", "frame grab", "storyboard"],
   icon: "LayoutGrid",
-  runsOn: "server",
-  // `shell` and `files` are only used for video items and `out`; a host without them still sheets images.
-  capabilities: ["assets", "shell", "files"],
+  runsOn: "portable",
+  capabilities: ["assets"],
   inputs: {
     images: { kind: "data", type: "image", variadic: true },
     /** More images after the wired ones: image values or project-relative paths. */
@@ -36,8 +35,6 @@ export const contactSheetDefinition = {
   props: {
     items: { type: "string", default: "", description: "Extra tiles, one per line as `label|path` (or `label=path`), placed before the wired images and the list. A path that is empty or missing leaves a blank cell." },
     base: { type: "string", default: "", description: "Folder that relative `items` paths resolve against; empty: the project folder." },
-    frames: { type: "int", default: 1, min: 1, max: 64, description: "Video items without `@` (clip.mp4): this many frames per clip, evenly spaced, each its own cell labelled with its time. A path like clip.mp4@12.5 (seconds), clip.mp4@0.25 (fraction of the duration) or clip.mp4@25% gives that one frame. Needs ffmpeg and ffprobe in cascade.json `commands` and the `video` library." },
-    out: { type: "string", default: "", description: "Also write the sheet to this project path (a folder listed in cascade.json `writes`, or .cascade-cache); empty: only the asset. The path is in `info.file`." },
     fit: {
       type: "string", default: "contain", control: "select",
       description: "contain: the whole image in its cell, letterboxed. cover: fill the cell and crop the overflow (a poster wall).",

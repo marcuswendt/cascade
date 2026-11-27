@@ -31,7 +31,9 @@ const LIMIT = 750;
 // growth, Measure and Diff (unified node library round 1); same expiry.
 // Raised 101,700 → 103,000 on 2026-11-27 for the video and audio libraries (unified node
 // library round 3); same expiry.
-const SOURCE_LINES_CEILING = 103000;
+// Raised 103,000 → 103,100 on 2026-11-27 for video Frames, alias ports and Crop units and
+// rotate (lane D2, measured 103,046); same expiry.
+const SOURCE_LINES_CEILING = 103100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

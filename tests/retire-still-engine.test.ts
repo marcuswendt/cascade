@@ -1,31 +1,16 @@
 /**
- * Engine gaps closed for retiring the commons still-pipeline and sheet nodes
- * (lane D2, 27 Nov): ContactSheet video items and `out`, alias `ports`, and
- * Crop `units` and `rotate`. Video cases skip when ffmpeg is not installed.
+ * Engine gaps closed for retiring the commons still-pipeline nodes (lane D2,
+ * 27 Nov): alias `ports`, and Crop `units` and `rotate`. Video frames for
+ * sheets are tested in tests/video-frames.test.ts.
  */
-import { afterEach, describe, expect, it, type TestContext } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { aliasTable, applyAliases } from '../packages/runtime/src/aliases';
-import { parseVideoItem } from '../packages/runtime/src/builtins/image/contactSheet.js';
 import { cropPlanar } from '../packages/runtime/src/builtins/image/ops.js';
 import { Planar } from '../packages/runtime/src/builtins/image/planar.js';
 import { validateNodeDefinition } from '../packages/contracts/src/index';
-import { canvasAvailable } from '@/cli/headlessCanvas';
-import { cookNode } from '@/cli/locks/cook';
-
-const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
-
-const which = (name: string): string | null => {
-  try { return execFileSync('which', [name], { encoding: 'utf8' }).trim() || null; } catch { return null; }
-};
-const ffmpeg = which('ffmpeg');
-const ffprobe = which('ffprobe');
-const withVideo = ffmpeg && ffprobe ? describe : describe.skip;
 
 describe('alias ports', () => {
   const table = aliasTable([], { 'project.old': { module: 'cascade.image.New', ports: { pic: 'image', pics: 'images' } } });
@@ -85,64 +70,4 @@ describe('Crop units and rotate', () => {
     expect(Math.abs(data[centre]! - 0.5 * 255)).toBeLessThan(10);
     expect(data[(32 * 16) * 4]).not.toBe(0);
   });
-});
-
-withVideo('ContactSheet video items and out', () => {
-  function project() {
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-sheet-video-')));
-    roots.push(root);
-    fs.writeFileSync(path.join(root, 'cascade.json'), JSON.stringify({ name: 'sheet-video', libraries: ['video'], writes: ['out'], commands: { ffmpeg, ffprobe } }));
-    const clip = (name: string, colour: string) => execFileSync(ffmpeg!, [
-      '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=${colour}:s=64x48:r=10`,
-      '-t', '2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', path.join(root, name),
-    ]);
-    clip('red.mp4', 'red');
-    clip('blue.mp4', 'blue');
-    return { root, file: path.join(root, 'index.cascade') };
-  }
-  async function sheet(props: Record<string, unknown>, context: TestContext) {
-    if (!(await canvasAvailable())) context.skip();
-    const { root, file } = project();
-    const document = { version: '0.2', nodes: [{ id: 'sheet', module: 'cascade.image.ContactSheet', props }], connections: [] };
-    fs.writeFileSync(file, JSON.stringify(document));
-    return { root, outputs: (await cookNode(file, document, 'sheet')).outputs };
-  }
-
-  it('parses seconds, fractions, percentages and plain clips', () => {
-    expect(parseVideoItem('a/b.mp4@12.5')).toEqual({ path: 'a/b.mp4', at: { seconds: 12.5 } });
-    expect(parseVideoItem('b.mov@0.25')).toEqual({ path: 'b.mov', at: { fraction: 0.25 } });
-    expect(parseVideoItem('b.mov@0.5s')).toEqual({ path: 'b.mov', at: { seconds: 0.5 } });
-    expect(parseVideoItem('b.webm@50%')).toEqual({ path: 'b.webm', at: { fraction: 0.5 } });
-    expect(parseVideoItem('b.mp4@1')).toEqual({ path: 'b.mp4', at: { seconds: 1 } });
-    expect(parseVideoItem('b.mp4')).toEqual({ path: 'b.mp4' });
-    expect(parseVideoItem('b.png@3')).toBeNull();
-  });
-
-  it('draws one frame per @ item and N evenly spaced frames per plain clip, and writes `out`', async (context) => {
-    const { root, outputs } = await sheet({
-      items: 'red|red.mp4@0.5s\nblue|blue.mp4@50%\nspread|red.mp4\ngone|missing.mp4@1',
-      frames: 3, columns: 3, gap: 0, margin: 0, cellWidth: 64, out: 'out/video-sheet.png',
-    }, context);
-    const info = outputs.get('info') as { count: number; file: string; sources: { path: string; seconds: number }[]; size: number[] };
-    // red@0.5s, blue@50%, then red.mp4 at 3 frames, then the missing clip as one blank cell.
-    expect(info.count).toBe(6);
-    expect(info.file).toBe('out/video-sheet.png');
-    expect(info.sources.map((source) => source.seconds)).toEqual([0.5, 1, 0.333, 1, 1.667]);
-    expect(info.size).toEqual([192, 96]);
-    const { data, info: meta } = await sharp(path.join(root, 'out/video-sheet.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    expect([meta.width, meta.height]).toEqual([192, 96]);
-    const at = (x: number, y: number) => [...data.subarray((y * meta.width + x) * 4, (y * meta.width + x) * 4 + 3)];
-    expect(at(32, 24)[0]).toBeGreaterThan(200);
-    expect(at(96, 24)[2]).toBeGreaterThan(200);
-    expect(at(160, 72)).toEqual([255, 255, 255]);
-  }, 60_000);
-
-  it('says the fix when ffmpeg is not allowed', async (context) => {
-    if (!(await canvasAvailable())) context.skip();
-    const { root, file } = project();
-    fs.writeFileSync(path.join(root, 'cascade.json'), JSON.stringify({ name: 'no-ffmpeg', writes: ['out'] }));
-    const document = { version: '0.2', nodes: [{ id: 'sheet', module: 'cascade.image.ContactSheet', props: { items: 'red.mp4@0.5' } }], connections: [] };
-    fs.writeFileSync(file, JSON.stringify(document));
-    await expect(cookNode(file, document, 'sheet')).rejects.toThrow(/ffmpeg/);
-  }, 60_000);
 });

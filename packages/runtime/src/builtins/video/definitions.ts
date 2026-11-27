@@ -63,6 +63,30 @@ export const frameDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const framesDefinition = {
+  apiVersion: 1,
+  label: "Video Frames",
+  category: "video",
+  tags: ["video", "frames", "frame grab", "storyboard", "contact sheet", "thumbnails", "poster frames", "evenly spaced", "extract", "stills"],
+  description:
+    "Several frames of a clip as image paths with time labels: at listed seconds, at listed fractions of the duration (0.25, 50%), or N evenly spaced. Wire `list` and `labels` into cascade.image.ContactSheet for a storyboard or frame-grab sheet.",
+  icon: "Images",
+  runsOn: "server",
+  capabilities: ["shell", "files"],
+  inputs: { clip: { kind: "data", type: "object", description: "A clip, from Source or any edit node." } },
+  outputs: {
+    list: { kind: "data", type: "array", description: "Project paths of the frame PNGs, in order. Wire into ContactSheet `list`." },
+    labels: { kind: "data", type: "string", description: "One label per frame, a line each (`12.5s`), for ContactSheet `labels`." },
+    info: { kind: "data", type: "object", description: "path, duration, and per frame: seconds, label and file." },
+  },
+  props: {
+    file: { type: "string", default: "", label: "File", description: "A video path to read when no clip is wired." },
+    times: { type: "string", default: "", label: "Times (s)", description: "Comma-separated seconds into the clip, for example `0, 2.5, 10`. Past the end gives the last frame." },
+    fractions: { type: "string", default: "", label: "Fractions", description: "Comma-separated positions as a fraction of the duration (`0.25, 0.5`) or percentages (`25%, 50%`)." },
+    count: { type: "int", default: 0, min: 0, max: 64, label: "Count", description: "When times and fractions are empty: this many frames evenly spaced through the clip (each in the middle of its share). 0 gives one." },
+  },
+} as const satisfies NodeDefinition;
+
 export const trimDefinition = {
   apiVersion: 1,
   label: "Video Trim",
