@@ -250,7 +250,9 @@ export async function composeContactSheet(
       });
     }
     const jpeg = options.format === "jpeg";
-    const blob = await surface.convertToBlob({ type: jpeg ? "image/jpeg" : "image/png", ...(jpeg ? { quality: Math.min(1, Math.max(0.01, (options.quality ?? 85) / 100)) } : {}) });
+    const type = jpeg ? "image/jpeg" : "image/png";
+    // `type` is the browser's name; the headless canvas (napi-rs) names it `mime`, so both are given.
+    const blob = await surface.convertToBlob({ type, mime: type, ...(jpeg ? { quality: Math.min(1, Math.max(0.01, (options.quality ?? 85) / 100)) } : {}) } as { type?: string; quality?: number });
     return { bytes: new Uint8Array(await blob.arrayBuffer()), layout };
   } finally {
     for (const bitmap of bitmaps) bitmap?.close?.();
