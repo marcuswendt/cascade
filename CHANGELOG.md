@@ -2,9 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.18.0 — 2026-11-27
 
 ### Added
+
+- **HEVC HEIC decode on macOS**: when sharp's bundled libheif cannot decode a phone HEIC, the codec has `sips` write a temporary PNG and reads that, without a second orientation turn. Other platforms keep the error.
+- **Node libraries**: each library under `src/nodes/` has a `library.json` manifest, `cascade.json` takes a `libraries` field, and `check` fails on a node from an undeclared optional library. A boundary test fails on imports outside core and declared dependencies.
 
 - **Channel nodes**: `cascade.image.SplitChannels` (red, green, blue, alpha and luma as opaque grey images), `MergeChannels` (a grey image per channel, a base image and a fill colour; wire a Mask into alpha to cut a base out), `Invert` (colour, alpha or both) and `Feather` (blur a whole mask or only a cutout's alpha, up to 500 px). Golden fixtures `lib-chan-*` and unit tests cover them.
 

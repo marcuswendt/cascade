@@ -36,7 +36,7 @@ cascade .                          # reopen it later
 cascade run index.cascade --frames 1 --json   # render headlessly
 ```
 
-The npm package is at 0.17.0 and includes every command below. 0.17 adds the Cache node (`cascade.core.Cache`), `cascade cache ls|clear` and `cascade return`; 0.16 added node metadata and search (`help node --category`, `--search`), node aliases (`check --fix`) and the image library (Crop, Stack, Levels, Curves, Mask, ExportBatch and more); 0.15 added Play/Pause in exported editors (`editor.playback`); 0.14 added `renderTarget` and `writeTexture` in `cascade/gpu` and `cascade node move`; see the [changelog](CHANGELOG.md).
+The npm package is at 0.18.0 and includes every command below. 0.18 adds channel nodes (SplitChannels, MergeChannels, Invert, Feather), iPhone HEIC decode on macOS and node library manifests; 0.17 adds the Cache node (`cascade.core.Cache`), `cascade cache ls|clear` and `cascade return`; 0.16 added node metadata and search (`help node --category`, `--search`), node aliases (`check --fix`) and the image library (Crop, Stack, Levels, Curves, Mask, ExportBatch and more); 0.15 added Play/Pause in exported editors (`editor.playback`); 0.14 added `renderTarget` and `writeTexture` in `cascade/gpu` and `cascade node move`; see the [changelog](CHANGELOG.md).
 
 ## New in 0.9: shareable editors
 
