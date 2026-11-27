@@ -173,7 +173,12 @@ export class CookScheduler {
     this.setStatus({ phase: 'scheduled', total, completed: 0, currentNode: null, pass: 0, superseded: 0, startedAt: null, elapsed: 0 });
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.flushScheduled();
+      // Nobody awaits a debounced cook, so a throw here (a cycle forced past
+      // validation) would be an unhandled rejection: report it and go idle.
+      this.flushScheduled().catch(error => {
+        console.warn('[CookScheduler] scheduled cook failed:', error instanceof Error ? error.message : error);
+        this.setStatus({ phase: 'idle', total: 0, completed: 0, currentNode: null, pass: 0, superseded: 0, startedAt: null, elapsed: 0 });
+      });
     }, this.debounceMs);
   }
 
