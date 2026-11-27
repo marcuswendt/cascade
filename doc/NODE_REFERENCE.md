@@ -21,18 +21,160 @@ Search from the CLI: `cascade help node --category <c>` or
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
 - **load**: `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
 - **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
-- **type**: `cascade.image.Text`
+- **type**: `cascade.anim.TextAnimate`, `cascade.image.Text`
 
 ## Deterministic nodes, with full declarations
 
 These are definition-v1: their declarations are literal, so what follows is
 exact rather than a description.
+
+### `cascade.anim.Ease`
+
+Ease — Reshapes a 0..1 progress value through an easing curve: ease in, ease out, ease in-out, cubic bezier, steps or hold.
+
+Runs on `portable`. Category `data`. Tags: ease, easing, curve, smooth, bezier, steps, progress, tween.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` | `0` |  | Progress, 0 to 1 (clamped). |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `ease` | `string` | `"ease-in-out"` |  | The curve. |
+| `bezier` | `vec4` | `[0.25,0.1,0.25,1]` | -2…2 | Control points x1, y1, x2, y2 for the cubic bezier ease. |
+| `steps` | `int` | `4` | 1…200 | Number of steps for the steps ease. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | The eased progress, 0 to 1. |
+
+### `cascade.anim.Keyframes`
+
+Keyframes — A number over frames with easing between keys: linear, ease in, ease out, ease in-out, cubic bezier, steps or hold. Wire it into an input, or read it for fades, moves and counters.
+
+Runs on `portable`. Category `data`. Tags: keyframe, animate, ease, easing, curve, timeline, tween, fade, move, bezier, steps.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. Pin a number for a still. |
+| `keys` | `array` | `[{"frame":1,"value":0},{"frame":25,"value":1}]` |  | { frame, value, ease? } keys. The ease on a key says how the value leaves it; the ends are held. |
+| `ease` | `string` | `"ease-in-out"` |  | Curve for every segment whose key has no ease of its own. |
+| `bezier` | `vec4` | `[0.25,0.1,0.25,1]` | -2…2 | Control points x1, y1, x2, y2 for the cubic bezier ease. |
+| `steps` | `int` | `4` | 1…200 | Number of steps for the steps ease. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | The value at this frame. |
+
+### `cascade.anim.Sequence`
+
+Sequence — Lays shots on a timeline by start frame and duration, with fade in and out lengths. Outputs the active shot's name, index, local time and opacity for this frame.
+
+Runs on `portable`. Category `data`. Tags: sequence, timeline, shots, edit, cue, transition, fade, titles, scene, storyboard.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS. |
+| `shots` | `array` | `[{"name":"a","start":1,"duration":25,"in":5,"out":5},{"name":"b","start":26,"duration":25,"in":5,"out":5}]` |  | { name, start, duration, in?, out? } in frames; in and out are fade lengths. Where shots overlap the one that started last wins. |
+| `ease` | `string` | `"ease-in-out"` |  | Curve of the fades. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `shot` | `string` |  |  | Name of the active shot; empty when none is active. |
+| `index` | `int` |  |  | Position of the active shot in the list; -1 when none. |
+| `frame` | `float` |  |  | Frames since the active shot started. |
+| `time` | `float` |  |  | Seconds since the active shot started. |
+| `progress` | `float` |  |  | How far through the active shot, 0 to 1. |
+| `opacity` | `float` |  |  | Fade 0 to 1 from the shot's in and out lengths; 0 when none is active. |
+| `active` | `bool` |  |  | True when a shot is active. |
+
+### `cascade.anim.TextAnimate`
+
+Text Animate — The string to show on this frame: decode letter by letter, typewriter, counter from a to b, or a ticking clock with a blinking colon. Wire it into Text's content input.
+
+Runs on `portable`. Category `type`. Tags: text, type, typewriter, decode, scramble, counter, count up, clock, timecode, ticker, letters, animate.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"decode"` |  | decode: letters cycle random glyphs then lock; typewriter: letters appear in order; counter: a number from a to b; clock: hh:mm:ss ticking. |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS. |
+| `start` | `float` | `1` | -100000…100000 | Frame the effect begins on. |
+| `duration` | `float` | `25` | 0…100000 | Frames from the first letter starting to the last finishing (decode, typewriter, counter). |
+| `text` | `string` | `"LONDON 51.5074 N"` |  | The final text (decode, typewriter). |
+| `charset` | `string` | `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` |  | Glyphs a decoding letter cycles through. |
+| `seed` | `int` | `1` | 0…1000000 | Seed for the decode glyphs. |
+| `settle` | `float` | `8` | 1…1000 | Frames each decoding letter cycles before it locks. |
+| `rate` | `float` | `2` | 1…100 | Frames between glyph changes while decoding. |
+| `scrambleBefore` | `bool` | `false` |  | Show cycling glyphs for letters that have not started (otherwise blank). |
+| `cursor` | `string` | `""` |  | Typewriter cursor glyph that blinks after the last letter, such as _ ; empty for none. |
+| `from` | `float` | `0` | -1000000000…1000000000 | Counter start value. |
+| `to` | `float` | `100` | -1000000000…1000000000 | Counter end value. |
+| `decimals` | `int` | `0` | 0…8 | Decimal places for the counter. |
+| `pad` | `int` | `0` | 0…16 | Minimum digits before the point, zero padded. |
+| `prefix` | `string` | `""` |  | Text before the counter number. |
+| `suffix` | `string` | `""` |  | Text after the counter number, such as a degree sign. |
+| `ease` | `string` | `"ease-out"` |  | Curve of the counter. |
+| `clockStart` | `string` | `"06:42:10"` |  | Clock time at the start frame, hh:mm:ss. |
+| `clockRate` | `float` | `1` | -100000…100000 | Clock seconds per real second (1 is real time). |
+| `showSeconds` | `bool` | `true` |  | hh:mm:ss, or hh:mm when off. |
+| `blink` | `bool` | `true` |  | Hide the colons in the second half of every second. |
+| `colonOff` | `string` | `" "` |  | What replaces a hidden colon. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `text` | `string` |  |  | The string for this frame. |
+| `progress` | `float` |  |  | How far the effect has run, 0 to 1. |
+| `done` | `bool` |  |  | True once the effect has finished. |
+
+### `cascade.anim.Wiggle`
+
+Wiggle — Seeded smooth random motion around a centre value: jitter, drift, handheld shake or flicker. The same seed and frame always give the same number.
+
+Runs on `portable`. Category `data`. Tags: wiggle, noise, jitter, shake, random, drift, flicker, seed, handheld.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS; turns frames into seconds. |
+| `seed` | `int` | `1` | 0…1000000 | Different seeds give different motion. |
+| `frequency` | `float` | `2` | 0.01…60 | Wiggles per second. |
+| `amplitude` | `float` | `1` | -100000…100000 | Largest distance from the centre. |
+| `octaves` | `int` | `1` | 1…8 | Layers of finer, quieter wiggle added on top. |
+| `center` | `float` | `0` | -100000…100000 | The value the wiggle moves around. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | centre plus amplitude times noise in [-1, 1]. |
 
 ### `cascade.core.Cache`
 
@@ -1270,6 +1412,13 @@ Runs on `portable`. Category `composite`. Tags: blend, long exposure, layers, me
 Text — Text drawn with a CSS font family, or a font file from the project.
 
 Runs on `portable`. Category `type`. Tags: font, caption, label, typography, headline.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `content` | `string` |  |  | Used instead of the Text prop when wired, such as the string from Text Animate. |
+| `fade` | `float` |  |  | Multiplies Opacity when wired, 0 to 1, such as the opacity from Sequence or Keyframes. |
 
 **Props**
 
