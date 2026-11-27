@@ -2,6 +2,7 @@
  * The headless host's sharp codec (round 3, 26 Nov): orientation, ICC, dpi,
  * TIFF. Skipped where sharp's native binary is missing.
  */
+import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
@@ -80,6 +81,12 @@ describe.skipIf(!sharp)('image codec', () => {
       expect(error!.message).not.toMatch(/sips -s format jpeg/);
     }
   });
+
+  const phoneHeic = '/Users/marcus/Documents/Cascade/cloud-journal/data/dl/observatory-downloads/b9c09e4d-bd84-48f8-978b-c7c637a7819b/2026-08-04 08.54.13_e67c0603.heic';
+  it.skipIf(process.platform !== 'darwin' || !fs.existsSync(phoneHeic))('decodes a phone HEVC HEIC through sips on macOS', async () => {
+    const pixels = await codec.decode(new Uint8Array(fs.readFileSync(phoneHeic)));
+    expect([pixels.width, pixels.height]).toEqual([4032, 3024]);
+  }, 60_000);
 
   /** A noisy picture: quality changes its size only when there is detail to lose. */
   function noisy(width: number, height: number): ImagePixels {

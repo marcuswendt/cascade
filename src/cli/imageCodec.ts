@@ -10,6 +10,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { ImageCodec, EncodeOptions, SoftProofOptions } from '../../packages/runtime/src/builtins/image/codec.js';
 import type { ImagePixels } from '../../packages/contracts/src/index.js';
 
@@ -142,6 +144,27 @@ async function toPixels(image: import('sharp').Sharp): Promise<ImagePixels> {
   return { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
 }
 
+/**
+ * HEVC HEIC on macOS: the system decoder (`sips`) writes a PNG. sips applies the
+ * orientation to the pixels itself, so the PNG is read WITHOUT autoOrient (a
+ * second turn would flip orientation 3). Returns null off macOS or when sips fails.
+ */
+async function decodeHeicWithSips(sharp: typeof import('sharp').default, bytes: Uint8Array): Promise<ImagePixels | null> {
+  if (process.platform !== 'darwin') return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-heic-'));
+  const input = path.join(dir, 'in.heic');
+  const output = path.join(dir, 'out.png');
+  try {
+    fs.writeFileSync(input, bytes);
+    await promisify(execFile)('/usr/bin/sips', ['-s', 'format', 'png', input, '--out', output], { timeout: 60_000 });
+    return await toPixels(sharp(fs.readFileSync(output), { limitInputPixels: false }).toColourspace('srgb'));
+  } catch {
+    return null;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export function createImageCodec(): ImageCodec {
   return {
     async decode(bytes) {
@@ -153,6 +176,8 @@ export function createImageCodec(): ImageCodec {
         // sharp's bundled libheif has no HEVC decoder (patents): a .heic from a phone reads its header and fails here.
         const brand = Buffer.from(bytes.subarray(8, 12)).toString('latin1');
         if (/^(heic|heix|heim|heis|hevc|hevx)$/.test(brand) && /heif|decoder|seek/i.test((error as Error).message)) {
+          const viaSips = await decodeHeicWithSips(sharp, bytes);
+          if (viaSips) return viaSips;
           throw new Error('this HEIC uses HEVC, which this build cannot decode; convert it to JPEG or PNG elsewhere first. Beware orientation 3 (rotated 180 degrees): `sips` writes upright pixels but keeps the orientation 3 tag, so Cascade would turn the picture a second time; clear the orientation tag after converting');
         }
         throw error;
