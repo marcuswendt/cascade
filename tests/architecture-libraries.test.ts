@@ -58,7 +58,7 @@ describe('architecture: node libraries', () => {
   it('gives every src/nodes library folder a valid manifest', () => {
     const folders = fs.readdirSync(nodesDir, { withFileTypes: true }).filter((e) => e.isDirectory()
       && fs.existsSync(path.join(nodesDir, e.name, 'index.ts'))
-      && (STANDARD_LIBRARIES as readonly string[]).includes(e.name)).map((e) => e.name);
+      && ([...STANDARD_LIBRARIES, ...OPTIONAL_LIBRARIES] as readonly string[]).includes(e.name)).map((e) => e.name);
     expect([...manifests.keys()].sort()).toEqual(folders.sort());
     for (const [folder, manifest] of manifests) {
       expect(manifest.name, `${folder} manifest name`).toBe(folder);
@@ -87,14 +87,15 @@ describe('architecture: node libraries', () => {
   });
 
   it('keeps the standard-library list in step with the manifests', () => {
-    // `scene` is runtime-only: it has no src/nodes folder, so no manifest.
-    expect([...manifests.keys(), 'scene'].sort()).toEqual([...STANDARD_LIBRARIES].sort());
+    // `scene` is runtime-only: it has no src/nodes folder, so no manifest. Optional libraries have one once they ship.
+    const standard = [...manifests.keys()].filter((name) => !(OPTIONAL_LIBRARIES as readonly string[]).includes(name));
+    expect([...standard, 'scene'].sort()).toEqual([...STANDARD_LIBRARIES].sort());
   });
 
   it('names every built-in cascade.<library>.<Node> in a known library', () => {
     const bad = builtinNodeRegistrations.map((r) => r.moduleId)
-      .filter((id) => id.startsWith('cascade.') && !(STANDARD_LIBRARIES as readonly string[]).includes(libraryOfModule(id) ?? ''));
-    expect(bad, 'built-in node outside a standard library namespace').toEqual([]);
+      .filter((id) => id.startsWith('cascade.') && !([...STANDARD_LIBRARIES, ...OPTIONAL_LIBRARIES] as readonly string[]).includes(libraryOfModule(id) ?? ''));
+    expect(bad, 'built-in node outside a known library namespace').toEqual([]);
   });
 
   it('lets a library import only core and its declared dependencies', () => {

@@ -78,7 +78,7 @@ Examples:
   cascade run graph.cascade --verbose
 
 Node libraries: core, geo, math, pop, scene, image and assert are always on.
-The optional audio, anim and video libraries load only when cascade.json lists
+The optional audio, anim, video and gen libraries load only when cascade.json lists
 them ("libraries": ["video"]); cascade check fails on a node from one that is
 not declared.
 

@@ -102,7 +102,7 @@ export async function runHelpCommand(args: string[]): Promise<void> {
     else {
       const rows = nodes.map((node) => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`);
       const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
-      const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video (declare in cascade.json "libraries").';
+      const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video, gen (declare in cascade.json "libraries").';
       console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, HELP_NODE_USAGE].join('\n'));
     }
     return;
