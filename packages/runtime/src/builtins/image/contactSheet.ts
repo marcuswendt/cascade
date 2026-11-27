@@ -287,8 +287,13 @@ export async function executeContactSheet(
   const { props } = context;
   const items = parseItems(props.items, props.base);
   const references = [...context.inputs.images, ...(context.inputs.list ?? [])]
-    .map(imageReference)
-    .filter((reference): reference is { path: string } => reference !== undefined);
+    .map((value) => {
+      const reference = imageReference(value);
+      // A list entry may carry its own `label` (cascade.video.Frames does); the `labels` prop wins.
+      const label = (value as { label?: unknown } | null | undefined)?.label;
+      return reference && typeof label === "string" ? { ...reference, label } : reference;
+    })
+    .filter((reference): reference is { path: string; label?: string } => reference !== undefined);
   const pixels: (ImagePixels | null)[] = [];
   for (const item of items) {
     // A missing file leaves its cell blank, as the project's views sheet did.
@@ -305,7 +310,7 @@ export async function executeContactSheet(
     aspect: props.aspect,
     format: jpeg ? "jpeg" : "png",
     quality: props.quality,
-    labels: [...items.map((item) => item.label), ...(props.labels ? props.labels.split("\n") : [])],
+    labels: [...items.map((item) => item.label), ...references.map((reference, index) => (props.labels ? props.labels.split("\n")[index] : undefined) || reference.label || "")],
     labelSize: props.labelSize,
     background: props.background as unknown as readonly number[],
     labelColor: props.labelColor as unknown as readonly number[],

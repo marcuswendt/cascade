@@ -44,7 +44,8 @@ withVideo('cascade.video.Frames into ContactSheet', () => {
     };
     const byTime = await run({ times: '0.2, 1.5, 99' });
     expect((byTime.get('labels') as string).split('\n').slice(0, 2)).toEqual(['0.2s', '1.5s']);
-    expect((byTime.get('list') as string[]).length).toBe(3);
+    expect((byTime.get('list') as { path: string; label: string }[]).map((entry) => entry.label).slice(0, 2)).toEqual(['0.2s', '1.5s']);
+    expect((byTime.get('list') as { path: string }[])[0]!.path).toMatch(/\.png$/);
     expect((byTime.get('info') as { frames: { seconds: number }[] }).frames.map((frame) => frame.seconds)).toEqual([0.2, 1.5, 1.95]);
     const byFraction = await run({ fractions: '0.25, 50%, 0.75' });
     expect(byFraction.get('labels')).toBe('0.5s\n1s\n1.5s');
@@ -64,7 +65,8 @@ withVideo('cascade.video.Frames into ContactSheet', () => {
     fs.writeFileSync(file, JSON.stringify(document));
     const info = (await cookNode(file, document, 'sheet')).outputs.get('info') as { count: number; size: number[] };
     expect(info.count).toBe(2);
-    expect(info.size).toEqual([128, 48]);
+    expect(info.size[0]).toBe(128);
+    expect(info.size[1]).toBeGreaterThan(48); // the label strip under each cell
   }, 60_000);
 
   it('does nothing without a clip', async () => {

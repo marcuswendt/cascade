@@ -69,14 +69,14 @@ export const framesDefinition = {
   category: "video",
   tags: ["video", "frames", "frame grab", "storyboard", "contact sheet", "thumbnails", "poster frames", "evenly spaced", "extract", "stills"],
   description:
-    "Several frames of a clip as image paths with time labels: at listed seconds, at listed fractions of the duration (0.25, 50%), or N evenly spaced. Wire `list` and `labels` into cascade.image.ContactSheet for a storyboard or frame-grab sheet.",
+    "Several frames of a clip as image paths with time labels: at listed seconds, at listed fractions of the duration (0.25, 50%), or N evenly spaced. Wire `list` into cascade.image.ContactSheet (it labels each cell with its time) for a storyboard or frame-grab sheet.",
   icon: "Images",
   runsOn: "server",
   capabilities: ["shell", "files"],
   inputs: { clip: { kind: "data", type: "object", description: "A clip, from Source or any edit node." } },
   outputs: {
-    list: { kind: "data", type: "array", description: "Project paths of the frame PNGs, in order. Wire into ContactSheet `list`." },
-    labels: { kind: "data", type: "string", description: "One label per frame, a line each (`12.5s`), for ContactSheet `labels`." },
+    list: { kind: "data", type: "array", description: "One { path, label, seconds } per frame, in order: the frame PNG's project path and its time label (`12.5s`). Wire into ContactSheet `list`, which shows the labels." },
+    labels: { kind: "data", type: "string", description: "The same labels, a line each, as text." },
     info: { kind: "data", type: "object", description: "path, duration, and per frame: seconds, label and file." },
   },
   props: {

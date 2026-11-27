@@ -153,7 +153,7 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
     });
     frames.push({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out });
   }
-  context.outputs.list.set(frames.map((frame) => frame.file) as never);
+  context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
   context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
   context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
 }
