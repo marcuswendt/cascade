@@ -320,7 +320,7 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   const cookMs = Math.round(performance.now() - cookStarted);
 
   const sheetStarted = performance.now();
-  const last = options.axes.at(-1)!;
+  const last = options.axes[options.axes.length - 1]!;
   const columns = options.columns || (options.axes.length > 1 && last.values.length > 1 && last.values.length <= 8 ? last.values.length : undefined);
   const made = cells.filter((cell) => cell.image).length;
   const sheet = made ? await writeReviewSheet(tiles, { out: path.join(directory, 'sheet.png'), columns, cellWidth: options.cell }) : undefined;
