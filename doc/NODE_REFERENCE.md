@@ -19,7 +19,7 @@ Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
-- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
+- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
@@ -898,26 +898,32 @@ Runs on `portable`. Category `composite`. Tags: blend, layer, overlay, multiply,
 
 ### `cascade.image.ContactSheet`
 
-Contact Sheet — Lay images out as one labelled grid.
+Contact Sheet — Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG.
 
-Runs on `portable`. Category `layout`. Tags: grid, proof, thumbnails, labels, overview.
+Runs on `portable`. Category `layout`. Tags: contact sheet, side by side, compare, grid, proof, thumbnails, labels, overview, folder, poster, montage.
 
 **Inputs**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `images` | `image` |  |  |  |
-| `list` | `array` |  |  |  |
+| `list` | `array` |  |  | More images after the wired ones: image values or project-relative paths, for example a Folder's list. |
 
 **Props**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
+| `items` | `string` | `""` |  | Extra tiles, one per line as `label\|path` (or `label=path`), placed before the wired images and the list. A path that is empty or missing leaves a blank cell. |
+| `base` | `string` | `""` |  | Folder that relative `items` paths resolve against; empty: the project folder. |
+| `fit` | `string` | `"contain"` |  | contain: the whole image in its cell, letterboxed. cover: fill the cell and crop the overflow (a poster wall). |
+| `aspect` | `float` | `0` | 0…16 | Cell width divided by height (0.8 = 4:5 portrait). 0: as tall as the tallest image needs. Needs cellWidth. |
+| `margin` | `int` | `-1` | -1…512 | Pixels around the whole sheet. -1: the same as gap, so 0 with gap 0 is gapless. |
+| `quality` | `int` | `85` | 1…100 | JPEG quality when the filename ends .jpg or .jpeg; ignored for PNG. |
 | `columns` | `int` | `0` | 0…64 | 0: as square as the count allows. |
 | `gap` | `int` | `16` | 0…512 | Pixels between cells. |
 | `background` | `color` | `[1,1,1,1]` |  | Sheet background colour. |
 | `cellWidth` | `int` | `0` | 0…8192 | 0: images at their own size. Otherwise each is scaled to fit this width. |
-| `labels` | `string` | `""` |  | One label per line, in image order. |
+| `labels` | `string` | `""` |  | One label per line, in image order (after the `items` labels). |
 | `labelSize` | `int` | `14` | 6…128 | Label text size in pixels. |
 | `labelColor` | `color` | `[0.1,0.1,0.1,1]` |  | Label text colour. |
 | `filename` | `string` | `"contact-sheet.png"` |  | Name the sheet is written under when it is exported. |
@@ -928,6 +934,7 @@ Runs on `portable`. Category `layout`. Tags: grid, proof, thumbnails, labels, ov
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 | `asset` | `asset` |  |  |  |
+| `info` | `object` |  |  | The layout: sheet size, columns, rows, cell size and each cell's rectangle and label. |
 
 ### `cascade.image.Crop`
 
@@ -982,6 +989,37 @@ Runs on `portable`. Category `adjust`. Tags: curves, tone, contrast, spline, cha
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
+
+### `cascade.image.Diff`
+
+Diff — Compare two images (a and b) or, with a list of frames, find which frames changed from the one before. Scores: mean absolute difference, PSNR and SSIM on brightness; a heatmap image shows where the difference is. Identical images score 0 and 100 dB.
+
+Runs on `portable`. Category `analysis`. Tags: diff, difference, compare, side by side, score, psnr, ssim, heatmap, changed frames, regression, same pixels, assert.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `image` |  |  | The reference image. |
+| `b` | `image` |  |  | The image compared to it; the same size as a. |
+| `list` | `array` |  |  | Frames in order, as image values or project-relative paths (a Folder's list): each is compared to the one before. Used when a and b are not wired. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `metric` | `string` | `"mae"` |  | Which metric the `score` output carries; the report always holds all three. |
+| `threshold` | `float` | `0.002` | 0…1 | Mean absolute difference (0..1) above which a frame counts as changed, and a pixel counts in `changedFraction`. |
+| `gain` | `float` | `4` | 0.1…64 | How much the difference is amplified in the heatmap, so a small change is visible. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `score` | `float` |  |  | The chosen metric for a against b: 0 for mean absolute difference (lower is closer), dB for PSNR, 0..1 for SSIM (higher is closer). |
+| `heatmap` | `image` |  |  | Where a and b differ: black is the same, then red to yellow to white as it grows. Not set for a list. |
+| `report` | `object` |  |  | mae (0..1), mse, psnr (dB, capped at 100), ssim, changedFraction and the size compared; for a list, the same per frame step. |
+| `changed` | `array` |  |  | For a list: the 0-based indices of frames that differ from the previous frame by more than the threshold. |
 
 ### `cascade.image.ExportBatch`
 
@@ -1231,6 +1269,42 @@ Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, c
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
+
+### `cascade.image.Measure`
+
+Measure — Read numbers out of an image: mean, standard deviation, min and max per channel, a histogram, the bounding box and area of what is not background (or not transparent), row or column profiles over a band, and edge positions along one row or column. One bundle out, so a graph, an assert or an agent checks a render without opening it.
+
+Runs on `portable`. Category `analysis`. Tags: measure, analyse, statistics, histogram, bounding box, bbox, alpha area, ink area, profile, edge, mean, check output, assert.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `foreground` | `string` | `"auto"` |  | What counts as foreground for the bounding box and area. alpha: pixels with alpha above the threshold. background: pixels that differ from the background colour. auto: alpha when the image has any transparency, else background. |
+| `background` | `color` | `[1,1,1,1]` |  | The colour that is not foreground in `background` mode (RGBA, 0..1): white for dark ink on paper, black for light on dark. |
+| `tolerance` | `float` | `0.05` | 0…1 | Largest per-channel distance from the background that still counts as background (0..1). |
+| `alphaThreshold` | `float` | `0.5` | 0…1 | Alpha above this is foreground in `alpha` mode (0..1). |
+| `bins` | `int` | `16` | 0…256 | Histogram bins per channel over 0..1; 0 leaves the histogram out. |
+| `profile` | `string` | `"none"` |  | rows: for each row, the mean brightness and foreground fraction across the band of columns. columns: the same for each column across a band of rows. A stem width, a horizon row or a column of ink is read from it. |
+| `band` | `vec2` | `[0,1]` | 0…1 | The part of the other axis the profile covers, as fractions from the start (0) to the end (1). |
+| `edgeAxis` | `string` | `"none"` |  | row: walk along one row and list where brightness steps. column: walk down one column. |
+| `edgeAt` | `float` | `0.5` | 0…1 | Which row (edge axis row) or column (edge axis column) to walk, as a fraction of the height or width. |
+| `edgeThreshold` | `float` | `0.1` | 0…1 | Smallest brightness step between neighbouring pixels that is reported as an edge (0..1). |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `bundle` | `object` |  |  | Everything measured: size, channels (r, g, b, a, luma with mean, std, min, max on 0..1), histogram, foreground (count, fraction, bbox), profile and edges when asked for. |
+| `mean` | `float` |  |  | Mean brightness (Rec. 709 luma, 0..1). |
+| `area` | `float` |  |  | Fraction of pixels that are foreground (not transparent, or not background), 0..1. |
+| `bbox` | `array` |  |  | Bounding box of the foreground as [x0, y0, x1, y1] with x1 and y1 exclusive; empty when there is no foreground. |
 
 ### `cascade.image.MergeChannels`
 

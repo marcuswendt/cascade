@@ -33,7 +33,7 @@ export interface LookOptions {
   readonly json: boolean;
 }
 
-export function parseLookArgs(args: readonly string[]): LookOptions {
+function parseLookArgs(args: readonly string[]): LookOptions {
   const valueFlags = new Set(['--out', '--frame', '--cell', '--columns', '--max']);
   const values: Record<string, string> = {};
   const positional: string[] = [];
@@ -82,7 +82,7 @@ export interface LookResult {
   readonly timings: { startupMs: number; cookMs: number; sheetMs: number; totalMs: number };
 }
 
-export async function runLook(options: LookOptions): Promise<LookResult> {
+async function runLook(options: LookOptions): Promise<LookResult> {
   const startupMs = Math.round(process.uptime() * 1000);
   const started = performance.now();
   const graphFile = path.resolve(options.graph);

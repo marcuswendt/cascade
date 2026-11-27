@@ -27,7 +27,9 @@ const LIMIT = 750;
 // Feather; general-purpose image editing); same expiry.
 // Raised 99,700 → 100,300 on 2026-11-27 for the `anim` library (Keyframes, Ease, Wiggle,
 // TextAnimate, Sequence; unified node library round 4); same expiry.
-const SOURCE_LINES_CEILING = 100300;
+// Raised 100,300 → 101,700 on 2026-11-27 for `cascade sweep`, `cascade look`, ContactSheet
+// growth, Measure and Diff (unified node library round 1); same expiry.
+const SOURCE_LINES_CEILING = 101700;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
