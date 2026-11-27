@@ -147,8 +147,11 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
         if (!record || typeof record !== "object" || Array.isArray(record) || typeof record.module !== "string" || !record.module)
           return add("invalid-replaces", "each replaces entry needs a non-empty string module", where);
         for (const key of Object.keys(record))
-          if (key !== "module" && key !== "props" && key !== "set")
-            add("invalid-replaces", `replaces entry has unknown field "${key}" (module, props, set)`, where);
+          if (key !== "module" && key !== "props" && key !== "set" && key !== "ports")
+            add("invalid-replaces", `replaces entry has unknown field "${key}" (module, props, set, ports)`, where);
+        const ports = record.ports as Record<string, unknown> | undefined;
+        if (ports !== undefined && (typeof ports !== "object" || ports === null || Array.isArray(ports) || Object.values(ports).some((to) => typeof to !== "string" || !to)))
+          add("invalid-replaces", "ports must map old port names to new port names (strings)", `${where}.ports`);
         const props = record.props as Record<string, unknown> | undefined;
         if (props !== undefined && (typeof props !== "object" || props === null || Array.isArray(props) || Object.values(props).some((to) => typeof to !== "string" || !to)))
           add("invalid-replaces", "props must map old prop names to new prop names (strings)", `${where}.props`);

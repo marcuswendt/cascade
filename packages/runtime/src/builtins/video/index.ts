@@ -6,6 +6,7 @@ import {
   crossfadeDefinition,
   encodeDefinition,
   frameDefinition,
+  framesDefinition,
   gifDefinition,
   loopDefinition,
   perFrameDefinition,
@@ -35,7 +36,8 @@ function lazy<D extends NodeDefinition>(
 export const videoNodeRegistrations: readonly DefinitionNodeRegistration[] = Object.freeze([
   lazy("Source", sourceDefinition, async () => (await import("./nodes.js")).executeSource),
   lazy("Frame", frameDefinition, async () => (await import("./nodes.js")).executeFrame),
-  lazy("Trim", trimDefinition, async () => (await import("./nodes.js")).executeTrim),
+  lazy("Frames", framesDefinition, async () => (await import("./nodes.js")).executeFrames),
+  lazy("Trim",trimDefinition, async () => (await import("./nodes.js")).executeTrim),
   lazy("Concat", concatDefinition, async () => (await import("./nodes.js")).executeConcat),
   lazy("Crossfade", crossfadeDefinition, async () => (await import("./nodes.js")).executeCrossfade),
   lazy("Retime", retimeDefinition, async () => (await import("./nodes.js")).executeRetime),

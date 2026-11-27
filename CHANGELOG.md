@@ -13,6 +13,9 @@ Notable changes to Cascade. Newest first.
 - `cascade.image.Diff`: mean abs, PSNR and SSIM scores, a heatmap, and the indices of changed frames in a list.
 - `cascade.video` (optional library): Source, Frame, Trim, Concat, Crossfade, Retime, Loop, Gif, PerFrame (runs an image graph over every frame), Encode with presets `social-4x5` (1080×1350 H.264), `h264`, `prores4444`, `hevc-alpha`. A project lists `ffmpeg` and `ffprobe` in `commands` (and `cascade` for PerFrame).
 - `cascade.audio` (optional library, needs `video`): Source (file, tone, silence), Mix, Fade, Loudness (EBU R128 two-pass), Mux.
+- `cascade.video.Frames`: grabs frames from a clip at times, fractions or an even count, as a labelled list that `ContactSheet` takes through `items` (a contact sheet of a video is Frames → ContactSheet).
+- Node aliases take `ports` ({old: new}) and rewire connections on `check --fix`.
+- `cascade.image.Crop` gains `units` (px or fraction) and `rotate` (degrees, clockwise).
 - `cascade.gen` (optional library): `Model`, one approval-gated paid model call (fal, Gemini, Magnific, Topaz) that reports provider, model, cost estimate and approval code and is cached by input; `Blender`, a headless still or sequence render of a `.blend` or script. Both print their report to the run log (`run --json` → `data.logs`).
 - `cascade.anim` (optional library): Keyframes, Ease, Wiggle, TextAnimate (decode, typewriter, counter, clock), Sequence. `cascade.image.Text` takes `content` and `fade` inputs, so animated strings and fades wire straight in.
 

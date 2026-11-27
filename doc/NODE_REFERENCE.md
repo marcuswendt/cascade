@@ -28,7 +28,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **load**: `cascade.audio.Source`, `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
 - **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
 - **type**: `cascade.anim.TextAnimate`, `cascade.image.Text`
-- **video**: `cascade.audio.Mux`, `cascade.video.Concat`, `cascade.video.Crossfade`, `cascade.video.Frame`, `cascade.video.Loop`, `cascade.video.PerFrame`, `cascade.video.Retime`, `cascade.video.Source`, `cascade.video.Trim`
+- **video**: `cascade.audio.Mux`, `cascade.video.Concat`, `cascade.video.Crossfade`, `cascade.video.Frame`, `cascade.video.Frames`, `cascade.video.Loop`, `cascade.video.PerFrame`, `cascade.video.Retime`, `cascade.video.Source`, `cascade.video.Trim`
 
 ## Deterministic nodes, with full declarations
 
@@ -1102,9 +1102,9 @@ Runs on `portable`. Category `composite`. Tags: blend, layer, overlay, multiply,
 
 ### `cascade.image.ContactSheet`
 
-Contact Sheet — Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG.
+Contact Sheet — Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG. Frames of a video: wire cascade.video.Frames into `list`.
 
-Runs on `portable`. Category `layout`. Tags: contact sheet, side by side, compare, grid, proof, thumbnails, labels, overview, folder, poster, montage.
+Runs on `portable`. Category `layout`. Tags: contact sheet, side by side, compare, grid, proof, thumbnails, labels, overview, folder, poster, montage, video frames, frame grab, storyboard.
 
 **Inputs**
 
@@ -1157,7 +1157,9 @@ Runs on `portable`. Category `adjust`. Tags: cut, trim, frame, aspect, reframe, 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `mode` | `string` | `"rect"` |  | Rectangle cuts exact source pixels; Cover a size scales to fill a size and cuts around the focus point. |
-| `rect` | `vec4` | `[0,0,512,512]` |  | rect mode: source pixels, top-left origin; the output is w × h and anything outside the image is transparent. |
+| `units` | `string` | `"px"` |  | rect mode: px reads rect in source pixels; fraction reads it as shares of the width and height (0 to 1), so one setting fits any image size. |
+| `rotate` | `float` | `0` | -180…180 | Turn the image about its centre before cutting, to level a horizon (positive turns clockwise, like Transform). The corners it exposes mirror the edge. 0: no resampling. |
+| `rect` | `vec4` | `[0,0,512,512]` |  | rect mode: top-left origin, in source pixels or (units fraction) shares of the size; the output is w × h and anything outside the image is transparent. |
 | `size` | `vec2i` | `[1080,1350]` | 1…16384 | cover mode: the output size. |
 | `focus` | `vec2` | `[0.5,0.5]` | 0…1 | cover mode: which part of the image stays when the aspect differs (0..1). |
 
@@ -2285,6 +2287,35 @@ Runs on `server`. Category `video`. Tags: video, frame, frame grab, still, thumb
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  | The frame at full clip size. |
+
+### `cascade.video.Frames`
+
+Video Frames — Several frames of a clip as image paths with time labels: at listed seconds, at listed fractions of the duration (0.25, 50%), or N evenly spaced. Wire `list` into cascade.image.ContactSheet (it labels each cell with its time) for a storyboard or frame-grab sheet.
+
+Runs on `server`. Category `video`. Tags: video, frames, frame grab, storyboard, contact sheet, thumbnails, poster frames, evenly spaced, extract, stills.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | A clip, from Source or any edit node. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | `""` |  | A video path to read when no clip is wired. |
+| `times` | `string` | `""` |  | Comma-separated seconds into the clip, for example `0, 2.5, 10`. Past the end gives the last frame. |
+| `fractions` | `string` | `""` |  | Comma-separated positions as a fraction of the duration (`0.25, 0.5`) or percentages (`25%, 50%`). |
+| `count` | `int` | `0` | 0…64 | When times and fractions are empty: this many frames evenly spaced through the clip (each in the middle of its share). 0 gives one. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `list` | `array` |  |  | One { path, label, seconds } per frame, in order: the frame PNG's project path and its time label (`12.5s`). Wire into ContactSheet `list`, which shows the labels. |
+| `labels` | `string` |  |  | The same labels, a line each, as text. |
+| `info` | `object` |  |  | path, duration, and per frame: seconds, label and file. |
 
 ### `cascade.video.Gif`
 

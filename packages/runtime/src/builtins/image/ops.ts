@@ -78,8 +78,22 @@ function resampleRegion(source: Planar, x0: number, y0: number, rw: number, rh: 
 
 export function cropPlanar(
   source: Planar,
-  props: { readonly mode: string; readonly rect: readonly number[]; readonly size: readonly number[]; readonly focus: readonly number[] },
+  props: {
+    readonly mode: string; readonly rect: readonly number[]; readonly size: readonly number[]; readonly focus: readonly number[];
+    readonly units?: string; readonly rotate?: number;
+  },
 ): Planar {
+  // Straighten first, about the centre at the frame's own size; the corners it exposes mirror the edge.
+  if (props.rotate) {
+    source = transformPlanar(source, {
+      translate: [0, 0], rotation: props.rotate, scale: [1, 1], uniformScale: true,
+      pivot: "center", customPivot: [0.5, 0.5], filter: "bilinear", wrap: "mirror",
+    });
+  }
+  if (props.mode === "rect" && props.units === "fraction") {
+    const [fx, fy, fw, fh] = props.rect as [number, number, number, number];
+    return cropPlanar(source, { ...props, units: "px", rotate: 0, rect: [fx * source.width, fy * source.height, fw * source.width, fh * source.height] });
+  }
   if (props.mode === "cover") {
     const [tw, th] = props.size as [number, number];
     const scale = Math.max(tw / source.width, th / source.height);

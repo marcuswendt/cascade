@@ -4,6 +4,7 @@ import type {
   concatDefinition,
   crossfadeDefinition,
   frameDefinition,
+  framesDefinition,
   gifDefinition,
   loopDefinition,
   perFrameDefinition,
@@ -118,6 +119,43 @@ export async function executeFrame(context: NodeExecutionContext<typeof frameDef
     build: (target) => ["-ss", sec(at), "-i", clip.path, "-frames:v", "1", target],
   });
   context.outputs.image.set({ path: out, size: [clip.width, clip.height], channels: "rgba", depth: "u8", space: "srgb" } as never);
+}
+
+/** "0.25", "25%" or "2.5" as a list of numbers with their kind. */
+function numberList(text: string): { value: number; percent: boolean }[] {
+  return text.split(/[,\s]+/).filter(Boolean).map((part) => ({ value: Number(part.replace("%", "")), percent: part.endsWith("%") }))
+    .filter((entry) => Number.isFinite(entry.value));
+}
+
+export async function executeFrames(context: NodeExecutionContext<typeof framesDefinition>): Promise<void> {
+  const { props } = context;
+  const media = context as unknown as MediaContext;
+  const wired = context.inputs.clip as unknown;
+  const file = pathOf(wired) ?? props.file.trim();
+  if (!file) return;
+  const clip = wired ? asClip(wired, who("Frames")) : await describeClip(media, who("Frames"), file);
+  const last = Math.max(0, clip.duration - 0.5 / clip.fps);
+  const requested: number[] = [
+    ...numberList(props.times).map((entry) => entry.value),
+    ...numberList(props.fractions).map((entry) => clip.duration * (entry.percent || entry.value > 1 ? entry.value / 100 : entry.value)),
+  ];
+  if (requested.length === 0) {
+    const count = Math.max(1, props.count);
+    for (let index = 0; index < count; index++) requested.push((clip.duration * (index + 0.5)) / count);
+  }
+  const frames: { seconds: number; label: string; file: string }[] = [];
+  for (const wanted of requested) {
+    const seconds = Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000;
+    const { out } = await materialise(media, {
+      who: who("Frames"), name: `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
+      parts: [seconds], sources: [clip.path],
+      build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
+    });
+    frames.push({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out });
+  }
+  context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
+  context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
+  context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
 }
 
 export async function executeTrim(context: NodeExecutionContext<typeof trimDefinition>): Promise<void> {

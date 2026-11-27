@@ -33,7 +33,9 @@ const LIMIT = 750;
 // library round 3); same expiry.
 // Raised 103,000 → 103,700 on 2026-11-27 for the gen library (Model, Blender; unified node
 // library round 5); same expiry.
-const SOURCE_LINES_CEILING = 103700;
+// Raised 103,700 → 103,900 on 2026-11-27 for video Frames, alias ports and Crop units and
+// rotate (unified node library lane D2); same expiry.
+const SOURCE_LINES_CEILING = 103900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
