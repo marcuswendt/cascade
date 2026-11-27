@@ -16,7 +16,7 @@ export const modelDefinition = {
   tags: ["model", "ai", "generate", "generative", "fal", "gemini", "nano banana", "magnific", "topaz", "upscale", "video model", "paid", "approval", "cost", "image to video", "world model"],
   icon: "Sparkles",
   runsOn: "server",
-  capabilities: ["files"],
+  capabilities: ["files", "assets"],
   inputs: {
     images: { kind: "data", type: "image", variadic: true, description: "Images sent with the call (fal: the first becomes image_url; Gemini: inline parts; Magnific and Topaz: the image to upscale). Their bytes are part of the cache key." },
   },

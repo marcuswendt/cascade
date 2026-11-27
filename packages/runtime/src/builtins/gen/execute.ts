@@ -1,6 +1,6 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
-import { imageReference, output, readPlanar } from "../image/io.js";
+import { encodePng, imageReference, output, readPixels, readPlanar } from "../image/io.js";
 import { decodeText, encodeText, httpFetch, processEnv, sleepMs } from "./platform.js";
 import {
   blenderArgs, checkBlenderPlan, combinedScript, FORMAT_EXT, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
@@ -45,8 +45,15 @@ export async function executeModel(context: NodeExecutionContext<typeof modelDef
   for (const value of context.inputs.images ?? []) {
     const ref = imageReference(value);
     if (!ref) continue;
-    const bytes = await files.read(ref.path, { signal });
-    const ext = ref.path.split(".").pop()?.toLowerCase() ?? "png";
+    let bytes: Uint8Array;
+    let ext = ref.path.split(".").pop()?.toLowerCase() ?? "png";
+    try {
+      bytes = await files.read(ref.path, { signal });
+    } catch {
+      // An image the host holds as pixels (never written to a file): encode it, so the cache key is of its content.
+      bytes = await encodePng(await readPixels(context, ref));
+      ext = "png";
+    }
     images.push({ hash: await sha256Hex(bytes), bytes, mediaType: MEDIA[ext] ?? "image/png" });
   }
   const io: ModelIO = {

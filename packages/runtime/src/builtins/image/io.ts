@@ -187,7 +187,7 @@ export async function readPlanar(context: ImageNodeContext, value: unknown): Pro
   return ref ? Planar.fromPixels(await readPixels(context, ref)) : null;
 }
 
-async function encodePng(pixels: ImagePixels): Promise<Uint8Array> {
+export async function encodePng(pixels: ImagePixels): Promise<Uint8Array> {
   const globals = canvasGlobals();
   if (!globals.ImageData) throw new Error(NO_CANVAS);
   const { canvas, context } = surface(pixels.width, pixels.height);
