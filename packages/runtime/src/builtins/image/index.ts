@@ -11,6 +11,7 @@ import {
   maskDefinition,
   vignetteDefinition,
 } from "./definitionsLibrary.js";
+import { diffDefinition, measureDefinition } from "./definitionsReview.js";
 import {
   blurDefinition,
   cairnAssetDefinition,
@@ -45,6 +46,7 @@ import {
 export * from "./definitions.js";
 export * from "./definitionsLibrary.js";
 export * from "./definitionsChannels.js";
+export * from "./definitionsReview.js";
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -85,6 +87,9 @@ export const mergeChannelsRegistration = lazy("MergeChannels", mergeChannelsDefi
 export const invertRegistration = lazy("Invert", invertDefinition, async () => (await import("./channels.js")).executeInvert);
 export const featherRegistration = lazy("Feather", featherDefinition, async () => (await import("./channels.js")).executeFeather);
 
+export const measureRegistration = lazy("Measure", measureDefinition, async () => (await import("./measure.js")).executeMeasure);
+export const diffRegistration = lazy("Diff", diffDefinition, async () => (await import("./diff.js")).executeDiff);
+
 export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
   Object.freeze([
     exportBatchRegistration,
@@ -114,4 +119,6 @@ export const imageNodeRegistrations: readonly DefinitionNodeRegistration[] =
     transformRegistration,
     compositeRegistration,
     contactSheetRegistration,
+    measureRegistration,
+    diffRegistration,
   ] as DefinitionNodeRegistration[]);

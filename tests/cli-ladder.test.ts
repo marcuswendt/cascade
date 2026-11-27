@@ -88,8 +88,8 @@ describe('cascade.image.ContactSheet', () => {
     const layout = contactSheetLayout([[100, 50], [100, 100], [50, 100], [100, 100], [100, 100]], { gap: 10, labelHeight: 20 });
     expect(layout).toMatchObject({ columns: 3, rows: 2, cell: [100, 100], labelHeight: 20, width: 340, height: 270 });
     // At their own size, centred: the wide one vertically, the tall one across.
-    expect(layout.cells[0]).toEqual({ x: 10, y: 35, width: 100, height: 50, labelX: 10, labelY: 110 });
-    expect(layout.cells[2]).toEqual({ x: 255, y: 10, width: 50, height: 100, labelX: 230, labelY: 110 });
+    expect(layout.cells[0]).toEqual({ x: 10, y: 35, width: 100, height: 50, labelX: 10, labelY: 110, source: [0, 0, 100, 50] });
+    expect(layout.cells[2]).toEqual({ x: 255, y: 10, width: 50, height: 100, labelX: 230, labelY: 110, source: [0, 0, 50, 100] });
     expect(layout.cells[3]).toMatchObject({ x: 10, y: 140 });
     // A cell width scales every image to fit it.
     const scaled = contactSheetLayout([[100, 50], [50, 100]], { gap: 0, cellWidth: 200 });

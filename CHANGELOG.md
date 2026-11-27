@@ -2,6 +2,23 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `cascade sweep <graph> node.prop=a,b,c …`: renders every combination at preview size without editing the graph, then writes one labelled sheet and a JSON manifest (paths, timings). MCP verb `sweep`.
+- `cascade look <graph>`: cooks the graph and writes one review sheet of every image output, labelled by node id. MCP verb `look`.
+- `cascade.image.ContactSheet` takes a list of items, `fit` (contain or cover), `aspect`, `margin`, multi-line labels and JPEG output, leaves a blank cell for a missing file, and outputs its layout as `info`.
+- `cascade.image.Measure`: per-channel mean, std, min and max, histogram, bounding box, alpha or ink area, row and column profiles, edge positions.
+- `cascade.image.Diff`: mean abs, PSNR and SSIM scores, a heatmap, and the indices of changed frames in a list.
+- `cascade.video` (optional library): Source, Frame, Trim, Concat, Crossfade, Retime, Loop, Gif, PerFrame (runs an image graph over every frame), Encode with presets `social-4x5` (1080×1350 H.264), `h264`, `prores4444`, `hevc-alpha`. A project lists `ffmpeg` and `ffprobe` in `commands` (and `cascade` for PerFrame).
+- `cascade.audio` (optional library, needs `video`): Source (file, tone, silence), Mix, Fade, Loudness (EBU R128 two-pass), Mux.
+- `cascade.anim` (optional library): Keyframes, Ease, Wiggle, TextAnimate (decode, typewriter, counter, clock), Sequence. `cascade.image.Text` takes `content` and `fade` inputs, so animated strings and fades wire straight in.
+
+### Changed
+
+- runtime: value checks, freezing and copies moved out of `runtime.ts` into `runtimeValues.ts` (no behaviour change).
+
 ## 0.18.0 — 2026-11-27
 
 ### Added

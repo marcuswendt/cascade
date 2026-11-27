@@ -19,20 +19,293 @@ Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
-- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`
+- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
-- **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`
+- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
-- **load**: `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
+- **load**: `cascade.audio.Source`, `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
 - **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
-- **type**: `cascade.image.Text`
+- **type**: `cascade.anim.TextAnimate`, `cascade.image.Text`
+- **video**: `cascade.audio.Mux`, `cascade.video.Concat`, `cascade.video.Crossfade`, `cascade.video.Frame`, `cascade.video.Loop`, `cascade.video.PerFrame`, `cascade.video.Retime`, `cascade.video.Source`, `cascade.video.Trim`
 
 ## Deterministic nodes, with full declarations
 
 These are definition-v1: their declarations are literal, so what follows is
 exact rather than a description.
+
+### `cascade.anim.Ease`
+
+Ease — Reshapes a 0..1 progress value through an easing curve: ease in, ease out, ease in-out, cubic bezier, steps or hold.
+
+Runs on `portable`. Category `data`. Tags: ease, easing, curve, smooth, bezier, steps, progress, tween.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` | `0` |  | Progress, 0 to 1 (clamped). |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `ease` | `string` | `"ease-in-out"` |  | The curve. |
+| `bezier` | `vec4` | `[0.25,0.1,0.25,1]` | -2…2 | Control points x1, y1, x2, y2 for the cubic bezier ease. |
+| `steps` | `int` | `4` | 1…200 | Number of steps for the steps ease. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | The eased progress, 0 to 1. |
+
+### `cascade.anim.Keyframes`
+
+Keyframes — A number over frames with easing between keys: linear, ease in, ease out, ease in-out, cubic bezier, steps or hold. Wire it into an input, or read it for fades, moves and counters.
+
+Runs on `portable`. Category `data`. Tags: keyframe, animate, ease, easing, curve, timeline, tween, fade, move, bezier, steps.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. Pin a number for a still. |
+| `keys` | `array` | `[{"frame":1,"value":0},{"frame":25,"value":1}]` |  | { frame, value, ease? } keys. The ease on a key says how the value leaves it; the ends are held. |
+| `ease` | `string` | `"ease-in-out"` |  | Curve for every segment whose key has no ease of its own. |
+| `bezier` | `vec4` | `[0.25,0.1,0.25,1]` | -2…2 | Control points x1, y1, x2, y2 for the cubic bezier ease. |
+| `steps` | `int` | `4` | 1…200 | Number of steps for the steps ease. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | The value at this frame. |
+
+### `cascade.anim.Sequence`
+
+Sequence — Lays shots on a timeline by start frame and duration, with fade in and out lengths. Outputs the active shot's name, index, local time and opacity for this frame.
+
+Runs on `portable`. Category `data`. Tags: sequence, timeline, shots, edit, cue, transition, fade, titles, scene, storyboard.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS. |
+| `shots` | `array` | `[{"name":"a","start":1,"duration":25,"in":5,"out":5},{"name":"b","start":26,"duration":25,"in":5,"out":5}]` |  | { name, start, duration, in?, out? } in frames; in and out are fade lengths. Where shots overlap the one that started last wins. |
+| `ease` | `string` | `"ease-in-out"` |  | Curve of the fades. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `shot` | `string` |  |  | Name of the active shot; empty when none is active. |
+| `index` | `int` |  |  | Position of the active shot in the list; -1 when none. |
+| `frame` | `float` |  |  | Frames since the active shot started. |
+| `time` | `float` |  |  | Seconds since the active shot started. |
+| `progress` | `float` |  |  | How far through the active shot, 0 to 1. |
+| `opacity` | `float` |  |  | Fade 0 to 1 from the shot's in and out lengths; 0 when none is active. |
+| `active` | `bool` |  |  | True when a shot is active. |
+
+### `cascade.anim.TextAnimate`
+
+Text Animate — The string to show on this frame: decode letter by letter, typewriter, counter from a to b, or a ticking clock with a blinking colon. Wire it into Text's content input.
+
+Runs on `portable`. Category `type`. Tags: text, type, typewriter, decode, scramble, counter, count up, clock, timecode, ticker, letters, animate.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `mode` | `string` | `"decode"` |  | decode: letters cycle random glyphs then lock; typewriter: letters appear in order; counter: a number from a to b; clock: hh:mm:ss ticking. |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS. |
+| `start` | `float` | `1` | -100000…100000 | Frame the effect begins on. |
+| `duration` | `float` | `25` | 0…100000 | Frames from the first letter starting to the last finishing (decode, typewriter, counter). |
+| `text` | `string` | `"LONDON 51.5074 N"` |  | The final text (decode, typewriter). |
+| `charset` | `string` | `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` |  | Glyphs a decoding letter cycles through. |
+| `seed` | `int` | `1` | 0…1000000 | Seed for the decode glyphs. |
+| `settle` | `float` | `8` | 1…1000 | Frames each decoding letter cycles before it locks. |
+| `rate` | `float` | `2` | 1…100 | Frames between glyph changes while decoding. |
+| `scrambleBefore` | `bool` | `false` |  | Show cycling glyphs for letters that have not started (otherwise blank). |
+| `cursor` | `string` | `""` |  | Typewriter cursor glyph that blinks after the last letter, such as _ ; empty for none. |
+| `from` | `float` | `0` | -1000000000…1000000000 | Counter start value. |
+| `to` | `float` | `100` | -1000000000…1000000000 | Counter end value. |
+| `decimals` | `int` | `0` | 0…8 | Decimal places for the counter. |
+| `pad` | `int` | `0` | 0…16 | Minimum digits before the point, zero padded. |
+| `prefix` | `string` | `""` |  | Text before the counter number. |
+| `suffix` | `string` | `""` |  | Text after the counter number, such as a degree sign. |
+| `ease` | `string` | `"ease-out"` |  | Curve of the counter. |
+| `clockStart` | `string` | `"06:42:10"` |  | Clock time at the start frame, hh:mm:ss. |
+| `clockRate` | `float` | `1` | -100000…100000 | Clock seconds per real second (1 is real time). |
+| `showSeconds` | `bool` | `true` |  | hh:mm:ss, or hh:mm when off. |
+| `blink` | `bool` | `true` |  | Hide the colons in the second half of every second. |
+| `colonOff` | `string` | `" "` |  | What replaces a hidden colon. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `text` | `string` |  |  | The string for this frame. |
+| `progress` | `float` |  |  | How far the effect has run, 0 to 1. |
+| `done` | `bool` |  |  | True once the effect has finished. |
+
+### `cascade.anim.Wiggle`
+
+Wiggle — Seeded smooth random motion around a centre value: jitter, drift, handheld shake or flicker. The same seed and frame always give the same number.
+
+Runs on `portable`. Category `data`. Tags: wiggle, noise, jitter, shake, random, drift, flicker, seed, handheld.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `frame` | `float` | `1` |  | Bound to $F. |
+| `fps` | `float` | `25` |  | Bound to $FPS; turns frames into seconds. |
+| `seed` | `int` | `1` | 0…1000000 | Different seeds give different motion. |
+| `frequency` | `float` | `2` | 0.01…60 | Wiggles per second. |
+| `amplitude` | `float` | `1` | -100000…100000 | Largest distance from the centre. |
+| `octaves` | `int` | `1` | 1…8 | Layers of finer, quieter wiggle added on top. |
+| `center` | `float` | `0` | -100000…100000 | The value the wiggle moves around. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `value` | `float` |  |  | centre plus amplitude times noise in [-1, 1]. |
+
+### `cascade.audio.Fade`
+
+Audio Fade — Fade a track in at the start and out at the end, by seconds.
+
+Runs on `server`. Category `data`. Tags: audio, fade, fade in, fade out, ramp, swell, end the sound, volume envelope.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The track to fade. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `fadeIn` | `float` | `0.5` | 0…600 | Seconds to rise from silence. 0 starts at full volume. |
+| `fadeOut` | `float` | `1` | 0…600 | Seconds to fall to silence at the end. 0 stops at full volume. |
+| `curve` | `string` | `"tri"` |  | The shape of the fade. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The faded track. |
+
+### `cascade.audio.Loudness`
+
+Audio Loudness — Set a track's loudness to a target in LUFS (EBU R128, two passes: measure then apply), with a true-peak ceiling. -16 LUFS suits social video and -23 broadcast. Reports the loudness before and after.
+
+Runs on `server`. Category `data`. Tags: audio, loudness, ebu r128, lufs, normalise, normalize, level, true peak, broadcast, social loudness, -14 lufs, -16 lufs.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The track to level. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `target` | `float` | `-16` | -40…0 | Integrated loudness to reach: -16 social, -14 streaming, -23 broadcast. |
+| `truePeak` | `float` | `-1.5` | -9…0 | The loudest peak allowed after levelling. |
+| `range` | `float` | `11` | 1…50 | Target spread between quiet and loud parts. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The levelled track. |
+| `report` | `object` |  |  | inputLufs, outputLufs, truePeak, targetLufs. |
+
+### `cascade.audio.Mix`
+
+Audio Mix — Play tracks together, each with its own gain and delay (a music bed under a voice, a sound on a cut). The length is the longest track, or the first.
+
+Runs on `server`. Category `data`. Tags: audio, mix, mixer, layer, overlay, bed, music under voice, combine tracks, sum, duck.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `tracks` | `object` |  |  | Tracks to play together. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `gains` | `string` | `""` |  | Comma-separated decibels, one per track in order, such as 0,-12. Missing entries are 0. |
+| `delays` | `string` | `""` |  | Comma-separated seconds to hold each track back, such as 0,1.5. Missing entries are 0. |
+| `length` | `string` | `"longest"` |  | How long the mix runs. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The mixed track. |
+
+### `cascade.audio.Mux`
+
+Audio Mux — Lay an audio track under a clip, replacing the clip's own sound (or keep it and mix both). The result is as long as the clip: a longer track is cut, a shorter one ends in silence.
+
+Runs on `server`. Category `video`. Tags: audio, mux, add audio to video, soundtrack, put sound on a clip, music on video, replace audio, attach audio.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The video from a cascade.video node. |
+| `track` | `object` |  |  | The audio from a cascade.audio node. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `keepOriginal` | `bool` | `false` |  | Mix the clip's own sound with the track instead of replacing it. |
+| `offset` | `float` | `0` | 0…3600 | Seconds to start the track after the clip begins. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip with the track on it. |
+
+### `cascade.audio.Source`
+
+Audio Source — Load an audio file (or the sound of a video), or make a test tone or silence, as a track. Optionally cut a range and set the gain. A tone or silence needs a duration: it is the quick bed for a draft cut.
+
+Runs on `server`. Category `load`. Tags: audio, sound, music, load, source, wav, mp3, test tone, sine, silence, bed, soundtrack, trim audio.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `source` | `string` | `"file"` |  | Where the sound comes from. |
+| `file` | `string` | `""` |  | Project path of an audio file, or a video whose sound is used. Used when Source is File. |
+| `start` | `float` | `0` |  | Seconds into the file to start. |
+| `end` | `float` | `0` |  | Seconds to stop at. 0 plays to the end. |
+| `gain` | `float` | `0` | -60…24 | Volume change in decibels. 0 leaves it as it is. |
+| `frequency` | `float` | `440` | 20…20000 | Pitch of the test tone. |
+| `duration` | `float` | `5` | 0.1…3600 | Seconds of tone or silence. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `track` | `object` |  |  | The audio track for Fade, Mix, Loudness or Mux. |
+| `info` | `object` |  |  | duration (s), channels, sampleRate, path. |
 
 ### `cascade.core.Cache`
 
@@ -756,26 +1029,32 @@ Runs on `portable`. Category `composite`. Tags: blend, layer, overlay, multiply,
 
 ### `cascade.image.ContactSheet`
 
-Contact Sheet — Lay images out as one labelled grid.
+Contact Sheet — Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG.
 
-Runs on `portable`. Category `layout`. Tags: grid, proof, thumbnails, labels, overview.
+Runs on `portable`. Category `layout`. Tags: contact sheet, side by side, compare, grid, proof, thumbnails, labels, overview, folder, poster, montage.
 
 **Inputs**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `images` | `image` |  |  |  |
-| `list` | `array` |  |  |  |
+| `list` | `array` |  |  | More images after the wired ones: image values or project-relative paths, for example a Folder's list. |
 
 **Props**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
+| `items` | `string` | `""` |  | Extra tiles, one per line as `label\|path` (or `label=path`), placed before the wired images and the list. A path that is empty or missing leaves a blank cell. |
+| `base` | `string` | `""` |  | Folder that relative `items` paths resolve against; empty: the project folder. |
+| `fit` | `string` | `"contain"` |  | contain: the whole image in its cell, letterboxed. cover: fill the cell and crop the overflow (a poster wall). |
+| `aspect` | `float` | `0` | 0…16 | Cell width divided by height (0.8 = 4:5 portrait). 0: as tall as the tallest image needs. Needs cellWidth. |
+| `margin` | `int` | `-1` | -1…512 | Pixels around the whole sheet. -1: the same as gap, so 0 with gap 0 is gapless. |
+| `quality` | `int` | `85` | 1…100 | JPEG quality when the filename ends .jpg or .jpeg; ignored for PNG. |
 | `columns` | `int` | `0` | 0…64 | 0: as square as the count allows. |
 | `gap` | `int` | `16` | 0…512 | Pixels between cells. |
 | `background` | `color` | `[1,1,1,1]` |  | Sheet background colour. |
 | `cellWidth` | `int` | `0` | 0…8192 | 0: images at their own size. Otherwise each is scaled to fit this width. |
-| `labels` | `string` | `""` |  | One label per line, in image order. |
+| `labels` | `string` | `""` |  | One label per line, in image order (after the `items` labels). |
 | `labelSize` | `int` | `14` | 6…128 | Label text size in pixels. |
 | `labelColor` | `color` | `[0.1,0.1,0.1,1]` |  | Label text colour. |
 | `filename` | `string` | `"contact-sheet.png"` |  | Name the sheet is written under when it is exported. |
@@ -786,6 +1065,7 @@ Runs on `portable`. Category `layout`. Tags: grid, proof, thumbnails, labels, ov
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 | `asset` | `asset` |  |  |  |
+| `info` | `object` |  |  | The layout: sheet size, columns, rows, cell size and each cell's rectangle and label. |
 
 ### `cascade.image.Crop`
 
@@ -840,6 +1120,37 @@ Runs on `portable`. Category `adjust`. Tags: curves, tone, contrast, spline, cha
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
+
+### `cascade.image.Diff`
+
+Diff — Compare two images (a and b) or, with a list of frames, find which frames changed from the one before. Scores: mean absolute difference, PSNR and SSIM on brightness; a heatmap image shows where the difference is. Identical images score 0 and 100 dB.
+
+Runs on `portable`. Category `analysis`. Tags: diff, difference, compare, side by side, score, psnr, ssim, heatmap, changed frames, regression, same pixels, assert.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `image` |  |  | The reference image. |
+| `b` | `image` |  |  | The image compared to it; the same size as a. |
+| `list` | `array` |  |  | Frames in order, as image values or project-relative paths (a Folder's list): each is compared to the one before. Used when a and b are not wired. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `metric` | `string` | `"mae"` |  | Which metric the `score` output carries; the report always holds all three. |
+| `threshold` | `float` | `0.002` | 0…1 | Mean absolute difference (0..1) above which a frame counts as changed, and a pixel counts in `changedFraction`. |
+| `gain` | `float` | `4` | 0.1…64 | How much the difference is amplified in the heatmap, so a small change is visible. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `score` | `float` |  |  | The chosen metric for a against b: 0 for mean absolute difference (lower is closer), dB for PSNR, 0..1 for SSIM (higher is closer). |
+| `heatmap` | `image` |  |  | Where a and b differ: black is the same, then red to yellow to white as it grows. Not set for a list. |
+| `report` | `object` |  |  | mae (0..1), mse, psnr (dB, capped at 100), ssim, changedFraction and the size compared; for a list, the same per frame step. |
+| `changed` | `array` |  |  | For a list: the 0-based indices of frames that differ from the previous frame by more than the threshold. |
 
 ### `cascade.image.ExportBatch`
 
@@ -1090,6 +1401,42 @@ Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, c
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 
+### `cascade.image.Measure`
+
+Measure — Read numbers out of an image: mean, standard deviation, min and max per channel, a histogram, the bounding box and area of what is not background (or not transparent), row or column profiles over a band, and edge positions along one row or column. One bundle out, so a graph, an assert or an agent checks a render without opening it.
+
+Runs on `portable`. Category `analysis`. Tags: measure, analyse, statistics, histogram, bounding box, bbox, alpha area, ink area, profile, edge, mean, check output, assert.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `foreground` | `string` | `"auto"` |  | What counts as foreground for the bounding box and area. alpha: pixels with alpha above the threshold. background: pixels that differ from the background colour. auto: alpha when the image has any transparency, else background. |
+| `background` | `color` | `[1,1,1,1]` |  | The colour that is not foreground in `background` mode (RGBA, 0..1): white for dark ink on paper, black for light on dark. |
+| `tolerance` | `float` | `0.05` | 0…1 | Largest per-channel distance from the background that still counts as background (0..1). |
+| `alphaThreshold` | `float` | `0.5` | 0…1 | Alpha above this is foreground in `alpha` mode (0..1). |
+| `bins` | `int` | `16` | 0…256 | Histogram bins per channel over 0..1; 0 leaves the histogram out. |
+| `profile` | `string` | `"none"` |  | rows: for each row, the mean brightness and foreground fraction across the band of columns. columns: the same for each column across a band of rows. A stem width, a horizon row or a column of ink is read from it. |
+| `band` | `vec2` | `[0,1]` | 0…1 | The part of the other axis the profile covers, as fractions from the start (0) to the end (1). |
+| `edgeAxis` | `string` | `"none"` |  | row: walk along one row and list where brightness steps. column: walk down one column. |
+| `edgeAt` | `float` | `0.5` | 0…1 | Which row (edge axis row) or column (edge axis column) to walk, as a fraction of the height or width. |
+| `edgeThreshold` | `float` | `0.1` | 0…1 | Smallest brightness step between neighbouring pixels that is reported as an edge (0..1). |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `bundle` | `object` |  |  | Everything measured: size, channels (r, g, b, a, luma with mean, std, min, max on 0..1), histogram, foreground (count, fraction, bbox), profile and edges when asked for. |
+| `mean` | `float` |  |  | Mean brightness (Rec. 709 luma, 0..1). |
+| `area` | `float` |  |  | Fraction of pixels that are foreground (not transparent, or not background), 0..1. |
+| `bbox` | `array` |  |  | Bounding box of the foreground as [x0, y0, x1, y1] with x1 and y1 exclusive; empty when there is no foreground. |
+
 ### `cascade.image.MergeChannels`
 
 Merge Channels — Build an image from grey images, one per channel: red, green, blue and alpha. A channel with nothing wired comes from the base image, or from the fill colour when there is no base. Wire a mask into alpha with a base image to cut the base out by the mask.
@@ -1270,6 +1617,13 @@ Runs on `portable`. Category `composite`. Tags: blend, long exposure, layers, me
 Text — Text drawn with a CSS font family, or a font file from the project.
 
 Runs on `portable`. Category `type`. Tags: font, caption, label, typography, headline.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `content` | `string` |  |  | Used instead of the Text prop when wired, such as the string from Text Animate. |
+| `fade` | `float` |  |  | Multiplies Opacity when wired, 0 to 1, such as the opacity from Sequence or Keyframes. |
 
 **Props**
 
@@ -1740,6 +2094,285 @@ Runs on `portable`. Category `layout`. Tags: assemble, 3d, camera, lights, geome
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `scene` | `scene` |  |  |  |
+
+### `cascade.video.Concat`
+
+Video Concat — Play clips one after another (hard cuts). Every clip is fitted to the first clip's size and frame rate, or to the size and rate given. Audio is kept only when every clip has it.
+
+Runs on `server`. Category `video`. Tags: video, concat, concatenate, join, append, sequence, edit, cut together, stitch.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clips` | `object` |  |  | Clips in playing order. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `size` | `vec2i` | `[0,0]` |  | Output width and height. 0 uses the first clip's. |
+| `fps` | `float` | `0` | 0…240 | Output frames per second. 0 uses the first clip's. |
+| `fit` | `string` | `"cover"` |  | How clips of another shape meet the output size. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The joined clip. |
+
+### `cascade.video.Crossfade`
+
+Video Crossfade — Blend the end of clip A into the start of clip B over a duration; the result is shorter than both together by that duration. Audio crossfades too when both clips have it. B is fitted to A's size and frame rate.
+
+Runs on `server`. Category `video`. Tags: video, crossfade, cross dissolve, dissolve, transition, fade, wipe, blend, mix clips, edit.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `object` |  |  | The clip that plays first. |
+| `b` | `object` |  |  | The clip that fades in. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `duration` | `float` | `1` | 0.04…60 | Length of the overlap, shorter than either clip. |
+| `transition` | `string` | `"fade"` |  | The shape of the blend. |
+| `fit` | `string` | `"cover"` |  | How B meets A's size when they differ. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | A into B. |
+
+### `cascade.video.Encode`
+
+Video Encode — Write the finished video. Takes a clip (with its audio, or a wired audio track), a list of frame images, a frame pattern such as renders/foil.%04d.png, or a video file to re-encode. Presets: social-4x5 (1080x1350 H.264 for Instagram), h264, prores4444 (.mov with alpha), hevc-alpha (.mov, Apple). Skips the work when the output is already current.
+
+Runs on `server`. Category `export`. Tags: encode, export, render, mp4, h264, prores, hevc, alpha, social, instagram, 4x5, video, frames to video, mov, preview.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | A clip to encode. |
+| `audio` | `object` |  |  | An audio track to lay under the video (replaces the clip's own). |
+| `frames` | `array` |  |  | Frame images in order: image values or project paths. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `enabled` | `bool` | `true` |  | Off does nothing, so a long render can leave the last step for later. |
+| `preset` | `string` | `"h264"` |  | The delivery target. Each sets codec, size, pixel format and quality. |
+| `out` | `string` | `""` |  | Project path of the file. Empty writes to .cascade-cache/video/. The extension is set by the preset (.mp4 or .mov). |
+| `file` | `string` | `""` |  | A video file to re-encode when no clip, frames or pattern are given (resize, change codec). |
+| `pattern` | `string` | `""` |  | Numbered frames in ffmpeg form, such as renders/foil.%04d.png, when nothing is wired. |
+| `startNumber` | `int` | `1` |  | The first frame number in the pattern. |
+| `fps` | `float` | `0` | 0…240 | Output frames per second. 0 uses the clip's rate, or 25 for frames. |
+| `size` | `vec2i` | `[0,0]` |  | Output width and height. 0 uses the preset's size (social-4x5) or the source's. |
+| `width` | `int` | `0` |  | Output width with the height following the aspect ratio. 0 is off; Size wins when set. |
+| `fit` | `string` | `"cover"` |  | How the picture meets a size of another shape. |
+| `crf` | `int` | `0` | 0…51 | H.264 and HEVC quality, lower is better and larger. 0 uses the preset's (18). |
+| `preview` | `bool` | `false` |  | A fast, small check: half size, low quality. |
+| `overwrite` | `bool` | `false` |  | Encode even when the output is already current for these inputs. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` |  |  | Project path of the video written. |
+| `report` | `object` |  |  | file, preset, codec, width, height, fps, frames, duration, bytes, skipped. |
+
+### `cascade.video.Frame`
+
+Video Frame — One frame of a clip as an image, by frame number or by time. Drive index with an expression such as $F and render a range to run any image graph over a whole clip.
+
+Runs on `server`. Category `video`. Tags: video, frame, frame grab, still, thumbnail, poster frame, extract, scrub, per frame.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | A clip, from Source or any edit node. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | `""` |  | A video path to read when no clip is wired. |
+| `index` | `int` | `0` |  | Frame number, counting from 0; past the end gives the last frame. |
+| `time` | `float` | `-1` |  | Seconds into the clip. Negative uses the frame number instead. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `image` | `image` |  |  | The frame at full clip size. |
+
+### `cascade.video.Gif`
+
+Video GIF — Write a clip as an animated GIF with a palette made for that clip (two passes, so colours hold up). Needs ffmpeg.
+
+Runs on `server`. Category `export`. Tags: gif, animated gif, video, palette, loop, export, web, share.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip to write. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `out` | `string` | `""` |  | Project path of the .gif. Empty writes to .cascade-cache/video/. |
+| `fps` | `float` | `15` | 1…50 | GIF frames per second. |
+| `width` | `int` | `480` | 16…4096 | Pixels wide; height follows the aspect ratio. |
+| `colors` | `int` | `256` | 2…256 | Palette size. |
+| `dither` | `string` | `"bayer"` |  | How colours the palette lacks are approximated. |
+| `loop` | `int` | `0` |  | 0 loops forever; otherwise this many extra plays. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` |  |  | Project path of the GIF. |
+| `report` | `object` |  |  | file, width, fps, colors, bytes. |
+
+### `cascade.video.Loop`
+
+Video Loop — Play a clip several times in a row, or forwards then backwards (ping-pong, which drops audio).
+
+Runs on `server`. Category `video`. Tags: video, loop, repeat, ping pong, boomerang, seamless, cycle.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip to repeat. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `count` | `int` | `2` | 1…100 | How many times the clip plays in total. |
+| `pingpong` | `bool` | `false` |  | Play forwards then backwards as the unit that repeats. Audio is dropped. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The repeated clip. |
+
+### `cascade.video.PerFrame`
+
+Video Per Frame — Run an image graph over every frame of a clip and reassemble the result as a clip. The graph reads the frame through a cascade.video.Frame node with index = $F; this node renders that graph's output node over the frame range (cascade run --frames) and encodes the frames. Needs a `cascade` command in cascade.json commands.
+
+Runs on `server`. Category `video`. Tags: video, per frame, grade, filter a clip, apply graph to video, every frame, run graph over clip, batch frames.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip the graph reads (for its frame count and rate, and its audio). |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `graph` | `string` | `""` |  | Project path of the .cascade graph that grades one frame (it must read the clip through video.Frame with index = $F). |
+| `node` | `string` | `""` |  | Id of the image node in that graph to render. Empty renders every unconsumed image output. |
+| `start` | `int` | `0` |  | First frame of the clip to process. |
+| `end` | `int` | `0` |  | Frame to stop before. 0 processes to the end. |
+| `folder` | `string` | `".cascade-cache/video/perframe"` |  | Where the processed frames are written. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The processed clip. |
+| `report` | `object` |  |  | graph, node, frames, fps, folder. |
+
+### `cascade.video.Retime`
+
+Video Retime — Change a clip's speed and, optionally, its frame rate. Speed 0.5 is half speed (twice as long); audio keeps its pitch.
+
+Runs on `server`. Category `video`. Tags: video, retime, speed, slow motion, slow down, speed up, fps, frame rate, time stretch.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip to retime. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `speed` | `float` | `1` | 0.05…20 | 1 is unchanged, 2 twice as fast, 0.5 half speed. |
+| `fps` | `float` | `0` | 0…240 | Output frames per second. 0 keeps the clip's rate. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The retimed clip. |
+
+### `cascade.video.Source`
+
+Video Source — Open a video file as a clip: its size, frame rate, frame count and duration, optionally cut to a frame range, resampled to a frame rate or fitted to a size. Outputs the clip (wire it into Trim, Crossfade, Encode ...), its metadata, and with extractFrames the frames as PNG paths.
+
+Runs on `server`. Category `video`. Tags: video, clip, load, source, decode, mp4, mov, frame range, frames, fps, resize, import, probe.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | `""` |  | Project path of the video (mp4, mov, webm ...). Empty does nothing. |
+| `start` | `int` | `0` |  | First frame to keep, counting from 0. |
+| `end` | `int` | `0` |  | Frame to stop before. 0 keeps everything to the end. |
+| `fps` | `float` | `0` | 0…240 | Resample to this many frames per second. 0 keeps the file's rate. |
+| `size` | `vec2i` | `[0,0]` |  | Width and height in pixels. 0 for either keeps the file's size. |
+| `fit` | `string` | `"cover"` |  | How the picture meets a different size: crop to fill, black bars, or stretch. |
+| `extractFrames` | `bool` | `false` |  | Also write every frame as a PNG (slow for long clips) and list the paths on the frames output. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip to wire into the next video node. |
+| `info` | `object` |  |  | width, height, fps, frames, duration (seconds), hasAudio, path. |
+| `frames` | `array` |  |  | Project paths of the frame PNGs, in order; empty unless extractFrames is on. |
+
+### `cascade.video.Trim`
+
+Video Trim — Keep part of a clip: from a start to an end, in seconds or frames. Audio is cut with it.
+
+Runs on `server`. Category `video`. Tags: video, trim, cut, clip, in point, out point, subclip, range, edit.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The clip to cut. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `start` | `float` | `0` |  | Where the kept part begins. |
+| `end` | `float` | `0` |  | Where it ends. 0 keeps everything to the end. |
+| `unit` | `string` | `"seconds"` |  | Whether Start and End count seconds or frames. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `clip` | `object` |  |  | The kept part. |
 
 ## Assertions
 

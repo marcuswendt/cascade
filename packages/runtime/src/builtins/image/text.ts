@@ -91,11 +91,11 @@ export async function executeText(context: NodeExecutionContext<typeof textDefin
     ctx.clearRect(0, 0, width, height);
   }
   ctx.save();
-  ctx.globalAlpha = props.opacity;
+  ctx.globalAlpha = props.opacity * Math.min(1, Math.max(0, context.inputs.fade ?? 1));
   ctx.font = `${props.fontStyle} ${props.fontWeight} ${fontSize}px ${family}`;
   ctx.fillStyle = colorToCss(color);
 
-  const lines = props.text.split("\n");
+  const lines = (context.inputs.content ?? props.text).split("\n");
   const lineHeightPx = fontSize * props.lineHeight;
   const totalTextHeight = lines.length * lineHeightPx;
   let anchorX: number;
