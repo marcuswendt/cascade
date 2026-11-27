@@ -26,6 +26,8 @@ import { RunTrace } from '../runTrace.js';
 
 export interface CookResult {
   readonly outputs: ReadonlyMap<string, unknown>;
+  /** Every node's outputs, when the cook had no single node to target (`nodeId` empty): what `cascade look` reads. */
+  readonly all?: ReadonlyMap<string, ReadonlyMap<string, unknown>>;
   readonly durationMs: number;
   /** The run trace, relative to `traceRoot`, when it could be written. */
   readonly trace?: string;
@@ -35,7 +37,7 @@ export async function cookNode(
   graphFile: string,
   document: any,
   nodeId: string,
-  options: { verbose?: boolean; traceRoot?: string; traceGraph?: string } = {},
+  options: { verbose?: boolean; traceRoot?: string; traceGraph?: string; frame?: number } = {},
 ): Promise<CookResult> {
   const project = new ProjectRoot(path.dirname(path.resolve(graphFile)));
   const trace = new RunTrace(options.traceGraph ?? path.resolve(graphFile), cascadeVersion(), graphSeed(document));
@@ -48,13 +50,13 @@ export async function cookNode(
   const canvas = await installHeadlessCanvas().catch(() => undefined);
   const started = performance.now();
   try {
-    const { outputs } = await cookProjectGraph(graphFile, document, nodeId, (graph) => trace.attach(graph));
-    const node = outputs.get(nodeId);
+    const { outputs } = await cookProjectGraph(graphFile, document, nodeId || undefined, (graph) => trace.attach(graph), options.frame === undefined ? undefined : { frame: options.frame });
+    const node = nodeId ? outputs.get(nodeId) : new Map<string, unknown>();
     if (!node) throw new Error(`No node "${nodeId}" in the graph`);
     let written: string | undefined;
     try { written = trace.write(options.traceRoot ?? project.root); }
     catch (error) { console.warn(`Could not write the run trace: ${error instanceof Error ? error.message : error}`); }
-    return { outputs: node, durationMs: Math.round(performance.now() - started), ...(written ? { trace: written } : {}) };
+    return { outputs: node, ...(nodeId ? {} : { all: outputs }), durationMs: Math.round(performance.now() - started), ...(written ? { trace: written } : {}) };
   } finally {
     removeStages();
     removeIo();

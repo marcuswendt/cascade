@@ -401,6 +401,8 @@ export interface CookOptions {
   /** The live project and graph, where the run trace is written. */
   readonly traceRoot?: string;
   readonly traceGraph?: string;
+  /** Cook at this frame (a timeline graph); default: the graph's first. */
+  readonly frame?: number;
 }
 
 export async function cookIn(root: string, graphFile: string, document: unknown, options: CookOptions): Promise<Cooked> {
