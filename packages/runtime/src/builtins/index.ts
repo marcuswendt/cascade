@@ -1,4 +1,5 @@
 import type { DefinitionNodeRegistration } from "../types.js";
+import { animNodeRegistrations } from "./anim/index.js";
 import { assertNodeRegistrations } from "./assert/index.js";
 import { coreNodeRegistrations } from "./core/index.js";
 import { geoNodeRegistrations } from "./geo/index.js";
@@ -27,6 +28,7 @@ export const builtinNodeRegistrations: readonly DefinitionNodeRegistration[] =
     ...sceneNodeRegistrations,
     ...imageNodeRegistrations,
     ...assertNodeRegistrations,
+    ...animNodeRegistrations,
   ]);
 
 const registrationsById = new Map(
