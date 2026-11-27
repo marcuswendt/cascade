@@ -27,6 +27,15 @@ export interface ContactSheetOptions {
   /** RGBA, 0 to 1. */
   readonly background?: readonly number[];
   readonly labelColor?: readonly number[];
+  /** `cover` fills each cell and crops the overflow; `contain` (default) letterboxes. */
+  readonly fit?: "contain" | "cover";
+  /** Cell width / height; needs `cellWidth`. */
+  readonly aspect?: number;
+  /** Pixels around the sheet; default is `gap`. */
+  readonly margin?: number;
+  /** `jpeg` writes a JPEG at `quality` (1 to 100); default PNG. */
+  readonly format?: "png" | "jpeg";
+  readonly quality?: number;
 }
 
 export interface SheetCell {
@@ -37,6 +46,8 @@ export interface SheetCell {
   /** Top-left of the label line. */
   readonly labelX: number;
   readonly labelY: number;
+  /** The part of the source drawn, in source pixels: the whole image unless `cover` crops it. */
+  readonly source: readonly [number, number, number, number];
 }
 
 export interface SheetLayout {
@@ -58,32 +69,47 @@ export interface SheetLayout {
  */
 export function contactSheetLayout(
   sizes: readonly (readonly [number, number])[],
-  options: { columns?: number; gap?: number; cellWidth?: number; labelHeight?: number } = {},
+  options: { columns?: number; gap?: number; cellWidth?: number; labelHeight?: number; fit?: "contain" | "cover"; aspect?: number; margin?: number } = {},
 ): SheetLayout {
   const count = sizes.length;
-  if (!count) throw new Error("cascade.image.ContactSheet needs at least one image");
+  if (!count) throw new Error("cascade.image.ContactSheet needs at least one image: wire images, a Folder list or `items`");
   for (const [width, height] of sizes) {
     if (!(width > 0 && height > 0)) throw new Error(`cascade.image.ContactSheet: an image is ${width}x${height}`);
   }
   const gap = Math.max(0, Math.round(options.gap ?? 16));
+  const margin = options.margin !== undefined && options.margin >= 0 ? Math.round(options.margin) : gap;
   const columns = Math.min(count, options.columns && options.columns > 0 ? Math.round(options.columns) : Math.ceil(Math.sqrt(count)));
   const rows = Math.ceil(count / columns);
   const scaled = Boolean(options.cellWidth && options.cellWidth > 0);
+  const cover = options.fit === "cover";
   const cellWidth = scaled ? Math.round(options.cellWidth!) : Math.max(...sizes.map(([width]) => width));
-  const cellHeight = scaled
-    ? Math.max(...sizes.map(([width, height]) => Math.round((height * cellWidth) / width)))
-    : Math.max(...sizes.map(([, height]) => height));
+  const aspect = scaled && options.aspect && options.aspect > 0 ? options.aspect : 0;
+  const cellHeight = aspect
+    ? Math.max(1, Math.round(cellWidth / aspect))
+    : scaled
+      ? Math.max(...sizes.map(([width, height]) => Math.round((height * cellWidth) / width)))
+      : Math.max(...sizes.map(([, height]) => height));
   const labelHeight = Math.max(0, Math.round(options.labelHeight ?? 0));
   const cells = sizes.map(([width, height], index) => {
     const column = index % columns;
     const row = Math.floor(index / columns);
+    const left = margin + column * (cellWidth + gap);
+    const top = margin + row * (cellHeight + labelHeight + gap);
+    if (cover) {
+      // Scale to fill the cell, then crop the overflow evenly from both sides.
+      const fill = Math.max(cellWidth / width, cellHeight / height);
+      const visibleWidth = Math.min(width, cellWidth / fill);
+      const visibleHeight = Math.min(height, cellHeight / fill);
+      return {
+        x: left, y: top, width: cellWidth, height: cellHeight, labelX: left, labelY: top + cellHeight,
+        source: [(width - visibleWidth) / 2, (height - visibleHeight) / 2, visibleWidth, visibleHeight] as const,
+      };
+    }
     // Native size unless a cell width was asked for; never cropped.
     const fit = Math.min(cellWidth / width, cellHeight / height);
     const scale = scaled ? fit : Math.min(1, fit);
     const drawnWidth = Math.max(1, Math.round(width * scale));
     const drawnHeight = Math.max(1, Math.round(height * scale));
-    const left = gap + column * (cellWidth + gap);
-    const top = gap + row * (cellHeight + labelHeight + gap);
     return {
       x: left + Math.floor((cellWidth - drawnWidth) / 2),
       y: top + Math.floor((cellHeight - drawnHeight) / 2),
@@ -91,11 +117,12 @@ export function contactSheetLayout(
       height: drawnHeight,
       labelX: left,
       labelY: top + cellHeight,
+      source: [0, 0, width, height] as const,
     };
   });
   return {
-    width: gap + columns * (cellWidth + gap),
-    height: gap + rows * (cellHeight + labelHeight + gap),
+    width: 2 * margin + columns * cellWidth + (columns - 1) * gap,
+    height: 2 * margin + rows * (cellHeight + labelHeight) + (rows - 1) * gap,
     columns,
     rows,
     cell: [cellWidth, cellHeight],
@@ -117,7 +144,7 @@ interface SheetContext {
   imageSmoothingEnabled: boolean;
   imageSmoothingQuality: string;
   fillRect(x: number, y: number, width: number, height: number): void;
-  drawImage(image: Bitmap, x: number, y: number, width: number, height: number): void;
+  drawImage(image: Bitmap, sx: number, sy: number, sw: number, sh: number, x: number, y: number, width: number, height: number): void;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
 }
 
@@ -125,7 +152,7 @@ interface SheetSurface {
   readonly width: number;
   readonly height: number;
   getContext(kind: "2d"): SheetContext | null;
-  convertToBlob(options?: { type?: string }): Promise<{ arrayBuffer(): Promise<ArrayBuffer> }>;
+  convertToBlob(options?: { type?: string; quality?: number }): Promise<{ arrayBuffer(): Promise<ArrayBuffer> }>;
 }
 
 /** The host's canvas, read here and nowhere else (see `cascade.geo.Render`). */
@@ -168,23 +195,33 @@ function css(colour: readonly number[] | undefined, fallback: readonly number[])
   return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a})`;
 }
 
-/** Encoded images (PNG, JPEG, WebP) in, one PNG sheet out. */
+/**
+ * Encoded images (PNG, JPEG, WebP) or held pixels in, one sheet out (PNG, or
+ * JPEG with `format`). A `null` image is a blank cell, the size of the first
+ * real image's cell. A label may hold several lines (`\n`).
+ */
 export async function composeContactSheet(
-  images: readonly SheetImage[],
+  images: readonly (SheetImage | null)[],
   options: ContactSheetOptions = {},
 ): Promise<{ bytes: Uint8Array; layout: SheetLayout }> {
   const canvas = host();
-  const bitmaps: Bitmap[] = [];
+  const bitmaps: (Bitmap | null)[] = [];
   try {
-    for (const bytes of images) bitmaps.push(await canvas.decode(bytes));
+    for (const bytes of images) bitmaps.push(bytes ? await canvas.decode(bytes) : null);
+    const first = bitmaps.find((bitmap): bitmap is Bitmap => bitmap !== null);
+    if (!first) throw new Error("cascade.image.ContactSheet needs at least one image that exists: wire images, a Folder list or `items`");
     const labels = options.labels ?? [];
     const labelSize = Math.round(options.labelSize ?? 14);
     const labelled = labels.some((label) => label.trim().length > 0);
-    const layout = contactSheetLayout(bitmaps.map((bitmap) => [bitmap.width, bitmap.height] as const), {
+    const lines = Math.max(1, ...labels.map((label) => label.split("\n").length));
+    const layout = contactSheetLayout(bitmaps.map((bitmap) => [(bitmap ?? first).width, (bitmap ?? first).height] as const), {
       columns: options.columns,
       gap: options.gap,
       cellWidth: options.cellWidth,
-      labelHeight: labelled ? Math.round(labelSize * 1.8) : 0,
+      fit: options.fit,
+      aspect: options.aspect,
+      margin: options.margin,
+      labelHeight: labelled ? Math.round(labelSize * (0.8 + lines)) + Math.round(labelSize * 0.2) * (lines - 1) : 0,
     });
     const surface = canvas.surface(layout.width, layout.height);
     const context = surface.getContext("2d");
@@ -193,20 +230,32 @@ export async function composeContactSheet(
     context.fillRect(0, 0, layout.width, layout.height);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    layout.cells.forEach((cell, index) => context.drawImage(bitmaps[index]!, cell.x, cell.y, cell.width, cell.height));
+    layout.cells.forEach((cell, index) => {
+      const bitmap = bitmaps[index];
+      if (!bitmap) return;
+      const [sx, sy, sw, sh] = cell.source;
+      context.drawImage(bitmap, sx, sy, sw, sh, cell.x, cell.y, cell.width, cell.height);
+    });
     if (labelled) {
       context.fillStyle = css(options.labelColor, [0.1, 0.1, 0.1, 1]);
       context.font = `${labelSize}px sans-serif`;
       context.textBaseline = "top";
+      const pitch = Math.round(labelSize * 1.2);
       layout.cells.forEach((cell, index) => {
         const label = labels[index];
-        if (label) context.fillText(label, cell.labelX, cell.labelY + Math.round((layout.labelHeight - labelSize) / 2), layout.cell[0]);
+        if (!label) return;
+        label.split("\n").forEach((line, row) => {
+          if (line) context.fillText(line, cell.labelX, cell.labelY + Math.round(labelSize * 0.4) + row * pitch, layout.cell[0]);
+        });
       });
     }
-    const blob = await surface.convertToBlob({ type: "image/png" });
+    const jpeg = options.format === "jpeg";
+    const type = jpeg ? "image/jpeg" : "image/png";
+    // `type` is the browser's name; the headless canvas (napi-rs) names it `mime`, so both are given.
+    const blob = await surface.convertToBlob({ type, mime: type, ...(jpeg ? { quality: Math.min(1, Math.max(0.01, (options.quality ?? 85) / 100)) } : {}) } as { type?: string; quality?: number });
     return { bytes: new Uint8Array(await blob.arrayBuffer()), layout };
   } finally {
-    for (const bitmap of bitmaps) bitmap.close?.();
+    for (const bitmap of bitmaps) bitmap?.close?.();
   }
 }
 
@@ -217,30 +266,64 @@ function imageReference(value: unknown): { path: string } | undefined {
   return typeof candidate === "string" && candidate ? { path: candidate } : undefined;
 }
 
+/** `items`: one `label|path` (or `label=path`) per line; a relative path goes under `base`. */
+export function parseItems(text: string, base: string): { label: string; path: string }[] {
+  const root = base.replace(/\/+$/, "");
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const at = line.search(/[|=]/);
+      const label = at < 0 ? "" : line.slice(0, at).trim();
+      const path = (at < 0 ? line : line.slice(at + 1)).trim();
+      return { label, path: path && root && !path.startsWith("/") ? `${root}/${path}` : path };
+    });
+}
+
 export async function executeContactSheet(
   context: NodeExecutionContext<typeof contactSheetDefinition>,
 ): Promise<void> {
   const { props } = context;
+  const items = parseItems(props.items, props.base);
   const references = [...context.inputs.images, ...(context.inputs.list ?? [])]
     .map(imageReference)
     .filter((reference): reference is { path: string } => reference !== undefined);
-  const bytes: ImagePixels[] = [];
-  for (const reference of references) bytes.push(await readPixels(context, reference));
-  const { bytes: sheet, layout } = await composeContactSheet(bytes, {
+  const pixels: (ImagePixels | null)[] = [];
+  for (const item of items) {
+    // A missing file leaves its cell blank, as the project's views sheet did.
+    pixels.push(item.path ? await readPixels(context, { path: item.path }).catch(() => null) : null);
+  }
+  for (const reference of references) pixels.push(await readPixels(context, reference));
+  const jpeg = /\.jpe?g$/i.test(props.filename);
+  const { bytes: sheet, layout } = await composeContactSheet(pixels, {
     columns: props.columns,
     gap: props.gap,
+    margin: props.margin,
     cellWidth: props.cellWidth,
-    labels: props.labels ? props.labels.split("\n") : [],
+    fit: props.fit as "contain" | "cover",
+    aspect: props.aspect,
+    format: jpeg ? "jpeg" : "png",
+    quality: props.quality,
+    labels: [...items.map((item) => item.label), ...(props.labels ? props.labels.split("\n") : [])],
     labelSize: props.labelSize,
     background: props.background as unknown as readonly number[],
     labelColor: props.labelColor as unknown as readonly number[],
   });
   const asset = await context.capabilities.assets.write(
     sheet,
-    { mediaType: "image/png", suggestedName: props.filename },
+    { mediaType: jpeg ? "image/jpeg" : "image/png", suggestedName: props.filename },
     { signal: context.signal },
   );
   context.outputs.asset.set(asset);
+  context.outputs.info.set({
+    size: [layout.width, layout.height],
+    columns: layout.columns,
+    rows: layout.rows,
+    cell: [...layout.cell],
+    count: layout.cells.length,
+    cells: layout.cells.map((cell) => ({ x: cell.x, y: cell.y, width: cell.width, height: cell.height })),
+  });
   context.outputs.image.set({
     path: asset.path ?? props.filename,
     size: [layout.width, layout.height],

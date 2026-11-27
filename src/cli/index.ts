@@ -95,6 +95,16 @@ const HANDLERS: Record<Handler, (args: string[], help: boolean) => Promise<void>
     if (help) console.log(`Usage: ${HELP_NODE_USAGE}`);
     else await reported(1, () => runHelpCommand(args))();
   },
+  async sweep(args, help) {
+    const { runSweepCommand, SWEEP_USAGE } = await import('./sweep.js');
+    if (help) console.log(`Usage: ${SWEEP_USAGE}`);
+    else await reported(1, () => runSweepCommand(args.slice(1)))();
+  },
+  async look(args, help) {
+    const { runLookCommand, LOOK_USAGE } = await import('./look.js');
+    if (help) console.log(`Usage: ${LOOK_USAGE}`);
+    else await reported(1, () => runLookCommand(args.slice(1)))();
+  },
   async doctor(args, help) {
     const { runDoctorCommand, DOCTOR_USAGE } = await import('./doctorCommand.js');
     if (help) console.log(`Usage: ${DOCTOR_USAGE}`);
