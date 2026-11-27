@@ -2,7 +2,7 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.19.0 — 2026-11-27
 
 ### Added
 
@@ -22,6 +22,11 @@ Notable changes to Cascade. Newest first.
 ### Changed
 
 - runtime: value checks, freezing and copies moved out of `runtime.ts` into `runtimeValues.ts` (no behaviour change).
+- `cascade.image.ContactSheet` stays portable (it runs in Studio); video frames come from `cascade.video.Frames`.
+
+### Fixed
+
+- A debounced cook that throws (a cycle forced past validation) reports and goes idle instead of an unhandled rejection.
 
 ## 0.18.0 — 2026-11-27
 
