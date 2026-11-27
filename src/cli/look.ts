@@ -93,7 +93,12 @@ export async function runLook(options: LookOptions): Promise<LookResult> {
     throw new Error(`Cannot read ${graphFile}: ${error instanceof Error ? error.message : error}`);
   }
   const project = new ProjectRoot(path.dirname(graphFile));
-  const cooked = await cookNode(graphFile, document, '', { frame: options.frame });
+  // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
+  const outputBase = process.cwd();
+  process.chdir(project.root);
+  let cooked: Awaited<ReturnType<typeof cookNode>>;
+  try { cooked = await cookNode(graphFile, document, '', { frame: options.frame }); }
+  finally { process.chdir(outputBase); }
   const cookMs = Math.round(performance.now() - started);
 
   // Graph order; a file two nodes share is shown once under the first node's name.

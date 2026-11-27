@@ -254,6 +254,14 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   const startupMs = Math.round(process.uptime() * 1000);
   const started = performance.now();
   const graphFile = path.resolve(options.graph);
+  // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
+  const outputBase = process.cwd();
+  process.chdir(path.dirname(graphFile));
+  try { return await sweepIn({ ...options, ...(options.out ? { out: path.resolve(options.out) } : {}) }, graphFile, startupMs, started); }
+  finally { process.chdir(outputBase); }
+}
+
+async function sweepIn(options: SweepOptions, graphFile: string, startupMs: number, started: number): Promise<SweepResult> {
   let document: any;
   try {
     document = JSON.parse(await fs.readFile(graphFile, 'utf8'));
