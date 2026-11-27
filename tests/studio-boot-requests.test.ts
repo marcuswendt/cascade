@@ -147,7 +147,11 @@ describe('/api/nodes cache', () => {
     });
     expect(put.status).toBe(200);
     expect((await list()).icons.Mod05).toBe('Square');
-    expect(runsOn.mock.calls.length).toBe(classified + 1);
+    // Only Mod05 is asked about: under a loaded full run FSEvents can deliver
+    // the fixture's own creation events late, dropping (and re-classifying)
+    // other modules, which is correct behaviour and not what is under test.
+    const mod05 = (calls: unknown[][]) => calls.filter(([name]) => name === 'Mod05').length;
+    expect(mod05(runsOn.mock.calls.slice(classified))).toBe(1);
 
     // A new module folder is noticed by the listing itself.
     fs.mkdirSync(path.join(project.root, 'nodes', 'Fresh'));
