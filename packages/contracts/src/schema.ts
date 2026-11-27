@@ -124,6 +124,7 @@ export const nodeDefinitionSchema = {
             module: { type: "string", minLength: 1 },
             props: { type: "object", additionalProperties: { type: "string", minLength: 1 } },
             set: { type: "object" },
+            ports: { type: "object", additionalProperties: { type: "string", minLength: 1 } },
           },
         },
       },

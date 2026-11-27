@@ -18,10 +18,11 @@ export const contactSheetDefinition = {
   label: "Contact Sheet",
   description: "Lay images out as one labelled grid (contact sheet, side by side, comparison, proof sheet, poster wall). Takes wired images, a Folder list, or a list of paths in `items`; labels, columns, cell size, cover-crop to an aspect, gap, background, PNG or JPEG.",
   category: "layout",
-  tags: ["contact sheet", "side by side", "compare", "grid", "proof", "thumbnails", "labels", "overview", "folder", "poster", "montage"],
+  tags: ["contact sheet", "side by side", "compare", "grid", "proof", "thumbnails", "labels", "overview", "folder", "poster", "montage", "video frames", "frame grab", "storyboard"],
   icon: "LayoutGrid",
-  runsOn: "portable",
-  capabilities: ["assets"],
+  runsOn: "server",
+  // `shell` and `files` are only used for video items and `out`; a host without them still sheets images.
+  capabilities: ["assets", "shell", "files"],
   inputs: {
     images: { kind: "data", type: "image", variadic: true },
     /** More images after the wired ones: image values or project-relative paths. */
@@ -35,6 +36,8 @@ export const contactSheetDefinition = {
   props: {
     items: { type: "string", default: "", description: "Extra tiles, one per line as `label|path` (or `label=path`), placed before the wired images and the list. A path that is empty or missing leaves a blank cell." },
     base: { type: "string", default: "", description: "Folder that relative `items` paths resolve against; empty: the project folder." },
+    frames: { type: "int", default: 1, min: 1, max: 64, description: "Video items without `@` (clip.mp4): this many frames per clip, evenly spaced, each its own cell labelled with its time. A path like clip.mp4@12.5 (seconds), clip.mp4@0.25 (fraction of the duration) or clip.mp4@25% gives that one frame. Needs ffmpeg and ffprobe in cascade.json `commands` and the `video` library." },
+    out: { type: "string", default: "", description: "Also write the sheet to this project path (a folder listed in cascade.json `writes`, or .cascade-cache); empty: only the asset. The path is in `info.file`." },
     fit: {
       type: "string", default: "contain", control: "select",
       description: "contain: the whole image in its cell, letterboxed. cover: fill the cell and crop the overflow (a poster wall).",
@@ -452,7 +455,13 @@ export const cropDefinition = {
       type: "string", default: "rect", label: "Mode", control: "select",
       options: [{ value: "rect", label: "Rectangle" }, { value: "cover", label: "Cover a size" }],
     },
-    rect: { type: "vec4", default: [0, 0, 512, 512], label: "Rect (x, y, w, h)", description: "rect mode: source pixels, top-left origin; the output is w × h and anything outside the image is transparent." },
+    units: {
+      description: "rect mode: px reads rect in source pixels; fraction reads it as shares of the width and height (0 to 1), so one setting fits any image size.",
+      type: "string", default: "px", label: "Units", control: "select",
+      options: [{ value: "px", label: "Pixels" }, { value: "fraction", label: "Fraction" }],
+    },
+    rotate: { type: "float", default: 0, min: -180, max: 180, step: 0.1, label: "Straighten (degrees)", description: "Turn the image about its centre before cutting, to level a horizon (positive turns clockwise, like Transform). The corners it exposes mirror the edge. 0: no resampling." },
+    rect: { type: "vec4", default: [0, 0, 512, 512], label: "Rect (x, y, w, h)", description: "rect mode: top-left origin, in source pixels or (units fraction) shares of the size; the output is w × h and anything outside the image is transparent." },
     size: { type: "vec2i", default: [1080, 1350], min: 1, max: 16384, label: "Size", description: "cover mode: the output size." },
     focus: { type: "vec2", default: [0.5, 0.5], min: 0, max: 1, step: 0.01, label: "Focus", description: "cover mode: which part of the image stays when the aspect differs (0..1)." },
   },

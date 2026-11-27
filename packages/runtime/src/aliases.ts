@@ -39,13 +39,13 @@ export function aliasTable(
   const table = new Map<string, ResolvedAlias>();
   for (const { moduleId, definition } of definitions)
     for (const entry of definition.replaces ?? [])
-      table.set(entry.module, { module: moduleId, props: entry.props, set: entry.set });
+      table.set(entry.module, { module: moduleId, props: entry.props, ports: entry.ports, set: entry.set });
   // The project's own map wins over a definition's: it is the more local statement.
   if (project && typeof project === "object")
     for (const [old, value] of Object.entries(project as Record<string, unknown>)) {
       const entry = value as NodeAlias | null;
       if (entry && typeof entry === "object" && typeof entry.module === "string" && entry.module)
-        table.set(old, { module: entry.module, props: entry.props, set: entry.set });
+        table.set(old, { module: entry.module, props: entry.props, ports: entry.ports, set: entry.set });
     }
   return table;
 }
@@ -60,14 +60,16 @@ export function resolveAlias(id: string, table: AliasTable): ResolvedAlias | nul
   let module = current.module;
   let props: Record<string, string> = { ...current.props };
   let set: Record<string, unknown> = { ...current.set };
+  let ports: Record<string, string> = { ...current.ports };
   for (let hops = 0; hops < 8; hops++) {
     const next = table.get(module);
     if (!next || next.module === id) break;
     props = { ...Object.fromEntries(Object.entries(props).map(([from, to]) => [from, next.props?.[to] ?? to])), ...next.props };
+    ports = { ...Object.fromEntries(Object.entries(ports).map(([from, to]) => [from, next.ports?.[to] ?? to])), ...next.ports };
     set = { ...Object.fromEntries(Object.entries(set).map(([key, value]) => [next.props?.[key] ?? key, value])), ...next.set };
     module = next.module;
   }
-  current = { module, props, set };
+  current = { module, props, ports, set };
   return current;
 }
 
@@ -88,12 +90,14 @@ export function applyAliases(document: any, table: AliasTable, exists: (id: stri
   const warnings: string[] = [];
   if (!document || !Array.isArray(document.nodes) || table.size === 0) return { document, warnings, replaced };
   let changed = false;
+  const portMaps = new Map<string, Record<string, string>>();
   const nodes = document.nodes.map((node: GraphNode) => {
     const id = node ? moduleOf(node) : "";
     if (!id || exists(id)) return node;
     const alias = resolveAlias(id, table);
     if (!alias) return node;
     changed = true;
+    if (alias.ports && Object.keys(alias.ports).length && typeof node.id === "string") portMaps.set(node.id, alias.ports as Record<string, string>);
     if (!replaced.has(id)) {
       replaced.set(id, alias.module);
       warnings.push(`${DEPRECATED_ALIAS}: ${id} is now ${alias.module}; the graph still loads, rename it (cascade check --fix rewrites the file)`);
@@ -107,7 +111,31 @@ export function applyAliases(document: any, table: AliasTable, exists: (id: stri
     if (node.props || Object.keys(props).length) next.props = props;
     return next;
   });
-  return { document: changed ? { ...document, nodes } : document, warnings, replaced };
+  if (!changed) return { document, warnings, replaced };
+  const next = { ...document, nodes };
+  if (portMaps.size && Array.isArray(document.connections)) next.connections = document.connections.map((connection: any) => rewirePorts(connection, portMaps));
+  return { document: next, warnings, replaced };
+}
+
+/** One connection with the ports of aliased nodes renamed (tuple or object form). */
+function rewirePorts(connection: any, maps: ReadonlyMap<string, Record<string, string>>): any {
+  const rename = (nodeId: unknown, port: unknown): unknown =>
+    typeof nodeId === "string" && typeof port === "string" ? (maps.get(nodeId)?.[port] ?? port) : port;
+  if (Array.isArray(connection)) {
+    return connection.map((end: unknown) => {
+      if (!Array.isArray(end) || typeof end[2] !== "string") return end;
+      const port = rename(end[0], end[2]);
+      return port === end[2] ? end : [end[0], end[1], port];
+    });
+  }
+  if (connection?.source && connection?.target) {
+    return {
+      ...connection,
+      source: { ...connection.source, outputName: rename(connection.source.nodeId, connection.source.outputName) },
+      target: { ...connection.target, inputName: rename(connection.target.nodeId, connection.target.inputName) },
+    };
+  }
+  return connection;
 }
 
 /**

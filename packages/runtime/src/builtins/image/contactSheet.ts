@@ -281,6 +281,67 @@ export function parseItems(text: string, base: string): { label: string; path: s
     });
 }
 
+const VIDEO_FILE = /\.(mp4|m4v|mov|webm|mkv|avi|mpe?g|mts)$/i;
+
+/**
+ * A video item: `clip.mp4`, `clip.mp4@12.5` (seconds), `clip.mp4@0.25` (a
+ * fraction of the duration: a bare number above 0 and below 1), `clip.mp4@25%`
+ * or `clip.mp4@0.5s` (forced seconds). Null for anything that is not a video.
+ */
+export function parseVideoItem(path: string): { path: string; at?: { seconds?: number; fraction?: number } } | null {
+  const match = /^(.*)@(\d+(?:\.\d+)?)(s|%)?$/.exec(path);
+  const file = match ? match[1]! : path;
+  if (!VIDEO_FILE.test(file)) return null;
+  if (!match) return { path: file };
+  const value = Number(match[2]);
+  if (match[3] === "%") return { path: file, at: { fraction: value / 100 } };
+  if (match[3] === "s" || !(value > 0 && value < 1)) return { path: file, at: { seconds: value } };
+  return { path: file, at: { fraction: value } };
+}
+
+const FFMPEG_REFUSED = /not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE|Add "ffmpeg"|needs a host/;
+
+/** The sheet's cells for one video item: one frame at `@`, else `frames` evenly spaced ones. */
+async function videoCells(
+  context: NodeExecutionContext<typeof contactSheetDefinition>,
+  item: { label: string; path: string },
+  video: NonNullable<ReturnType<typeof parseVideoItem>>,
+): Promise<{ pixels: ImagePixels | null; label: string; source: { path: string; seconds: number } | null }[]> {
+  const who = "cascade.image.ContactSheet";
+  const { materialise, probe, safe, VIDEO_CACHE } = await import("../video/ffmpeg.js");
+  const media = context as unknown as import("../video/ffmpeg.js").MediaContext;
+  if (!media.capabilities.shell || !media.capabilities.files) {
+    throw new Error(`${who}: video items need a host with shell and files (the headless CLI has them): run with \`cascade run\`, or use stills.`);
+  }
+  try {
+    const clip = (await probe(media, who, video.path)).clip;
+    if (!clip) throw new Error(`${video.path} has no video stream`);
+    const last = Math.max(0, clip.duration - 0.5 / clip.fps);
+    const count = video.at ? 1 : Math.max(1, Math.round(context.props.frames));
+    const times = video.at
+      ? [video.at.seconds ?? clip.duration * (video.at.fraction ?? 0)]
+      : Array.from({ length: count }, (_, index) => (clip.duration * (index + 0.5)) / count);
+    const cells = [];
+    for (const requested of times) {
+      const seconds = Math.round(Math.min(last, Math.max(0, requested)) * 1000) / 1000;
+      const { out } = await materialise(media, {
+        who, name: `sheet-${safe(video.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
+        parts: [seconds], sources: [video.path],
+        build: (target) => ["-ss", String(seconds), "-i", video.path, "-frames:v", "1", target],
+      });
+      const pixels = await readPixels(context, { path: out });
+      const time = `${Math.round(seconds * 10) / 10}s`;
+      cells.push({ pixels, label: count > 1 ? `${item.label ? `${item.label} ` : ""}${time}` : item.label, source: { path: video.path, seconds } });
+    }
+    return cells;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (FFMPEG_REFUSED.test(message)) throw error;
+    // A missing or unreadable clip is a blank cell, like a missing still.
+    return [{ pixels: null, label: item.label, source: null }];
+  }
+}
+
 export async function executeContactSheet(
   context: NodeExecutionContext<typeof contactSheetDefinition>,
 ): Promise<void> {
@@ -290,9 +351,22 @@ export async function executeContactSheet(
     .map(imageReference)
     .filter((reference): reference is { path: string } => reference !== undefined);
   const pixels: (ImagePixels | null)[] = [];
+  const itemLabels: string[] = [];
+  const sources: ({ path: string; seconds: number } | null)[] = [];
   for (const item of items) {
+    const video = item.path ? parseVideoItem(item.path) : null;
+    if (video) {
+      for (const cell of await videoCells(context, item, video)) {
+        pixels.push(cell.pixels);
+        itemLabels.push(cell.label);
+        sources.push(cell.source);
+      }
+      continue;
+    }
     // A missing file leaves its cell blank, as the project's views sheet did.
     pixels.push(item.path ? await readPixels(context, { path: item.path }).catch(() => null) : null);
+    itemLabels.push(item.label);
+    sources.push(null);
   }
   for (const reference of references) pixels.push(await readPixels(context, reference));
   const jpeg = /\.jpe?g$/i.test(props.filename);
@@ -305,7 +379,7 @@ export async function executeContactSheet(
     aspect: props.aspect,
     format: jpeg ? "jpeg" : "png",
     quality: props.quality,
-    labels: [...items.map((item) => item.label), ...(props.labels ? props.labels.split("\n") : [])],
+    labels: [...itemLabels, ...(props.labels ? props.labels.split("\n") : [])],
     labelSize: props.labelSize,
     background: props.background as unknown as readonly number[],
     labelColor: props.labelColor as unknown as readonly number[],
@@ -316,7 +390,17 @@ export async function executeContactSheet(
     { signal: context.signal },
   );
   context.outputs.asset.set(asset);
+  const out = props.out.trim();
+  if (out) {
+    const media = context as unknown as import("../video/ffmpeg.js").MediaContext;
+    if (!media.capabilities.files) throw new Error("cascade.image.ContactSheet: `out` needs a host with file writes (the headless CLI has them); leave it empty to use the asset.");
+    const { ensureFolderOf } = await import("../video/ffmpeg.js");
+    await ensureFolderOf(media, "cascade.image.ContactSheet", out);
+    await media.capabilities.files.write(out, sheet, { signal: context.signal });
+  }
   context.outputs.info.set({
+    file: out || asset.path || props.filename,
+    sources: sources.filter((source) => source !== null),
     size: [layout.width, layout.height],
     columns: layout.columns,
     rows: layout.rows,
@@ -325,7 +409,7 @@ export async function executeContactSheet(
     cells: layout.cells.map((cell) => ({ x: cell.x, y: cell.y, width: cell.width, height: cell.height })),
   });
   context.outputs.image.set({
-    path: asset.path ?? props.filename,
+    path: out || asset.path || props.filename,
     size: [layout.width, layout.height],
     channels: "rgba",
     depth: "u8",

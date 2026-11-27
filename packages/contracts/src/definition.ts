@@ -54,6 +54,8 @@ export interface NodeAlias {
   /** Keeper module id; only used by a project `aliases` map. */
   readonly module?: string;
   readonly props?: Readonly<Record<string, string>>;
+  /** Old port name -> new port name (inputs and outputs); connections to the node are rewired. */
+  readonly ports?: Readonly<Record<string, string>>;
   readonly set?: Readonly<Record<string, unknown>>;
 }
 /** One entry of a definition's `replaces`: the old module id plus its map. */
