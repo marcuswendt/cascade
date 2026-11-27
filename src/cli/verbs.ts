@@ -35,7 +35,9 @@ export type Handler =
   | 'mcp'
   | 'view' // viewCommands.ts: params, open
   | 'help' // helpCommand.ts: help node
-  | 'doctor'; // doctorCommand.ts
+  | 'doctor' // doctorCommand.ts
+  | 'sweep' // sweep.ts
+  | 'look'; // look.ts
 
 /**
  * `--json`:
@@ -558,6 +560,74 @@ export const VERBS: readonly Verb[] = [
           ...(args.live ? ['--live'] : []),
         ],
         timeoutMs: () => 60 * 60_000,
+      },
+    }],
+  },
+  {
+    name: 'sweep', usage: '<graph-file> <node>.<prop>=<a,b,c> [<node>.<prop>=<a,b>]... [--node <id>] [--out <dir>] [--frame N] [--final] [--max N]',
+    summary: 'Cook every combination of prop values without editing the graph; one labelled sheet and a manifest (preview size unless --final)',
+    section: 'run', handler: 'sweep', json: 'keep', help: 'own', version: 'handler',
+    mcp: [{
+      name: 'sweep',
+      description: 'Render the cartesian product of prop values of a graph without editing it (cascade sweep): one labelled sheet, each cell image and manifest.json. `vary` maps node.prop to a list of values; a list of one value is fixed for every cell (use it for cost props such as sheets or samples). Preview size by default (the output node\'s size is scaled to `size` px long edge); `final` for full size. `data.sheet.file`, `data.cells[].image` and the manifest are absolute paths; each cell carries size, mean brightness and the box of what is not background, so check numbers before opening any picture. Cap 64 cells unless `max`.',
+      inputSchema: object({
+        graph,
+        vary: { type: 'object', description: 'node.prop to an array of values, for example { "close.yaw": [0, 45, 90], "close.pitch": [0, 12] }' },
+        node: { type: 'string', description: 'Node whose image goes on the sheet (default: the first varied node)' },
+        out: { type: 'string', description: 'Directory for the sheet, cell images and manifest (default .cascade/sweeps/<graph>-<time>)' },
+        frame: { type: 'integer' },
+        final: { type: 'boolean', description: 'Full size instead of preview' },
+        size: { type: 'integer', description: 'Preview long edge in pixels (default 512)' },
+        cell: { type: 'integer', description: 'Sheet cell width (default 360; 0 = own size)' },
+        columns: { type: 'integer' },
+        max: { type: 'integer', description: 'Allow more than 64 cells' },
+        timeoutMs: { type: 'number' },
+      }, ['graph', 'vary']),
+      call: {
+        kind: 'cli',
+        argv: (args, resolve) => [
+          'sweep', resolve(args.graph),
+          ...Object.entries((args.vary ?? {}) as Record<string, unknown>).map(([key, values]) => `${key}=${(Array.isArray(values) ? values : [values]).map((value) => JSON.stringify(value)).join(',')}`),
+          ...(args.node ? ['--node', String(args.node)] : []),
+          ...(args.out ? ['--out', resolve(args.out)] : []),
+          ...(args.frame !== undefined ? ['--frame', String(args.frame)] : []),
+          ...(args.final ? ['--final'] : []),
+          ...(args.size ? ['--size', String(args.size)] : []),
+          ...(args.cell !== undefined ? ['--cell', String(args.cell)] : []),
+          ...(args.columns ? ['--columns', String(args.columns)] : []),
+          ...(args.max ? ['--max', String(args.max)] : []),
+        ],
+        timeoutMs: (args) => args.timeoutMs ?? 30 * 60_000,
+      },
+    }],
+  },
+  {
+    name: 'look', usage: '<graph-file> [--out <png>] [--frame N] [--cell px] [--max N]',
+    summary: 'Cook once and write one review sheet of every image output, labelled by node id',
+    section: 'run', handler: 'look', json: 'keep', help: 'own', version: 'handler',
+    mcp: [{
+      name: 'look',
+      description: 'Cook a graph once and write one review sheet of every image any node made, labelled with node ids (cascade look). `data.sheet.file` is the sheet; `data.images` lists each node\'s file (absolute) with size, mean brightness and the box of what is not background.',
+      inputSchema: object({
+        graph,
+        out: { type: 'string', description: 'Sheet PNG path (default .cascade/looks/<graph>.png)' },
+        frame: { type: 'integer' },
+        cell: { type: 'integer', description: 'Sheet cell width (default 320; 0 = own size)' },
+        columns: { type: 'integer' },
+        max: { type: 'integer', description: 'Most images on the sheet (default 36)' },
+        timeoutMs: { type: 'number' },
+      }, ['graph']),
+      call: {
+        kind: 'cli',
+        argv: (args, resolve) => [
+          'look', resolve(args.graph),
+          ...(args.out ? ['--out', resolve(args.out)] : []),
+          ...(args.frame !== undefined ? ['--frame', String(args.frame)] : []),
+          ...(args.cell !== undefined ? ['--cell', String(args.cell)] : []),
+          ...(args.columns ? ['--columns', String(args.columns)] : []),
+          ...(args.max ? ['--max', String(args.max)] : []),
+        ],
+        timeoutMs: (args) => args.timeoutMs ?? 30 * 60_000,
       },
     }],
   },

@@ -1,4 +1,5 @@
 import type { DefinitionNodeRegistration } from "../types.js";
+import { animNodeRegistrations } from "./anim/index.js";
 import { assertNodeRegistrations } from "./assert/index.js";
 import { audioNodeRegistrations } from "./audio/index.js";
 import { coreNodeRegistrations } from "./core/index.js";
@@ -29,6 +30,7 @@ export const builtinNodeRegistrations: readonly DefinitionNodeRegistration[] =
     ...sceneNodeRegistrations,
     ...imageNodeRegistrations,
     ...assertNodeRegistrations,
+    ...animNodeRegistrations,
     ...videoNodeRegistrations,
     ...audioNodeRegistrations,
   ]);

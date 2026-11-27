@@ -2,6 +2,16 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `cascade.anim` (optional library): Keyframes, Ease, Wiggle, TextAnimate (decode, typewriter, counter, clock), Sequence. `cascade.image.Text` takes `content` and `fade` inputs, so animated strings and fades wire straight in.
+
+### Changed
+
+- runtime: value checks, freezing and copies moved out of `runtime.ts` into `runtimeValues.ts` (no behaviour change).
+
 ## 0.18.0 — 2026-11-27
 
 ### Added

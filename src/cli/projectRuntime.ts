@@ -392,6 +392,8 @@ export async function cookProjectGraph(
   document: any,
   target?: string,
   observe?: GraphObserver,
+  /** `frame`: cook a timeline graph at that frame instead of its first. */
+  options: { frame?: number } = {},
 ): Promise<{ outputs: Map<string, ReadonlyMap<string, unknown>>; assets?: { read(ref: any, options: any): Promise<Uint8Array> } }> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
@@ -403,7 +405,10 @@ export async function cookProjectGraph(
   try {
     const graph = await runtime.load(document);
     observe?.(graph);
-    const result = await graph.run(target ? { target: { kind: 'node', nodeId: target } } : {});
+    const result = await graph.run({
+      ...(target ? { target: { kind: 'node' as const, nodeId: target } } : {}),
+      ...(options.frame === undefined ? {} : { frame: options.frame }),
+    });
     if (result.status !== 'completed')
       throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
     await settleProjectImages({ root: path.dirname(path.resolve(file)) });
