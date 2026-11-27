@@ -8,6 +8,7 @@ import {
   textToBytes,
   conform,
   describeClip,
+  ensureFolderOf,
   fingerprint,
   hashText,
   pathOf,
@@ -139,7 +140,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   if (current && written && !props.overwrite) {
     skipped = true;
   } else {
-    await files.write(`${VIDEO_CACHE}/.keep`, new Uint8Array(), { signal: media.signal });
+    await ensureFolderOf(media, WHO, out);
     if (listFile) await files.write(listFile, textToBytes(listText), { signal: media.signal });
     const audioInput = audio ? ["-i", audio.path] : [];
     const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];

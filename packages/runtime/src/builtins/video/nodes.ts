@@ -19,6 +19,7 @@ import {
   atempoChain,
   conform,
   describeClip,
+  ensureFolderOf,
   fingerprint,
   hashText,
   materialise,
@@ -242,6 +243,7 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   let file: string;
   if (props.out.trim()) {
     file = props.out.trim();
+    await ensureFolderOf(media, who("Gif"), file);
     await runTool(media, who("Gif"), "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args(file)]);
   } else {
     file = (await materialise(media, { who: who("Gif"), name: "gif", ext: "gif", dir: VIDEO_CACHE, parts: [props.fps, props.width, props.colors, props.dither, props.loop], sources: [clip.path], build: args })).out;

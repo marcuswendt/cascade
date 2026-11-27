@@ -203,6 +203,22 @@ export async function materialise(
   return { out, cached: false };
 }
 
+/**
+ * Make the folder of an output file (ffmpeg does not). A file write makes it,
+ * and the host only writes under `.cascade-cache/` and the folders cascade.json
+ * `writes` lists, so a refusal says which line to add.
+ */
+export async function ensureFolderOf(context: MediaContext, who: string, file: string): Promise<void> {
+  const slash = file.lastIndexOf("/");
+  if (slash <= 0) return;
+  const folder = file.slice(0, slash);
+  try {
+    await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
+  } catch (error) {
+    throw new Error(`${who}: cannot write to ${folder}/ (${error instanceof Error ? error.message : String(error)}). Add "${folder.split("/")[0]}" to "writes" in cascade.json, or leave the output empty to write under .cascade-cache/video/.`);
+  }
+}
+
 /** Deterministic H.264 for the files between nodes: near-lossless, no metadata or timestamps. */
 export const INTERMEDIATE_VIDEO = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-movflags", "+faststart"] as const;
 export const INTERMEDIATE_AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000"] as const;
