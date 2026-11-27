@@ -6,6 +6,7 @@ import { imageNodeRegistrations } from "./image/index.js";
 import { mathNodeRegistrations } from "./math/index.js";
 import { popNodeRegistrations } from "./pop/index.js";
 import { sceneNodeRegistrations } from "./scene/index.js";
+import { videoNodeRegistrations } from "./video/index.js";
 
 /**
  * Every reserved built-in, in one list, so that a caller does not have to know
@@ -27,6 +28,7 @@ export const builtinNodeRegistrations: readonly DefinitionNodeRegistration[] =
     ...sceneNodeRegistrations,
     ...imageNodeRegistrations,
     ...assertNodeRegistrations,
+    ...videoNodeRegistrations,
   ]);
 
 const registrationsById = new Map(

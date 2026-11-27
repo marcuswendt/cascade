@@ -1,0 +1,6 @@
+{
+  "name": "video",
+  "version": "1.0.0",
+  "dependsOn": [],
+  "changelog": { "file": "CHANGELOG.md", "section": "cascade.video" }
+}

@@ -3,7 +3,6 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 import type {
   concatDefinition,
   crossfadeDefinition,
-  encodeDefinition,
   frameDefinition,
   gifDefinition,
   loopDefinition,
@@ -286,6 +285,3 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
   context.outputs.clip.set(await describeClip(media, who("PerFrame"), out) as never);
   context.outputs.report.set({ graph: props.graph, node, frames: frames.length, fps: clip.fps, folder } as never);
 }
-
-export { executeEncode } from "./encode.js";
-export type { encodeDefinition };

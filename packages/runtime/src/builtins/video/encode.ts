@@ -1,0 +1,159 @@
+import type { NodeExecutionContext } from "@cascade/contracts";
+
+import type { encodeDefinition } from "./definitions.js";
+import {
+  VIDEO_CACHE,
+  asTrack,
+  conform,
+  describeClip,
+  fingerprint,
+  hashText,
+  pathOf,
+  runTool,
+  type Clip,
+  type MediaContext,
+} from "./ffmpeg.js";
+
+const WHO = "cascade.video.Encode";
+
+interface Preset {
+  readonly ext: "mp4" | "mov";
+  readonly codec: string;
+  /** Size the preset forces when the node's own size is 0. */
+  readonly size?: readonly [number, number];
+  readonly alpha: boolean;
+}
+
+const PRESETS: Readonly<Record<string, Preset>> = {
+  "social-4x5": { ext: "mp4", codec: "h264", size: [1080, 1350], alpha: false },
+  h264: { ext: "mp4", codec: "h264", alpha: false },
+  prores4444: { ext: "mov", codec: "prores_ks", alpha: true },
+  "hevc-alpha": { ext: "mov", codec: "hevc_videotoolbox", alpha: true },
+};
+
+/** The codec arguments of a preset; `crf` 0 means the preset's own 18. */
+function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
+  const quality = crf > 0 ? crf : 18;
+  switch (name) {
+    case "prores4444":
+      return ["-c:v", "prores_ks", "-profile:v", "4", "-vendor", "apl0", "-pix_fmt", "yuva444p10le", ...(withAudio ? ["-c:a", "pcm_s16le"] : ["-an"])];
+    case "hevc-alpha":
+      return ["-c:v", "hevc_videotoolbox", "-allow_sw", "1", "-alpha_quality", "0.75", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-tag:v", "hvc1", "-pix_fmt", "bgra", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
+    default:
+      return ["-c:v", "libx264", "-preset", "medium", "-crf", String(quality), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
+  }
+}
+
+/** Frame paths as the concat demuxer reads them: relative to the list file, which sits two folders under the project root. */
+const fromListFile = (path: string): string => (path.startsWith("/") ? path : `../../${path}`);
+
+export async function executeEncode(context: NodeExecutionContext<typeof encodeDefinition>): Promise<void> {
+  const { props } = context;
+  const media = context as unknown as MediaContext;
+  if (!props.enabled) return;
+  const preset = PRESETS[props.preset];
+  if (!preset) throw new Error(`${WHO}: unknown preset "${props.preset}". Use one of ${Object.keys(PRESETS).join(", ")}.`);
+
+  const wiredClip = context.inputs.clip as unknown;
+  const wiredFrames = (context.inputs.frames as unknown[] | undefined)?.map((value) => pathOf(value)).filter((value): value is string => Boolean(value)) ?? [];
+  const wiredAny = Array.isArray(context.inputs.frames) && (context.inputs.frames as unknown[]).length > 0;
+  if (wiredAny && wiredFrames.length === 0) {
+    throw new Error(`${WHO}: the wired frames carry no file path. Write them first (cascade.image.Folder or a render with --out) and wire that list, or set "pattern".`);
+  }
+  const audio = context.inputs.audio ? asTrack(context.inputs.audio, WHO) : null;
+
+  // What the picture comes from, as ffmpeg input arguments, and what we know of it.
+  let input: string[];
+  let sources: string[];
+  let source: Clip | null = null;
+  let sourceFps = props.fps > 0 ? props.fps : 25;
+  let duration = 0;
+  let hasOwnAudio = false;
+  let frameCount = 0;
+  let listFile = "";
+  let listText = "";
+  if (wiredClip) {
+    source = wiredClip as Clip;
+    if (source.kind !== "video.clip") throw new Error(`${WHO}: "clip" must come from a cascade.video node (Source, Trim, Concat, Crossfade, Retime, Loop, PerFrame).`);
+    input = ["-i", source.path]; sources = [source.path];
+    sourceFps = props.fps > 0 ? props.fps : source.fps; duration = source.duration; hasOwnAudio = source.hasAudio;
+  } else if (wiredFrames.length) {
+    frameCount = wiredFrames.length;
+    sourceFps = props.fps > 0 ? props.fps : 25;
+    duration = frameCount / sourceFps;
+    const step = (1 / sourceFps).toFixed(6);
+    listText = wiredFrames.map((path) => `file '${fromListFile(path).replace(/'/g, "'\\''")}'\nduration ${step}`).join("\n") + `\nfile '${fromListFile(wiredFrames[wiredFrames.length - 1]!).replace(/'/g, "'\\''")}'\n`;
+    listFile = `${VIDEO_CACHE}/frames-${hashText(listText)}.txt`;
+    input = ["-f", "concat", "-safe", "0", "-i", listFile];
+    sources = [wiredFrames[0]!, wiredFrames[wiredFrames.length - 1]!];
+  } else if (props.pattern.trim()) {
+    sourceFps = props.fps > 0 ? props.fps : 25;
+    input = ["-framerate", String(sourceFps), "-start_number", String(props.startNumber), "-i", props.pattern.trim()];
+    sources = [props.pattern.trim().replace(/%0?\d*d/, String(props.startNumber).padStart(4, "0"))];
+  } else if (props.file.trim()) {
+    const file = props.file.trim();
+    source = await describeClip(media, WHO, file);
+    input = ["-i", file]; sources = [file];
+    sourceFps = props.fps > 0 ? props.fps : source.fps; duration = source.duration; hasOwnAudio = source.hasAudio;
+  } else {
+    return;
+  }
+
+  // Size: the node's own, then the preset's, then the source's (padded even).
+  const [propW = 0, propH = 0] = props.size;
+  let target: readonly [number, number] | null = null;
+  if (propW > 0 && propH > 0) target = [propW, propH];
+  else if (props.width > 0 && source) target = [props.width, Math.round((source.height * props.width) / source.width)];
+  else if (preset.size) target = preset.size;
+  const half = props.preview;
+  const filters: string[] = [];
+  if (target) {
+    const [w, h] = half ? [Math.round(target[0] / 2), Math.round(target[1] / 2)] : target;
+    filters.push(conform(w, h, props.fit));
+  } else if (props.width > 0) {
+    filters.push(`scale=${Math.round(props.width / 2) * 2}:-2:flags=lanczos`);
+  } else if (half) {
+    filters.push("scale=trunc(iw/4)*2:trunc(ih/4)*2");
+  } else {
+    filters.push("pad=ceil(iw/2)*2:ceil(ih/2)*2");
+  }
+  if (preset.alpha) filters.push("format=" + (props.preset === "hevc-alpha" ? "bgra" : "yuva444p10le"));
+  const crf = props.preview ? 30 : props.crf;
+  const withAudio = Boolean(audio) || hasOwnAudio;
+
+  const out = props.out.trim()
+    ? props.out.trim().replace(/\.(mp4|mov|m4v)$/i, "") + `.${preset.ext}`
+    : `${VIDEO_CACHE}/encode-${hashText(JSON.stringify([props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null]))}.${preset.ext}`;
+
+  const prints = await Promise.all([...sources, ...(audio ? [audio.path] : [])].map((path) => fingerprint(media, path)));
+  const key = hashText(JSON.stringify([props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null]));
+  const stamp = `${VIDEO_CACHE}/encode-${hashText(out)}.key`;
+  const { files, } = media.capabilities;
+  const stampBytes = await files.read(stamp, { signal: media.signal }).catch(() => null);
+  const current = stampBytes ? new TextDecoder().decode(stampBytes) === key : false;
+  const written = await files.stat(out, { signal: media.signal }).catch(() => null);
+  let skipped = false;
+
+  if (current && written && !props.overwrite) {
+    skipped = true;
+  } else {
+    await files.write(`${VIDEO_CACHE}/.keep`, new Uint8Array(), { signal: media.signal });
+    if (listFile) await files.write(listFile, new TextEncoder().encode(listText), { signal: media.signal });
+    const audioInput = audio ? ["-i", audio.path] : [];
+    const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
+    const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
+    await runTool(media, WHO, "ffmpeg", [
+      "-nostdin", "-y", "-loglevel", "error", ...input, ...audioInput, ...maps,
+      "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(props.preset, crf, withAudio), ...cap, out,
+    ]);
+    await files.write(stamp, new TextEncoder().encode(key), { signal: media.signal });
+  }
+
+  const clip = await describeClip(media, WHO, out);
+  const stat = await files.stat(out, { signal: media.signal }).catch(() => null);
+  context.outputs.file.set(out);
+  context.outputs.report.set({
+    file: out, preset: props.preset, codec: preset.codec, width: clip.width, height: clip.height, fps: clip.fps,
+    frames: clip.frames || frameCount, duration: clip.duration, bytes: stat?.size ?? null, skipped,
+  } as never);
+}
