@@ -29,7 +29,9 @@ const LIMIT = 750;
 // TextAnimate, Sequence; unified node library round 4); same expiry.
 // Raised 100,300 → 101,700 on 2026-11-27 for `cascade sweep`, `cascade look`, ContactSheet
 // growth, Measure and Diff (unified node library round 1); same expiry.
-const SOURCE_LINES_CEILING = 101700;
+// Raised 101,700 → 103,000 on 2026-11-27 for the video and audio libraries (unified node
+// library round 3); same expiry.
+const SOURCE_LINES_CEILING = 103000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

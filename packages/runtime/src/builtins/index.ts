@@ -1,12 +1,14 @@
 import type { DefinitionNodeRegistration } from "../types.js";
 import { animNodeRegistrations } from "./anim/index.js";
 import { assertNodeRegistrations } from "./assert/index.js";
+import { audioNodeRegistrations } from "./audio/index.js";
 import { coreNodeRegistrations } from "./core/index.js";
 import { geoNodeRegistrations } from "./geo/index.js";
 import { imageNodeRegistrations } from "./image/index.js";
 import { mathNodeRegistrations } from "./math/index.js";
 import { popNodeRegistrations } from "./pop/index.js";
 import { sceneNodeRegistrations } from "./scene/index.js";
+import { videoNodeRegistrations } from "./video/index.js";
 
 /**
  * Every reserved built-in, in one list, so that a caller does not have to know
@@ -29,6 +31,8 @@ export const builtinNodeRegistrations: readonly DefinitionNodeRegistration[] =
     ...imageNodeRegistrations,
     ...assertNodeRegistrations,
     ...animNodeRegistrations,
+    ...videoNodeRegistrations,
+    ...audioNodeRegistrations,
   ]);
 
 const registrationsById = new Map(
