@@ -115,7 +115,8 @@ export class AutoWriter {
   /** Every entry started is written (or has failed); then the store trims. */
   async drain(): Promise<void> {
     while (this.running.size) await Promise.all([...this.running]);
-    await this.store.trim?.();
+    try { await this.store.trim?.(); }
+    catch (error) { this.report(`Could not trim the cache: ${error instanceof Error ? error.message : error}`); }
   }
 
   private pump(): void {

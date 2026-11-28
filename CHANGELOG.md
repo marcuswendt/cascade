@@ -10,6 +10,7 @@ Notable changes to Cascade. Newest first.
 
 ### Changed
 
+- Less overhead around each node in `cascade run`: big images (over 4 MiB) are hashed in parallel on the thread pool, cache entries start writing as each node finishes and finish while the last PNG saves, Levels and Curves make one pass over the pixels, and the thread pool is 4 to 8 threads (set `UV_THREADPOOL_SIZE` to override). The automatic cache now keeps nodes that took 10 ms or more (was 25), so a chain of fast nodes no longer re-cooks on the second run. A ten-node 8 MP chain: 2092 to 1864 ms cold and 307 to 79 ms cached (whole process, loaded machine); pixels are identical. Big images get new intermediate file names, so old ones in `.cascade-cache/` are not reused once.
 - `cascade run` and `cascade render` cook independent nodes at the same time without a warm Python worker: up to `min(8, cpus - 1)` at once, `CASCADE_CPU_LANES` to change it (1 is the old one-at-a-time run). Eight 8 MP libvips branches cook about 27% faster; a graph of pure-JS nodes such as Noise gains nothing, as those hold the main thread. Python stage calls and `ioBound` nodes keep their own limits. Saved outputs are now the same bytes whichever order nodes finish in (an evicted intermediate used to be copied as a larger level-1 PNG). In the run trace, node times are each node's own wall time, so with overlap they add up to more than `ms`.
 
 ## 0.20.1 — 2026-11-28
