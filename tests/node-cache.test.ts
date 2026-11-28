@@ -168,3 +168,112 @@ describe('cascade.core.Cache', () => {
     expect((await clearCache(file, { node: 'keep', force: true })).removed).toHaveLength(1);
   }, 60_000);
 });
+
+/**
+ * The automatic per-node cache, through a Subnet. Graph: a -> [sub: in -> s1 -> out] -> z,
+ * every node a Slow that logs each cook. Boundaries are keyed, not stored; what is inside is.
+ */
+describe('automatic cache through a subnet', () => {
+  const impure = (log: string) => slow(log).replace('export async function execute(context) {', 'export async function execute(context) {\n  void typeof runStage; // a node naming runStage opts out of the automatic cache');
+  function subnetProject() {
+    const base = project();
+    fs.mkdirSync(path.join(base.root, 'nodes', 'Impure'), { recursive: true });
+    fs.writeFileSync(path.join(base.root, 'nodes', 'Impure', 'index.ts'), impure(path.join(base.root, 'calls.log')));
+    const write = (inner: Record<string, unknown> = {}, innerModule = 'project.Slow', tailModule = 'project.Slow') =>
+      fs.writeFileSync(base.file, JSON.stringify({
+        version: '0.2',
+        nodes: [
+          { id: 'a', module: 'project.Slow', props: { file: 'plate.txt' } },
+          { id: 'sub', module: 'cascade.core.Subnet' },
+          { id: 'in', module: 'cascade.core.Input', parent: 'sub', props: { inputIndex: 0 } },
+          { id: 's1', module: innerModule, parent: 'sub', props: inner },
+          { id: 'out', module: 'cascade.core.Output', parent: 'sub', props: { outputIndex: 0 } },
+          { id: 'z', module: tailModule },
+        ],
+        connections: [
+          [['a', 0, 'out'], ['sub', 0, 'input_0']],
+          [['in', 0, 'output'], ['s1', 0, 'image']],
+          [['s1', 0, 'out'], ['out', 0, 'input']],
+          [['sub', 0, 'output_0'], ['z', 0, 'image']],
+        ],
+      }));
+    write();
+    return { ...base, write };
+  }
+  const withCache = async (body: () => Promise<void>) => {
+    const saved = { min: process.env.CASCADE_CACHE_MIN_MS, off: process.env.CASCADE_NO_CACHE };
+    process.env.CASCADE_CACHE_MIN_MS = '0';
+    delete process.env.CASCADE_NO_CACHE;
+    try { await body(); } finally {
+      for (const [key, value] of [['CASCADE_CACHE_MIN_MS', saved.min], ['CASCADE_NO_CACHE', saved.off]] as const) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    }
+  };
+
+  it('a warm run skips the node inside the subnet', () => withCache(async () => {
+    const { file, calls } = subnetProject();
+    await run(file);
+    expect(calls().sort()).toEqual(['a', 's1', 'z']);
+    expect((await listCache(file, 's1')).length).toBe(1);
+    await run(file);
+    expect(calls()).toHaveLength(3);
+  }));
+
+  it('a changed prop inside the subnet misses, and so does a changed file upstream', () => withCache(async () => {
+    const { root, file, write, calls } = subnetProject();
+    await run(file);
+    write({ n: 2 });
+    await run(file);
+    // s1 changed and z reads it: both cook again; a is unchanged and stays cached.
+    expect(calls().slice(3).sort()).toEqual(['s1', 'z']);
+    fs.writeFileSync(path.join(root, 'plate.txt'), 'plate v2, longer');
+    await run(file);
+    expect(calls().slice(5).sort()).toEqual(['a', 's1', 'z']);
+  }));
+
+  it('an impure node inside a subnet still cooks every run, and so does what reads it', () => withCache(async () => {
+    const { file, write, calls } = subnetProject();
+    write({}, 'project.Impure');
+    await run(file);
+    await run(file);
+    expect(calls().filter((id) => id === 's1')).toHaveLength(2);
+    expect(calls().filter((id) => id === 'z')).toHaveLength(2);
+    expect(calls().filter((id) => id === 'a')).toHaveLength(1);
+  }));
+
+  it('a hit at the end skips the unstorable node inside the subnet that only feeds it, and its source', () => withCache(async () => {
+    const { root, file, write, calls } = subnetProject();
+    // Hole cooks like Slow but its output holds a typed array, which no entry can store.
+    fs.mkdirSync(path.join(root, 'nodes', 'Hole'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'nodes', 'Hole', 'index.ts'), slow(path.join(root, 'calls.log')).replace('context.outputs.out.set(out);', 'out.big = new Float32Array(2); context.outputs.out.set(out);'));
+    // Lite drops what it reads, so its own output is plain JSON and storable.
+    fs.mkdirSync(path.join(root, 'nodes', 'Lite'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'nodes', 'Lite', 'index.ts'), slow(path.join(root, 'calls.log')).replace('upstream: context.inputs.image ?? null', 'upstream: null'));
+    write({}, 'project.Hole', 'project.Lite');
+    await run(file);
+    expect(calls().sort()).toEqual(['a', 's1', 'z']);
+    expect(await listCache(file, 's1')).toHaveLength(0);
+    await run(file);
+    // z hits; s1 and a only fed it (through the subnet boundary), so neither cooks.
+    expect(calls()).toHaveLength(3);
+  }));
+
+  it('plans and hashes nothing on a graph where nothing can be cached', async () => {
+    const { planAutoCache } = await import('../packages/runtime/src/autoCache.js');
+    let hashed = 0;
+    let digested = 0;
+    const store = { digest: async () => { digested++; return 'x'.repeat(64); }, hashFile: async () => { hashed++; return null; } };
+    const view = (id: string, sources: { input: string; nodeId: string; output: string }[] = []) =>
+      [id, { id, moduleId: 'm', props: { file: 'plate.txt' }, inputs: {}, seed: 1, sources, stateful: false }] as const;
+    const candidate = (id: string) => ({ id, moduleId: 'm', pure: false, stores: false, source: '' });
+    const plan = await planAutoCache(
+      [candidate('a'), candidate('b')],
+      new Map([view('a'), view('b', [{ input: 'image', nodeId: 'a', output: 'out' }])]),
+      new Set(),
+      store as never,
+    );
+    expect(plan.keys.size).toBe(0);
+    expect([hashed, digested]).toEqual([0, 0]);
+  });
+});

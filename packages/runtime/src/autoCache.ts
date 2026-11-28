@@ -23,6 +23,11 @@ export function pureCapabilities(capabilities: readonly string[] | undefined): b
   return (capabilities ?? []).every((name) => name === "assets");
 }
 
+/** Boundaries pass a value through: keyed (so what is inside a subnet can be), never stored themselves. */
+export function isBoundaryModule(moduleId: string): boolean {
+  return moduleId === "cascade.core.Subnet" || moduleId === "cascade.core.Input" || moduleId === "cascade.core.Output";
+}
+
 /** A node calling `runStage` reaches Python code its own source lacks (the stage cache keys that): not cached here. */
 export function callsStage(execute: { toString(): string }): boolean {
   return /\brunStage\b/.test(execute.toString());
@@ -65,7 +70,23 @@ export async function planAutoCache(
     const pure = view.moduleId === CACHE_MODULE ? true : candidate?.pure === true;
     keyed.set(id, { ...view, stateful: view.stateful || !pure, ...(candidate && pure ? { code: await stamp(candidate) } : {}) });
   }
-  const wanted = candidates.filter((candidate) => candidate.stores && !skip.has(candidate.id)).map((candidate) => candidate.id);
+  // Decide before hashing: a node is keyed only when it and everything upstream
+  // can be (no impure node, no Feedback, no trigger). No file is stat'ed otherwise.
+  const supported = new Map<string, boolean>();
+  const visiting = new Set<string>();
+  const keyable = (id: string): boolean => {
+    const known = supported.get(id);
+    if (known !== undefined) return known;
+    const view = keyed.get(id);
+    if (!view || view.stateful || visiting.has(id)) return false;
+    visiting.add(id);
+    const ok = view.sources.every((source) => keyable(source.nodeId));
+    visiting.delete(id);
+    supported.set(id, ok);
+    return ok;
+  };
+  const wanted = candidates.filter((candidate) => candidate.stores && !skip.has(candidate.id) && keyable(candidate.id)).map((candidate) => candidate.id);
+  if (!wanted.length) return { keys: new Map(), hits: new Map() };
   const keys = new Map<string, CacheKeyInfo>();
   for (const [id, info] of await keyCaches(keyed, wanted, store)) if (!info.unsupported) keys.set(id, info);
   const hits = new Map<string, RuntimeCacheHit>();

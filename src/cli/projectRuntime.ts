@@ -399,7 +399,8 @@ export async function runDeterministicProjectGraph(
         .filter((item) => item.code === 'runtime/stray-params'
           || item.code === 'runtime/unknown-props'),
     );
-    const result = await graph.run(entryNode ? { target: { kind: 'node', nodeId: entryNode } } : {});
+    // Only leaf outputs are saved when nothing is named, so a node that only feeds cache hits need not cook.
+    const result = await graph.run(entryNode ? { target: { kind: 'node', nodeId: entryNode } } : keep.length ? {} : { skipHitCones: true });
     if (result.status !== 'completed') {
       throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
     }
