@@ -43,6 +43,10 @@ Options:
   --fallback-host <addr>   Bind this instead when --host does not resolve or is
                            not on this machine (repeatable; default 127.0.0.1).
                            The preferred host is retried and rebound when it returns
+  --https                  Serve Studio over https (needs --tls-cert and --tls-key);
+                           a secure context gives a remote browser wasm-vips
+  --tls-cert <file>        PEM certificate for --https (tailscale cert writes one)
+  --tls-key <file>         PEM private key for --https
   --no-open                Do not open Studio in a browser
   --node <id>        Render only this node's output. Repeatable.
   --entry-node <id>  Older spelling of --node, single valued

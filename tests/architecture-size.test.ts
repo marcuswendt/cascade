@@ -66,7 +66,9 @@ const LIMIT = 750;
 // cache writer lanes; round 5 overhead lane; measured 106,071 with all round 5 lanes merged).
 // Raised 106,100 → 106,200 on 2026-11-28 for the GPU upload helper (uploadPixels, +73 lines;
 // round 5 dawn lane).
-const SOURCE_LINES_CEILING = 106200;
+// Raised 106,200 → 106,250 on 2026-11-28 for opt-in Studio https (studioTls.ts, flags on
+// studio and serve; measured 106,236).
+const SOURCE_LINES_CEILING = 106250;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
