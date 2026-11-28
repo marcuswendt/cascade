@@ -907,6 +907,19 @@ in `cascade run --json` under `stages`, and in the run trace.
   graph's order, so the run trace lists them the same way every run; a stage
   that writes a fixed path shared with another node is the one thing this can
   break, and `"workers": 1` turns it off.
+- **`ioBound` nodes** (headless runs). A node definition may set
+  `ioBound: true` ("this cook waits on the network, not the CPU"; `cascade.gen.Model`
+  does). These nodes are counted against their own lane limit, 8 by default and
+  `CASCADE_IO_LANES` (an integer of 1 or more) to change it, not against the
+  CPU lanes above, so independent hosted-model calls overlap even with
+  `"workers": 1`. While any are cooking, the warm worker pool is widened to
+  `max(workers, ioLanes)` so the Python side does not queue them behind one
+  process; it narrows again afterwards. Scheduling only: nodes still start in
+  graph order, the run trace lists them in the same order, and cache keys do not
+  change. A node that cooks alone (GPU, trigger ports, feedback) ignores the
+  flag. Library nodes (fal video, nano banana, Magnific, Topaz) opt in by setting
+  the same field in their definition. Runtime option: `createRuntime({ ioLanes })`;
+  unset, `ioBound` nodes share `concurrency`.
 - `cache` controls Cascade's own result cache. A stored result is served only
   while every file it names still has the bytes it had, so a stage that writes
   a fixed path and was re-run with other inputs misses rather than serving the

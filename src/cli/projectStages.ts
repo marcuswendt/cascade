@@ -80,9 +80,35 @@ export function installedStageLanes(): number {
   return typeof lanes === 'number' && lanes > 1 ? lanes : 1;
 }
 
+const IO_ACTIVE_KEY = '__cascadeStageIoActive';
+
+/**
+ * How many `ioBound` nodes (hosted model calls) a headless run cooks at once:
+ * `CASCADE_IO_LANES` when it is an integer of 1 or more, else 8. Counted apart
+ * from the CPU lanes of `installedStageLanes`.
+ */
+export function ioLaneLimit(): number {
+  const fromEnv = Number(process.env.CASCADE_IO_LANES);
+  return Number.isInteger(fromEnv) && fromEnv >= 1 ? fromEnv : 8;
+}
+
+/**
+ * The runtime's `onIoActive`: tells the installed bridge how many `ioBound`
+ * nodes are cooking, so its Python pool grows to `max(stageWorkerCount,
+ * ioLaneLimit())` while they wait and one worker is not one request in flight
+ * for all of them. A no-op without a bridge.
+ */
+export function noteIoActive(active: number): void {
+  const hook = (globalThis as Record<string, unknown>)[IO_ACTIVE_KEY];
+  if (typeof hook === 'function') (hook as (active: number) => void)(active);
+}
+
 /** Install the bridge; returns the disposer. */
 export function installProjectStages(project: ProjectRoot, options: ProjectStageOptions = {}): () => void {
-  let worker: { key: string; process: PythonWorkerPool } | null = null;
+  let worker: { key: string; base: number; process: PythonWorkerPool } | null = null;
+  /** `ioBound` nodes cooking now; while any are, the pool is at least `ioLaneLimit()` wide. */
+  let ioActive = 0;
+  const poolSizeNow = (base: number) => (ioActive > 0 ? Math.max(base, ioLaneLimit()) : base);
   const warmWorker = (config: ReturnType<typeof readStageConfig>): PythonWorkerPool | null => {
     if (options.worker === false || !config.worker) return null;
     const entrypoint = config.worker;
@@ -93,6 +119,7 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
       worker?.process.shutdown();
       worker = {
         key,
+        base: size,
         process: new PythonWorkerPool(size, () => new PythonWorker(project, entrypoint, config.python, process.env, {
           sources,
           // The one-shot path's bound, not Studio's two minutes: an offline
@@ -106,11 +133,17 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
               : () => {},
         })),
       };
+      worker.process.size = poolSizeNow(size);
     }
     return worker.process;
   };
 
   const globals = globalThis as Record<string, unknown>;
+  const previousIo = globals[IO_ACTIVE_KEY];
+  globals[IO_ACTIVE_KEY] = (active: number) => {
+    ioActive = active;
+    if (worker) worker.process.size = poolSizeNow(worker.base);
+  };
   const previousLanes = globals[LANES_KEY];
   try {
     const config = readStageConfig(project);
@@ -165,6 +198,8 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
   return () => {
     dispose();
     globals[LANES_KEY] = previousLanes;
+    globals[IO_ACTIVE_KEY] = previousIo;
+    ioActive = 0;
     worker?.process.shutdown();
     worker = null;
   };

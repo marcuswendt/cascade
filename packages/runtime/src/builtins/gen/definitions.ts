@@ -17,6 +17,7 @@ export const modelDefinition = {
   icon: "Sparkles",
   runsOn: "server",
   capabilities: ["files", "assets"],
+  ioBound: true,
   inputs: {
     images: { kind: "data", type: "image", variadic: true, description: "Images sent with the call (fal: the first becomes image_url; Gemini: inline parts; Magnific and Topaz: the image to upscale). Their bytes are part of the cache key." },
   },

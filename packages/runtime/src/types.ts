@@ -332,6 +332,14 @@ export interface CreateRuntimeOptions {
    */
   readonly concurrency?: number;
   /**
+   * How many nodes with `ioBound: true` in their definition may cook at once,
+   * counted apart from `concurrency`. Unset, they share `concurrency`. Start
+   * order is still topological.
+   */
+  readonly ioLanes?: number;
+  /** Called with the number of `ioBound` nodes cooking, whenever it changes. */
+  readonly onIoActive?: (active: number) => void;
+  /**
    * Wraps each node's execute. A Node host uses it to carry the node id
    * through the cook's async work (AsyncLocalStorage), so a stage call or a
    * log line is attributed to its node when several cook at once.

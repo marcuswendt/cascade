@@ -76,6 +76,10 @@ export interface ActiveRun {
 export interface ExecutionOptions {
   readonly values: RuntimeValuePolicy;
   readonly concurrency: number;
+  /** Lane limit for `ioBound` nodes; 0 means they share `concurrency`. */
+  readonly ioLanes?: number;
+  /** Told how many `ioBound` nodes are cooking, each time that changes. */
+  readonly onIoActive?: (active: number) => void;
   readonly nodeScope?: <T>(nodeId: string, run: () => T) => T;
 }
 export const SERIAL_EXECUTION: ExecutionOptions = { values: "freeze", concurrency: 1 };

@@ -52,7 +52,9 @@ const LIMIT = 750;
 // Raised 104,700 → 105,100 on 2026-11-28 for the automatic per-node cache (autoCache.ts,
 // the store's LRU trim and watch hashes; round 4 lane B, item 13).
 // Raised 105,100 → 105,200 on 2026-11-28 after merging lanes A, C and B (measured 105,147).
-const SOURCE_LINES_CEILING = 105200;
+// Raised 105,200 → 105,300 on 2026-11-28 for ioBound lanes (scheduler I/O lane limit, stage
+// pool widening; measured 105,289).
+const SOURCE_LINES_CEILING = 105300;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
