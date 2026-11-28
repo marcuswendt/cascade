@@ -51,6 +51,7 @@ export const modelDefinition = {
     },
     folder: { type: "string", default: ".cascade-cache/gen", label: "Media folder", description: "Where downloaded media goes: .cascade-cache/… or a folder cascade.json \"writes\" declares." },
     timeout: { type: "int", default: 900, min: 10, max: 7200, step: 10, label: "Timeout (s)", description: "Longest wait for a queued job." },
+    mockLatencyMs: { type: "int", default: 0, min: 0, max: 60000, step: 100, label: "Mock latency (ms)", description: "Mock provider only: wait this long before answering, to test how model calls overlap. 0 answers at once. Paid providers ignore it." },
   },
 } as const satisfies NodeDefinition;
 
