@@ -105,7 +105,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.21.0, on npm as <code>@field/cascade</code>.</p>
+    <p class="release">Current release: 0.22.0, on npm as <code>@field/cascade</code>.</p>
   </header>
 
   <h2>What it is</h2>
@@ -281,6 +281,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.22.0 <span>28 Nov 2026</span></dt>
+    <dd><ul><li>Studio can serve https (<code>--https</code>, <code>--tls-cert</code>, <code>--tls-key</code>), so a remote browser gets libvips in the page too.</li><li><code>cascade run --gpu-runs</code> cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run: a 4K ten-node chain takes 31 ms instead of 152 ms. Opt-in; libvips stays the default.</li></ul></dd>
     <dt>0.21.0 <span>28 Nov 2026</span></dt>
     <dd><ul><li>Studio now runs on libvips in the browser: an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit takes 0.2 s instead of 13 s.</li><li><code>cascade run</code> cooks independent nodes in parallel, and Noise runs on worker threads: eight 8 MP branches take 3.2 s instead of 18 s.</li><li>A cache hit is the same file as a computed output (27 MB instead of 122 MB for eight outputs), and saves run in parallel.</li><li>Node GPU code can upload pixels to a texture (<code>uploadPixels</code>); GPU stays opt-in.</li></ul></dd>
     <dt>0.20.1 <span>28 Nov 2026</span></dt>
