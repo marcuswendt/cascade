@@ -23,21 +23,21 @@ import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
 import { outDirectory, planImageOutputs, unknownNodes } from './imageOutputs.js';
 import { createDawnGpuHost } from './headlessGpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
-import { installedStageLanes, ioLaneLimit, noteIoActive } from './projectStages.js';
+import { cpuLaneLimit, ioLaneLimit, noteIoActive } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
 
 /**
  * How a headless run executes: values trusted rather than walked (see
- * RuntimeValuePolicy), and as many nodes cooking at once as the installed
- * stage bridge has warm workers (1 without one), each cook's async work
- * tagged with its node for the trace.
+ * RuntimeValuePolicy), and as many independent nodes cooking at once as
+ * `cpuLaneLimit` (Python calls and `ioBound` nodes have their own limits),
+ * each cook's async work tagged with its node for the trace.
  */
 function headlessExecution() {
   return {
     values: 'trust' as const,
-    concurrency: installedStageLanes(),
+    concurrency: cpuLaneLimit(),
     ioLanes: ioLaneLimit(),
     onIoActive: noteIoActive,
     nodeScope: traceNodeScope,

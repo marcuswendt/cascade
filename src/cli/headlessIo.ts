@@ -227,6 +227,22 @@ export async function copyImageFile(
     return;
   }
   await store?.settle(clean);
+  // The pixels were let go (over the resident budget, which depends on timing under parallel
+  // nodes): a saved output must not turn into the level-1 intermediate, so encode it as the
+  // held path would. Lossless, so the bytes are the same whether or not the image was evicted.
+  if (store && /\.png$/i.test(clean) && clean.startsWith(`${CACHE_DIR}/`)) {
+    const sharp = await loadSharp();
+    if (sharp) {
+      try {
+        const { data, info } = await sharp(project.resolveMedia(clean)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const pixels = { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
+        await writeWhole(destination, await encodePixelsPng(pixels as ImagePixels, FINAL_PNG));
+        return;
+      } catch {
+        // Not a PNG sharp can read (a node's own file under that name): copied as it is.
+      }
+    }
+  }
   await fs.copyFile(project.resolveMedia(clean), destination);
 }
 

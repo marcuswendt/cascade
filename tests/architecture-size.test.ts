@@ -54,7 +54,9 @@ const LIMIT = 750;
 // Raised 105,100 → 105,200 on 2026-11-28 after merging lanes A, C and B (measured 105,147).
 // Raised 105,200 → 105,300 on 2026-11-28 for ioBound lanes (scheduler I/O lane limit, stage
 // pool widening; measured 105,289).
-const SOURCE_LINES_CEILING = 105300;
+// Raised 105,300 → 105,400 on 2026-11-28 for CPU lanes (node concurrency apart from the Python
+// lanes, one-shot stage limiter, saved-output re-encode; measured 105,360).
+const SOURCE_LINES_CEILING = 105400;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

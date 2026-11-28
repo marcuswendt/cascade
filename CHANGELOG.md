@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- `cascade run` and `cascade render` cook independent nodes at the same time without a warm Python worker: up to `min(8, cpus - 1)` at once, `CASCADE_CPU_LANES` to change it (1 is the old one-at-a-time run). Eight 8 MP libvips branches cook about 27% faster; a graph of pure-JS nodes such as Noise gains nothing, as those hold the main thread. Python stage calls and `ioBound` nodes keep their own limits. Saved outputs are now the same bytes whichever order nodes finish in (an evicted intermediate used to be copied as a larger level-1 PNG). In the run trace, node times are each node's own wall time, so with overlap they add up to more than `ms`.
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed
