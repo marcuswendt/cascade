@@ -232,7 +232,7 @@ export function runtimeValue(
  * An agent reading "expected bool, got null" knows the producer returned
  * nothing; "is not a valid bool" says only that something went wrong.
  */
-export function describeReceived(value: unknown): string {
+function describeReceived(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return `array of ${value.length}`;
   switch (typeof value) {

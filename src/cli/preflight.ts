@@ -34,7 +34,7 @@ export interface PreflightHost {
   readonly env?: NodeJS.ProcessEnv;
 }
 
-export const HEADLESS_HOST: PreflightHost = { webgl2: false };
+const HEADLESS_HOST: PreflightHost = { webgl2: false };
 
 interface DocumentNode {
   id?: unknown;

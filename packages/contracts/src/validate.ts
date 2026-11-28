@@ -72,7 +72,7 @@ function finiteJson(value: unknown): value is JsonValue {
  * know, and the bare "is not allowed" does not say the node is fine and the
  * Cascade is old. Add a row whenever a field is added to the sets above.
  */
-export const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
+const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
   gpuLimits: "0.12.0",
   replaces: "0.16.0",
   ioBound: "0.20.1",
