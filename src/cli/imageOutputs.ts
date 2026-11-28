@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { availableParallelism } from 'node:os';
 import type { LoadedCascadeGraph } from '../../packages/runtime/src/types.js';
 import { imagePath } from './sequence.js';
 import { copyImageFile } from './headlessIo.js';
@@ -129,6 +130,24 @@ function stillFileName(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>, 
   return `${outputStem(output)}${path.extname(source) || '.png'}`;
 }
 
+/** Outputs saved at once: the CPU count, at most 8 (each holds a frame's pixels while it encodes). */
+const SAVE_LANES = Math.max(1, Math.min(8, availableParallelism()));
+
+/** Run the jobs with at most `lanes` in flight; the first failure stops new starts and is thrown. */
+export async function runBounded(jobs: readonly (() => Promise<void>)[], lanes: number): Promise<void> {
+  let next = 0;
+  let failure: unknown;
+  let failed = false;
+  const lane = async (): Promise<void> => {
+    while (!failed && next < jobs.length) {
+      const job = jobs[next++]!;
+      try { await job(); } catch (error) { if (!failed) { failed = true; failure = error; } }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(lanes, jobs.length) }, lane));
+  if (failed) throw failure;
+}
+
 export interface SavedImage {
   readonly node: string;
   readonly port: string;
@@ -154,6 +173,7 @@ export async function saveStillImages(
   const out = options.out ? outDirectory(options.out, (relative) => project.resolve(relative)) : undefined;
   if (out) await fs.mkdir(out.directory, { recursive: true });
   const saved: SavedImage[] = [];
+  const jobs: (() => Promise<void>)[] = [];
   for (const output of outputs) {
     const raw = imagePath(output.value);
     if (!raw) continue;
@@ -164,10 +184,13 @@ export async function saveStillImages(
       continue;
     }
     const name = stillFileName(output, relative);
-    if (path.isAbsolute(relative)) await fs.copyFile(source, path.join(out.directory, name));
-    else await copyImageFile(project, relative, path.join(out.directory, name));
+    const destination = path.join(out.directory, name);
+    jobs.push(() => (path.isAbsolute(relative) ? fs.copyFile(source, destination) : copyImageFile(project, relative, destination)));
     saved.push({ node: output.nodeId, port: output.port, source, file: out.spell(name) });
   }
+  // Independent outputs encode side by side (sharp works off the main thread),
+  // bounded by the CPU count so eight 8 MP frames are not all in flight at once.
+  await runBounded(jobs, SAVE_LANES);
   if (out && !saved.length) {
     throw new Error('--out: no image output to save. The graph has no unconsumed image port; name one with --node, or a mid-graph one with --out-node.');
   }

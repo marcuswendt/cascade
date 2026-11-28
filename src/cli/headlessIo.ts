@@ -227,7 +227,47 @@ export async function copyImageFile(
     return;
   }
   await store?.settle(clean);
-  await fs.copyFile(project.resolveMedia(clean), destination);
+  const source = project.resolveMedia(clean);
+  // A cache hit has no pixels in hand, only the stored intermediate (level 1).
+  // Saved at the same settings as a computed output, the file is the same bytes
+  // and a quarter of the size; a file written at any other level is copied.
+  if (/\.png$/i.test(clean) && await isFastEncodedPng(source)) {
+    const sharp = await loadSharp();
+    if (sharp) {
+      const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const pixels = { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
+      await writeWhole(destination, await encodePixelsPng(pixels, FINAL_PNG));
+      return;
+    }
+  }
+  await fs.copyFile(source, destination);
+}
+
+/**
+ * True when a PNG's zlib stream was written at the fastest setting, which is how
+ * {@link INTERMEDIATE_PNG} files are made (8-bit RGBA only). Reads the header bytes of the first
+ * IDAT chunk (FLEVEL, bits 6-7 of the second zlib byte, is 0 for level 0-1).
+ */
+export async function isFastEncodedPng(file: string): Promise<boolean> {
+  let handle;
+  try {
+    handle = await fs.open(file, 'r');
+    const head = Buffer.alloc(4096);
+    const { bytesRead } = await handle.read(head, 0, head.length, 0);
+    // Ours are 8-bit RGBA (IHDR depth 8, colour type 6); anything else is a user's file.
+    if (bytesRead < 34 || head[24] !== 8 || head[25] !== 6) return false;
+    let offset = 8;
+    while (offset + 10 <= bytesRead) {
+      const length = head.readUInt32BE(offset);
+      if (head.toString('latin1', offset + 4, offset + 8) === 'IDAT') return (head[offset + 9]! >> 6) === 0;
+      offset += 12 + length;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    await handle?.close();
+  }
 }
 
 /** The headless bridge always takes pixels. */
