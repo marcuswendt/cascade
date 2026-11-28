@@ -203,6 +203,42 @@ See [Dawn Node bindings](https://github.com/dawn-gpu/node-webgpu),
 [software backend setup](https://dawn.googlesource.com/dawn/+/refs/heads/main/src/dawn/node/README.md),
 and [WGSL floating-point rules](https://gpuweb.github.io/gpuweb/wgsl/#floating-point-evaluation).
 
+## GPU runs: fused image chains (opt-in)
+
+`cascade run <graph> --gpu-runs` (or `CASCADE_GPU_RUNS=1`; the MCP `cook` and `render`
+tools take `gpuRuns`) cooks a chain of consecutive image nodes as one GPU run on the
+project's Dawn device. It is opt-in: without the flag every node cooks on libvips as before.
+
+- **Eligible nodes.** `cascade.image.Levels`, `Invert`, `Curves`, `Blur` (box or gaussian,
+  `wrapEdges` off, a libvips sigma of 0.3 or more) and `Composite` (fit `fill` or `stretch`,
+  no mask, no placement or scale, the layer the same size as the base, joined through
+  `image1`). A chain is two or more of these, each feeding the next through its image input,
+  each output with that one connection.
+- **What stays out.** Nodes named by `--node` or `--out-node` (their outputs must exist), nodes
+  in a subnet, nodes the per-node cache restores or cuts, nodes whose props read a bundle
+  field, and any node with a second consumer. A named node ends a run, so the nodes before it
+  may form a shorter run or cook alone.
+- **Cost.** One upload of the head image and of each Composite layer, ping-pong textures, one
+  readback; the last node of the chain holds the result and the earlier nodes show 0 ms in
+  the run trace.
+- **Tolerances against libvips** (`tests/gpu-runs-native.test.ts`, Apple Metal): Levels,
+  Invert and Curves are byte-exact (the GPU applies the same 256-entry tables); Blur and each
+  Composite blend are within 2 per byte; the ten-node 4K chain is within 24 per byte at most
+  and 1.2 on average, and identical across two runs. Do not expect identical pixels on other
+  GPUs; the test states the limits.
+- **4K ten-node chain** (Levels, Blur, Levels, Composite, Blur, Levels, Composite, Levels,
+  Blur, Levels): 31 ms on the GPU run against 152 ms on libvips, with 1 readback and 3 uploads
+  (the head and two layers).
+- **Fallback.** Anything the GPU cannot take cooks on libvips instead, with a warning that
+  names the node and the reason (it appears in `warnings` and `logs` under `--json`): no Dawn
+  or no adapter (`no GPU device: ...`), a Composite layer of another size, a Blur or Composite
+  that would see a base with transparency (libvips blends that premultiplied), a Blur with no
+  libvips sigma, or a failed GPU run. A missing Dawn does not fail the run; the output equals
+  the libvips output.
+- **Smoke test** (2026-11-28): Levels, Blur (radius 6), Levels on a 512 x 384 opaque noise
+  image, `--gpu-runs` against libvips: max difference 2, mean 0.10. With `webgpu` made
+  unresolvable: one fallback warning, output identical to libvips.
+
 ## Known issue: do not block the main thread while a Dawn device is in use
 
 The Dawn Node binding (`webgpu` 0.6.x) can segfault the whole process when the

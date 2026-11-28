@@ -7,6 +7,7 @@ Notable changes to Cascade. Newest first.
 ### Added
 
 - `cascade studio` can serve https, so remote Studio (LAN or tailnet) is a secure context and runs wasm-vips instead of the JS kernels: `--https`, `--tls-cert <file>`, `--tls-key <file>` (or `CASCADE_STUDIO_HTTPS`, `CASCADE_STUDIO_TLS_CERT`, `CASCADE_STUDIO_TLS_KEY`), also on `cascade serve start|restart|install`. You supply the certificate (`tailscale cert <name>.<tailnet>.ts.net` writes one); a half-specified pair is an error, not a silent http fallback. COOP, COEP and CORP are unchanged and sent over https too, and plain http stays the default and stays on the JS kernels. doc/CLI_REFERENCE.md, "Studio's fast kernels".
+- `cascade run --gpu-runs` (also `CASCADE_GPU_RUNS=1`, and `gpuRuns` on the MCP `cook` and `render` tools) cooks a chain of consecutive Levels, Invert, Curves, Blur and Composite nodes as one run on the Dawn device: one upload of the head and of each Composite layer, one readback. Opt-in; libvips stays the default and the fallback, and a step the GPU cannot take (another layer size, a base with transparency for Blur and Composite, no Dawn or adapter) cooks on libvips with a warning that names the node and the reason. Nodes named by `--node` and `--out-node` are never fused away. Levels, Invert and Curves are byte-exact against libvips; Blur and Composite are within 2 per byte. A 4K ten-node chain takes 31 ms against 152 ms on libvips, with 1 readback and 3 uploads. doc/HEADLESS_GPU.md, "GPU runs".
 
 ## 0.21.0 — 2026-11-28
 
