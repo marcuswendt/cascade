@@ -11,7 +11,7 @@ import type { Vips } from './wasmKernels.js';
  */
 export const isolatedForSharedMemory = (scope: { crossOriginIsolated?: boolean } = globalThis): boolean => scope.crossOriginIsolated === true;
 
-async function loadWasmVips(): Promise<Vips> {
+async function startWasmVips(): Promise<Vips> {
   if (typeof WebAssembly === 'undefined') throw new Error('WebAssembly is not available');
   // wasm-vips runs libvips on pthread workers over shared memory. In a page that is not cross-origin isolated
   // (COOP same-origin + COEP require-corp) its worker start throws and the factory promise never settles,
@@ -20,6 +20,18 @@ async function loadWasmVips(): Promise<Vips> {
   const [{ default: factory }, { default: wasmUrl }] = await Promise.all([import('wasm-vips'), import('wasm-vips/vips.wasm?url')]);
   // No heif / jxl / resvg side modules: Cascade decodes images in the browser itself.
   return factory({ dynamicLibraries: [], locateFile: (name: string) => (name.endsWith('vips.wasm') ? wasmUrl : name) });
+}
+
+/** Says once, in the console, which kernels this page cooks on and why. */
+async function loadWasmVips(): Promise<Vips> {
+  try {
+    const vips = await startWasmVips();
+    console.info('[Kernels] wasm-vips (libvips in WebAssembly)');
+    return vips;
+  } catch (error) {
+    console.info(`[Kernels] JS kernels (slower): ${error instanceof Error ? error.message : error}`);
+    throw error;
+  }
 }
 
 let implementation: Promise<KernelOverrides> | undefined;

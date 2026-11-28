@@ -2,6 +2,13 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- Studio now cooks on wasm-vips: the server sends COOP/COEP (and CORP for embeds) on every response, so the page is cross-origin isolated. 8 MP six-node cold settle 7.9 s to 2.7 s; a Blur edit 11.8 s to 0.2 s. Plain http on a LAN stays on the JS kernels; the console says which kernels run. `CASCADE_STUDIO_ISOLATION=off` opts out (doc/CLI_REFERENCE.md)
+- The build writes brotli and gzip copies of Studio's wasm, JS and CSS and the server serves them: the vips wasm is 1.6 MB on the wire instead of 5.2 MB
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed

@@ -64,6 +64,7 @@ const run = (command, args) => (staging) => execFileSync(command, args, {
 const steps = [
   ...(skipPackages ? [] : [{ name: 'packages (contracts, runtime, kit)', run: run(npm, ['run', 'build:workspaces']) }]),
   ...(cliOnly ? [] : [{ name: 'studio (vite)', run: run(process.execPath, [resolve(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build']) }]),
+  ...(cliOnly ? [] : [{ name: 'precompress (brotli, gzip)', run: (staging) => execFileSync(process.execPath, [resolve(root, 'scripts', 'precompress.mjs'), staging], { cwd: root, stdio: 'inherit' }) }]),
   { name: 'copy package builds', run: run(process.execPath, [resolve(root, 'scripts', 'copy-package-builds.mjs')]) },
   { name: 'cli, shims and player', run: run(process.execPath, [resolve(root, 'scripts', 'build-cli.mjs')]) },
   { name: 'node reference', run: run(npm, ['run', 'build:node-reference']) },
