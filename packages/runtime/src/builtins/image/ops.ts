@@ -1,9 +1,10 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
-import type { cropDefinition, folderDefinition, stackDefinition } from "./definitions.js";
+import type { folderDefinition } from "./definitions.js";
 import { blend, transformPlanar } from "./filters.js";
-import { imageReference, normalizeColor, output, readPlanar } from "./io.js";
-import { Planar, resizeToFit, type FitMode } from "./planar.js";
+import { normalizeColor } from "./io.js";
+import type { StackProps } from "./kernelTypes.js";
+import { Planar, resizeToFit } from "./planar.js";
 
 /**
  * `cascade.image.Crop`, `Stack` and `Folder`: the editing verbs an agent
@@ -122,31 +123,15 @@ export function cropPlanar(
   return result;
 }
 
-export async function executeCrop(context: NodeExecutionContext<typeof cropDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, cropPlanar(source, context.props));
-}
-
 // ---------------------------------------------------------------- Stack
 
 const EXPOSURE = new Set(["mean", "max", "min", "sum"]);
-
-export interface StackOptions {
-  readonly mode: string;
-  readonly opacity: number;
-  readonly width: number;
-  readonly height: number;
-  readonly fitMode: FitMode;
-  readonly background: readonly number[];
-  readonly step: readonly number[];
-}
 
 /** Folds layers into one image a layer at a time, so 300 inputs hold two images, not 300. */
 export class StackAccumulator {
   private acc: Planar | null = null;
   private count = 0;
-  constructor(private readonly options: StackOptions) {}
+  constructor(private readonly options: StackProps) {}
 
   add(layer: Planar): void {
     const { mode, width, height, step } = this.options;
@@ -193,33 +178,6 @@ export class StackAccumulator {
     }
     return this.acc;
   }
-}
-
-export async function executeStack(context: NodeExecutionContext<typeof stackDefinition>): Promise<void> {
-  const { props } = context;
-  const references = [...context.inputs.images, ...(context.inputs.list ?? [])]
-    .map(imageReference)
-    .filter((reference): reference is { path: string } => reference !== null);
-  let accumulator: StackAccumulator | null = null;
-  for (const reference of references) {
-    const layer = await readPlanar(context, reference);
-    if (!layer) continue;
-    if (!accumulator) {
-      const [w, h] = props.size as [number, number];
-      accumulator = new StackAccumulator({
-        mode: props.mode,
-        opacity: props.opacity,
-        width: w > 0 ? w : layer.width,
-        height: h > 0 ? h : layer.height,
-        fitMode: props.fitMode as FitMode,
-        background: props.background as unknown as readonly number[],
-        step: props.step as readonly number[],
-      });
-    }
-    accumulator.add(layer);
-  }
-  const result = accumulator?.result();
-  if (result) await output(context, result);
 }
 
 // ---------------------------------------------------------------- Folder

@@ -1,6 +1,6 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
-import type { featherDefinition, invertDefinition, mergeChannelsDefinition, splitChannelsDefinition } from "./definitionsChannels.js";
+import type { mergeChannelsDefinition, splitChannelsDefinition } from "./definitionsChannels.js";
 import { gaussianBlur } from "./filters.js";
 import { normalizeColor, output, readPlanar, writePixels } from "./io.js";
 import { type FitMode, Planar, resizeToFit } from "./planar.js";
@@ -100,12 +100,6 @@ export function invertPlanar(source: Planar, props: { readonly channels: string 
   return result;
 }
 
-export async function executeInvert(context: NodeExecutionContext<typeof invertDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, invertPlanar(source, context.props));
-}
-
 // ---------------------------------------------------------------- Feather
 
 export function featherPlanar(source: Planar, props: { readonly radius: number; readonly target: string }): Planar {
@@ -118,10 +112,4 @@ export function featherPlanar(source: Planar, props: { readonly radius: number; 
     return rgba;
   }
   return gaussianBlur(rgba, props.radius, false);
-}
-
-export async function executeFeather(context: NodeExecutionContext<typeof featherDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, featherPlanar(source, context.props));
 }

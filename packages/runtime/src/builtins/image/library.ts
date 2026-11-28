@@ -1,6 +1,6 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
-import type { curvesDefinition, frameDefinition, levelsDefinition, maskDefinition, vignetteDefinition } from "./definitionsLibrary.js";
+import type { frameDefinition, maskDefinition, vignetteDefinition } from "./definitionsLibrary.js";
 import { gaussianBlur } from "./filters.js";
 import { normalizeColor, output, readPlanar } from "./io.js";
 import { Planar, type RGBA } from "./planar.js";
@@ -35,12 +35,6 @@ export function levelsPlanar(
     for (let i = 0; i < channel.length; i++) channel[i] = apply(channel[i]!);
   }
   return result;
-}
-
-export async function executeLevels(context: NodeExecutionContext<typeof levelsDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, levelsPlanar(source, context.props));
 }
 
 // ---------------------------------------------------------------- Curves
@@ -133,12 +127,6 @@ export function curvesPlanar(
     for (let i = 0; i < channel.length; i++) channel[i] = lookup(master, lookup(own, channel[i]!));
   }
   return result;
-}
-
-export async function executeCurves(context: NodeExecutionContext<typeof curvesDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, curvesPlanar(source, context.props));
 }
 
 // ---------------------------------------------------------------- Mask
