@@ -94,7 +94,7 @@ run('cascade.audio library', () => {
         [['mix', 0, 'track'], ['loud', 0, 'track']],
       ],
     }, 'loud');
-    const report = outputs.get('report') as { inputLufs: number; outputLufs: number; targetLufs: number };
+    const report = outputs.get('report') as { file: string; inputLufs: number; outputLufs: number; targetLufs: number };
     expect(Math.abs(report.outputLufs - -16)).toBeLessThan(1);
     expect(report.inputLufs).not.toBeCloseTo(report.outputLufs, 0);
     // The measurement is kept beside the wav: a second cook reports the same without an analysis pass.

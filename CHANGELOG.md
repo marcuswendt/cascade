@@ -2,9 +2,24 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased — round 4 wave 4 (shape)
+## 0.20.0 — 2026-11-28
 
-### Changed
+Round 4: performance and shape. Measured against 0.19.0 on one machine (medians of 3): a ten-node 8 MP chain 8.2 s to 2.0 s cold and 0.29 s on an identical rerun, a six-variant sweep 38 s to 2.8 s, a Gaussian blur at 8 MP 10 s to 9 ms, JPEG export at 8 MP 1.1 s to 70 ms, a video chain 3.0 s to 1.3 s, cold start 330 ms to 88 ms.
+
+### Changed: pixels differ
+
+- Resize, Composite, Transform, Blur and Feather run on libvips (`sharp` headless, `wasm-vips` in Studio), behind a `PixelKernels` interface; the JS kernels stay as the fallback and the golden reference. **Output is not byte-identical to 0.19.0**: a Blur differs by about 1 level on average (max about 6), a ten-node chain by a mean of about 6.9 per channel. Border pixels of Transform and placed Composite can differ more. Nearest-neighbour Transform, translucent bases, masks, wrapped blur edges and fit/native placement still use the JS kernels.
+- Levels, Curves and Invert use 8-bit lookup tables; Crop copies rows.
+- JPEG export is plain by default; `optimise` is the opt-in.
+
+### Added
+
+- Automatic per-node cache across runs, keyed on the node's inputs, capped at 20 GB per graph with least-recently-used eviction. `--no-cache` or `CASCADE_NO_CACHE=1` turns it off; `CASCADE_CACHE_MIN_MS` (default 25) sets the cheapest node worth storing. Off for lock replays; `runStage` nodes are never cached.
+- `cascade sweep` cooks the shared upstream once for all variants.
+- Video chains fuse: clips are lazy and Encode builds one `-filter_complex`, so Source, Trim, Crossfade and Encode run as one ffmpeg call.
+- Canvas and TypeScript load only when a graph needs them (faster cold start).
+
+### Changed (shape)
 
 - runtime: `runtime.ts` (2,827 lines) split into `runtimeTypes.ts` (node and connection shapes, cache plan), `runtimeAbort.ts` (abort signals, shell binding), `runtimeMaterialize.ts` (document to runtime nodes, validation), `runtimeTopology.ts` (ordering, dependencies, port naming) and `runtimePreflight.ts` (preflight and bundle diagnostics); `runtime.ts` keeps the runtime and graph classes (about 1,780 lines). No behaviour change; `createRuntime`, `PREFLIGHT_WARNING_CODES` and `runtimeValueCopies` are exported as before.
 - One sharp loader (`server/src/runtime/sharp.ts`) for the CLI codec, the headless PNG writer and the media route; the message each caller shows when sharp is missing is unchanged.
