@@ -1,4 +1,9 @@
 {
+  "0.23.0": [
+    "Needs Node 26 or newer.",
+    "`cascade run --json` returns each node's values, and a graph that cannot run (missing file, key or WebGL2, unknown flag) is refused in milliseconds with every problem named.",
+    "Nodes inside a subnet are cached across runs: a subnet-heavy graph re-runs in 0.4 s instead of 3.1 s."
+  ],
   "0.22.0": [
     "Studio can serve https (`--https`, `--tls-cert`, `--tls-key`), so a remote browser gets libvips in the page too.",
     "`cascade run --gpu-runs` cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run: a 4K ten-node chain takes 31 ms instead of 152 ms. Opt-in; libvips stays the default."

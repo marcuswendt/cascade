@@ -2,9 +2,13 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.23.0 — 2026-11-28
+
+Requires Node 26 or newer (`engines.node` was 22).
 
 ### Added
+
+- Nodes inside a subnet are now cached across runs like any other node (they never were). A subnet-heavy graph (cloud-type) re-runs in 0.4 s instead of 3.1 s with identical pixels, and nodes that cannot be cached no longer pay for a cache key. `cascade run --json` and the trace list only the nodes that cooked on a cache hit (`skipHitCones`). doc/PROJECT_AUTHORING.md.
 
 - `cascade run --json` returns `data.outputs`: `{ node: { port: value } }` as plain JSON, so an agent reads a Measure, a Diff or a report from the run's answer. Buffers are `{ "$bytes": n }` / `{ "$array", length }`, oversized values `{ "$truncated": true }`.
 - Preflight in `cascade check` and at the start of `cascade run`: a missing or outside-project file, a missing key, WebGL2 in a headless run and a stale Python environment stop the graph in milliseconds, naming the node (an absolute path that exists, and a value outside `min`/`max`, are warnings). Node definitions declare it with `file: true` on a string prop, `requires: ['webgl2']` and `keys: ['A|B']`.
