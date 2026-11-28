@@ -16,6 +16,7 @@ import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RuntimeCacheHit, RuntimeCacheStore, RuntimeCacheWrite } from '../../packages/runtime/src/types.js';
+import { settleProjectImages } from './headlessIo.js';
 import { cacheRoot } from './locks/graphCache.js';
 
 const FILE_KEYS = new Set(['path', 'npy']);
@@ -110,6 +111,9 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
     async write(nodeId, key, entry: RuntimeCacheWrite) {
       const directory = path.join(root, nodeId, key);
       const staging = `${directory}.tmp-${process.pid}`;
+      // An image the run holds in memory is still being written behind: until it is a file the value
+      // names nothing on disk, and the entry would keep a path to a transient `.cascade-cache` file.
+      await settleProjectImages({ root: base });
       await fs.rm(staging, { recursive: true, force: true });
       await fs.mkdir(path.join(staging, 'files'), { recursive: true });
       try {
