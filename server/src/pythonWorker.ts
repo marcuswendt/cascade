@@ -427,8 +427,13 @@ export function defaultStageWorkerCount(
 export class PythonWorkerPool {
   private readonly workers: PythonWorker[] = [];
 
+  /**
+   * @param size workers kept at most; writable, so a run can widen the pool
+   * while calls that only wait on the network are in flight (workers already
+   * started stay, new ones start only when every one is busy).
+   */
   constructor(
-    readonly size: number,
+    public size: number,
     private readonly create: () => PythonWorker,
   ) {}
 

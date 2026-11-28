@@ -145,6 +145,8 @@ export function createRuntime(options: CreateRuntimeOptions): CascadeRuntime {
     {
       values: options.values === "trust" ? "trust" : "freeze",
       concurrency: Math.max(1, Math.floor(Number(options.concurrency ?? 1)) || 1),
+      ...(options.ioLanes ? { ioLanes: Math.max(1, Math.floor(Number(options.ioLanes)) || 1) } : {}),
+      ...(options.onIoActive ? { onIoActive: options.onIoActive } : {}),
       ...(options.nodeScope ? { nodeScope: options.nodeScope } : {}),
     },
   );
@@ -780,7 +782,10 @@ class Graph implements LoadedCascadeGraph {
       const skip = (node: RuntimeNode) =>
         this.cachePlan.cut.has(node.id) ||
         !!reuse &&this.reusable(node) && !(reuse === "strict" && this.feedsFrom(node, cooked));
-      if (this.execution.concurrency > 1)
+      if (
+        this.execution.concurrency > 1 ||
+        ((this.execution.ioLanes ?? 0) > 1 && ordered.some((node) => this.isIoLane(node)))
+      )
         await this.cookConcurrently(ordered, runId, signal, enqueue, skip, cooked);
       else
         for (const node of ordered) {
@@ -889,6 +894,9 @@ class Graph implements LoadedCascadeGraph {
     }
     const done = new Set<string>();
     const running = new Map<string, Promise<void>>();
+    const runningIo = new Set<string>();
+    const ioLanes = this.execution.ioLanes ?? 0;
+    const reportIo = () => this.execution.onIoActive?.(runningIo.size);
     let exclusiveRunning = false;
     let failure: { index: number; error: unknown } | undefined;
     let next = 0;
@@ -897,13 +905,16 @@ class Graph implements LoadedCascadeGraph {
         !failure &&
         !signal.aborted &&
         !exclusiveRunning &&
-        next < ordered.length &&
-        running.size < this.execution.concurrency
+        next < ordered.length
       ) {
         const node = ordered[next]!;
         if (!(needs.get(node.id) ?? []).every((id) => done.has(id))) break;
         const alone = cooksAlone(node);
         if (alone && running.size) break;
+        // ioBound nodes wait on the network: their own lane limit, so they
+        // neither use up nor wait for the CPU lanes.
+        const io = this.isIoLane(node);
+        if (io ? runningIo.size >= ioLanes : running.size - runningIo.size >= this.execution.concurrency) break;
         next++;
         if (skip(node)) {
           this.emit({ type: "node:start", runId, nodeId: node.id });
@@ -912,6 +923,10 @@ class Graph implements LoadedCascadeGraph {
           continue;
         }
         if (alone) exclusiveRunning = true;
+        if (io) {
+          runningIo.add(node.id);
+          reportIo();
+        }
         const index = position.get(node.id)!;
         const task = this.executeNode(node, runId, signal, {}, enqueue).then(
           () => {
@@ -924,6 +939,7 @@ class Graph implements LoadedCascadeGraph {
           },
         ).finally(() => {
           running.delete(node.id);
+          if (runningIo.delete(node.id)) reportIo();
           if (alone) exclusiveRunning = false;
         });
         running.set(node.id, task);
@@ -932,6 +948,10 @@ class Graph implements LoadedCascadeGraph {
       await Promise.race(running.values());
     }
     if (failure) throw failure.error;
+  }
+  /** Counted against the I/O lanes: `ioBound`, I/O lanes configured, and not a node that cooks alone. */
+  private isIoLane(node: RuntimeNode): boolean {
+    return (this.execution.ioLanes ?? 0) > 0 && node.definition.ioBound === true && !cooksAlone(node);
   }
   private async executeNode(
     node: RuntimeNode,

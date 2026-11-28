@@ -302,6 +302,14 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * `shell` are treated as live whether or not they say so.
    */
   readonly source?: "live";
+  /**
+   * This node's cook waits on the network, not the CPU (a hosted model call).
+   * A headless run counts it against the I/O lane limit (default 8,
+   * `CASCADE_IO_LANES`) instead of the CPU lane limit, so independent ioBound
+   * nodes overlap even when the CPU limit is 1. It changes scheduling only:
+   * start order, trace order and cache keys are the same.
+   */
+  readonly ioBound?: boolean;
   readonly label?: string;
   /**
    * What the node does, in one or two plain sentences a person (or an agent

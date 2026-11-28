@@ -23,7 +23,7 @@ import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
 import { outDirectory, planImageOutputs, unknownNodes } from './imageOutputs.js';
 import { createDawnGpuHost } from './headlessGpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
-import { installedStageLanes } from './projectStages.js';
+import { installedStageLanes, ioLaneLimit, noteIoActive } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
@@ -35,7 +35,13 @@ import { assertLibrariesDeclared } from './projectLibraries.js';
  * tagged with its node for the trace.
  */
 function headlessExecution() {
-  return { values: 'trust' as const, concurrency: installedStageLanes(), nodeScope: traceNodeScope };
+  return {
+    values: 'trust' as const,
+    concurrency: installedStageLanes(),
+    ioLanes: ioLaneLimit(),
+    onIoActive: noteIoActive,
+    nodeScope: traceNodeScope,
+  };
 }
 
 interface ProjectNode {

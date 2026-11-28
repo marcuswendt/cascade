@@ -110,6 +110,7 @@ export const nodeDefinitionSchema = {
         uniqueItems: true,
       },
       gpuLimits: record({ type: "number", minimum: 0 }),
+      ioBound: { type: "boolean" },
       label: description,
       description,
       category: { enum: NODE_CATEGORIES },

@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `ioBound?: boolean` on node definitions (and in the definition schema and validator): the cook waits on the network, not the CPU. A headless run counts such nodes against a separate lane limit (default 8, `CASCADE_IO_LANES` overrides) instead of the CPU lanes, so independent hosted-model calls overlap even with one CPU lane, and the Python stage pool widens to `max(stageWorkerCount, ioLanes)` while they run. Nodes still start in graph order; run trace order and cache keys are unchanged. `cascade.gen.Model` is `ioBound`. New runtime options `ioLanes` and `onIoActive`; see doc/PROJECT_AUTHORING.md.
+
 ## 0.20.0 — 2026-11-28
 
 Round 4: performance and shape. Measured against 0.19.0 on one machine (medians of 3): a ten-node 8 MP chain 8.2 s to 2.0 s cold and 0.29 s on an identical rerun, a six-variant sweep 38 s to 2.8 s, a Gaussian blur at 8 MP 10 s to 9 ms, JPEG export at 8 MP 1.1 s to 70 ms, a video chain 3.0 s to 1.3 s, cold start 330 ms to 88 ms.
