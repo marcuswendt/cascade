@@ -100,6 +100,7 @@ export async function readTexture(
   const { width, height } = texture;
   const rowBytes = width * 4;
   const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
+  if (signal?.aborted) throw new Error('GPU readback aborted');
   let buffer: GPUBuffer | undefined;
   let mapped = false;
   let abort: (() => void) | undefined;
@@ -145,6 +146,60 @@ export async function readTexture(
     }
     if (mapped) buffer?.unmap();
     buffer?.destroy();
+  }
+}
+
+/** What `uploadPixels` makes unless told otherwise: readable, sampleable, a compute target. */
+export const UPLOAD_USAGE = TextureUsage.COPY_DST | TextureUsage.COPY_SRC | TextureUsage.TEXTURE_BINDING | TextureUsage.STORAGE_BINDING;
+
+/**
+ * `readTexture` in reverse: tightly packed top-left RGBA bytes into a new
+ * single-sample `rgba8unorm` 2D texture. Rows are padded to 256 bytes in a
+ * staging buffer (copyBufferToTexture's rule), the copy is waited for, and the
+ * staging buffer is destroyed before this returns. The caller owns the
+ * texture. No colour conversion; bytes land as given.
+ */
+export async function uploadPixels(
+  device: GPUDevice,
+  pixels: { data: ArrayLike<number> & { readonly buffer?: ArrayBufferLike }; width: number; height: number },
+  options: { usage?: number; label?: string; texture?: GPUTexture } = {},
+): Promise<GPUTexture> {
+  const { width, height } = pixels;
+  const rowBytes = width * 4;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
+    || pixels.data.length !== rowBytes * height) {
+    throw new Error(`GPU upload needs width*height*4 RGBA bytes; got ${pixels.data.length} for ${width}x${height}`);
+  }
+  const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
+  const usage = options.usage ?? UPLOAD_USAGE;
+  if (!(usage & TextureUsage.COPY_DST) && !options.texture) throw new Error('GPU upload requires COPY_DST usage');
+  const source = pixels.data instanceof Uint8Array ? pixels.data
+    : ArrayBuffer.isView(pixels.data) ? new Uint8Array(pixels.data.buffer, pixels.data.byteOffset, pixels.data.byteLength)
+    : Uint8Array.from(pixels.data);
+  let staging: GPUBuffer | undefined;
+  let texture: GPUTexture | undefined;
+  try {
+    texture = options.texture ?? device.createTexture({
+      label: options.label ?? 'Cascade RGBA upload', size: [width, height], format: 'rgba8unorm', usage,
+    });
+    staging = device.createBuffer({
+      label: 'Cascade RGBA upload staging', size: bytesPerRow * height,
+      usage: BufferUsage.COPY_SRC, mappedAtCreation: true,
+    });
+    const target = new Uint8Array(staging.getMappedRange());
+    if (bytesPerRow === rowBytes) target.set(source);
+    else for (let y = 0; y < height; y++) target.set(source.subarray(y * rowBytes, (y + 1) * rowBytes), y * bytesPerRow);
+    staging.unmap();
+    const encoder = device.createCommandEncoder();
+    encoder.copyBufferToTexture({ buffer: staging, bytesPerRow, rowsPerImage: height }, { texture }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+    return texture;
+  } catch (error) {
+    if (!options.texture) texture?.destroy();
+    throw error;
+  } finally {
+    staging?.destroy();
   }
 }
 
@@ -201,6 +256,24 @@ export function renderTarget(
     size: [w, h], format: 'rgba8unorm', usage,
   });
   return slot.texture;
+}
+
+/**
+ * `readImage` for the GPU: upload RGBA bytes into a node-owned texture (the
+ * `renderTarget` slot for `key`, kept between cooks, replaced on a size
+ * change). The mirror of `writeTexture`; it is what lets a node take an input
+ * image onto the GPU. Needs `capabilities: ['gpu']`.
+ */
+export async function uploadTexture(
+  context: GpuNodeContext,
+  pixels: { data: ArrayLike<number> & { readonly buffer?: ArrayBufferLike }; width: number; height: number },
+  options: { key?: string; usage?: number; label?: string } = {},
+): Promise<GPUTexture> {
+  const gpu = gpuOf(context);
+  const target = renderTarget(context, pixels.width, pixels.height, {
+    ...options, usage: (options.usage ?? UPLOAD_USAGE) | TextureUsage.COPY_DST,
+  });
+  return uploadPixels(gpu.device, pixels, { texture: target });
 }
 
 /**

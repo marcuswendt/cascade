@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- Node GPU code can now upload pixels to a texture (`uploadPixels` in `server/src/runtime/gpu`), the mirror of `readTexture`. Round trips are byte-identical up to 4K. Measured on Metal: a ten-node 4K chain on the GPU is 15–43 ms against 81 ms on libvips; doc/HEADLESS_GPU.md has the numbers and a known Dawn crash (do not block the main thread while a device is in use).
 - `cascade.gen.Model` has a `mockLatencyMs` prop (mock provider only, default 0) so model-call overlap can be tested without a network. Eight 300 ms mock calls through `cascade run` take 2.49 s on 1 I/O lane, 0.68 s on 4 and 0.37 s on 8. Tests now cover this end to end, plus the video `preview` preset's software fallback when VideoToolbox fails. Studio runs wasm-vips (isolated) in Chromium, Safari's WebKit and Firefox.
 
 ### Changed (speed)

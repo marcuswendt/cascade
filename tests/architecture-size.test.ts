@@ -64,7 +64,9 @@ const LIMIT = 750;
 // (round 5 noise lane; simplex.ts moved to tests/fixtures, which offsets 95 lines).
 // Raised 105,971 → 106,100 on 2026-11-28 for node-path overhead cuts (parallel chunk hashing,
 // cache writer lanes; round 5 overhead lane; measured 106,071 with all round 5 lanes merged).
-const SOURCE_LINES_CEILING = 106100;
+// Raised 106,100 → 106,200 on 2026-11-28 for the GPU upload helper (uploadPixels, +73 lines;
+// round 5 dawn lane).
+const SOURCE_LINES_CEILING = 106200;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
