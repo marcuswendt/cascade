@@ -202,3 +202,20 @@ configure software drivers. Software Vulkan requires separate host setup.
 See [Dawn Node bindings](https://github.com/dawn-gpu/node-webgpu),
 [software backend setup](https://dawn.googlesource.com/dawn/+/refs/heads/main/src/dawn/node/README.md),
 and [WGSL floating-point rules](https://gpuweb.github.io/gpuweb/wgsl/#floating-point-evaluation).
+
+## Known issue: do not block the main thread while a Dawn device is in use
+
+The Dawn Node binding (`webgpu` 0.6.x) can segfault the whole process when the
+main thread blocks synchronously for a long stretch (about 20 ms or more) while
+the device is young or busy and a Dawn call follows. Repro on Apple Metal: create a
+device, spin the main thread for 20 ms, then call `mapAsync` on a readback buffer.
+It crashed 22 of 24 runs with no pipelines created, so it does not depend on
+pipelines. A settle window after device creation, a `setImmediate` turn or
+`onSubmittedWorkDone` did not remove it; the cause is not yet found. Safe pattern:
+make every heavy step one awaited GPU call, build input pixels before creating the
+device (or in a worker), and do host-side copies such as the 256-byte row repack
+in chunks of a few MB with a `setTimeout(0)` yield between them (a raw 4K copy is
+about 1 ms, so only slow or large work needs it).
+`tests/fixtures/dawn-roundtrip.ts` (run by `tests/gpu-upload-readback.test.ts`) shows
+the safe pattern: it round-trips 1 px to 3840x2160 byte-identically with no long block. Run every Dawn
+measurement in a fresh child process and retry a crashed child.
