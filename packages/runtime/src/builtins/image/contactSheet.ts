@@ -2,6 +2,7 @@ import type { ImagePixels, NodeExecutionContext } from "@cascade/contracts";
 
 import type { contactSheetDefinition } from "./definitions.js";
 import { readPixels } from "./io.js";
+import { kernelsOf } from "./kernels.js";
 
 /**
  * `cascade.image.ContactSheet` — several images as one labelled grid.
@@ -36,6 +37,8 @@ export interface ContactSheetOptions {
   /** `jpeg` writes a JPEG at `quality` (1 to 100); default PNG. */
   readonly format?: "png" | "jpeg";
   readonly quality?: number;
+  /** Shrinks held pixels to a cell's size before they are drawn (the host's resample kernel). */
+  readonly shrink?: (source: ImagePixels, width: number, height: number) => Promise<ImagePixels>;
 }
 
 export interface SheetCell {
@@ -206,8 +209,15 @@ export async function composeContactSheet(
 ): Promise<{ bytes: Uint8Array; layout: SheetLayout }> {
   const canvas = host();
   const bitmaps: (Bitmap | null)[] = [];
+  /** Held pixels wait undecoded: their size is known, and a big one is shrunk to its cell before it costs a canvas. */
+  const waiting = new Map<number, ImagePixels>();
   try {
-    for (const bytes of images) bitmaps.push(bytes ? await canvas.decode(bytes) : null);
+    for (const [index, image] of images.entries()) {
+      if (image && !(image instanceof Uint8Array) && options.shrink) {
+        waiting.set(index, image);
+        bitmaps.push({ width: image.width, height: image.height });
+      } else bitmaps.push(image ? await canvas.decode(image) : null);
+    }
     const first = bitmaps.find((bitmap): bitmap is Bitmap => bitmap !== null);
     if (!first) throw new Error("cascade.image.ContactSheet needs at least one image that exists: wire images, a Folder list or `items`");
     const labels = options.labels ?? [];
@@ -230,12 +240,27 @@ export async function composeContactSheet(
     context.fillRect(0, 0, layout.width, layout.height);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    layout.cells.forEach((cell, index) => {
-      const bitmap = bitmaps[index];
-      if (!bitmap) return;
-      const [sx, sy, sw, sh] = cell.source;
+    for (const [index, cell] of layout.cells.entries()) {
+      let bitmap = bitmaps[index];
+      if (!bitmap) continue;
+      let [sx, sy, sw, sh] = cell.source;
+      const held = waiting.get(index);
+      if (held) {
+        // Shrink to about the cell's own pixels when the source is more than twice as big, so a 50 MP photo
+        // in a 400 px cell costs a 400 px canvas and not a 200 MB one; the canvas then draws it near 1:1.
+        const scale = cell.width / sw;
+        if (scale < 0.5) {
+          const shrunk = await options.shrink!(held, Math.max(1, Math.round(held.width * scale)), Math.max(1, Math.round(held.height * scale)));
+          [sx, sy, sw, sh] = [sx * scale, sy * scale, sw * scale, sh * scale];
+          bitmap = await canvas.decode(shrunk);
+        } else bitmap = await canvas.decode(held);
+        bitmaps[index] = bitmap;
+        waiting.delete(index);
+      }
       context.drawImage(bitmap, sx, sy, sw, sh, cell.x, cell.y, cell.width, cell.height);
-    });
+      // Each decoded bitmap goes as soon as it is drawn; the `finally` below closes the rest.
+      if (held) { bitmap.close?.(); bitmaps[index] = null; }
+    }
     if (labelled) {
       context.fillStyle = css(options.labelColor, [0.1, 0.1, 0.1, 1]);
       context.font = `${labelSize}px sans-serif`;
@@ -310,6 +335,7 @@ export async function executeContactSheet(
     aspect: props.aspect,
     format: jpeg ? "jpeg" : "png",
     quality: props.quality,
+    shrink: kernelsOf(context.capabilities.assets).resample,
     labels: [...items.map((item) => item.label), ...references.map((reference, index) => (props.labels ? props.labels.split("\n")[index] : undefined) || reference.label || "")],
     labelSize: props.labelSize,
     background: props.background as unknown as readonly number[],
