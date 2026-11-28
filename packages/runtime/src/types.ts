@@ -197,6 +197,12 @@ export interface RunOptions {
    * --frames` uses it, so a frame re-cooks only what that frame changed.
    */
   readonly reuse?: boolean | "strict";
+  /**
+   * Return once the nodes have cooked, with the automatic cache entries still
+   * being written; `settleCacheWrites()` waits for them. For a host that saves the
+   * outputs meanwhile (`cascade run`: a final PNG encode and the entries overlap).
+   */
+  readonly deferCacheWrites?: boolean;
 }
 export interface RunResult {
   readonly runId: string;
@@ -379,6 +385,8 @@ export interface LoadedCascadeGraph {
   setFps(fps: number): void;
   getFrame(): number;
   getFps(): number;
+  /** Wait for the cache entries a `deferCacheWrites` run left being written. */
+  settleCacheWrites(): Promise<void>;
   cancel(reason?: string): void;
   subscribe(listener: (event: RuntimeEvent) => void): () => void;
   getOutput(nodeId: string, outputName: string): unknown;

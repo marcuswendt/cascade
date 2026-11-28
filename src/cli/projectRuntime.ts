@@ -579,8 +579,12 @@ export async function renderDeterministicProjectFrames(
         aborted = true;
         break;
       }
+      // The last frame's cache entries are whole before this frame looks for hits.
+      await graph.settleCacheWrites();
       const result = await graph.run({
         frame,
+        // The entries are written while this frame's outputs are saved (the final encode is the long part).
+        deferCacheWrites: true,
         /**
          * Only what this frame changed cooks: a node whose props (time
          * reaches nodes through props) and inputs are unchanged, and that
@@ -634,14 +638,17 @@ export async function renderDeterministicProjectFrames(
       await options.onFrame?.({ frame, outputs: written, durationMs: performance.now() - frameStarted });
       if (options.verbose) console.log(`  frame ${frame}`);
     }
-    // Intermediates are written behind the frames; the run ends with them on disk.
+    // Intermediates are written behind the frames; the run ends with them and the cache entries on disk.
+    await graph.settleCacheWrites();
     await settleProjectImages(project);
     // CPU graphs never initialize the lazy optional GPU host.
     try { gpu = { renderer: 'dawn', adapter: host.capabilities.gpu!.adapterInfo }; }
     catch { /* No GPU node was executed. */ }
   } finally {
-    try { await runtime.dispose(); }
-    finally { await disposeProjectGpu(host); }
+    try {
+      await graph?.settleCacheWrites().catch(() => {});
+      await runtime.dispose();
+    } finally { await disposeProjectGpu(host); }
   }
 
   return { frames, files, aborted, fps: graph!.getFps(), durationMs: performance.now() - started, ...(gpu ? { gpu } : {}) };

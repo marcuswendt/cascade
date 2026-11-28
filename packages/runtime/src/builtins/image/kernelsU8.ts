@@ -25,10 +25,12 @@ function tableOf(fn: (value: number) => number): Uint8Array {
 /** A copy with a table per channel (null leaves a channel as it is). */
 function applyTables(source: ImagePixels, tables: readonly (Uint8Array | null)[]): ImagePixels {
   const data = new Uint8ClampedArray(source.data);
-  for (let c = 0; c < 4; c++) {
-    const table = tables[c];
-    if (table) for (let i = c; i < data.length; i += 4) data[i] = table[data[i]!]!;
-  }
+  // One pass over the pixels (not one strided pass per channel); a channel without a table keeps its byte.
+  const [t0, t1, t2, t3] = [0, 1, 2, 3].map((c) => tables[c] ?? null);
+  const length = data.length;
+  if (t3) for (let i = 0; i < length; i += 4) { data[i] = t0 ? t0[data[i]!]! : data[i]!; data[i + 1] = t1 ? t1[data[i + 1]!]! : data[i + 1]!; data[i + 2] = t2 ? t2[data[i + 2]!]! : data[i + 2]!; data[i + 3] = t3[data[i + 3]!]!; }
+  else if (t0 && t1 && t2) for (let i = 0; i < length; i += 4) { data[i] = t0[data[i]!]!; data[i + 1] = t1[data[i + 1]!]!; data[i + 2] = t2[data[i + 2]!]!; }
+  else for (let c = 0; c < 3; c++) { const table = tables[c]; if (table) for (let i = c; i < length; i += 4) data[i] = table[data[i]!]!; }
   return { width: source.width, height: source.height, data };
 }
 

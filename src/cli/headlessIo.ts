@@ -49,12 +49,35 @@ export function contentAddressed(relative: string, body: Uint8Array): string {
 
 /** The same name, addressed by the pixels rather than by one encoding of them. */
 export function pixelAddressed(relative: string, pixels: ImagePixels): string {
-  const hash = crypto.createHash('sha1')
-    .update(`${pixels.width}x${pixels.height}\0`)
-    .update(pixels.data)
-    .digest('hex')
-    .slice(0, 12);
-  return addressed(relative, hash);
+  const head = `${pixels.width}x${pixels.height}\0`;
+  const { data } = pixels;
+  if (data.byteLength <= HASH_CHUNK) return addressed(relative, crypto.createHash('sha1').update(head).update(data).digest('hex').slice(0, 12));
+  // A big image: the digest of its chunks' digests, so the async form can hash the chunks side by side.
+  const outer = crypto.createHash('sha1').update(head);
+  for (let at = 0; at < data.byteLength; at += HASH_CHUNK) outer.update(crypto.createHash('sha1').update(chunkOf(data, at)).digest());
+  return addressed(relative, outer.digest('hex').slice(0, 12));
+}
+
+/**
+ * Chunk size of the pixel digest. A 32 MB (8 MP) image is 8 chunks: sha1 over
+ * the whole is about 12-19 ms on the main thread, over eight chunks on the
+ * thread pool about 4 ms (round 5, "overhead"). Fixed, so a name never depends
+ * on the machine's cores.
+ */
+const HASH_CHUNK = 4 * 1024 * 1024;
+
+const chunkOf = (data: Uint8ClampedArray, at: number): Uint8Array =>
+  new Uint8Array(data.buffer, data.byteOffset + at, Math.min(HASH_CHUNK, data.byteLength - at));
+
+/** {@link pixelAddressed}, same name, with a big image's chunks hashed on the thread pool rather than the main thread. */
+export async function pixelAddressedAsync(relative: string, pixels: ImagePixels): Promise<string> {
+  const { data } = pixels;
+  if (data.byteLength <= HASH_CHUNK) return pixelAddressed(relative, pixels);
+  const parts: Promise<ArrayBuffer>[] = [];
+  for (let at = 0; at < data.byteLength; at += HASH_CHUNK) parts.push(crypto.subtle.digest('SHA-1', chunkOf(data, at)));
+  const outer = crypto.createHash('sha1').update(`${pixels.width}x${pixels.height}\0`);
+  for (const part of await Promise.all(parts)) outer.update(new Uint8Array(part));
+  return addressed(relative, outer.digest('hex').slice(0, 12));
 }
 
 function addressed(relative: string, hash: string): string {
@@ -131,8 +154,8 @@ export class ResidentImages {
   constructor(private readonly project: ProjectRoot, private readonly budget = RESIDENT_BUDGET_BYTES) {}
 
   /** Hold the pixels, start the write behind, return the path at once. */
-  keep(relative: string, pixels: ImagePixels): string {
-    const target = pixelAddressed(relative, pixels);
+  keep(relative: string, pixels: ImagePixels, address?: string): string {
+    const target = address ?? pixelAddressed(relative, pixels);
     const known = this.held.get(target);
     if (known) {
       this.touch(target, known);
@@ -334,9 +357,9 @@ export function createIoBridge(project: ProjectRoot): HeadlessIoBridge {
     async keep(relative: string, pixels: ImagePixels): Promise<string> {
       const clean = confined(relative);
       if (!pixels.width || !pixels.height) throw new Error(`cascade/io: refusing to store an empty image to ${clean}`);
+      const target = await pixelAddressedAsync(clean, pixels);
       const store = residentImages(project);
-      if (store) return store.keep(clean, pixels);
-      const target = pixelAddressed(clean, pixels);
+      if (store) return store.keep(clean, pixels, target);
       const full = project.resolve(target);
       if (!existsSync(full)) await writeWhole(full, await encodePixelsPng(pixels, INTERMEDIATE_PNG));
       return target;

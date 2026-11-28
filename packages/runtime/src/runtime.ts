@@ -28,7 +28,7 @@ import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
-import { callsStage, flushAutoWrites, planAutoCache, pureCapabilities } from "./autoCache.js";
+import { AutoWriter, callsStage, planAutoCache, pureCapabilities } from "./autoCache.js";
 import type {
   CascadeDocument,
   CascadePreset,
@@ -274,6 +274,10 @@ class Graph implements LoadedCascadeGraph {
   private readonly diagnostics: Diagnostic[] = [];
   private active?: ActiveRun;
   private cachePlan: CachePlan = noCachePlan();
+  /** Writes the automatic cache entries of the run in progress, as its nodes complete. */
+  private autoWriter: AutoWriter | undefined;
+  private deferCacheWrites = false;
+  private cacheDrains: Promise<void>[] = [];
   private activeRun?: Promise<RunResult>;
   private disposal?: Promise<void>;
   private runCounter = 0;
@@ -595,10 +599,15 @@ class Graph implements LoadedCascadeGraph {
   getFps(): number {
     return this.fps;
   }
+  async settleCacheWrites(): Promise<void> {
+    const drains = this.cacheDrains.splice(0);
+    await Promise.all(drains);
+  }
   run(options: RunOptions = {}): Promise<RunResult> {
     // The frame belongs to the run, not to the graph's history: a render loop
     // states which frame it wants and gets exactly that, with no dependence on
     // what the previous run left behind.
+    this.deferCacheWrites = options.deferCacheWrites === true;
     if (options.fps !== undefined) this.setFps(options.fps);
     if (options.frame !== undefined) this.setFrame(options.frame);
     // Every bound parameter, resolved before any node executes — so a node
@@ -779,6 +788,10 @@ class Graph implements LoadedCascadeGraph {
       /** Nodes that cooked in this run, for `reuse: "strict"`. */
       const cooked = new Set<string>();
       this.cachePlan = await this.planCaches(ordered);
+      const cache = this.host.cache;
+      this.autoWriter = cache && this.cachePlan.auto.keys.size
+        ? new AutoWriter(cache, (message) => this.host.report({ phase: "run", code: "runtime/auto-cache", message }))
+        : undefined;
       const skip = (node: RuntimeNode) =>
         this.cachePlan.cut.has(node.id) ||
         !!reuse &&this.reusable(node) && !(reuse === "strict" && this.feedsFrom(node, cooked));
@@ -820,10 +833,13 @@ class Graph implements LoadedCascadeGraph {
           enqueue,
         );
       }
-      if (!signal.aborted && this.host.cache && this.cachePlan.auto.writes.length)
-        await flushAutoWrites(this.host.cache, this.cachePlan.auto.writes, (message) =>
-          this.host.report({ phase: "run", code: "runtime/auto-cache", message }),
-        );
+      if (this.autoWriter) {
+        // Deferred: the caller saves its outputs meanwhile and waits with settleCacheWrites().
+        const draining = this.autoWriter.drain();
+        if (this.deferCacheWrites) { draining.catch(() => {}); this.cacheDrains.push(draining); }
+        else await draining;
+        this.autoWriter = undefined;
+      }
       return this.finish(
         runId,
         signal.aborted ? "cancelled" : "completed",
@@ -1361,8 +1377,11 @@ class Graph implements LoadedCascadeGraph {
     if (node.moduleId === CACHE_MODULE) await this.finishCache(node, pendingData);
     const autoKey = this.cachePlan.auto.keys.get(node.id);
     const autoCook = this.host.now() - cookStart;
-    if (autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs)
-      this.cachePlan.auto.writes.push({ id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 });
+    if (autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
+      const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
+      this.cachePlan.auto.writes.push(write);
+      if (!signal.aborted) this.autoWriter?.add(write);
+    }
     for (const name of Object.keys(node.definition.outputs ?? {}))
       if (pendingData.has(name)) {
         const value = pendingData.get(name);

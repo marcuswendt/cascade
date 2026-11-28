@@ -28,10 +28,15 @@ const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
 /** `--no-cache` (on run, cook, render, sweep) sets this, and render workers inherit it. */
 export const autoCacheEnabled = (): boolean => process.env.CASCADE_NO_CACHE !== '1';
 
-/** A node that cooked faster than this (ms) is cheaper to cook again than to keep. */
+/**
+ * A node that cooked faster than this (ms) is cheaper to cook again than to keep.
+ * 10, not 25: a node left out of the cache next to cached ones re-cooks on every
+ * later run and first decodes its input from the cache's PNG (about 150 ms at 8 MP),
+ * so as nodes got faster (round 5, 20-30 ms on 8 MP) the old line left holes in chains.
+ */
 export function autoCacheMinMs(): number {
   const set = Number(process.env.CASCADE_CACHE_MIN_MS);
-  return process.env.CASCADE_CACHE_MIN_MS && Number.isFinite(set) && set >= 0 ? set : 25;
+  return process.env.CASCADE_CACHE_MIN_MS && Number.isFinite(set) && set >= 0 ? set : 10;
 }
 
 const safeName = (nodeId: string): string => nodeId.replace(/[^a-zA-Z0-9_-]/g, '_');

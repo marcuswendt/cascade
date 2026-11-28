@@ -88,15 +88,49 @@ export interface PendingWrite {
   readonly seconds: number;
 }
 
-/** Writes what the run cooked. A failure costs the entry, never the run. */
-export async function flushAutoWrites(
-  store: RuntimeCacheStore,
-  writes: readonly PendingWrite[],
-  report: (message: string) => void,
-): Promise<void> {
-  for (const write of writes) {
+const AUTO_WRITE_LANES = 3;
+
+/**
+ * Writes what the run cooked, as it cooks: an entry is started when its node
+ * completes (a few at a time), so the files, clones and index of the earlier
+ * nodes are done while the later ones cook, and the end of the run waits only
+ * for the last. Round 5: ten entries written after the last node were 364 ms of
+ * a 1.9 s chain. A failure costs the entry, never the run.
+ */
+export class AutoWriter {
+  private readonly queue: PendingWrite[] = [];
+  private readonly seen = new Set<string>(); // one entry, one writer: its staging directory is shared
+  private readonly running = new Set<Promise<void>>();
+
+  constructor(private readonly store: RuntimeCacheStore, private readonly report: (message: string) => void) {}
+
+  add(write: PendingWrite): void {
+    const name = `${write.id}\0${write.info.key}`;
+    if (this.seen.has(name)) return;
+    this.seen.add(name);
+    this.queue.push(write);
+    this.pump();
+  }
+
+  /** Every entry started is written (or has failed); then the store trims. */
+  async drain(): Promise<void> {
+    while (this.running.size) await Promise.all([...this.running]);
+    await this.store.trim?.();
+  }
+
+  private pump(): void {
+    while (this.running.size < AUTO_WRITE_LANES && this.queue.length) {
+      const job: Promise<void> = this.writeOne(this.queue.shift()!).then(() => {
+        this.running.delete(job);
+        this.pump();
+      });
+      this.running.add(job);
+    }
+  }
+
+  private async writeOne(write: PendingWrite): Promise<void> {
     try {
-      await store.write(write.id, write.info.key, {
+      await this.store.write(write.id, write.info.key, {
         value: { outputs: write.outputs },
         protect: false,
         manifest: {
@@ -114,9 +148,8 @@ export async function flushAutoWrites(
         },
       });
     } catch (error) {
-      if ((error as { code?: string }).code === "cache/unstorable") continue;
-      report(`Could not cache ${write.id}: ${error instanceof Error ? error.message : error}`);
+      if ((error as { code?: string }).code === "cache/unstorable") return;
+      this.report(`Could not cache ${write.id}: ${error instanceof Error ? error.message : error}`);
     }
   }
-  await store.trim?.();
 }

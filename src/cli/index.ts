@@ -9,9 +9,16 @@
  */
 
 import { readFileSync } from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { runWithJsonEnvelope } from './jsonEnvelope.js';
 import { verbFor, type Handler } from './verbs.js';
+
+// libuv's pool is 4 threads, shared by sharp's image work, its PNG writes, file I/O and hashing; a chain of
+// 8 MP nodes queues its intermediate encodes behind its own kernels. 8 cut a cold ten-node chain by about
+// 100 ms (round 5). The pool is made on first use, so this is set before anything uses it; an explicit
+// UV_THREADPOOL_SIZE wins.
+if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = String(Math.min(8, Math.max(4, os.availableParallelism())));
 
 const VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version as string;
 
