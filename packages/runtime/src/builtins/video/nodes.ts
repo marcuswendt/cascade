@@ -23,6 +23,7 @@ import {
   ensureFolderOf,
   fingerprint,
   hashText,
+  mapLimit,
   materialise,
   pathOf,
   probe,
@@ -34,6 +35,9 @@ import {
 
 /** Seconds as ffmpeg wants them: millisecond precision, no exponent. */
 const sec = (value: number): string => (Math.round(value * 1000) / 1000).toFixed(3);
+
+/** How many frame seeks run at once. */
+const SEEK_PARALLEL = 4;
 
 const who = (name: string): string => `cascade.video.${name}`;
 
@@ -143,16 +147,16 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
     const count = Math.max(1, props.count);
     for (let index = 0; index < count; index++) requested.push((clip.duration * (index + 0.5)) / count);
   }
-  const frames: { seconds: number; label: string; file: string }[] = [];
-  for (const wanted of requested) {
+  // Seeks are independent processes: four at a time, results kept in request order.
+  const frames = await mapLimit(requested, SEEK_PARALLEL, async (wanted) => {
     const seconds = Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000;
     const { out } = await materialise(media, {
       who: who("Frames"), name: `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
       parts: [seconds], sources: [clip.path],
       build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
     });
-    frames.push({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out });
-  }
+    return { seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out };
+  });
   context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
   context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
   context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
