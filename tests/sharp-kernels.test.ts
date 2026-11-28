@@ -105,6 +105,14 @@ describe.skipIf(!sharp)('libvips kernels against the JS reference', () => {
     });
   }
 
+  it('Transform lines up at any frame size (the window origin is rounded, not floored)', async () => {
+    for (const [w, h] of [[333, 251], [400, 300], [257, 199], [500, 375], [361, 270]] as const) {
+      const frame = await jsKernels.resample(base, w, h);
+      const result = diff(await jsKernels.transform(frame, transform() as never), await native.transform!(frame, transform() as never));
+      expect(result.mean, `${w}x${h}`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('Transform edges: only a border differs, the interior agrees', async () => {
     const [a, b] = [await jsKernels.transform(base, transform({ rotation: 0, scale: [1, 1], translate: [0, 0] })), await native.transform!(base, transform({ rotation: 0, scale: [1, 1], translate: [0, 0] }) as never)];
     // Identity transform: pixels inside a 2 px border are the source's own.

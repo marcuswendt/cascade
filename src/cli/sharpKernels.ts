@@ -45,11 +45,12 @@ function frame(moved: ImagePixels, width: number, height: number): ImagePixels {
   return { width, height, data };
 }
 
-/** The output window of vips_affine: the bounding box of the transformed frame, origin at its floored corner. */
+/** The output window of vips_affine: the bounding box of the transformed frame, origin at its rounded corner. */
 function affineWindow(matrix: readonly number[], width: number, height: number): { left: number; top: number } {
   const xs = [0, matrix[0]! * width, matrix[1]! * height, matrix[0]! * width + matrix[1]! * height];
   const ys = [0, matrix[2]! * width, matrix[3]! * height, matrix[2]! * width + matrix[3]! * height];
-  return { left: Math.floor(Math.min(...xs)), top: Math.floor(Math.min(...ys)) };
+  // Rounded, not floored: sizes whose corner falls past .5 were a whole pixel out (scan-window, 2000x1500 and 1633x1225).
+  return { left: Math.round(Math.min(...xs)), top: Math.round(Math.min(...ys)) };
 }
 
 export function createSharpKernels(load: () => Promise<Sharp>): KernelOverrides {
