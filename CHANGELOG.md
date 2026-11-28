@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- A saved output taken from the cache is now the same file as a computed one (it was a 14 MB PNG against 3.5 MB for the same pixels). The final PNG is kept beside the cache entry, so a hit copies it (about 0.1 s for eight 8 MP outputs) instead of encoding again. `--out` and frame-sequence saves write independent outputs in parallel (eight 8 MP outputs: 4.3 s to 1.1 s). `--no-cache` skips `<graph>.cache` as before; the help and docs now say `.cascade-cache/` (working images, paid media) is a separate folder that is still written.
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed

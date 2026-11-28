@@ -544,6 +544,8 @@ The runtime refuses unsupported host/capability combinations before executing th
 
 A node that declares no capability but `assets` is cached automatically beside the graph (`<graph>.cache`, `--no-cache` or `CASCADE_NO_CACHE=1` to skip) under a key built from its wires, props, seed, the files they name and its own source text, so a helper file it imports is not part of the key: touch the node's `index.ts` (or run `cascade cache clear`) after changing a helper, or declare a capability to opt out.
 
+Two stores, two switches. `<graph>.cache` is the per-node result cache: `--no-cache` neither reads nor writes it. `.cascade-cache/` is the project's working folder and is not that cache: the images a run passes between nodes (written behind, fast PNG), downloaded or generated media (`gen/`, upres masters), video and export files. `--no-cache` still writes there, because a run needs its own intermediates and a paid result must never be thrown away; it is safe to delete between runs, except for paid results you want to keep. A saved output (`--out`) is always encoded at the same PNG settings, computed or taken from the cache, so the two files are identical.
+
 ### Draw an image in any host
 
 A node that draws, reads or writes an image uses `cascade/image`, and then one
