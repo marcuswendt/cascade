@@ -22,7 +22,7 @@ import { cascadeVersion } from '../../server/src/stageCache.js';
 import { cacheRoot } from './locks/graphCache.js';
 
 /** Automatic entries per graph beyond which the least recently used are removed: 20 GB. */
-export const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
+const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
 
 /** `--no-cache` (on run, cook, render, sweep) sets this, and render workers inherit it. */
 export const autoCacheEnabled = (): boolean => process.env.CASCADE_NO_CACHE !== '1';
@@ -41,7 +41,7 @@ const safeName = (nodeId: string): string => nodeId.replace(/[^a-zA-Z0-9_-]/g, '
  * code that cooks. A published build is its version.
  */
 let stamp: string | undefined;
-export function engineStamp(): string {
+function engineStamp(): string {
   if (stamp !== undefined) return stamp;
   let newest = 0;
   let count = 0;

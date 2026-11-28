@@ -23,6 +23,11 @@ export function pureCapabilities(capabilities: readonly string[] | undefined): b
   return (capabilities ?? []).every((name) => name === "assets");
 }
 
+/** A node calling `runStage` reaches Python code its own source lacks (the stage cache keys that): not cached here. */
+export function callsStage(execute: { toString(): string }): boolean {
+  return /\brunStage\b/.test(execute.toString());
+}
+
 export interface AutoCandidate {
   readonly id: string;
   /** The node can be keyed: pure and loaded. */

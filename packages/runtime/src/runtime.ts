@@ -50,7 +50,7 @@ import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
-import { flushAutoWrites, planAutoCache, pureCapabilities } from "./autoCache.js";
+import { callsStage, flushAutoWrites, planAutoCache, pureCapabilities } from "./autoCache.js";
 import type { PendingWrite } from "./autoCache.js";
 import type {
   CascadeDocument,
@@ -1126,7 +1126,7 @@ class Graph implements LoadedCascadeGraph {
     if (automatic) {
       const auto = await planAutoCache(
         ordered.map((node) => {
-          const pure = !!node.execute && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node);
+          const pure = !!node.execute && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node) && !callsStage(node.execute);
           const outputs = Object.values(node.definition.outputs ?? {});
           return {
             id: node.id,

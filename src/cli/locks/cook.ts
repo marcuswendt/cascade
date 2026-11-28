@@ -34,7 +34,7 @@ export interface CookResult {
 }
 
 /** The document with `node.prop` values written into it. */
-export function applyProps(document: any, set: Record<string, unknown>): any {
+function applyProps(document: any, set: Record<string, unknown>): any {
   const copy = structuredClone(document);
   for (const [key, value] of Object.entries(set)) {
     const dot = key.lastIndexOf('.');
