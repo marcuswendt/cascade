@@ -34,23 +34,30 @@ function applyTables(source: ImagePixels, tables: readonly (Uint8Array | null)[]
   return { width: source.width, height: source.height, data };
 }
 
-export function levelsU8(source: ImagePixels, props: LevelsProps): ImagePixels {
+/** One table per channel (r, g, b, a); null leaves a channel as it is. Shared with the GPU run backend, which does the same lookup. */
+export type ChannelTables = readonly (Uint8Array | null)[];
+
+export function levelsTables(props: LevelsProps): ChannelTables {
   const table = tableOf(levelsFunction(props.inBlack, props.inWhite, props.gamma, props.outBlack, props.outWhite));
   const all = !["r", "g", "b"].includes(props.channel);
-  return applyTables(source, ["r", "g", "b"].map((name) => (all || props.channel === name ? table : null)));
+  return ["r", "g", "b"].map((name) => (all || props.channel === name ? table : null));
 }
 
-export function curvesU8(source: ImagePixels, props: CurvesProps): ImagePixels {
+export function curvesTables(props: CurvesProps): ChannelTables {
   const master = curveTable(props.master);
   const own = [props.red, props.green, props.blue].map((curve) => curveTable(curve));
-  return applyTables(source, own.map((table) => tableOf((value) => lookup(master, lookup(table, value)))));
+  return own.map((table) => tableOf((value) => lookup(master, lookup(table, value))));
 }
 
-export function invertU8(source: ImagePixels, props: { readonly channels: string }): ImagePixels {
+export function invertTables(props: { readonly channels: string }): ChannelTables {
   const table = tableOf((value) => 1 - value);
   const rgb = props.channels !== "alpha";
-  return applyTables(source, [rgb ? table : null, rgb ? table : null, rgb ? table : null, props.channels === "alpha" || props.channels === "rgba" ? table : null]);
+  return [rgb ? table : null, rgb ? table : null, rgb ? table : null, props.channels === "alpha" || props.channels === "rgba" ? table : null];
 }
+
+export const levelsU8 = (source: ImagePixels, props: LevelsProps): ImagePixels => applyTables(source, levelsTables(props));
+export const curvesU8 = (source: ImagePixels, props: CurvesProps): ImagePixels => applyTables(source, curvesTables(props));
+export const invertU8 = (source: ImagePixels, props: { readonly channels: string }): ImagePixels => applyTables(source, invertTables(props));
 
 /** A rectangle by rows; null for the modes that resample (cover, rotate), which stay on the float path. */
 export function cropU8(source: ImagePixels, props: CropProps): ImagePixels | null {

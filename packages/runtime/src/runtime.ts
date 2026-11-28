@@ -25,6 +25,7 @@ import { builtinNodeRegistrations } from "./builtins/index.js";
 import { PropAnimator } from "./params/index.js";
 import { DEFAULT_FPS, MIN_FRAME } from "./expressions/time.js";
 import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
+import { NO_GPU_RUNS, planGpuRuns, type GpuRunPlan } from "./gpuRuns.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
@@ -148,6 +149,7 @@ export function createRuntime(options: CreateRuntimeOptions): CascadeRuntime {
       ...(options.ioLanes ? { ioLanes: Math.max(1, Math.floor(Number(options.ioLanes)) || 1) } : {}),
       ...(options.onIoActive ? { onIoActive: options.onIoActive } : {}),
       ...(options.nodeScope ? { nodeScope: options.nodeScope } : {}),
+      ...(options.gpuRuns ? { gpuRuns: options.gpuRuns } : {}),
     },
   );
 }
@@ -274,6 +276,8 @@ class Graph implements LoadedCascadeGraph {
   private readonly diagnostics: Diagnostic[] = [];
   private active?: ActiveRun;
   private cachePlan: CachePlan = noCachePlan();
+  /** The GPU runs this run fuses; empty unless the host opted in. */
+  private fusion: GpuRunPlan = NO_GPU_RUNS;
   /** Writes the automatic cache entries of the run in progress, as its nodes complete. */
   private autoWriter: AutoWriter | undefined;
   private deferCacheWrites = false;
@@ -792,9 +796,11 @@ class Graph implements LoadedCascadeGraph {
       this.autoWriter = cache && this.cachePlan.auto.keys.size
         ? new AutoWriter(cache, (message) => this.host.report({ phase: "run", code: "runtime/auto-cache", message }))
         : undefined;
+      this.fusion = this.planFusion(ordered, !!reuse || !!injection);
       const skip = (node: RuntimeNode) =>
         this.cachePlan.cut.has(node.id) ||
         !!reuse &&this.reusable(node) && !(reuse === "strict" && this.feedsFrom(node, cooked));
+      const fused = (node: RuntimeNode) => this.fusion.absorbed.has(node.id) || this.fusion.tails.has(node.id);
       if (
         this.execution.concurrency > 1 ||
         ((this.execution.ioLanes ?? 0) > 1 && ordered.some((node) => this.isIoLane(node)))
@@ -808,9 +814,17 @@ class Graph implements LoadedCascadeGraph {
             this.emit({ type: "node:complete", runId, nodeId: node.id });
             continue;
           }
+          if (this.fusion.absorbed.has(node.id)) {
+            // Cooked by the run's tail: a start and a complete so traces stay whole, no output of its own.
+            this.emit({ type: "node:start", runId, nodeId: node.id });
+            this.emit({ type: "node:complete", runId, nodeId: node.id });
+            cooked.add(node.id);
+            continue;
+          }
           await this.executeNode(node, runId, signal, {}, enqueue);
           cooked.add(node.id);
-          if (!signal.aborted) node.lastCook = this.cookKey(node);
+          // A fused tail's pixels came off the GPU: never let `reuse` serve them as a libvips cook.
+          if (!signal.aborted && !fused(node)) node.lastCook = this.cookKey(node);
         }
       if (injection && !signal.aborted)
         enqueue(injection.nodeId, injection.inputName, injection.payload, {
@@ -908,6 +922,9 @@ class Graph implements LoadedCascadeGraph {
       list.push(dependency.sourceId);
       needs.set(dependency.targetId, list);
     }
+    // A fused tail reads for the whole run: everything any member reads must have completed.
+    for (const [tailId, run] of this.fusion.tails)
+      needs.set(tailId, [...new Set(run.flatMap((part) => needs.get(part.nodeId) ?? []))]);
     const done = new Set<string>();
     const running = new Map<string, Promise<void>>();
     const runningIo = new Set<string>();
@@ -925,7 +942,15 @@ class Graph implements LoadedCascadeGraph {
       ) {
         const node = ordered[next]!;
         if (!(needs.get(node.id) ?? []).every((id) => done.has(id))) break;
-        const alone = cooksAlone(node);
+        if (this.fusion.absorbed.has(node.id)) {
+          next++;
+          this.emit({ type: "node:start", runId, nodeId: node.id });
+          this.emit({ type: "node:complete", runId, nodeId: node.id });
+          cooked.add(node.id);
+          done.add(node.id);
+          continue;
+        }
+        const alone = cooksAlone(node) || this.fusion.tails.has(node.id);
         if (alone && running.size) break;
         // ioBound nodes wait on the network: their own lane limit, so they
         // neither use up nor wait for the CPU lanes.
@@ -947,7 +972,7 @@ class Graph implements LoadedCascadeGraph {
         const task = this.executeNode(node, runId, signal, {}, enqueue).then(
           () => {
             cooked.add(node.id);
-            if (!signal.aborted) node.lastCook = this.cookKey(node);
+            if (!signal.aborted && !this.fusion.tails.has(node.id)) node.lastCook = this.cookKey(node);
             done.add(node.id);
           },
           (error: unknown) => {
@@ -964,6 +989,24 @@ class Graph implements LoadedCascadeGraph {
       await Promise.race(running.values());
     }
     if (failure) throw failure.error;
+  }
+  /** Chains of fusable image nodes for this run, or none when fusion is off or the run is a reuse or trigger run. */
+  private planFusion(ordered: readonly RuntimeNode[], off: boolean): GpuRunPlan {
+    const gpuRuns = this.execution.gpuRuns;
+    if (!gpuRuns || off) return NO_GPU_RUNS;
+    const plan = this.cachePlan;
+    return planGpuRuns({
+      ordered,
+      connections: this.connections.filter((connection) => connection.kind === "data"),
+      gpuRuns,
+      blocked: new Set([...plan.cut, ...plan.hits.keys(), ...plan.auto.hits.keys()]),
+      readsBundle: (node) => readsBundleFields(node as RuntimeNode),
+    });
+  }
+  /** What the unfused cook of `node` would see on input `name`. */
+  private inputValue(node: RuntimeNode, name: string): unknown {
+    const connection = (this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? [])[0];
+    return connection ? this.requireNode(connection.source.nodeId).outputs.get(connection.source.outputName) : node.inputs[name];
   }
   /** Counted against the I/O lanes: `ioBound`, I/O lanes configured, and not a node that cooks alone. */
   private isIoLane(node: RuntimeNode): boolean {
@@ -1341,6 +1384,18 @@ class Graph implements LoadedCascadeGraph {
     };
     const seed = nodeSeed(this.seed, node.id);
     const cookStart = this.host.now();
+    const fusedRun = this.fusion.tails.get(node.id);
+    const gpuRuns = this.execution.gpuRuns;
+    if (fusedRun && gpuRuns) {
+      // The whole chain cooks here, on the tail: its own inputs are not read, the head's and every layer's are.
+      const image = (outputs as unknown as { image: { set(value: unknown): void } }).image;
+      await gpuRuns.cook({
+        members: fusedRun,
+        input: (nodeId, name) => this.inputValue(this.requireNode(nodeId), name),
+        context: { nodeId: node.id, capabilities, signal },
+        set: (value) => image.set(value),
+      });
+    } else
     await node.execute({
       nodeId: node.id,
       ...(this.host.graphFile ? { graphFile: this.host.graphFile } : {}),
@@ -1377,7 +1432,8 @@ class Graph implements LoadedCascadeGraph {
     if (node.moduleId === CACHE_MODULE) await this.finishCache(node, pendingData);
     const autoKey = this.cachePlan.auto.keys.get(node.id);
     const autoCook = this.host.now() - cookStart;
-    if (autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
+    // A fused tail never enters the cache: GPU pixels are not the libvips reference.
+    if (!fusedRun && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
       const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
       this.cachePlan.auto.writes.push(write);
       if (!signal.aborted) this.autoWriter?.add(write);

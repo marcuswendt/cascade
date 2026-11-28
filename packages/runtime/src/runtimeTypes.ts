@@ -1,4 +1,5 @@
 import type { NodeDefinition, NodeExecute, TriggerEvent } from "@cascade/contracts";
+import type { GpuRuns } from "./gpuRuns.js";
 import type { PropBinding } from "./params/index.js";
 import type { CacheKeyInfo } from "./nodeCache.js";
 import type { PendingWrite } from "./autoCache.js";
@@ -81,5 +82,6 @@ export interface ExecutionOptions {
   /** Told how many `ioBound` nodes are cooking, each time that changes. */
   readonly onIoActive?: (active: number) => void;
   readonly nodeScope?: <T>(nodeId: string, run: () => T) => T;
+  readonly gpuRuns?: GpuRuns;
 }
 export const SERIAL_EXECUTION: ExecutionOptions = { values: "freeze", concurrency: 1 };

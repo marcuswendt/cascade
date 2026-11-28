@@ -1,3 +1,4 @@
+import type { GpuRuns } from "./gpuRuns.js";
 import type {
   AssetCapability,
   AssetRef,
@@ -351,6 +352,11 @@ export interface CreateRuntimeOptions {
    * log line is attributed to its node when several cook at once.
    */
   readonly nodeScope?: <T>(nodeId: string, run: () => T) => T;
+  /**
+   * Opt-in GPU run fusion: consecutive GPU-capable image nodes cook as one run
+   * (see `gpuRuns.ts`). Unset, every node cooks on its own kernels.
+   */
+  readonly gpuRuns?: GpuRuns;
 }
 export interface CascadeRuntime {
   registerNode(registration: NodeRegistration): void;
