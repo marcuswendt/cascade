@@ -28,6 +28,8 @@ export interface ModelMode {
   readonly cacheMode: string;
   readonly timeoutMs: number;
   readonly folder: string;
+  /** Mock provider only: wait this long before answering, to stand in for a network call. 0 (default) answers at once. */
+  readonly mockLatencyMs?: number;
 }
 
 export interface ModelIO {
@@ -285,6 +287,7 @@ export async function runModel(req: ModelRequest, mode: ModelMode, io: ModelIO):
   }
 
   const started = io.now();
+  if (req.provider === "mock" && (mode.mockLatencyMs ?? 0) > 0) await io.sleep(mode.mockLatencyMs!);
   const provider = req.provider === "mock" ? callMock(req, key)
     : req.provider === "fal" ? await callFal(req, mode, io)
     : req.provider === "gemini" ? await callGemini(req, io)

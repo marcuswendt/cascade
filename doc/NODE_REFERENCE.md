@@ -760,6 +760,7 @@ Runs on `server`. Category `data`. Tags: model, ai, generate, generative, fal, g
 | `cacheMode` | `string` | `"auto"` |  | auto reads the cached result or makes it; read-only never calls and errors when nothing is cached; rebuild calls again (the new result replaces the old). |
 | `folder` | `string` | `".cascade-cache/gen"` |  | Where downloaded media goes: .cascade-cache/… or a folder cascade.json "writes" declares. |
 | `timeout` | `int` | `900` | 10…7200 | Longest wait for a queued job. |
+| `mockLatencyMs` | `int` | `0` | 0…60000 | Mock provider only: wait this long before answering, to test how model calls overlap. 0 answers at once. Paid providers ignore it. |
 
 **Outputs**
 

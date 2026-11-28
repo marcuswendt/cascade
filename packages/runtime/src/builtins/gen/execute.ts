@@ -71,7 +71,7 @@ export async function executeModel(context: NodeExecutionContext<typeof modelDef
   };
   const outcome = await runModel(
     { provider: props.provider, model: props.model, inputs: props.inputs as Record<string, unknown>, params: props.params as Record<string, unknown>, images, estimateUsd: props.estimateUsd },
-    { enabled: props.enabled, approve: props.approve, cacheMode: props.cacheMode, timeoutMs: props.timeout * 1000, folder: props.folder },
+    { enabled: props.enabled, approve: props.approve, cacheMode: props.cacheMode, timeoutMs: props.timeout * 1000, folder: props.folder, mockLatencyMs: props.mockLatencyMs },
     io,
   );
   logLine(outcome.report); // in `run --json` data.logs, so an agent sees the report without opening the graph
