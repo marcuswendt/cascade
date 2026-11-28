@@ -61,6 +61,9 @@ Options:
   --no-cache         Do not read or write the per-node cache beside the graph (<graph>.cache, 20 GB cap; cascade cache ls|clear).
                      .cascade-cache/ is a different store and is still written: the run's working images and what
                      gen/upres/video nodes download or encode (paid results are never dropped)
+  --gpu-runs         Cook chains of image nodes (Levels, Invert, Curves, Blur, Composite) as one GPU run on Dawn:
+                     one upload, one readback. Within 2 of libvips per byte (lookups exact); libvips stays the
+                     default and the fallback (opt-in; see doc/HEADLESS_GPU.md)
   --timeout <ms>     Bound a run in a supervised child process (exit 124 on timeout)
   --validate-only   Validate only (same as 'validate' command)
   --strict          Fail when a node names a module with no file (default: warn)

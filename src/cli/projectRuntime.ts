@@ -22,6 +22,10 @@ import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
 import { outDirectory, planImageOutputs, runBounded, SAVE_LANES, unknownNodes } from './imageOutputs.js';
 import { createDawnGpuHost } from './headlessGpu.js';
+import { createDawnPixelBackend } from './gpuRunBackend.js';
+import { createGpuRuns } from '../../packages/runtime/src/builtins/image/gpuRuns.js';
+import type { GpuRuns } from '../../packages/runtime/src/gpuRuns.js';
+import type { GpuHost } from '../../packages/runtime/src/gpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { cpuLaneLimit, ioLaneLimit, noteIoActive } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
@@ -34,13 +38,32 @@ import { assertLibrariesDeclared } from './projectLibraries.js';
  * `cpuLaneLimit` (Python calls and `ioBound` nodes have their own limits),
  * each cook's async work tagged with its node for the trace.
  */
-function headlessExecution() {
+function headlessExecution(host: RuntimeHost, keep: readonly string[] = []) {
   return {
     values: 'trust' as const,
     concurrency: cpuLaneLimit(),
     ioLanes: ioLaneLimit(),
     onIoActive: noteIoActive,
     nodeScope: traceNodeScope,
+    ...gpuRunsOption(host, keep),
+  };
+}
+
+/**
+ * `cascade run --gpu-runs` (CASCADE_GPU_RUNS=1): chains of image nodes cook as
+ * one GPU run on the project's Dawn device, falling back to libvips step by
+ * step. Opt-in; the nodes `--node` and `--out-node` name always exist as
+ * outputs, so they are never fused away.
+ */
+function gpuRunsOption(host: RuntimeHost, keep: readonly string[]): { gpuRuns?: GpuRuns } {
+  if (process.env.CASCADE_GPU_RUNS !== '1') return {};
+  const gpu = host.capabilities.gpu as GpuHost | undefined;
+  return {
+    gpuRuns: createGpuRuns({
+      backend: gpu ? createDawnPixelBackend(gpu) : null,
+      keep: new Set(keep),
+      onFallback: (reason, nodeId) => console.warn(`GPU runs: ${nodeId} cooked on libvips (${reason})`),
+    }),
   };
 }
 
@@ -353,7 +376,7 @@ export async function runDeterministicProjectGraph(
     nodes: prepared.registrations,
     // A run trusts what its nodes hand over instead of walking it to freeze
     // (Studio and `cook` keep `"freeze"`), and overlaps independent stages.
-    ...headlessExecution(),
+    ...headlessExecution(host, entryNode ? [entryNode] : []),
   });
   let graph: LoadedCascadeGraph | undefined;
   try {
@@ -547,7 +570,7 @@ export async function renderDeterministicProjectFrames(
     // Every frame hands over fresh values; walking them to freeze was most
     // of a big-array frame. Independent stages (the morph's four renders)
     // cook side by side on the stage pool.
-    ...headlessExecution(),
+    ...headlessExecution(host, [...(options.nodes?.length ? options.nodes : options.entryNode ? [options.entryNode] : []), ...(options.outNodes ?? [])]),
   });
   let graph: LoadedCascadeGraph | undefined;
   const width = sequenceWidth(options.end);

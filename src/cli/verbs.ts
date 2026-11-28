@@ -127,7 +127,7 @@ export const VERBS: readonly Verb[] = [
       {
         name: 'cook',
         description: 'Run a graph headlessly, optionally only the given node (cascade run). `data.images` lists each image output\'s file; `out` copies them there as <node>[.<port>].<ext>, `outNodes` adds mid-graph nodes.',
-        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' }, timeoutMs: { type: 'number' } }, ['graph']),
+        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' }, gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' }, timeoutMs: { type: 'number' } }, ['graph']),
         call: {
           kind: 'cli',
           argv: (args, resolve) => [
@@ -136,6 +136,7 @@ export const VERBS: readonly Verb[] = [
             ...(args.out ? ['--out', resolve(args.out)] : []),
             ...(args.outNodes ?? []).flatMap((node: string) => ['--out-node', node]),
             ...(args.noCache ? ['--no-cache'] : []),
+            ...(args.gpuRuns ? ['--gpu-runs'] : []),
             ...envArgs(args),
           ],
           timeoutMs: (args) => args.timeoutMs,
@@ -154,6 +155,7 @@ export const VERBS: readonly Verb[] = [
           env,
           scene: { type: 'string', description: 'A scene file to apply first' },
           noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' },
+          gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' },
           timeoutMs: { type: 'number' },
         }, ['graph', 'frames']),
         call: {
@@ -166,6 +168,7 @@ export const VERBS: readonly Verb[] = [
             ...(args.nodes ?? []).flatMap((node: string) => ['--node', node]),
             ...(args.outNodes ?? []).flatMap((node: string) => ['--out-node', node]),
             ...(args.noCache ? ['--no-cache'] : []),
+            ...(args.gpuRuns ? ['--gpu-runs'] : []),
             ...envArgs(args),
           ],
           timeoutMs: (args) => args.timeoutMs ?? 30 * 60_000,

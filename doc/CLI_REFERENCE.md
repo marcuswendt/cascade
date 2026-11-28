@@ -147,6 +147,10 @@ Opened in Studio, the top level reads `motif → transform → render`, with the
 
 `cascade run <graph> --out <dir>` copies each image output to `<dir>/<node>.<ext>`, or `<dir>/<node>.<port>.<ext>` for a node with more than one image output. With `--frames` the same names carry the frame: `<node>[.<port>].<frame>.<ext>`. Which outputs: every image output nothing downstream consumes (a `cascade.core.Null` passing an image counts), or those of `--node`; `--out-node <id>` (repeatable) adds a mid-graph node's. `--out` may be project-relative or absolute; `files` in the result is spelled the same way. `run --json` lists every image output as `data.images: [{ node, port, source, file? }]`, with or without `--out`. The MCP `cook` and `render` tools take `out` and `outNodes`.
 
+## GPU runs (`run --gpu-runs`)
+
+`cascade run <graph> --gpu-runs` (the MCP `cook` and `render` tools take `gpuRuns`; it sets `CASCADE_GPU_RUNS=1`, as `--no-cache` sets `CASCADE_NO_CACHE`) cooks a chain of consecutive `cascade.image.Levels`, `Invert`, `Curves`, `Blur` and `Composite` nodes as one run on the Dawn device: one upload of the head and of each Composite layer, ping-pong textures, one readback. Opt-in; libvips stays the default and the reference, and every step the GPU cannot take (a different size, a non-opaque base for Blur and Composite, no adapter) cooks on libvips with a warning that says why. Nodes named by `--node` and `--out-node` are never fused away. Levels, Invert and Curves are byte-exact; Blur and Composite are within 2 per byte of libvips. See [HEADLESS_GPU.md](HEADLESS_GPU.md).
+
 ## Picking a ladder variant in Cairn
 
 Marcus picks on his phone, in the Cairn web chat, by tapping a picture; the tap locks it. The loop for an agent:

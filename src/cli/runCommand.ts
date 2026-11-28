@@ -119,6 +119,8 @@ export async function runCommand(args: string[]): Promise<void> {
   if (args.includes('--fresh')) options.fresh = true;
   // Workers and child processes inherit it: see autoCacheEnabled.
   if (args.includes('--no-cache')) process.env.CASCADE_NO_CACHE = '1';
+  // Opt-in GPU run fusion (see projectRuntime's gpuRunsOption); render workers inherit it the same way.
+  if (args.includes('--gpu-runs')) process.env.CASCADE_GPU_RUNS = '1';
   const seed = valueOf('--seed');
   if (seed !== undefined) {
     const value = Number(seed);
