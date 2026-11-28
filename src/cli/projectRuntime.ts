@@ -31,6 +31,8 @@ import { cpuLaneLimit, ioLaneLimit, noteIoActive } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
+import { explainMissingPackage } from './missingPackage.js';
+import { assertPreflight } from './preflight.js';
 
 /**
  * How a headless run executes: values trusted rather than walked (see
@@ -349,6 +351,7 @@ export async function checkProjectGraph(
   if (dynamic.length) {
     throw new Error(`Static check requires definition-v1 modules; dynamic modules: ${dynamic.join(', ')}`);
   }
+  assertPreflight(file, document, prepared.registrations);
   await preflightAgainstRunHost(file, prepared.registrations, document);
   reportNodeShape(prepared.shape);
   return unresolved;
@@ -371,6 +374,7 @@ export async function runDeterministicProjectGraph(
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
   if (!usesDeterministicHost(document, prepared)) return false;
+  assertPreflight(file, document, prepared.registrations);
 
   const host = createProjectHost(file, prepared.registrations);
   const runtime = createRuntime({
@@ -563,6 +567,7 @@ export async function renderDeterministicProjectFrames(
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
   if (!usesDeterministicHost(document, prepared)) return null;
+  assertPreflight(file, document, prepared.registrations);
 
   const project = new ProjectRoot(path.dirname(path.resolve(file)));
   const host = createProjectHost(file, prepared.registrations);
@@ -915,7 +920,8 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     plugins: [cliImageModule()],
   });
   await writeFileAtomic(output, built.outputFiles[0].contents);
-  const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`);
+  const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
+    .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
   return loaded.execute;
 }

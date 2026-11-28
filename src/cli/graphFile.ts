@@ -28,6 +28,7 @@ import {
 import { formatCompactJSON } from '../../packages/contracts/src/documentFormat.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { builtinModuleIds, diagnoseGraph, moduleDefinitions } from './projectRuntime.js';
+import { nearest } from './nearest.js';
 import { mergeLines } from './lineMerge.js';
 
 /**
@@ -246,10 +247,16 @@ export class GraphFile {
       throw new GraphEditError(`"${name}" is ambiguous: ${found.join(', ')}`);
     }
     if (found[0]) return found[0];
-    const near = builtinModuleIds().filter((id) => id.toLowerCase().includes(name.toLowerCase().replace(/^.*\./, ''))).slice(0, 6);
+    const builtins = builtinModuleIds();
+    const bare = name.replace(/^.*\./, '');
+    const near = [...new Set([
+      ...builtins.filter((id) => id.toLowerCase().includes(bare.toLowerCase())),
+      ...nearest(bare, builtins.map((id) => id.slice(id.lastIndexOf('.') + 1)), 3)
+        .flatMap((short) => builtins.filter((id) => id.endsWith(`.${short}`))),
+    ])].slice(0, 6);
     throw new GraphEditError(
       `No node type "${name}" with a static definition: not a built-in, and no nodes/${name.replace(/^project\./, '')}/index.ts exporting \`definition\` in ${path.dirname(this.file)}` +
-      (near.length ? `. Similar: ${near.join(', ')}` : '. "cascade inspect" lists what a graph uses; doc/NODE_REFERENCE.md lists the built-ins'),
+      (near.length ? `. Did you mean ${near.join(', ')}?` : '. "cascade inspect" lists what a graph uses; doc/NODE_REFERENCE.md lists the built-ins'),
     );
   }
 }

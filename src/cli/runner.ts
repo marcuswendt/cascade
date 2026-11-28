@@ -18,6 +18,7 @@ import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { RenderedFrame } from './projectRuntime.js';
 import { encodeMp4, timelineFrameSpec } from './encode.js';
 import { saveStillImages, type SavedImage } from './imageOutputs.js';
+import { collectOutputs, type OutputValues } from './runOutputs.js';
 /**
  * The class-based standard library used to be registered here, because the
  * dynamic executor built a Studio `Graph` and needed the class registry to
@@ -339,7 +340,10 @@ export async function runGraph(options: RunOptions): Promise<void> {
     // One named node narrows the cook to it; a mid-graph `--out-node` beside
     // it may not be upstream, so then the whole graph cooks.
     const target = options.outNodes?.length || (nodes?.length ?? 0) > 1 ? undefined : nodes?.[0] ?? entryNode;
+    let outputs: OutputValues | undefined;
     const saveImages = async (graph: Parameters<typeof saveStillImages>[0]) => {
+      // Before the early return: a graph with no project still answers with its values.
+      if (options.json) outputs = collectOutputs(graph);
       if (!project) return;
       const saving = performance.now();
       images = await saveStillImages(graph, project, {
@@ -363,6 +367,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
           durationMs: performance.now() - started,
           seed: graphSeed(graphData),
           images,
+          outputs: outputs ?? {},
           ...(out ? { files: images.map((image) => image.file) } : {}),
           ...(tracePath ? { trace: tracePath } : {}),
           stages: trace.stages(),

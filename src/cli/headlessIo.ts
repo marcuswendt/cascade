@@ -373,10 +373,14 @@ export function createIoBridge(project: ProjectRoot): HeadlessIoBridge {
       // `raw` and the resize options are a service of the media route, for a
       // browser that wants a smaller copy over the wire. Offline there is no
       // wire: a node gets the file.
-      const clean = relative.replace(/^\.?\//, '');
-      const full = project.resolveMedia(clean);
+      // An absolute path is a file on this machine, read as it is: stripping
+      // its leading slash made `<project>/Users/...` and a doubled-path ENOENT.
+      // Reads only; writes stay confined to the cache directory.
+      const absolute = path.isAbsolute(relative);
+      const clean = absolute ? relative : relative.replace(/^\.?\//, '');
+      const full = absolute ? path.normalize(relative) : project.resolveMedia(clean);
       try {
-        await residentImages(project)?.settle(clean);
+        if (!absolute) await residentImages(project)?.settle(clean);
         return await fs.readFile(full);
       } catch (error) {
         throw new Error(`cascade/io: cannot load ${relative} — ${error instanceof Error ? error.message : error}`);
