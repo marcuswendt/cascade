@@ -80,8 +80,10 @@ function rangeIssues(node: DocumentNode, module: string, definition: NodeDefinit
     if (bad === undefined) continue;
     const range = prop.min !== undefined && prop.max !== undefined ? `${prop.min} to ${prop.max}` : prop.min !== undefined ? `at least ${prop.min}` : `at most ${prop.max}`;
     issues.push({
-      code: 'out-of-range', node: String(node.id), severity: 'error',
-      message: `${label(node, module)} prop "${name}" is ${JSON.stringify(value)}; ${bad} is outside the declared range (${range}). Set a value inside it.`,
+      // A warning: min and max are Inspector slider hints and the runtime never enforced them,
+      // so graphs that run today (a 24x Transform scale) must keep running.
+      code: 'out-of-range', node: String(node.id), severity: 'warning',
+      message: `${label(node, module)} prop "${name}" is ${JSON.stringify(value)}; ${bad} is outside the declared range (${range}). It runs, but the Inspector slider stops at the range.`,
     });
   }
   return issues;
