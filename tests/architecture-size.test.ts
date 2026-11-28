@@ -39,7 +39,9 @@ const LIMIT = 750;
 // LUT and row-copy kernels (round 4 lane A, items 9 and 10); same expiry.
 // Raised 104,000 → 104,400 on 2026-11-28 for the libvips kernels (Resize, Transform, Blur,
 // Feather, Composite on sharp; round 4 lane A, item 11); same expiry.
-const SOURCE_LINES_CEILING = 104400;
+// Raised 104,400 → 104,500 on 2026-11-28 for the wasm-vips browser kernels and the plan
+// shared with sharp (vipsPlan.ts; round 4 lane A, item 11b); same expiry.
+const SOURCE_LINES_CEILING = 104500;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

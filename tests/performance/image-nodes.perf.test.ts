@@ -14,6 +14,8 @@ import { kernelsOf } from '../../packages/runtime/src/builtins/image/kernels.js'
 import type { PixelKernels } from '../../packages/runtime/src/builtins/image/kernelTypes.js';
 import { Planar } from '../../packages/runtime/src/builtins/image/planar.js';
 import { createSharpKernels } from '../../src/cli/sharpKernels.js';
+import { createWasmKernels } from '../../src/nodes/definition/wasmKernels.js';
+import { loadVipsInNode } from '../wasmVipsNode.js';
 
 const sharp = await import('sharp').then((module) => module.default).catch(() => null);
 const W = 1600;
@@ -62,6 +64,8 @@ describe('image kernels, ms per MP at 2 MP', () => {
   // The JS reference, and the headless host's libvips kernels (same ceilings: they must never be slower than JS allows).
   const backends = [kernelsOf({} as never)];
   if (sharp) backends.push(kernelsOf({ kernels: createSharpKernels(async () => sharp) } as never));
+  // The browser's wasm-vips kernels, on its node build (the same ceilings).
+  backends.push(kernelsOf({ kernels: createWasmKernels(loadVipsInNode) } as never));
   for (const kernels of backends) {
     it(`${kernels.backend}: every node under its ratio ceiling`, async () => {
       const yardstick = await median(3, () => Planar.fromPixels(a).toPixels());
