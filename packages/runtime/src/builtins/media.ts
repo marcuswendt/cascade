@@ -28,7 +28,21 @@ export interface Clip {
   /** Seconds. */
   readonly duration: number;
   readonly hasAudio: boolean;
+  /**
+   * Set while the clip is lazy: `path` is where the file will be written, and
+   * nothing has been rendered yet. Editing nodes extend the recipe and the sink
+   * (Encode) renders it as one ffmpeg graph; anything that needs the file calls
+   * `realise` (video/fuse.ts).
+   */
+  readonly recipe?: Recipe;
 }
+
+/** What a lazy clip is made of: source files and the filters between them. `as` is the planned file of a step. */
+export type Recipe =
+  | { readonly op: "file"; readonly path: string; readonly audio: boolean }
+  | { readonly op: "chain"; readonly from: Recipe; readonly v: string; readonly a: string; readonly as?: string }
+  | { readonly op: "concat"; readonly from: readonly Recipe[]; readonly v: string; readonly audio: boolean; readonly as?: string }
+  | { readonly op: "xfade"; readonly from: readonly [Recipe, Recipe]; readonly v: string; readonly xfade: string; readonly acrossfade: string; readonly audio: boolean; readonly as?: string };
 
 /** An audio file the next node can read. */
 export interface Track {
@@ -106,6 +120,24 @@ export function asTrack(value: unknown, who: string): Track {
   return track as Track;
 }
 
+/** Whether an error says the host refused or could not find a command (the one classifier every node library uses). */
+export const isCommandRefused = (message: string): boolean => /not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/i.test(message);
+
+/** The cache key for a list of parts: a hash of their JSON, so equal parts give equal names. */
+export const contentKey = (...parts: readonly unknown[]): string => hashText(JSON.stringify(parts));
+
+/** `<dir>/<name>-<key>[.<ext>]`: the one way cache files are named. */
+export const artefactPath = (dir: string, name: string, key: string, ext?: string): string => `${dir}/${name}-${key}${ext ? `.${ext}` : ""}`;
+
+/** Make a folder (ffmpeg does not): a file write inside it does. */
+export async function ensureFolder(context: MediaContext, folder: string): Promise<void> {
+  await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
+}
+
+/** ffmpeg with the flags every call here wants: no stdin, overwrite, errors only. */
+export const runFfmpeg = (context: MediaContext, who: string, args: readonly string[]) =>
+  runTool(context, who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args]);
+
 /** Run a command through the shell capability; a non-zero exit or a missing command is an error that names the fix. */
 export async function runTool(context: MediaContext, who: string, command: "ffmpeg" | "ffprobe", args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
   let result;
@@ -113,7 +145,7 @@ export async function runTool(context: MediaContext, who: string, command: "ffmp
     result = await context.capabilities.shell.run(command, args, { timeout: 30 * 60_000, signal: context.signal });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/.test(message)) throw new Error(`${who}: ${message}. ${FIX}`);
+    if (isCommandRefused(message)) throw new Error(`${who}: ${message}. ${FIX}`);
     const stderr = (error as { result?: { stderr?: string } }).result?.stderr;
     throw new Error(`${who}: ${command} failed: ${(stderr || message).trim().split("\n").slice(-4).join(" | ")}`);
   }
@@ -183,6 +215,15 @@ export async function fingerprint(context: MediaContext, path: string): Promise<
   }
 }
 
+/** Where `materialise` writes: name, props and the sources' fingerprints give the key. */
+export async function keyedPath(
+  context: MediaContext,
+  options: { name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[] },
+): Promise<string> {
+  const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
+  return artefactPath(options.dir, options.name, contentKey(options.name, options.parts, prints), options.ext);
+}
+
 /**
  * Render once, reuse after. `parts` is everything the file depends on (the
  * node's props and its inputs' paths); the sources' fingerprints are added
@@ -190,16 +231,13 @@ export async function fingerprint(context: MediaContext, path: string): Promise<
  */
 export async function materialise(
   context: MediaContext,
-  options: { who: string; name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[]; build: (out: string) => string[] },
+  options: { who: string; name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[]; build: (out: string) => string[] | Promise<string[]> },
 ): Promise<{ out: string; cached: boolean }> {
-  const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
-  const key = hashText(JSON.stringify([options.name, options.parts, prints]));
-  const out = `${options.dir}/${options.name}-${key}.${options.ext}`;
+  const out = await keyedPath(context, options);
   const { files, } = context.capabilities;
   if (await files.stat(out, { signal: context.signal })) return { out, cached: true };
-  // ffmpeg does not make folders; a file write does.
-  await files.write(`${options.dir}/.keep`, new Uint8Array(), { signal: context.signal });
-  await runTool(context, options.who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...options.build(out)]);
+  await ensureFolder(context, options.dir);
+  await runFfmpeg(context, options.who, await options.build(out));
   return { out, cached: false };
 }
 
@@ -213,7 +251,7 @@ export async function ensureFolderOf(context: MediaContext, who: string, file: s
   if (slash <= 0) return;
   const folder = file.slice(0, slash);
   try {
-    await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
+    await ensureFolder(context, folder);
   } catch (error) {
     throw new Error(`${who}: cannot write to ${folder}/ (${error instanceof Error ? error.message : String(error)}). Add "${folder.split("/")[0]}" to "writes" in cascade.json, or leave the output empty to write under .cascade-cache/video/.`);
   }
@@ -247,6 +285,20 @@ export function atempoChain(speed: number): string {
   while (rest < 0.5) { stages.push(0.5); rest /= 0.5; }
   stages.push(rest);
   return stages.map((value) => `atempo=${Number(value.toFixed(6))}`).join(",");
+}
+
+/** `map` with at most `limit` calls in flight; results keep the order of `items`. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
 }
 
 /** A file name part with nothing a shell or filesystem trips on. */

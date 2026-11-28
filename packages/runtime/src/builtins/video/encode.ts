@@ -3,7 +3,9 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 import type { encodeDefinition } from "./definitions.js";
 import {
   VIDEO_CACHE,
+  artefactPath,
   asTrack,
+  contentKey,
   bytesToText,
   textToBytes,
   conform,
@@ -12,10 +14,12 @@ import {
   fingerprint,
   hashText,
   pathOf,
-  runTool,
+  runFfmpeg,
   type Clip,
   type MediaContext,
-} from "./ffmpeg.js";
+  type Recipe,
+} from "../media.js";
+import { compile, leaves, mapLabel } from "./fuse.js";
 
 const WHO = "cascade.video.Encode";
 
@@ -32,7 +36,11 @@ const PRESETS: Readonly<Record<string, Preset>> = {
   h264: { ext: "mp4", codec: "h264", alpha: false },
   prores4444: { ext: "mov", codec: "prores_ks", alpha: true },
   "hevc-alpha": { ext: "mov", codec: "hevc_videotoolbox", alpha: true },
+  preview: { ext: "mp4", codec: "h264_videotoolbox", alpha: false },
 };
+
+/** The `preview` preset on a machine with no VideoToolbox: the default H.264 settings. */
+const SOFTWARE_FALLBACK = "h264";
 
 /** The codec arguments of a preset; `crf` 0 means the preset's own 18. */
 function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
@@ -42,6 +50,8 @@ function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
       return ["-c:v", "prores_ks", "-profile:v", "4", "-vendor", "apl0", "-pix_fmt", "yuva444p10le", ...(withAudio ? ["-c:a", "pcm_s16le"] : ["-an"])];
     case "hevc-alpha":
       return ["-c:v", "hevc_videotoolbox", "-allow_sw", "1", "-alpha_quality", "0.75", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-tag:v", "hvc1", "-pix_fmt", "bgra", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
+    case "preview":
+      return ["-c:v", "h264_videotoolbox", "-allow_sw", "1", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
     default:
       return ["-c:v", "libx264", "-preset", "medium", "-crf", String(quality), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
   }
@@ -69,6 +79,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   let input: string[];
   let sources: string[];
   let source: Clip | null = null;
+  let recipe: Recipe | null = null;
   let sourceFps = props.fps > 0 ? props.fps : 25;
   let duration = 0;
   let hasOwnAudio = false;
@@ -78,7 +89,8 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   if (wiredClip) {
     source = wiredClip as Clip;
     if (source.kind !== "video.clip") throw new Error(`${WHO}: "clip" must come from a cascade.video node (Source, Trim, Concat, Crossfade, Retime, Loop, PerFrame).`);
-    input = ["-i", source.path]; sources = [source.path];
+    recipe = source.recipe ?? null;
+    input = recipe ? [] : ["-i", source.path]; sources = recipe ? leaves(recipe) : [source.path];
     sourceFps = props.fps > 0 ? props.fps : source.fps; duration = source.duration; hasOwnAudio = source.hasAudio;
   } else if (wiredFrames.length) {
     frameCount = wiredFrames.length;
@@ -86,7 +98,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     duration = frameCount / sourceFps;
     const step = (1 / sourceFps).toFixed(6);
     listText = wiredFrames.map((path) => `file '${fromListFile(path).replace(/'/g, "'\\''")}'\nduration ${step}`).join("\n") + `\nfile '${fromListFile(wiredFrames[wiredFrames.length - 1]!).replace(/'/g, "'\\''")}'\n`;
-    listFile = `${VIDEO_CACHE}/frames-${hashText(listText)}.txt`;
+    listFile = artefactPath(VIDEO_CACHE, "frames", hashText(listText), "txt");
     input = ["-f", "concat", "-safe", "0", "-i", listFile];
     sources = [wiredFrames[0]!, wiredFrames[wiredFrames.length - 1]!];
   } else if (props.pattern.trim()) {
@@ -126,11 +138,11 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
 
   const out = props.out.trim()
     ? props.out.trim().replace(/\.(mp4|mov|m4v)$/i, "") + `.${preset.ext}`
-    : `${VIDEO_CACHE}/encode-${hashText(JSON.stringify([props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null]))}.${preset.ext}`;
+    : artefactPath(VIDEO_CACHE, "encode", contentKey(props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null, ...(recipe ? [recipe] : [])), preset.ext);
 
   const prints = await Promise.all([...sources, ...(audio ? [audio.path] : [])].map((path) => fingerprint(media, path)));
-  const key = hashText(JSON.stringify([props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null]));
-  const stamp = `${VIDEO_CACHE}/encode-${hashText(out)}.key`;
+  const key = contentKey(props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null, ...(recipe ? [recipe] : []));
+  const stamp = artefactPath(VIDEO_CACHE, "encode", hashText(out), "key");
   const { files, } = media.capabilities;
   const stampBytes = await files.read(stamp, { signal: media.signal }).catch(() => null);
   const current = stampBytes ? bytesToText(stampBytes) === key : false;
@@ -142,13 +154,27 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   } else {
     await ensureFolderOf(media, WHO, out);
     if (listFile) await files.write(listFile, textToBytes(listText), { signal: media.signal });
+    // A lazy clip is its whole edit as one graph, with this encode's filters at the end.
+    const graph = recipe ? await compile(media, recipe) : null;
     const audioInput = audio ? ["-i", audio.path] : [];
-    const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
+    const own = graph ? (graph.audio ? mapLabel(graph.audio) : "") : "0:a:0";
+    const maps = graph
+      ? ["-map", "[out]", ...(audio ? ["-map", `${graph.inputs.length}:a:0`] : hasOwnAudio && own ? ["-map", own] : [])]
+      : audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
+    const picture = graph
+      ? ["-filter_complex", `${graph.filters};[${graph.video}]${filters.join(",")}[out]`]
+      : ["-vf", filters.join(",")];
     const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
-    await runTool(media, WHO, "ffmpeg", [
-      "-nostdin", "-y", "-loglevel", "error", ...input, ...audioInput, ...maps,
-      "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(props.preset, crf, withAudio), ...cap, out,
+    const encode = (name: string) => runFfmpeg(media, WHO, [
+      ...(graph ? graph.inputs.flatMap((path) => ["-i", path]) : input), ...audioInput, ...maps,
+      ...picture, "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
     ]);
+    try {
+      await encode(props.preset);
+    } catch (error) {
+      if (props.preset !== "preview" || !/h264_videotoolbox|Unknown encoder|Encoder not found/i.test(error instanceof Error ? error.message : String(error))) throw error;
+      await encode(SOFTWARE_FALLBACK);
+    }
     await files.write(stamp, textToBytes(key), { signal: media.signal });
   }
 

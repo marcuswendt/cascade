@@ -13,34 +13,38 @@ import type {
   trimDefinition,
 } from "./definitions.js";
 import {
-  INTERMEDIATE_AUDIO,
-  INTERMEDIATE_VIDEO,
   VIDEO_CACHE,
+  artefactPath,
   asClip,
   atempoChain,
   conform,
+  contentKey,
   describeClip,
+  ensureFolder,
   ensureFolderOf,
   fingerprint,
-  hashText,
+  isCommandRefused,
+  mapLimit,
   materialise,
   pathOf,
   probe,
-  runTool,
+  runFfmpeg,
   safe,
   type Clip,
   type MediaContext,
-} from "./ffmpeg.js";
+} from "../media.js";
+import { lazyClip, plain, realise, recipeOf, shape, tail } from "./fuse.js";
 
 /** Seconds as ffmpeg wants them: millisecond precision, no exponent. */
 const sec = (value: number): string => (Math.round(value * 1000) / 1000).toFixed(3);
 
-const who = (name: string): string => `cascade.video.${name}`;
+/** The even size `conform` gives. */
+const even = (value: number): number => Math.max(2, Math.round(value / 2) * 2);
 
-/** Intermediate encode arguments for a clip that has (or has not) audio kept. */
-function tail(withAudio: boolean): string[] {
-  return withAudio ? [...INTERMEDIATE_VIDEO, ...INTERMEDIATE_AUDIO] : [...INTERMEDIATE_VIDEO, "-an"];
-}
+/** How many frame seeks run at once. */
+const SEEK_PARALLEL = 4;
+
+const who = (name: string): string => `cascade.video.${name}`;
 
 /** The `-vf` and `-af` for cutting a range out of a clip: frame-exact for frames, by time otherwise. */
 function cutFilters(clip: Clip, start: number, end: number, unit: "seconds" | "frames"): { v: string; a: string } {
@@ -77,28 +81,25 @@ export async function executeSource(context: NodeExecutionContext<typeof sourceD
     const outH = height > 0 ? height : width > 0 ? Math.round((original.height * width) / original.width) : original.height;
     const cut = cutFilters(original, props.start, props.end, "frames");
     const video = [cut.v, ...(resize ? [conform(outW, outH, props.fit)] : []), ...(rescale ? [`fps=${props.fps}`] : [])].join(",");
-    const withAudio = original.hasAudio;
-    const { out } = await materialise(media, {
-      who: who("Source"), name: `source-${safe(file.split("/").pop() ?? "clip")}`, ext: "mp4", dir: VIDEO_CACHE,
-      parts: [props.start, props.end, props.fps, outW, outH, props.fit, resize], sources: [file],
-      build: (target) => ["-i", file, "-vf", video, ...(withAudio ? ["-af", cut.a] : []), ...tail(withAudio), target],
-    });
-    clip = await describeClip(media, who("Source"), out);
+    const kept = Math.min(props.end > 0 ? props.end : original.frames, original.frames) - props.start;
+    const frames = Math.max(1, Math.round(rescale ? (kept / original.fps) * props.fps : kept));
+    clip = await lazyClip(media, `source-${safe(file.split("/").pop() ?? "clip")}`,
+      { op: "chain", from: { op: "file", path: file, audio: original.hasAudio }, v: video, a: cut.a },
+      shape(resize ? even(outW) : original.width, resize ? even(outH) : original.height, rescale ? props.fps : original.fps, frames, original.hasAudio));
   }
   context.outputs.clip.set(clip as never);
-  context.outputs.info.set({ ...clip } as never);
-  context.outputs.frames.set(props.extractFrames ? await extractFrames(media, clip) : []);
+  context.outputs.info.set(plain(clip) as never);
+  context.outputs.frames.set(props.extractFrames ? await extractFrames(media, await realise(media, who("Source"), clip)) : []);
 }
 
 /** Every frame of a clip as numbered PNGs in the cache; the list of paths. */
 async function extractFrames(media: MediaContext, clip: Clip): Promise<string[]> {
-  const key = hashText(JSON.stringify([clip.path, await fingerprint(media, clip.path)]));
-  const dir = `${VIDEO_CACHE}/frames-${key}`;
+  const dir = artefactPath(VIDEO_CACHE, "frames", contentKey(clip.path, await fingerprint(media, clip.path)));
   const first = `${dir}/f00000.png`;
   const paths = Array.from({ length: clip.frames }, (_, index) => `${dir}/f${String(index).padStart(5, "0")}.png`);
   if (await media.capabilities.files.stat(first, { signal: media.signal })) return paths;
-  await media.capabilities.files.write(`${dir}/.keep`, new Uint8Array(), { signal: media.signal });
-  await runTool(media, who("Source"), "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", "-i", clip.path, "-start_number", "0", `${dir}/f%05d.png`]);
+  await ensureFolder(media, dir);
+  await runFfmpeg(media, who("Source"), ["-i", clip.path, "-start_number", "0", `${dir}/f%05d.png`]);
   return paths;
 }
 
@@ -108,7 +109,7 @@ export async function executeFrame(context: NodeExecutionContext<typeof frameDef
   const wired = context.inputs.clip as unknown;
   const file = pathOf(wired) ?? props.file.trim();
   if (!file) return;
-  const clip = wired ? asClip(wired, who("Frame")) : await describeClip(media, who("Frame"), file);
+  const clip = wired ? await realise(media, who("Frame"), asClip(wired, who("Frame"))) :await describeClip(media, who("Frame"), file);
   const index = props.time >= 0 ? Math.floor(props.time * clip.fps + 1e-6) : props.index;
   const clamped = Math.max(0, Math.min(Math.max(clip.frames - 1, 0), index));
   // Seek to the middle of the frame so rounding never lands on its neighbour.
@@ -133,7 +134,7 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
   const wired = context.inputs.clip as unknown;
   const file = pathOf(wired) ?? props.file.trim();
   if (!file) return;
-  const clip = wired ? asClip(wired, who("Frames")) : await describeClip(media, who("Frames"), file);
+  const clip = wired ? await realise(media, who("Frames"), asClip(wired, who("Frames"))) :await describeClip(media, who("Frames"), file);
   const last = Math.max(0, clip.duration - 0.5 / clip.fps);
   const requested: number[] = [
     ...numberList(props.times).map((entry) => entry.value),
@@ -143,16 +144,16 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
     const count = Math.max(1, props.count);
     for (let index = 0; index < count; index++) requested.push((clip.duration * (index + 0.5)) / count);
   }
-  const frames: { seconds: number; label: string; file: string }[] = [];
-  for (const wanted of requested) {
+  // Seeks are independent processes: four at a time, results kept in request order.
+  const frames = await mapLimit(requested, SEEK_PARALLEL, async (wanted) => {
     const seconds = Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000;
     const { out } = await materialise(media, {
       who: who("Frames"), name: `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
       parts: [seconds], sources: [clip.path],
       build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
     });
-    frames.push({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out });
-  }
+    return { seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out };
+  });
   context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
   context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
   context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
@@ -168,12 +169,11 @@ export async function executeTrim(context: NodeExecutionContext<typeof trimDefin
   checkRange("Trim", clip, startSeconds, endSeconds);
   if (props.start === 0 && props.end === 0) { context.outputs.clip.set(clip as never); return; }
   const cut = cutFilters(clip, props.start, props.end, unit);
-  const { out } = await materialise(media, {
-    who: who("Trim"), name: "trim", ext: "mp4", dir: VIDEO_CACHE,
-    parts: [props.start, props.end, unit], sources: [clip.path],
-    build: (target) => ["-i", clip.path, "-vf", cut.v, ...(clip.hasAudio ? ["-af", cut.a] : []), ...tail(clip.hasAudio), target],
-  });
-  context.outputs.clip.set(await describeClip(media, who("Trim"), out) as never);
+  const kept = unit === "frames"
+    ? Math.min(props.end > 0 ? props.end : clip.frames, clip.frames) - props.start
+    : (Math.min(props.end > 0 ? props.end : clip.duration, clip.duration) - props.start) * clip.fps;
+  context.outputs.clip.set(await lazyClip(media, "trim", { op: "chain", from: recipeOf(clip), v: cut.v, a: cut.a },
+    shape(clip.width, clip.height, clip.fps, Math.max(1, Math.round(kept)), clip.hasAudio)) as never);
 }
 
 export async function executeConcat(context: NodeExecutionContext<typeof concatDefinition>): Promise<void> {
@@ -188,20 +188,10 @@ export async function executeConcat(context: NodeExecutionContext<typeof concatD
   const outH = height > 0 ? height : first.height;
   const fps = props.fps > 0 ? props.fps : first.fps;
   const withAudio = clips.every((clip) => clip.hasAudio);
-  const inputs = clips.flatMap((clip) => ["-i", clip.path]);
-  const prep = clips.map((_, index) => {
-    const video = `[${index}:v]${conform(outW, outH, props.fit)},fps=${fps},format=yuv420p[v${index}]`;
-    const audio = withAudio ? `;[${index}:a]aresample=48000,aformat=channel_layouts=stereo[a${index}]` : "";
-    return video + audio;
-  }).join(";");
-  const joined = clips.map((_, index) => `[v${index}]${withAudio ? `[a${index}]` : ""}`).join("");
-  const graph = `${prep};${joined}concat=n=${clips.length}:v=1:a=${withAudio ? 1 : 0}[v]${withAudio ? "[a]" : ""}`;
-  const { out } = await materialise(media, {
-    who: who("Concat"), name: "concat", ext: "mp4", dir: VIDEO_CACHE,
-    parts: [outW, outH, fps, props.fit, withAudio], sources: clips.map((clip) => clip.path),
-    build: (target) => [...inputs, "-filter_complex", graph, "-map", "[v]", ...(withAudio ? ["-map", "[a]"] : []), ...tail(withAudio), target],
-  });
-  context.outputs.clip.set(await describeClip(media, who("Concat"), out) as never);
+  const seconds = clips.reduce((sum, clip) => sum + clip.duration, 0);
+  context.outputs.clip.set(await lazyClip(media, "concat",
+    { op: "concat", from: clips.map(recipeOf), v: `${conform(outW, outH, props.fit)},fps=${fps},format=yuv420p`, audio: withAudio },
+    shape(even(outW), even(outH), fps, Math.max(1, Math.round(seconds * fps)), withAudio)) as never);
 }
 
 export async function executeCrossfade(context: NodeExecutionContext<typeof crossfadeDefinition>): Promise<void> {
@@ -215,21 +205,11 @@ export async function executeCrossfade(context: NodeExecutionContext<typeof cros
   }
   const offset = a.duration - props.duration;
   const withAudio = a.hasAudio && b.hasAudio;
-  const norm = (index: number, label: string) => `[${index}:v]${conform(a.width, a.height, props.fit)},fps=${a.fps},format=yuv420p,settb=AVTB[${label}]`;
-  const graph = [
-    norm(0, "va"),
-    norm(1, "vb"),
-    `[va][vb]xfade=transition=${props.transition}:duration=${sec(props.duration)}:offset=${sec(offset)}[v]`,
-    ...(withAudio
-      ? ["[0:a]aresample=48000,aformat=channel_layouts=stereo[aa]", "[1:a]aresample=48000,aformat=channel_layouts=stereo[ab]", `[aa][ab]acrossfade=d=${sec(props.duration)}[a]`]
-      : []),
-  ].join(";");
-  const { out } = await materialise(media, {
-    who: who("Crossfade"), name: "crossfade", ext: "mp4", dir: VIDEO_CACHE,
-    parts: [props.duration, props.transition, props.fit, a.width, a.height, a.fps, withAudio], sources: [a.path, b.path],
-    build: (target) => ["-i", a.path, "-i", b.path, "-filter_complex", graph, "-map", "[v]", ...(withAudio ? ["-map", "[a]"] : []), ...tail(withAudio), target],
-  });
-  context.outputs.clip.set(await describeClip(media, who("Crossfade"), out) as never);
+  context.outputs.clip.set(await lazyClip(media, "crossfade", {
+    op: "xfade", from: [recipeOf(a), recipeOf(b)], audio: withAudio,
+    v: `${conform(a.width, a.height, props.fit)},fps=${a.fps},format=yuv420p,settb=AVTB`,
+    xfade: `transition=${props.transition}:duration=${sec(props.duration)}:offset=${sec(offset)}`, acrossfade: `d=${sec(props.duration)}`,
+  }, shape(a.width, a.height, a.fps, Math.max(1, Math.round((a.duration + b.duration - props.duration) * a.fps)), withAudio)) as never);
 }
 
 export async function executeRetime(context: NodeExecutionContext<typeof retimeDefinition>): Promise<void> {
@@ -238,13 +218,9 @@ export async function executeRetime(context: NodeExecutionContext<typeof retimeD
   const clip = asClip(context.inputs.clip, who("Retime"));
   const rescale = props.fps > 0 && Math.abs(props.fps - clip.fps) > 0.001;
   if (props.speed === 1 && !rescale) { context.outputs.clip.set(clip as never); return; }
-  const video = [`setpts=PTS/${props.speed}`, ...(rescale ? [`fps=${props.fps}`] : [`fps=${clip.fps}`])].join(",");
-  const { out } = await materialise(media, {
-    who: who("Retime"), name: "retime", ext: "mp4", dir: VIDEO_CACHE,
-    parts: [props.speed, props.fps], sources: [clip.path],
-    build: (target) => ["-i", clip.path, "-vf", video, ...(clip.hasAudio ? ["-af", atempoChain(props.speed)] : []), ...tail(clip.hasAudio), target],
-  });
-  context.outputs.clip.set(await describeClip(media, who("Retime"), out) as never);
+  const fps = rescale ? props.fps : clip.fps;
+  context.outputs.clip.set(await lazyClip(media, "retime", { op: "chain", from: recipeOf(clip), v: `setpts=PTS/${props.speed},fps=${fps}`, a: atempoChain(props.speed) },
+    shape(clip.width, clip.height, fps, Math.max(1, Math.round((clip.duration / props.speed) * fps)), clip.hasAudio)) as never);
 }
 
 export async function executeLoop(context: NodeExecutionContext<typeof loopDefinition>): Promise<void> {
@@ -252,6 +228,7 @@ export async function executeLoop(context: NodeExecutionContext<typeof loopDefin
   const media = context as unknown as MediaContext;
   let clip = asClip(context.inputs.clip, who("Loop"));
   if (props.count <= 1 && !props.pingpong) { context.outputs.clip.set(clip as never); return; }
+  clip = await realise(media, who("Loop"), clip);
   if (props.pingpong) {
     const unit = await materialise(media, {
       who: who("Loop"), name: "pingpong", ext: "mp4", dir: VIDEO_CACHE,
@@ -275,14 +252,14 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   const { props } = context;
   const media = context as unknown as MediaContext;
   if (!context.inputs.clip) return;
-  const clip = asClip(context.inputs.clip, who("Gif"));
+  const clip = await realise(media, who("Gif"), asClip(context.inputs.clip, who("Gif")));
   const filters = `[0:v]fps=${props.fps},scale=${props.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${props.colors}:stats_mode=diff[p];[b][p]paletteuse=dither=${props.dither}`;
   const args = (target: string) => ["-i", clip.path, "-filter_complex", filters, "-loop", props.loop === 0 ? "0" : String(props.loop), target];
   let file: string;
   if (props.out.trim()) {
     file = props.out.trim();
     await ensureFolderOf(media, who("Gif"), file);
-    await runTool(media, who("Gif"), "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args(file)]);
+    await runFfmpeg(media, who("Gif"), args(file));
   } else {
     file = (await materialise(media, { who: who("Gif"), name: "gif", ext: "gif", dir: VIDEO_CACHE, parts: [props.fps, props.width, props.colors, props.dither, props.loop], sources: [clip.path], build: args })).out;
   }
@@ -291,22 +268,42 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   context.outputs.report.set({ file, width: props.width, fps: props.fps, colors: props.colors, bytes: stat?.size ?? null } as never);
 }
 
+/**
+ * The `cascade` call PerFrame makes: `render` (frames across worker processes,
+ * no video; the files are named exactly as `run --frames` names them) or, when
+ * a node cannot be rendered in parallel, the single-process `run --frames`.
+ */
+function perFrameArgs(graph: string, range: string, folder: string, node: string, parallel: boolean): string[] {
+  return parallel
+    ? ["render", graph, "--frames", range, "--out", folder, "--no-video", ...(node ? ["--node", node] : [])]
+    : ["run", graph, "--frames", range, "--out", folder, ...(node ? ["--out-node", node] : [])];
+}
+
 export async function executePerFrame(context: NodeExecutionContext<typeof perFrameDefinition>): Promise<void> {
   const { props } = context;
   const media = context as unknown as MediaContext;
   if (!context.inputs.clip || !props.graph.trim()) return;
-  const clip = asClip(context.inputs.clip, who("PerFrame"));
+  const clip = await realise(media, who("PerFrame"), asClip(context.inputs.clip, who("PerFrame")));
   const last = props.end > 0 ? Math.min(props.end, clip.frames) : clip.frames;
   if (props.start >= last) throw new Error(`${who("PerFrame")}: first frame ${props.start} is not before the end (${last}).`);
   const folder = props.folder.replace(/\/+$/, "");
   const node = props.node.trim();
   const range = `${props.start}-${last - 1}`;
+  const attempt = async (args: string[]): Promise<void> => {
+    const result = await media.capabilities.shell.run("cascade", args, { timeout: 6 * 60 * 60_000, signal: media.signal });
+    if (result.code !== 0) throw new Error(`${result.stderr}\n${result.stdout}`.trim().split("\n").slice(-4).join(" | "));
+  };
   try {
-    const result = await media.capabilities.shell.run("cascade", ["run", props.graph, "--frames", range, "--out", folder, ...(node ? ["--out-node", node] : [])], { timeout: 6 * 60 * 60_000, signal: media.signal });
-    if (result.code !== 0) throw new Error(result.stderr.trim().split("\n").slice(-4).join(" | "));
+    try {
+      await attempt(perFrameArgs(props.graph, range, folder, node, true));
+    } catch (error) {
+      // A node that writes every frame to one fixed file cannot be rendered in parallel: do it in one process.
+      if (!/Cannot render in parallel/.test(error instanceof Error ? error.message : String(error))) throw error;
+      await attempt(perFrameArgs(props.graph, range, folder, node, false));
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/.test(message)) {
+    if (isCommandRefused(message)) {
       throw new Error(`${who("PerFrame")}: ${message}. Add "cascade": "cascade" under "commands" in cascade.json.`);
     }
     throw new Error(`${who("PerFrame")}: rendering ${props.graph} over ${range} failed: ${message}`);

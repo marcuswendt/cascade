@@ -155,6 +155,19 @@ run('cascade.video library', () => {
     await expect(cook(fixture, graph('nope'), 'enc')).rejects.toThrow(/unknown preset "nope".*social-4x5/);
   }, 90_000);
 
+  it('Encode preview writes H.264 yuv420p (hardware on a Mac, software elsewhere)', async () => {
+    const fixture = project();
+    await cook(fixture, {
+      nodes: [
+        { id: 'a', module: 'cascade.video.Source', props: { file: 'a.mp4' } },
+        { id: 'enc', module: 'cascade.video.Encode', props: { preset: 'preview', out: 'out/preview.mp4' } },
+      ],
+      connections: [[['a', 0, 'clip'], ['enc', 0, 'clip']]],
+    }, 'enc');
+    const out = probe(fixture.root, 'out/preview.mp4');
+    expect([out.width, out.height, out.codec, out.fmt]).toEqual([160, 120, 'h264', 'yuv420p']);
+  }, 60_000);
+
   it('Encode takes a list of frame images and writes prores4444 with alpha', async () => {
     const fixture = project();
     execFileSync(ffmpeg!, ['-nostdin', '-y', '-loglevel', 'error', '-i', path.join(fixture.root, 'a.mp4'), '-frames:v', '5', path.join(fixture.root, 'f%02d.png')]);

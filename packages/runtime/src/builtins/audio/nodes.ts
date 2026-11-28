@@ -7,14 +7,17 @@ import {
   VIDEO_CACHE,
   asClip,
   asTrack,
+  bytesToText,
   describeClip,
   materialise,
   probe,
   runTool,
   safe,
+  textToBytes,
   type MediaContext,
   type Track,
-} from "../video/ffmpeg.js";
+} from "../media.js";
+import { realise } from "../video/fuse.js";
 
 const who = (name: string): string => `cascade.audio.${name}`;
 const sec = (value: number): string => (Math.round(value * 1000) / 1000).toFixed(3);
@@ -130,15 +133,32 @@ export async function executeLoudness(context: NodeExecutionContext<typeof loudn
   const media = context as unknown as MediaContext;
   if (!context.inputs.track) return;
   const track = asTrack(context.inputs.track, who("Loudness"));
-  const before = await measure(media, track.path, props.target, props.truePeak, props.range);
-  if (!Number.isFinite(Number(before.input_i))) throw new Error(`${who("Loudness")}: ${track.path} is silent, so there is no loudness to set. Check the track upstream.`);
-  const apply = `loudnorm=I=${props.target}:TP=${props.truePeak}:LRA=${props.range}:measured_I=${before.input_i}:measured_TP=${before.input_tp}:measured_LRA=${before.input_lra}:measured_thresh=${before.input_thresh}:offset=${before.target_offset}:linear=true,aresample=48000`;
-  const { out } = await materialise(media, {
+  let before: Measured | undefined;
+  const { out, cached } = await materialise(media, {
     who: who("Loudness"), name: "loudness", ext: "wav", dir: AUDIO_CACHE,
     parts: [props.target, props.truePeak, props.range], sources: [track.path],
-    build: (target) => ["-i", track.path, "-af", apply, ...WAV, target],
+    build: async (target) => {
+      before = await measure(media, track.path, props.target, props.truePeak, props.range);
+      if (!Number.isFinite(Number(before.input_i))) throw new Error(`${who("Loudness")}: ${track.path} is silent, so there is no loudness to set. Check the track upstream.`);
+      const apply = `loudnorm=I=${props.target}:TP=${props.truePeak}:LRA=${props.range}:measured_I=${before.input_i}:measured_TP=${before.input_tp}:measured_LRA=${before.input_lra}:measured_thresh=${before.input_thresh}:offset=${before.target_offset}:linear=true,aresample=48000`;
+      return ["-i", track.path, "-af", apply, ...WAV, target];
+    },
   });
-  const after = await measure(media, out, props.target, props.truePeak, props.range);
+  // The two measurements are kept beside the wav, so a cached cook runs no analysis pass.
+  const sidecar = `${out}.measure.json`;
+  let kept: { before: Measured; after: Measured } | null = null;
+  if (cached) {
+    try { kept = JSON.parse(bytesToText(await media.capabilities.files.read(sidecar, { signal: media.signal }))); } catch { kept = null; }
+  }
+  if (!kept) {
+    kept = {
+      before: before ?? await measure(media, track.path, props.target, props.truePeak, props.range),
+      after: await measure(media, out, props.target, props.truePeak, props.range),
+    };
+    await media.capabilities.files.write(sidecar, textToBytes(JSON.stringify(kept)), { signal: media.signal });
+  }
+  const { after } = kept;
+  before = kept.before;
   context.outputs.track.set(await describeTrack(media, "Loudness", out) as never);
   context.outputs.report.set({
     targetLufs: props.target, inputLufs: Number(before.input_i), outputLufs: Number(after.input_i),
@@ -150,8 +170,9 @@ export async function executeMux(context: NodeExecutionContext<typeof muxDefinit
   const { props } = context;
   const media = context as unknown as MediaContext;
   if (!context.inputs.clip) return;
-  const clip = asClip(context.inputs.clip, who("Mux"));
-  if (!context.inputs.track) { context.outputs.clip.set(clip as never); return; }
+  const wired = asClip(context.inputs.clip, who("Mux"));
+  if (!context.inputs.track) { context.outputs.clip.set(wired as never); return; }
+  const clip = await realise(media, who("Mux"), wired);
   const track = asTrack(context.inputs.track, who("Mux"));
   const delay = Math.round(props.offset * 1000);
   const bed = `[1:a]${STEREO}${delay > 0 ? `,adelay=${delay}|${delay}` : ""},apad[t]`;

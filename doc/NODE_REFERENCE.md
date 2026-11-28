@@ -2226,7 +2226,7 @@ Runs on `server`. Category `video`. Tags: video, crossfade, cross dissolve, diss
 
 ### `cascade.video.Encode`
 
-Video Encode — Write the finished video. Takes a clip (with its audio, or a wired audio track), a list of frame images, a frame pattern such as renders/foil.%04d.png, or a video file to re-encode. Presets: social-4x5 (1080x1350 H.264 for Instagram), h264, prores4444 (.mov with alpha), hevc-alpha (.mov, Apple). Skips the work when the output is already current.
+Video Encode — Write the finished video. Takes a clip (with its audio, or a wired audio track), a list of frame images, a frame pattern such as renders/foil.%04d.png, or a video file to re-encode. Presets: social-4x5 (1080x1350 H.264 for Instagram), h264, prores4444 (.mov with alpha), hevc-alpha (.mov, Apple), preview (hardware H.264 on a Mac, about twice as fast, falls back to software). Skips the work when the output is already current.
 
 Runs on `server`. Category `export`. Tags: encode, export, render, mp4, h264, prores, hevc, alpha, social, instagram, 4x5, video, frames to video, mov, preview.
 

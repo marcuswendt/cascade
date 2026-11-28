@@ -113,6 +113,16 @@ describe('cascade render across workers', () => {
     expect(notes.at(-1)![4]).toMatch(/Rendered 8 frames/);
   }, 60_000);
 
+  it('writes the same sequence, byte for byte, on three workers as on one (what PerFrame relies on)', async () => {
+    const { root, file } = project('Ramp');
+    const parallel = await renderGraph(quiet({ file, workers: 3, video: false, out: 'par' }));
+    const serial = await renderGraph(quiet({ file, workers: 1, video: false, out: 'ser' }));
+    expect(parallel.files.map((name) => path.basename(name))).toEqual(serial.files.map((name) => path.basename(name)));
+    for (const name of serial.files.map((entry) => path.basename(entry))) {
+      expect(fs.readFileSync(path.join(root, 'par', name)).equals(fs.readFileSync(path.join(root, 'ser', name)))).toBe(true);
+    }
+  }, 60_000);
+
   it('refuses a node that writes every frame to one fixed file before the other workers render', async () => {
     const { root, file } = project('Fixed');
     await expect(renderGraph(quiet({ file, workers: 3, video: false }))).rejects.toThrow(/Cannot render in parallel: node "ramp" \(work\/fixed.ppm\) wrote frames 1 and 2/);

@@ -41,9 +41,11 @@ const LIMIT = 750;
 // Feather, Composite on sharp; round 4 lane A, item 11); same expiry.
 // Raised 104,400 → 104,500 on 2026-11-28 for the wasm-vips browser kernels and the plan
 // shared with sharp (vipsPlan.ts; round 4 lane A, item 11b); same expiry.
-// Raised 104,500 → 104,900 on 2026-11-28 for the automatic per-node cache (autoCache.ts,
+// Raised 104,500 → 104,700 on 2026-11-28 for video fusion (lazy clips, video/fuse.ts; round 4
+// item 14) and the shared media helpers (builtins/media.ts, item 17); same expiry.
+// Raised 104,700 → 105,100 on 2026-11-28 for the automatic per-node cache (autoCache.ts,
 // the store's LRU trim and watch hashes; round 4 lane B, item 13); same expiry.
-const SOURCE_LINES_CEILING = 104900;
+const SOURCE_LINES_CEILING = 105100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

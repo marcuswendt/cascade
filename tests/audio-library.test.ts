@@ -97,5 +97,9 @@ run('cascade.audio library', () => {
     const report = outputs.get('report') as { inputLufs: number; outputLufs: number; targetLufs: number };
     expect(Math.abs(report.outputLufs - -16)).toBeLessThan(1);
     expect(report.inputLufs).not.toBeCloseTo(report.outputLufs, 0);
+    // The measurement is kept beside the wav: a second cook reports the same without an analysis pass.
+    expect(fs.existsSync(path.join(fixture.root, `${report.file}.measure.json`))).toBe(true);
+    const again = await cook(fixture, JSON.parse(fs.readFileSync(fixture.file, 'utf8')), 'loud');
+    expect(again.outputs.get('report')).toEqual(report);
   }, 90_000);
 });
