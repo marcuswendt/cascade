@@ -1,9 +1,10 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
 import type { checkersDefinition, colorDefinition, noiseDefinition, rampDefinition } from "./definitions.js";
-import { normalizeColor, output } from "./io.js";
+import { bandKernel, runBandKernel, siblingModule } from "../../kernels/pool.js";
+import { normalizeColor, output, writePixels } from "./io.js";
+import { type NoiseProps, noiseBand } from "./noiseKernel.js";
 import { Planar, type RGBA } from "./planar.js";
-import { createNoise2D } from "./simplex.js";
 
 /** `cascade.image.Color`, `Checkers`, `Noise` and `Ramp`: images from props alone. */
 
@@ -45,33 +46,17 @@ export async function executeCheckers(context: NodeExecutionContext<typeof check
   await output(context, buffer);
 }
 
+/**
+ * The pixel loop is a band kernel (`noiseKernel.ts`): it runs on worker threads
+ * in the CLI and on the calling thread elsewhere, and the pixels are the same.
+ */
+const noiseKernel = bandKernel<NoiseProps>(siblingModule(import.meta.url, "noiseKernel"), "noiseBand", noiseBand);
+
 export async function executeNoise(context: NodeExecutionContext<typeof noiseDefinition>): Promise<void> {
   const { props } = context;
   const [width, height] = size(props.resolution);
-  // The class node's LCG, so a seed draws the noise it always drew.
-  let rng = props.seed;
-  const noise2D = createNoise2D(() => {
-    rng = (rng * 9301 + 49297) % 233280;
-    return rng / 233280;
-  });
-  const buffer = Planar.grayscale(width, height);
-  const gray = buffer.channels[0]!;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      let value = 0;
-      let amplitude = 1;
-      let frequency = props.scale;
-      let maxValue = 0;
-      for (let i = 0; i < props.iterations; i++) {
-        value += noise2D(x * frequency, y * frequency) * amplitude;
-        maxValue += amplitude;
-        amplitude *= 0.5;
-        frequency *= 2;
-      }
-      gray[y * width + x] = (value / maxValue + 1) * 0.5;
-    }
-  }
-  await output(context, buffer);
+  const data = await runBandKernel({ kernel: noiseKernel, props, width, height, signal: context.signal });
+  context.outputs.image.set(await writePixels(context, { width, height, data }));
 }
 
 interface RampPoint {

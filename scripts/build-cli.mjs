@@ -18,7 +18,13 @@ mkdirSync(resolve(DIST, 'studio'), { recursive: true });
 // them. Chunks sit beside index.js, so `import.meta.url` paths still resolve
 // from dist/cli/. tests/cli-cold-start.test.ts measures the start-up closure.
 await build({
-  entryPoints: ['src/cli/index.ts'],
+  // The band-kernel worker and the kernel modules it imports are entries of their own, flat beside
+  // index.js, because the runtime finds them by `import.meta.url` (packages/runtime/src/kernels/pool.ts).
+  entryPoints: {
+    index: 'src/cli/index.ts',
+    kernelWorker: 'packages/runtime/src/kernels/kernelWorker.ts',
+    noiseKernel: 'packages/runtime/src/builtins/image/noiseKernel.ts',
+  },
   outdir: outputDirectory,
   splitting: true,
   bundle: true,
