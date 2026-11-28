@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RuntimeCacheHit, RuntimeCacheStore, RuntimeCacheWrite } from '../../packages/runtime/src/types.js';
-import { settleProjectImages } from './headlessIo.js';
+import { noteCachedCopy, settleProjectImages } from './headlessIo.js';
 import { cascadeVersion } from '../../server/src/stageCache.js';
 import { cacheRoot } from './locks/graphCache.js';
 
@@ -237,6 +237,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
         await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2));
         await fs.rm(directory, { recursive: true, force: true });
         await fs.rename(staging, directory);
+        for (const file of files) if (/\.png$/i.test(file.ref)) await noteCachedCopy(file.from, path.join(directory, file.ref));
         // The value handed on is the stored one, so a miss and a hit give downstream identical paths
         // (and a node that records where its input lives sees this entry as its parent either way).
         const stored = attach(value, directory, new Set(files.map((file) => file.ref)));

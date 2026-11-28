@@ -131,7 +131,7 @@ function stillFileName(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>, 
 }
 
 /** Outputs saved at once: the CPU count, at most 8 (each holds a frame's pixels while it encodes). */
-const SAVE_LANES = Math.max(1, Math.min(8, availableParallelism()));
+export const SAVE_LANES = Math.max(1, Math.min(8, availableParallelism()));
 
 /** Run the jobs with at most `lanes` in flight; the first failure stops new starts and is thrown. */
 export async function runBounded(jobs: readonly (() => Promise<void>)[], lanes: number): Promise<void> {

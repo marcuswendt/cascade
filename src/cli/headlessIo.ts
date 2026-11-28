@@ -223,7 +223,13 @@ export async function copyImageFile(
   const store = residentImages(project);
   const pixels = /\.png$/i.test(clean) ? store?.pixels(clean) : undefined;
   if (pixels) {
-    await writeWhole(destination, await encodePixelsPng(pixels, FINAL_PNG));
+    const bytes = await encodePixelsPng(pixels, FINAL_PNG);
+    // The node's cache entry holds a copy of this image: keep the final file beside it for the next hit.
+    const from = path.resolve(project.root, clean);
+    const entryCopy = cachedCopies.get(from);
+    // The cache entry may be written after this save: it then picks the file up from here.
+    if (!entryCopy) savedFinals.set(from, destination);
+    await Promise.all([writeWhole(destination, bytes), entryCopy ? writeWhole(`${entryCopy}${FINAL_SIDECAR}`, bytes).catch(() => {}) : undefined]);
     return;
   }
   await store?.settle(clean);
@@ -232,15 +238,51 @@ export async function copyImageFile(
   // Saved at the same settings as a computed output, the file is the same bytes
   // and a quarter of the size; a file written at any other level is copied.
   if (/\.png$/i.test(clean) && await isFastEncodedPng(source)) {
+    // The final-encoded file is kept beside the cache entry's file, so the next
+    // hit copies it instead of encoding again. Only files inside an entry get one.
+    const sidecar = /\.cache[\\/].+[\\/]files[\\/]/.test(source) ? `${source}${FINAL_SIDECAR}` : undefined;
+    if (sidecar && await sidecarIsFresh(sidecar, source)) {
+      await fs.copyFile(sidecar, destination);
+      return;
+    }
     const sharp = await loadSharp();
     if (sharp) {
       const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const pixels = { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
-      await writeWhole(destination, await encodePixelsPng(pixels, FINAL_PNG));
+      const bytes = await encodePixelsPng(pixels, FINAL_PNG);
+      encodeStats.final += 1;
+      await Promise.all([writeWhole(destination, bytes), sidecar ? writeWhole(sidecar, bytes).catch(() => {}) : undefined]);
       return;
     }
   }
   await fs.copyFile(source, destination);
+}
+
+/** Suffix of the final-encoded copy kept beside a cached file; names the encoder settings (level 6, adaptive). */
+const FINAL_SIDECAR = '.final-l6a.png';
+
+/** Where the cache store copied a working image to (absolute from, absolute to), so a save can keep its final file there. */
+const cachedCopies = new Map<string, string>();
+const savedFinals = new Map<string, string>();
+export async function noteCachedCopy(from: string, to: string): Promise<void> {
+  const key = path.resolve(from);
+  cachedCopies.set(key, to);
+  const saved = savedFinals.get(key);
+  if (!saved) return;
+  savedFinals.delete(key);
+  await fs.copyFile(saved, `${to}${FINAL_SIDECAR}`).catch(() => {});
+}
+
+/** Final encodes done by hit re-encodes, for a test: a second hit must not add one. */
+export const encodeStats = { final: 0 };
+
+async function sidecarIsFresh(sidecar: string, source: string): Promise<boolean> {
+  try {
+    const [a, b] = await Promise.all([fs.stat(sidecar), fs.stat(source)]);
+    return a.size > 0 && a.mtimeMs >= b.mtimeMs;
+  } catch {
+    return false;
+  }
 }
 
 /**

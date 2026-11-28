@@ -13,7 +13,7 @@ import path from 'node:path';
 import { runGraph } from '@/cli/runner';
 import { listCache } from '@/cli/locks/graphCache';
 import { runBounded } from '@/cli/imageOutputs';
-import { isFastEncodedPng } from '@/cli/headlessIo';
+import { encodeStats, isFastEncodedPng } from '@/cli/headlessIo';
 
 const roots: string[] = [];
 const saved = { min: process.env.CASCADE_CACHE_MIN_MS, off: process.env.CASCADE_NO_CACHE };
@@ -66,10 +66,36 @@ describe('cache-hit output', () => {
     expect(fs.statSync(hit).size).toBe(fs.statSync(computed).size);
     expect(sha(hit)).toBe(sha(computed));
     // The cache keeps level-1 files (cheap to write); only the saved output is re-encoded.
-    const stored = fs.readdirSync(path.join(entries.find((entry) => entry.node === 'b0')!.path, 'files'));
+    const filesDir = path.join(entries.find((entry) => entry.node === 'b0')!.path, 'files');
+    const stored = fs.readdirSync(filesDir).filter((name) => !name.endsWith('.final-l6a.png'));
     expect(stored.length).toBe(1);
-    expect(await isFastEncodedPng(path.join(entries.find((entry) => entry.node === 'b0')!.path, 'files', stored[0]!))).toBe(true);
+    expect(await isFastEncodedPng(path.join(filesDir, stored[0]!))).toBe(true);
     expect(await isFastEncodedPng(hit)).toBe(false);
+  });
+
+  it('a second hit copies the kept final file and encodes nothing', async () => {
+    const { root, file } = branches(2);
+    await run(file, path.join(root, 'computed'));
+    const start = encodeStats.final;
+    await run(file, path.join(root, 'hit1'));
+    await run(file, path.join(root, 'hit2'));
+    // The computed save kept its final file beside the entry: no hit encodes.
+    expect(encodeStats.final).toBe(start);
+    const before = encodeStats.final;
+    for (const name of ['b0.png', 'b1.png']) {
+      expect(sha(path.join(root, 'hit2', name))).toBe(sha(path.join(root, 'computed', name)));
+    }
+    // An old cache (no kept file) is re-encoded once, then kept.
+    for (const entry of await listCache(file)) {
+      const filesDir = path.join(entry.path, 'files');
+      for (const name of fs.existsSync(filesDir) ? fs.readdirSync(filesDir) : []) if (name.endsWith('.final-l6a.png')) fs.rmSync(path.join(filesDir, name));
+    }
+    await run(file, path.join(root, 'hit3'));
+    expect(encodeStats.final).toBeGreaterThan(before);
+    const settled = encodeStats.final;
+    await run(file, path.join(root, 'hit4'));
+    expect(encodeStats.final).toBe(settled);
+    expect(sha(path.join(root, 'hit4', 'b0.png'))).toBe(sha(path.join(root, 'computed', 'b0.png')));
   });
 });
 

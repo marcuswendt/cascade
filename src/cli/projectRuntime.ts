@@ -20,7 +20,7 @@ import { createNodeAssetCapability } from './nodeAssets.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
-import { outDirectory, planImageOutputs, unknownNodes } from './imageOutputs.js';
+import { outDirectory, planImageOutputs, runBounded, SAVE_LANES, unknownNodes } from './imageOutputs.js';
 import { createDawnGpuHost } from './headlessGpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { installedStageLanes, ioLaneLimit, noteIoActive } from './projectStages.js';
@@ -617,6 +617,7 @@ export async function renderDeterministicProjectFrames(
         );
       }
       const written: RenderedFrame['outputs'] = [];
+      const saves: (() => Promise<void>)[] = [];
       for (const output of outputs) {
         const source = imagePath(output.value);
         if (!source) continue;
@@ -624,10 +625,11 @@ export async function renderDeterministicProjectFrames(
         const relative = source.replace(/^\.?\//, '');
         // From the pixels when the run still holds them (full compression,
         // no wait for the file written behind), else a copy of the file.
-        await copyImageFile(project, relative, path.join(out.directory, name));
+        saves.push(() => copyImageFile(project, relative, path.join(out.directory, name)));
         files.push(out.spell(name));
         written.push({ nodeId: output.nodeId, port: output.port, source: relative, file: out.spell(name) });
       }
+      await runBounded(saves, SAVE_LANES);
       frames.push(frame);
       await options.onFrame?.({ frame, outputs: written, durationMs: performance.now() - frameStarted });
       if (options.verbose) console.log(`  frame ${frame}`);
