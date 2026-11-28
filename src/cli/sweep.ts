@@ -20,7 +20,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ProjectRoot } from '../../server/src/project.js';
-import { cookNode } from './locks/cook.js';
+import { cookCells } from './locks/cook.js';
 import { moduleDefinitions, moduleId } from './projectRuntime.js';
 import { imageFiles, measureFile, writeReviewSheet, type SheetTile } from './sweepSheet.js';
 
@@ -212,16 +212,6 @@ export function previewOverrides(
   return overrides;
 }
 
-function apply(document: any, set: Record<string, unknown>): any {
-  const copy = structuredClone(document);
-  for (const [key, value] of Object.entries(set)) {
-    const dot = key.lastIndexOf('.');
-    const node = copy.nodes.find((candidate: { id?: string }) => candidate.id === key.slice(0, dot));
-    node.props = { ...(node.props ?? {}), [key.slice(dot + 1)]: value };
-  }
-  return copy;
-}
-
 export interface SweepCell {
   readonly index: number;
   readonly label: string;
@@ -305,26 +295,29 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
   const cells: SweepCell[] = [];
   const tiles: SheetTile[] = [];
   const cookStarted = performance.now();
-  for (const [index, step] of steps.entries()) {
-    const label = sweepLabel(index, step.varied);
-    const cellStarted = performance.now();
-    try {
-      const cooked = await cookNode(graphFile, apply(document, { ...previewSet, ...step.set }), target, { frame: options.frame });
-      const [made] = imageFiles(project, cooked.outputs);
-      if (!made) throw new Error(`node "${target}" made no raster image (outputs: ${[...cooked.outputs.keys()].join(', ') || 'none'}); pass --node <id> for a node that outputs an image`);
-      const copy = path.join(directory, `${String(index + 1).padStart(2, '0')}${path.extname(made.file).toLowerCase()}`);
-      await fs.copyFile(made.file, copy);
-      const measured = await measureFile(copy);
-      cells.push({
-        index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, image: copy, cookMs: Math.round(performance.now() - cellStarted),
-        ...(measured ? { size: measured.size, mean: measured.mean, foreground: { fraction: measured.foreground.fraction, bbox: measured.foreground.bbox } } : {}),
-      });
-      tiles.push({ file: copy, label });
-    } catch (error) {
-      cells.push({ index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, cookMs: Math.round(performance.now() - cellStarted), error: error instanceof Error ? error.message : String(error) });
-      tiles.push({ file: null, label: `${label}\nfailed` });
-    }
+  const session = await cookCells(graphFile, document, target, { frame: options.frame });
+  try {
+    for (const [index, step] of steps.entries()) {
+      const label = sweepLabel(index, step.varied);
+      const cellStarted = performance.now();
+      try {
+        const cooked = await session.cook({ ...previewSet, ...step.set });
+        const [made] = imageFiles(project, cooked.outputs);
+        if (!made) throw new Error(`node "${target}" made no raster image (outputs: ${[...cooked.outputs.keys()].join(', ') || 'none'}); pass --node <id> for a node that outputs an image`);
+        const copy = path.join(directory, `${String(index + 1).padStart(2, '0')}${path.extname(made.file).toLowerCase()}`);
+        await fs.copyFile(made.file, copy);
+        const measured = await measureFile(copy);
+        cells.push({
+          index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, image: copy, cookMs: Math.round(performance.now() - cellStarted),
+          ...(measured ? { size: measured.size, mean: measured.mean, foreground: { fraction: measured.foreground.fraction, bbox: measured.foreground.bbox } } : {}),
+        });
+        tiles.push({ file: copy, label });
+      } catch (error) {
+        cells.push({ index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, cookMs: Math.round(performance.now() - cellStarted), error: error instanceof Error ? error.message : String(error) });
+        tiles.push({ file: null, label: `${label}\nfailed` });
+      }
   }
+  } finally { await session.close(); }
   const cookMs = Math.round(performance.now() - cookStarted);
 
   const sheetStarted = performance.now();
