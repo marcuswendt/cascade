@@ -22,7 +22,7 @@ import type { GpuRunOp, PixelBackend } from '../../packages/runtime/src/builtins
 import { BufferUsage, readTexture, TextureUsage, uploadPixels } from '../../server/src/runtime/gpu.js';
 
 /** Index into the composite shader's `blend` parameter. */
-export const BLEND_IDS: Readonly<Record<string, number>> = {
+const BLEND_IDS: Readonly<Record<string, number>> = {
   normal: 0, multiply: 1, screen: 2, overlay: 3, 'hard-light': 4, darken: 5, lighten: 6, difference: 7, exclusion: 8, add: 9, 'linear-dodge': 9,
 };
 

@@ -16,7 +16,6 @@ const ENTRY_POINTS = [
   'packages/kit/src/keys.ts', // @field/cascade-kit/keys
   'packages/kit/src/video.ts', // @field/cascade-kit/video
   'server/src/cli.ts', // server dev entry (npm --prefix server run dev)
-  'server/src/runtime/gpu.ts', // cascade/gpu
   'server/src/runtime/net.ts', // cascade/net
   'server/src/runtime/shell.ts', // cascade/shell
   'src/player/editor.ts', // player build entry (scripts/build-cli.mjs)
