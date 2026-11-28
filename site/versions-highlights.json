@@ -1,4 +1,10 @@
 {
+  "0.21.0": [
+    "Studio now runs on libvips in the browser: an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit takes 0.2 s instead of 13 s.",
+    "`cascade run` cooks independent nodes in parallel, and Noise runs on worker threads: eight 8 MP branches take 3.2 s instead of 18 s.",
+    "A cache hit is the same file as a computed output (27 MB instead of 122 MB for eight outputs), and saves run in parallel.",
+    "Node GPU code can upload pixels to a texture (`uploadPixels`); GPU stays opt-in."
+  ],
   "0.7.1": [
     "File › Open lists the graphs on the machine running the server.",
     "`cascade run --node <id>` renders only the outputs you name."
