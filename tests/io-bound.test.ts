@@ -93,7 +93,7 @@ describe('ioBound nodes', () => {
     const seen: number[] = [];
     await cook({ ioBound: true, concurrency: 1, ioLanes: 4, onIoActive: (n) => seen.push(n) });
     expect(Math.max(...seen)).toBe(4);
-    expect(seen.at(-1)).toBe(0);
+    expect(seen[seen.length - 1]).toBe(0);
   });
 });
 

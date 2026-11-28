@@ -281,6 +281,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.20.1 <span>28 Nov 2026</span></dt>
+    <dd><ul><li>Fixes a Studio image cook that hung with an empty Viewer in 0.20.0.</li><li><code>ioBound</code> nodes: model calls count against their own lane limit (8, <code>CASCADE_IO_LANES</code>), so independent ones run together; <code>gen.Model</code> is one.</li></ul></dd>
     <dt>0.20.0 <span>28 Nov 2026</span></dt>
     <dd><ul><li>Resize, Composite, Transform and Blur run on libvips: a Gaussian blur at 8 MP goes from 10 s to 9 ms. Pixels differ slightly from 0.19 (a Blur by about 1 level on average).</li><li>Every node is cached across runs automatically (20 GB cap; <code>--no-cache</code> turns it off): an identical rerun of a ten-node chain takes 0.29 s, not 8 s.</li><li>Video chains fuse into one ffmpeg call; sweeps cook the shared upstream once; cold start is about 4x faster.</li></ul></dd>
     <dt>0.19.0 <span>27 Nov 2026</span></dt>

@@ -2,7 +2,11 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.20.1 — 2026-11-28
+
+### Fixed
+
+- Studio: an image cook no longer hangs with an empty Viewer. In 0.20.0 `wasm-vips` loaded on a page that is not cross-origin isolated (Studio sends no COOP/COEP headers), its first call never settled and the JS fallback never ran. It now refuses to load there, so the JS kernels answer. On an isolated page each libvips image is freed once (0.20.0 freed some twice and every resample threw).
 
 ### Added
 
