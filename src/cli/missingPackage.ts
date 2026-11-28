@@ -20,9 +20,10 @@ export function explainMissingPackage(error: unknown, projectRoot: string, modul
   const name = missingPackageName(error);
   if (!name) return error;
   const own = name === 'cascade' || name === '@field/cascade-kit';
-  return new Error(
+  const wrapped = new Error(
     `${path.relative(projectRoot, moduleFile) || moduleFile} imports "${name}", which is not installed in ${projectRoot}. `
     + `Run \`npm install\` there${own ? ` ("cascade" and "@field/cascade-kit" are installed per project, as dependencies in its package.json)` : ''}, then run again.`,
-    { cause: error },
   );
+  (wrapped as Error & { cause?: unknown }).cause = error;
+  return wrapped;
 }
