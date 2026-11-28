@@ -546,6 +546,8 @@ A node that declares no capability but `assets` is cached automatically beside t
 
 Two stores, two switches. `<graph>.cache` is the per-node result cache: `--no-cache` neither reads nor writes it. `.cascade-cache/` is the project's working folder and is not that cache: the images a run passes between nodes (written behind, fast PNG), downloaded or generated media (`gen/`, upres masters), video and export files. `--no-cache` still writes there, because a run needs its own intermediates and a paid result must never be thrown away; it is safe to delete between runs, except for paid results you want to keep. A saved output (`--out`) is always encoded at the same PNG settings, computed or taken from the cache, so the two files are identical.
 
+Declare what a node needs, so `cascade check` and the start of `cascade run` can refuse a graph that cannot run before any node cooks (codes in `doc/CLI_REFERENCE.md`, "Preflight"): `file: true` on a string prop that is a path the node reads (missing and outside-project paths are errors, an absolute path that exists is a warning); `requires: ['webgl2']` on a definition that draws with a WebGL2 context, which a headless run has not; `keys: ['GOOGLE_API_KEY|GEMINI_API_KEY']` for the environment variables, project `.env` or shared store entries a paid node spends (`A|B` means either). Props with `min` and `max` are checked as warnings only.
+
 ### Draw an image in any host
 
 A node that draws, reads or writes an image uses `cascade/image`, and then one

@@ -147,6 +147,30 @@ Opened in Studio, the top level reads `motif → transform → render`, with the
 
 `cascade run <graph> --out <dir>` copies each image output to `<dir>/<node>.<ext>`, or `<dir>/<node>.<port>.<ext>` for a node with more than one image output. With `--frames` the same names carry the frame: `<node>[.<port>].<frame>.<ext>`. Which outputs: every image output nothing downstream consumes (a `cascade.core.Null` passing an image counts), or those of `--node`; `--out-node <id>` (repeatable) adds a mid-graph node's. `--out` may be project-relative or absolute; `files` in the result is spelled the same way. `run --json` lists every image output as `data.images: [{ node, port, source, file? }]`, with or without `--out`. The MCP `cook` and `render` tools take `out` and `outNodes`.
 
+## Outputs as data (`run --json`)
+
+`cascade run <graph> --json` puts what each node produced in `data.outputs`: `{ "<node>": { "<port>": value } }`, only nodes that produced something (`--node` limits it to those nodes). Scalars, strings, arrays and objects (a Measure, a Diff, an analyst's report) come through whole, so read them there instead of opening `<graph>.cache/<node>/<key>/value.json`. What would swamp the answer is replaced by a marker that says what it was: pixel and byte buffers are `{ "$bytes": n }`, other typed arrays `{ "$array": "Float32Array", "length": n }`, an image is its file (the asset's `path`), and a value over 64 KB of JSON, a string over 20,000 characters or an array over 1,000 entries is `{ "$truncated": true, ... }` (with `length` or `bytes`, and a short `head`). Circular references are `"[circular]"`; nothing here makes the run fail. `run --frames --json` does not list outputs yet; use the frame manifest.
+
+## Preflight (`check` and the start of `run`)
+
+`cascade check` and `cascade run` read the graph and the node definitions and report what cannot work before anything cooks, so a missing file costs milliseconds, not the 25 seconds of nodes upstream of it. Errors stop the run, with one message listing all of them (nothing was cooked); warnings are printed and the run goes on.
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `file-missing` | error | A file prop (`file: true` in the node's definition) names a file that does not exist. URLs, expression-bound props and `.cascade-cache/` paths are skipped. |
+| `file-outside` | error | A relative path leaves the project. Copy the file in, or list its folder under `reads` in `cascade.json`. |
+| `file-absolute` | warning | An absolute path that exists. It runs here (headless reads take absolute paths as they are; writes stay in the cache folder), but Studio refuses it and the graph breaks on another machine. |
+| `webgl2` | error | A node whose definition has `requires: ["webgl2"]` in a headless run, which has no WebGL2 context. Cook it in Studio. |
+| `missing-key` | error | A node whose definition lists `keys` (alternatives are written `A\|B`), or a `cascade.gen.Model` switched on with a real provider, has no key in the environment, the project `.env` or the shared store (`$CASCADE_SHARED_ENV`, else `~/Documents/Cascade/commons/.env`). Only names are printed, never values. |
+| `python-env` | error | The project has a project node and `cascade.json` declares a Python environment that is missing or stale. `cascade doctor --fix` builds it. |
+| `out-of-range` | warning | A number outside the `min`/`max` a prop declares. Those are Inspector slider hints, not enforced by the runtime, so the graph still runs. |
+
+Unknown flags are refused too: `cascade run`, `validate`, `check` and `inspect` name the nearest valid flag (`--no-chache`: did you mean `--no-cache`) instead of ignoring it, and a node type that does not exist, or a package a project node imports that is not installed (`cascade` and `@field/cascade-kit` are installed per project: run `npm install` there), gets a sentence that names the fix.
+
+## The two stores and `--no-cache`
+
+`--no-cache` (MCP `noCache`) skips the per-node result cache `<graph>.cache`: every node cooks, nothing is read or written there. It leaves the `.cascade-cache/` stage store on: intermediates between nodes, downloaded and generated media, and paid results are still written there, because a run needs its own intermediates and a paid result must never be thrown away. There is no `--cold`; to start from nothing, run `cascade cache clear` and delete `.cascade-cache/` (paid results included) by hand.
+
 ## GPU runs (`run --gpu-runs`)
 
 `cascade run <graph> --gpu-runs` (the MCP `cook` and `render` tools take `gpuRuns`; it sets `CASCADE_GPU_RUNS=1`, as `--no-cache` sets `CASCADE_NO_CACHE`) cooks a chain of consecutive `cascade.image.Levels`, `Invert`, `Curves`, `Blur` and `Composite` nodes as one run on the Dawn device: one upload of the head and of each Composite layer, ping-pong textures, one readback. Opt-in; libvips stays the default and the reference, and every step the GPU cannot take (a different size, a non-opaque base for Blur and Composite, no adapter) cooks on libvips with a warning that says why. Nodes named by `--node` and `--out-node` are never fused away. Levels, Invert and Curves are byte-exact; Blur and Composite are within 2 per byte of libvips. See [HEADLESS_GPU.md](HEADLESS_GPU.md).
