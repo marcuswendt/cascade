@@ -17,6 +17,7 @@ import { createProjectRequestBoundary, isLoopbackHost, trustedAuthority, type Se
 import { createMediaRouter } from './routes/media.js';
 import { ProjectRoot } from './project.js';
 import { buildId } from './build.js';
+import { isolationFromEnv, isolationHeaders, precompressed, type StudioIsolation } from './studioStatic.js';
 import { bindWithFallback, DEFAULT_FALLBACK_HOSTS, type BindingController } from './hostBinding.js';
 
 export { createDirectShellCapability } from './shell/service.js';
@@ -53,6 +54,8 @@ export interface StartServerOptions {
   readonly fallbackHosts?: readonly string[];
   /** How often to retry the preferred host while on a fallback. */
   readonly hostRetryMs?: number;
+  /** Cross-origin isolation headers; default from CASCADE_STUDIO_ISOLATION, else `require-corp`. */
+  readonly isolation?: StudioIsolation;
 }
 
 /** The HTTP server plus where it is actually bound, which may be a fallback. */
@@ -99,6 +102,10 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     sensitiveCapabilities: isLoopbackHost(HOST) || trustedHosts.length > 0,
     trustedOrigins: Object.freeze([...(opts.trustedOrigins ?? opts.trustedShellOrigins ?? defaultOrigins)]),
   });
+
+  // Cross-origin isolation on every response, so wasm-vips can load (see
+  // studioStatic.ts; CASCADE_STUDIO_ISOLATION=off disables it).
+  app.use(isolationHeaders(opts.isolation ?? isolationFromEnv()));
 
   // Process endpoints own their authentication and bounded parsers, so they
   // must run before the broad project parsers below. Each router terminates
@@ -163,12 +170,14 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     // change and it can be cached hard. index.html is the one file with a
     // stable URL, and it is what names the current hashes — cache that and a
     // reload can hand back the previous build's bundle. So: never store it.
+    const cacheControl = (filePath: string) =>
+      filePath.endsWith('index.html') ? 'no-store' : 'public, max-age=31536000, immutable';
+    // Brotli/gzip siblings written at build time go first (the 5 MB vips wasm
+    // is 1.6 MB brotli); anything without one is served as is.
+    app.use(precompressed(CASCADE_DIST, cacheControl));
     app.use(express.static(CASCADE_DIST, {
       setHeaders(res, filePath) {
-        res.setHeader(
-          'Cache-Control',
-          filePath.endsWith('index.html') ? 'no-store' : 'public, max-age=31536000, immutable',
-        );
+        res.setHeader('Cache-Control', cacheControl(filePath));
       },
     }));
     app.get('/{*splat}', (req, res, next) => {

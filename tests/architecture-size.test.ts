@@ -58,7 +58,9 @@ const LIMIT = 750;
 // (round 5 cache lane).
 // Raised 105,450 → 105,550 on 2026-11-28 for CPU lanes (node concurrency apart from the Python
 // lanes, one-shot stage limiter; round 5 parallel lane).
-const SOURCE_LINES_CEILING = 105550;
+// Raised 105,550 → 105,670 on 2026-11-28 for Studio cross-origin isolation and precompressed
+// assets (round 5 studio lane).
+const SOURCE_LINES_CEILING = 105670;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

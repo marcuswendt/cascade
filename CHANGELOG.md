@@ -11,6 +11,8 @@ Notable changes to Cascade. Newest first.
 ### Changed
 
 - `cascade run` and `cascade render` cook independent nodes at the same time without a warm Python worker: up to `min(8, cpus - 1)` at once, `CASCADE_CPU_LANES` to change it (1 is the old one-at-a-time run). Eight 8 MP libvips branches cook about 27% faster; a graph of pure-JS nodes such as Noise gains nothing, as those hold the main thread. Python stage calls and `ioBound` nodes keep their own limits. Saved outputs are now the same bytes whichever order nodes finish in (an evicted intermediate used to be copied as a larger level-1 PNG). In the run trace, node times are each node's own wall time, so with overlap they add up to more than `ms`.
+- Studio now cooks on wasm-vips: the server sends COOP/COEP (and CORP for embeds) on every response, so the page is cross-origin isolated. 8 MP six-node cold settle 7.9 s to 2.7 s; a Blur edit 11.8 s to 0.2 s. Plain http on a LAN stays on the JS kernels; the console says which kernels run. `CASCADE_STUDIO_ISOLATION=off` opts out (doc/CLI_REFERENCE.md)
+- The build writes brotli and gzip copies of Studio's wasm, JS and CSS and the server serves them: the vips wasm is 1.6 MB on the wire instead of 5.2 MB
 
 ## 0.20.1 — 2026-11-28
 
