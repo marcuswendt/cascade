@@ -32,7 +32,11 @@ const PRESETS: Readonly<Record<string, Preset>> = {
   h264: { ext: "mp4", codec: "h264", alpha: false },
   prores4444: { ext: "mov", codec: "prores_ks", alpha: true },
   "hevc-alpha": { ext: "mov", codec: "hevc_videotoolbox", alpha: true },
+  preview: { ext: "mp4", codec: "h264_videotoolbox", alpha: false },
 };
+
+/** The `preview` preset on a machine with no VideoToolbox: the default H.264 settings. */
+const SOFTWARE_FALLBACK = "h264";
 
 /** The codec arguments of a preset; `crf` 0 means the preset's own 18. */
 function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
@@ -42,6 +46,8 @@ function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
       return ["-c:v", "prores_ks", "-profile:v", "4", "-vendor", "apl0", "-pix_fmt", "yuva444p10le", ...(withAudio ? ["-c:a", "pcm_s16le"] : ["-an"])];
     case "hevc-alpha":
       return ["-c:v", "hevc_videotoolbox", "-allow_sw", "1", "-alpha_quality", "0.75", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-tag:v", "hvc1", "-pix_fmt", "bgra", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
+    case "preview":
+      return ["-c:v", "h264_videotoolbox", "-allow_sw", "1", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
     default:
       return ["-c:v", "libx264", "-preset", "medium", "-crf", String(quality), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
   }
@@ -145,10 +151,16 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     const audioInput = audio ? ["-i", audio.path] : [];
     const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
     const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
-    await runTool(media, WHO, "ffmpeg", [
+    const encode = (name: string) => runTool(media, WHO, "ffmpeg", [
       "-nostdin", "-y", "-loglevel", "error", ...input, ...audioInput, ...maps,
-      "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(props.preset, crf, withAudio), ...cap, out,
+      "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
     ]);
+    try {
+      await encode(props.preset);
+    } catch (error) {
+      if (props.preset !== "preview" || !/h264_videotoolbox|Unknown encoder|Encoder not found/i.test(error instanceof Error ? error.message : String(error))) throw error;
+      await encode(SOFTWARE_FALLBACK);
+    }
     await files.write(stamp, textToBytes(key), { signal: media.signal });
   }
 

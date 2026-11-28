@@ -190,7 +190,7 @@ export async function fingerprint(context: MediaContext, path: string): Promise<
  */
 export async function materialise(
   context: MediaContext,
-  options: { who: string; name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[]; build: (out: string) => string[] },
+  options: { who: string; name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[]; build: (out: string) => string[] | Promise<string[]> },
 ): Promise<{ out: string; cached: boolean }> {
   const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
   const key = hashText(JSON.stringify([options.name, options.parts, prints]));
@@ -199,7 +199,7 @@ export async function materialise(
   if (await files.stat(out, { signal: context.signal })) return { out, cached: true };
   // ffmpeg does not make folders; a file write does.
   await files.write(`${options.dir}/.keep`, new Uint8Array(), { signal: context.signal });
-  await runTool(context, options.who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...options.build(out)]);
+  await runTool(context, options.who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...await options.build(out)]);
   return { out, cached: false };
 }
 

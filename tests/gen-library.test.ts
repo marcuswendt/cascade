@@ -77,6 +77,29 @@ describe('Model: the paid gate', () => {
   });
 });
 
+describe('Model: polling', () => {
+  it('first looks after 1 s, then backs off to 5 s', async () => {
+    const { io } = memoryIO();
+    const sleeps: number[] = [];
+    let polls = 0;
+    const reply = (body: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
+    const wired: ModelIO = {
+      ...io,
+      secret: async () => 'test-key',
+      sleep: async (ms) => { sleeps.push(ms); },
+      fetch: async (url) => {
+        if (url.startsWith('https://queue.fal.run/')) return reply({ status_url: 'https://status', response_url: 'https://result' });
+        if (url === 'https://status') return reply({ status: ++polls >= 6 ? 'COMPLETED' : 'IN_PROGRESS' });
+        return reply({ images: [] });
+      },
+    };
+    const request = { ...world, images: [] };
+    const { code } = await runModel(request, mode(), wired);
+    await runModel(request, mode({ enabled: true, approve: code, timeoutMs: 600_000 }), wired);
+    expect(sleeps).toEqual([1000, 2000, 4000, 5000, 5000]);
+  });
+});
+
 describe('Model: cache key', () => {
   it('depends on image content and settings, not on enabled or approve, and not on key order', async () => {
     const base = await cacheKey(world);

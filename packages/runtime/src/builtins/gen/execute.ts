@@ -92,6 +92,15 @@ export async function executeBlender(context: NodeExecutionContext<typeof blende
   const stem = (await sha256Hex(JSON.stringify(settings))).slice(0, 10);
   const plan: BlenderPlan = { ...settings, script: props.script, scriptPath: `.cascade-cache/gen/blender/${props.name}-${stem}.py` };
   checkBlenderPlan(plan);
+  const blend = props.blend ? await files.stat(props.blend, { signal }).catch(() => null) : null;
+  // What the frames depend on beyond the settings: the script's text and the .blend file's size and time.
+  const stamp = await sha256Hex(JSON.stringify([settings, source, blend && [blend.size, blend.modifiedAt]]));
+  const stampPath = `${plan.scriptPath}.done`;
+  const existing = framePaths(plan);
+  if (await stampMatches(context, stampPath, stamp) && (await Promise.all(existing.map((path) => files.stat(path, { signal })))).every((entry) => entry !== null)) {
+    await finishBlender(context, plan, existing, `blender: ${existing.length} frame${existing.length === 1 ? "" : "s"} already rendered for this script and .blend, skipped, first ${existing[0]}`);
+    return;
+  }
   await files.write(plan.scriptPath, encodeText(combinedScript(plan, source)), { signal });
   const started = Date.now();
   let result;
@@ -111,13 +120,21 @@ export async function executeBlender(context: NodeExecutionContext<typeof blende
   const missing: string[] = [];
   for (const path of written) if ((await files.stat(path, { signal })) === null) missing.push(path);
   if (missing.length) throw new Error(`cascade.gen.Blender: Blender finished but wrote no ${missing[0]}. If the script set its own render.filepath or frame range, remove that: the node sets them from folder, name, frame and frameStart/frameEnd.`);
+  await files.write(stampPath, encodeText(stamp), { signal });
+  await finishBlender(context, plan, written, `blender ${blenderArgs(plan).slice(0, -2).join(" ")} : ${written.length} frame${written.length === 1 ? "" : "s"} in ${((Date.now() - started) / 1000).toFixed(1)} s, first ${written[0]}`);
+}
+
+async function stampMatches(context: NodeExecutionContext<typeof blenderDefinition>, path: string, stamp: string): Promise<boolean> {
+  try { return decoder.decode(await context.capabilities.files.read(path, { signal: context.signal })) === stamp; } catch { return false; }
+}
+
+async function finishBlender(context: NodeExecutionContext<typeof blenderDefinition>, plan: BlenderPlan, written: string[], report: string): Promise<void> {
   context.outputs.files.set(written);
   context.outputs.path.set(written[0]!);
-  if (FORMAT_EXT[props.format] === "png" || FORMAT_EXT[props.format] === "jpg") {
+  if (FORMAT_EXT[plan.format] === "png" || FORMAT_EXT[plan.format] === "jpg") {
     const first = await readPlanar(context, { path: written[0]! });
     if (first) await output(context, first);
   }
-  const report = `blender ${blenderArgs(plan).slice(0, -2).join(" ")} : ${written.length} frame${written.length === 1 ? "" : "s"} in ${((Date.now() - started) / 1000).toFixed(1)} s, first ${written[0]}`;
   logLine(report);
   context.outputs.report.set(report);
 }

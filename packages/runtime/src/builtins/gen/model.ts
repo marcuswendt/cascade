@@ -150,11 +150,12 @@ async function json(response: HttpResponse, what: string): Promise<Record<string
 
 async function poll(io: ModelIO, mode: ModelMode, what: string, step: () => Promise<Record<string, unknown> | null>): Promise<Record<string, unknown>> {
   const deadline = io.now() + mode.timeoutMs;
-  for (;;) {
+  // First look after 1 s (fast jobs finish quickly), then 2 s, 4 s, and 5 s from there on.
+  for (let wait = 1000; ; wait = Math.min(5000, wait * 2)) {
     const done = await step();
     if (done) return done;
     if (io.now() > deadline) throw new Error(`${NAME}: ${what} still running after ${Math.round(mode.timeoutMs / 1000)} s. Raise timeout and re-run; the job id is kept in the provider's queue.`);
-    await io.sleep(5000);
+    await io.sleep(wait);
   }
 }
 
