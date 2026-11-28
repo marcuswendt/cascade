@@ -109,6 +109,22 @@ describe.skipIf(!sharp)('image codec', () => {
     expect(high.byteLength).toBeGreaterThan(low.byteLength);
   });
 
+  it('jpeg: plain by default is at least 3x faster than the optimise opt-in (budget guard, a ratio so load cannot flake it)', async () => {
+    const picture = noisy(1500, 1000);
+    const timeIt = async (optimise: boolean) => {
+      await codec.encode(picture, { ...base, format: 'jpeg', optimise });
+      const start = performance.now();
+      const bytes = await codec.encode(picture, { ...base, format: 'jpeg', optimise });
+      return { ms: performance.now() - start, bytes };
+    };
+    const plain = await timeIt(false);
+    const optimised = await timeIt(true);
+    const defaulted = await codec.encode(picture, { ...base, format: 'jpeg' });
+    expect(defaulted.byteLength).toBe(plain.bytes.byteLength);
+    expect(optimised.bytes.byteLength).toBeLessThan(plain.bytes.byteLength);
+    expect(plain.ms * 3).toBeLessThan(optimised.ms);
+  }, 60_000);
+
   it('jpeg: dpi is written and read back', async () => {
     const bytes = await codec.encode(solid(8, 8, [90, 90, 90, 255]), { ...base, format: 'jpeg', dpi: 240 });
     expect((await sharp!(Buffer.from(bytes)).metadata()).density).toBe(240);

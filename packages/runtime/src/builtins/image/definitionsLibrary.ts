@@ -56,6 +56,7 @@ export const exportBatchDefinition = {
     },
     flatten: { type: "bool", default: false, label: "Flatten on white", description: "Drop transparency. JPEG always flattens." },
     compression: { type: "int", default: 6, min: 0, max: 9, label: "PNG compression", description: "0 fastest, 9 smallest." },
+    optimise: { type: "bool", default: false, label: "Optimise JPEG", description: "JPEG only: the slow mozjpeg encoder, a file 1 to 3 percent smaller for about 14 times the time. Off: plain libjpeg." },
   },
 } as const satisfies NodeDefinition;
 

@@ -195,7 +195,7 @@ export function createImageCodec(): ImageCodec {
         case 'png':
           return new Uint8Array(await image.png({ compressionLevel: Math.max(0, Math.min(9, Math.round(options.compression))) }).toBuffer());
         case 'jpeg':
-          return new Uint8Array(await image.jpeg({ quality: options.quality, mozjpeg: true }).toBuffer());
+          return new Uint8Array(await image.jpeg({ quality: options.quality, mozjpeg: options.optimise === true }).toBuffer());
         case 'webp':
           return new Uint8Array(await image.webp({ quality: options.quality }).toBuffer());
         case 'avif':
