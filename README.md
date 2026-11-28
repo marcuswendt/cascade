@@ -69,7 +69,7 @@ Large graphs stay readable when they open as a few stages with the detail in sub
 
 ## Install
 
-Cascade needs Node.js 22.13 or newer.
+Cascade needs Node.js 26 or newer.
 
 ```bash
 npm install -g @field/cascade
@@ -90,7 +90,7 @@ Inside a project, `cascade` is aliased to this package, so a node importing `cas
 
 ## Develop Cascade
 
-Cascade development requires Node.js 22.13 or newer. The repository uses
+Cascade development requires Node.js 26 or newer. The repository uses
 TypeScript 6 and intentionally does not target the TypeScript 7 preview.
 
 ```bash

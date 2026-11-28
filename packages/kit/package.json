@@ -8,7 +8,7 @@
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=26.0.0"
   },
   "bin": {
     "cascade-kit": "./bin/cascade-kit.mjs"

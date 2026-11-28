@@ -227,7 +227,7 @@ type system knows what a `vec2` is; nothing tells it that `offset_x` and
 
 ## Change workflow
 
-Use Node.js 22.13 or newer. Cascade compiles with TypeScript 6 (the
+Use Node.js 26 or newer. Cascade compiles with TypeScript 6 (the
 `typescript` dependency: the CLI and server use its JS API, and svelte-check
 runs on it). The plain-tsc gates in `scripts/verify.mjs` run on TypeScript 7
 (the `typescript7` devDependency), which reports the same errors about seven

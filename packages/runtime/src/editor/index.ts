@@ -29,7 +29,7 @@ export interface EditorDiagnostic {
 
 export const SCENE_FORMAT = "cascade.scene";
 
-/** Web platform globals present in browsers and Node 22, typed here because the runtime builds without DOM types. */
+/** Web platform globals present in browsers and Node 26, typed here because the runtime builds without DOM types. */
 const platform = globalThis as unknown as {
   btoa(text: string): string;
   atob(text: string): string;

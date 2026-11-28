@@ -66,8 +66,8 @@ export function pixelAddressed(relative: string, pixels: ImagePixels): string {
  */
 const HASH_CHUNK = 4 * 1024 * 1024;
 
-const chunkOf = (data: Uint8ClampedArray, at: number): Uint8Array =>
-  new Uint8Array(data.buffer, data.byteOffset + at, Math.min(HASH_CHUNK, data.byteLength - at));
+const chunkOf = (data: Uint8ClampedArray, at: number): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(data.buffer as ArrayBuffer, data.byteOffset + at, Math.min(HASH_CHUNK, data.byteLength - at));
 
 /** {@link pixelAddressed}, same name, with a big image's chunks hashed on the thread pool rather than the main thread. */
 export async function pixelAddressedAsync(relative: string, pixels: ImagePixels): Promise<string> {

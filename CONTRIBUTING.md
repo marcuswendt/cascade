@@ -21,7 +21,7 @@ or packages without a demonstrated need and an agreed scope.
 
 ## Develop and verify
 
-Use Node.js 22.13 or newer. Install dependencies with `npm install`; the core
+Use Node.js 26 or newer. Install dependencies with `npm install`; the core
 uses TypeScript 6. `npm run dev` starts the Studio development frontend.
 Project-host workflows are exercised through a built CLI and a project folder.
 

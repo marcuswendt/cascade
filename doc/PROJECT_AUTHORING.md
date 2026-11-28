@@ -39,7 +39,7 @@ yourself, since automatic opening still constructs an HTTP URL. Cascade does not
 proxy or certificate; the explicit trusted host only admits its browser
 authority while the server remains unreachable directly from the network.
 
-Cascade and generated projects require Node.js 22.13 or newer. Generated
+Cascade and generated projects require Node.js 26 or newer. Generated
 projects use TypeScript 6 so their static node definitions match Cascade's
 compiler and definition extractor.
 
