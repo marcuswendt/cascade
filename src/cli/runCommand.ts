@@ -7,11 +7,22 @@
 import * as fs from 'fs/promises';
 import { superviseProcess } from './supervise.js';
 import { parseEnvArgs } from './runEnv.js';
+import { checkRunFlags } from './runFlags.js';
+import { VERBS } from './verbs.js';
 import type { RunOptions } from './runner.js';
 
 export async function runCommand(args: string[]): Promise<void> {
   const command = args[0];
   const fileArg = args[1];
+
+  // First: a misspelt flag used to be ignored, and the graph ran with the default.
+  const table = VERBS.find((verb) => verb.name === command)?.options;
+  if (table) {
+    try { checkRunFlags(command!, table, args); } catch (error) {
+      console.error(`Error: ${(error as Error).message}`);
+      process.exit(1);
+    }
+  }
 
   if (!fileArg) {
     console.error('Error: Graph file path required');
