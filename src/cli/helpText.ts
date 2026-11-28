@@ -58,6 +58,7 @@ Options:
   --json             Print one { ok, data, warnings } envelope (any command)
   --seed <n>         Cook with this graph seed instead of the document's
   --fresh            With --frames, cook every node on every frame (default: only what the frame changed)
+  --no-cache         Do not read or write the per-node cache beside the graph (<graph>.cache, 20 GB cap; cascade cache ls|clear)
   --timeout <ms>     Bound a run in a supervised child process (exit 124 on timeout)
   --validate-only   Validate only (same as 'validate' command)
   --strict          Fail when a node names a module with no file (default: warn)

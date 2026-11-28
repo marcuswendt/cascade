@@ -12,12 +12,54 @@
  * place, and a hard link would change the cached value with it.
  */
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RuntimeCacheHit, RuntimeCacheStore, RuntimeCacheWrite } from '../../packages/runtime/src/types.js';
 import { settleProjectImages } from './headlessIo.js';
+import { cascadeVersion } from '../../server/src/stageCache.js';
 import { cacheRoot } from './locks/graphCache.js';
+
+/** Automatic entries per graph beyond which the least recently used are removed: 20 GB. */
+export const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
+
+/** `--no-cache` (on run, cook, render, sweep) sets this, and render workers inherit it. */
+export const autoCacheEnabled = (): boolean => process.env.CASCADE_NO_CACHE !== '1';
+
+/** A node that cooked faster than this (ms) is cheaper to cook again than to keep. */
+export function autoCacheMinMs(): number {
+  const set = Number(process.env.CASCADE_CACHE_MIN_MS);
+  return process.env.CASCADE_CACHE_MIN_MS && Number.isFinite(set) && set >= 0 ? set : 25;
+}
+
+const safeName = (nodeId: string): string => nodeId.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+/**
+ * What makes the nodes' values besides their props: the version, and in a source
+ * checkout (where nodes change without a version bump) the newest edit under the
+ * code that cooks. A published build is its version.
+ */
+let stamp: string | undefined;
+export function engineStamp(): string {
+  if (stamp !== undefined) return stamp;
+  let newest = 0;
+  let count = 0;
+  if (import.meta.url.endsWith('.ts')) {
+    const root = path.resolve(fileURLToPath(import.meta.url), '..', '..', '..');
+    const walk = (directory: string): void => {
+      let items;
+      try { items = readdirSync(directory, { withFileTypes: true }); } catch { return; }
+      for (const item of items) {
+        const full = path.join(directory, item.name);
+        if (item.isDirectory()) { if (item.name !== 'node_modules') walk(full); }
+        else if (/\.(ts|py|json)$/.test(item.name)) { count += 1; newest = Math.max(newest, statSync(full).mtimeMs); }
+      }
+    };
+    for (const folder of ['packages/runtime/src', 'server/src', 'src/cli', 'src/engine']) walk(path.join(root, folder));
+  }
+  return (stamp = `${cascadeVersion()}:${count}:${Math.round(newest)}`);
+}
 
 const FILE_KEYS = new Set(['path', 'npy']);
 
@@ -40,11 +82,15 @@ async function bytesIn(directory: string): Promise<number> {
   return total;
 }
 
-export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
+export function createNodeCacheStore(graphFile: string, options: { limitBytes?: number } = {}): RuntimeCacheStore {
+  const limit = options.limitBytes ?? AUTO_CACHE_LIMIT_BYTES;
   const graph = path.resolve(graphFile);
   const base = path.dirname(graph);
   const root = cacheRoot(graph);
   const known = new Map<string, string>();
+  /** Bytes of automatic entries on disk: counted once, then kept by write and trim. */
+  let held: number | undefined;
+  const entryDirectory = (nodeId: string, key: string): string => path.join(root, safeName(nodeId), key);
   const resolve = (ref: string): string => (path.isAbsolute(ref) ? ref : path.join(base, ref));
 
   async function hashFile(ref: string): Promise<string | null> {
@@ -65,6 +111,7 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
 
   /** Copies the files a value points at into `files/` and returns the value with those paths made relative. */
   async function detach(value: unknown, directory: string, files: { ref: string; from: string }[], at = ''): Promise<unknown> {
+    if (typeof value === 'number' && (!Number.isFinite(value) || Object.is(value, -0))) throw unstorable(`${at || 'value'} is ${Object.is(value, -0) ? '-0' : value}, which JSON cannot hold`);
     if (value === null || typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') return value;
     if (Array.isArray(value)) return Promise.all(value.map((item, index) => detach(item, directory, files, `${at}/${index}`)));
     if (typeof value !== 'object') throw unstorable(`${at || 'value'} is a ${typeof value}, not JSON`);
@@ -82,6 +129,33 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
     return out;
   }
 
+  /** Strings in a value that name a file in the project: those the entry does not copy. */
+  async function watching(value: unknown, out: { ref: string; hash: string }[], seen = new Set<string>()): Promise<void> {
+    if (typeof value === 'string') {
+      if (value.length < 2 || value.length > 1024 || value.includes('\n') || value.startsWith('files/') || seen.has(value)) return;
+      seen.add(value);
+      const hash = await hashFile(value);
+      if (hash) out.push({ ref: value, hash });
+    } else if (Array.isArray(value)) for (const item of value) await watching(item, out, seen);
+    else if (value && typeof value === 'object') for (const item of Object.values(value)) await watching(item, out, seen);
+  }
+
+  /** Every automatic entry with its size and when it was last used. */
+  async function automaticEntries(): Promise<{ directory: string; bytes: number; used: number }[]> {
+    const found: { directory: string; bytes: number; used: number }[] = [];
+    for (const node of await fs.readdir(root).catch(() => [] as string[])) {
+      for (const key of await fs.readdir(path.join(root, node)).catch(() => [] as string[])) {
+        const directory = path.join(root, node, key);
+        try {
+          const manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8'));
+          if (manifest.engine !== 'auto') continue;
+          found.push({ directory, bytes: Number(manifest.bytes) || 0, used: (await fs.stat(path.join(directory, 'manifest.json'))).mtimeMs });
+        } catch { /* a half-written entry is not ours to count */ }
+      }
+    }
+    return found;
+  }
+
   function attach(value: unknown, directory: string, refs: ReadonlySet<string>): unknown {
     if (typeof value === 'string') return refs.has(value) ? path.join(directory, value) : value;
     if (Array.isArray(value)) return value.map((item) => attach(item, directory, refs));
@@ -91,10 +165,28 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
   }
 
   return {
+    engine: engineStamp(),
+    touch(nodeId, key) {
+      const now = new Date();
+      fs.utimes(path.join(entryDirectory(nodeId, key), 'manifest.json'), now, now).catch(() => {});
+    },
+    async trim() {
+      if (held === undefined) held = (await automaticEntries()).reduce((total, entry) => total + entry.bytes, 0);
+      if (held <= limit) return;
+      // Least recently used first (a hit touches its manifest), down to 90% of the cap.
+      const entries = (await automaticEntries()).sort((a, b) => a.used - b.used);
+      let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+      for (const entry of entries) {
+        if (total <= limit * 0.9) break;
+        await fs.rm(entry.directory, { recursive: true, force: true });
+        total -= entry.bytes;
+      }
+      held = total;
+    },
     digest: async (text) => createHash('sha256').update(text).digest('hex'),
     hashFile,
     async read(nodeId, key): Promise<RuntimeCacheHit | null> {
-      const directory = path.join(root, nodeId, key);
+      const directory = entryDirectory(nodeId, key);
       let manifest: Record<string, unknown>;
       let value: unknown;
       try {
@@ -104,12 +196,16 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
         return null;
       }
       const refs = new Set(((manifest.files as { ref: string }[] | undefined) ?? []).map((file) => file.ref));
+      // A file the value names but the entry does not hold (a transient intermediate, a path in the project)
+      // must still be the file it was.
+      for (const watched of (manifest.watch as { ref: string; hash: string }[] | undefined) ?? [])
+        if ((await hashFile(watched.ref)) !== watched.hash) return null;
       // An entry whose copied file went missing is a miss, not a broken value.
       for (const ref of refs) if (!(await fs.stat(path.join(directory, ref)).catch(() => null))) return null;
       return { value: attach(value, directory, refs), manifest, path: directory, bytes: await bytesIn(directory) };
     },
     async write(nodeId, key, entry: RuntimeCacheWrite) {
-      const directory = path.join(root, nodeId, key);
+      const directory = entryDirectory(nodeId, key);
       const staging = `${directory}.tmp-${process.pid}`;
       // An image the run holds in memory is still being written behind: until it is a file the value
       // names nothing on disk, and the entry would keep a path to a transient `.cascade-cache` file.
@@ -119,6 +215,8 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
       try {
         const files: { ref: string; from: string }[] = [];
         const value = await detach(entry.value, staging, files);
+        const watch: { ref: string; hash: string }[] = [];
+        await watching(value, watch);
         for (const file of files) await fs.copyFile(file.from, path.join(staging, file.ref), fs.constants.COPYFILE_FICLONE);
         await fs.writeFile(path.join(staging, 'value.json'), JSON.stringify(value));
         const created = new Date().toISOString();
@@ -131,6 +229,7 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
           parents,
           created,
           files: files.map((file) => ({ ref: file.ref, from: path.relative(base, file.from) })),
+          ...(watch.length ? { watch } : {}),
           protected: entry.protect,
         };
         await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -139,7 +238,12 @@ export function createNodeCacheStore(graphFile: string): RuntimeCacheStore {
         // The value handed on is the stored one, so a miss and a hit give downstream identical paths
         // (and a node that records where its input lives sees this entry as its parent either way).
         const stored = attach(value, directory, new Set(files.map((file) => file.ref)));
-        return { path: directory, bytes: await bytesIn(directory), created, value: stored };
+        const bytes = await bytesIn(directory);
+        if (entry.manifest.engine === 'auto') {
+          await fs.writeFile(path.join(directory, 'manifest.json'), JSON.stringify({ ...manifest, bytes }, null, 2));
+          if (held !== undefined) held += bytes;
+        }
+        return { path: directory, bytes, created, value: stored };
       } catch (error) {
         await fs.rm(staging, { recursive: true, force: true });
         throw error;

@@ -117,6 +117,8 @@ export async function runCommand(args: string[]): Promise<void> {
 
   if (args.includes('--json') && command === 'run') options.json = true;
   if (args.includes('--fresh')) options.fresh = true;
+  // Workers and child processes inherit it: see autoCacheEnabled.
+  if (args.includes('--no-cache')) process.env.CASCADE_NO_CACHE = '1';
   const seed = valueOf('--seed');
   if (seed !== undefined) {
     const value = Number(seed);

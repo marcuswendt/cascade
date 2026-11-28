@@ -32,6 +32,8 @@ export interface CacheNodeView {
   /** Values typed in on unconnected inputs. */
   readonly inputs: Readonly<Record<string, unknown>>;
   readonly seed: number;
+  /** What makes this node's values besides its props: a stamp of its code. Only set for automatic keys. */
+  readonly code?: string;
   /** Data wires into this node. */
   readonly sources: readonly { readonly input: string; readonly nodeId: string; readonly output: string }[];
   /** The node has a trigger port, is inside a container or is remote-only. */
@@ -102,7 +104,7 @@ export async function keyCaches(
     const own = new Map<string, string>();
     // How a cache is used (mode, protect) is not part of what it holds.
     const props = node.moduleId === CACHE_MODULE ? {} : node.props;
-    const body = { m: node.moduleId, p: await leaves(props, own), i: await leaves(node.inputs, own), s: node.seed, w: wires };
+    const body = { m: node.moduleId, p: await leaves(props, own), i: await leaves(node.inputs, own), s: node.seed, w: wires, ...(node.code === undefined ? {} : { c: node.code }) };
     for (const [path, hash] of own) entry.files.set(path, hash);
     entry.key = (await store.digest(JSON.stringify(body))).slice(0, 16);
     visiting.delete(id);

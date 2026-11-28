@@ -98,6 +98,12 @@ export interface RuntimeCacheStore {
   digest(text: string): Promise<string>;
   /** Content hash of the file `ref` names (relative to the graph), or null when it is not a file. */
   hashFile(ref: string): Promise<string | null>;
+  /** Names the code that makes values (engine version, source stamp); part of every automatic key, so an upgrade or an edit to a node never hits an old entry. */
+  readonly engine?: string;
+  /** Called after a hit, so the store can keep the entries in use (eviction is least recently used). */
+  touch?(nodeId: string, key: string): void;
+  /** Called once a run has written, so the store can keep itself under its size cap. */
+  trim?(): Promise<void>;
   read(nodeId: string, key: string): Promise<RuntimeCacheHit | null>;
   write(nodeId: string, key: string, entry: RuntimeCacheWrite): Promise<{ readonly path: string; readonly bytes: number; readonly created: string; /** The stored value, with file refs pointing into the entry; handed downstream in place of the incoming one. */ readonly value?: unknown }>;
 }
@@ -112,6 +118,12 @@ export interface RuntimeHost {
   readonly graphFile?: string;
   /** Where `cascade.core.Cache` keeps values. Without one a Cache node passes its value through and reports `off`. */
   readonly cache?: RuntimeCacheStore;
+  /**
+   * Every pure node keeps its outputs in `cache` under its Merkle key and a run
+   * that finds them skips the cook. Off when absent. `minMs`: a node that cooked
+   * faster than this is not worth a disk entry.
+   */
+  readonly autoCache?: { readonly minMs: number };
   now(): number;
   report(diagnostic: Diagnostic): void;
 }
@@ -281,6 +293,8 @@ export type RuntimeEvent =
       readonly type: "node:complete";
       readonly runId: string;
       readonly nodeId: string;
+      /** The outputs came from a cache entry; the node did not cook. */
+      readonly cached?: boolean;
     }
   | {
       readonly type: "diagnostic";

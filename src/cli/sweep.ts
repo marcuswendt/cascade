@@ -39,6 +39,7 @@ export const SWEEP_USAGE = `cascade sweep <graph> <node>.<prop>=<a,b,c> [<node>.
                    (default <project>/.cascade/sweeps/<graph>-<time>)
   --frame <n>      Cook a timeline graph at this frame
   --final          Full size: leave the node's size alone (default: preview, see --size)
+  --no-cache       Do not read or write the per-node cache beside the graph
   --size <px>      Preview: scale the node's size so its long edge is this (default ${DEFAULT_PREVIEW})
   --cell <px>      Sheet cell width (default 360; 0 = each image at its own size)
   --columns <n>    Sheet columns (default: the last swept prop's value count)
@@ -89,7 +90,8 @@ export function parseSweepArgs(args: readonly string[]): SweepOptions {
       index += 1;
     } else if (arg === '--final') final = true;
     else if (arg === '--json') json = true;
-    else if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}. Options: --node --out --frame --final --size --cell --columns --max --json`);
+    else if (arg === '--no-cache') process.env.CASCADE_NO_CACHE = '1';
+    else if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}. Options: --node --out --frame --final --size --cell --columns --max --no-cache --json`);
     else positional.push(arg);
   }
   const [graph, ...specs] = positional;

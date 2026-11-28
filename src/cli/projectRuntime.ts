@@ -17,7 +17,7 @@ import { ProjectRoot } from '../../server/src/project.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { createNodeFileCapability } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
-import { createNodeCacheStore } from './nodeCacheStore.js';
+import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
 import { outDirectory, planImageOutputs, unknownNodes } from './imageOutputs.js';
@@ -88,7 +88,7 @@ export function createProjectHost(file: string, registrations: DefinitionNodeReg
     files: createNodeFileCapability(project),
     gpu: createDawnGpuHost(),
   });
-  return Object.assign(host, { graphFile: path.resolve(file), cache: createNodeCacheStore(file) });
+  return Object.assign(host, { graphFile: path.resolve(file), cache: createNodeCacheStore(file), ...(autoCacheEnabled() ? { autoCache: { minMs: autoCacheMinMs() } } : {}) });
 }
 
 /**

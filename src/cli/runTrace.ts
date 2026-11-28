@@ -26,6 +26,8 @@ export interface TracedNode {
   readonly id: string;
   readonly module: string;
   ms: number;
+  /** Outputs came from a cache entry; the node did not cook. */
+  cached?: true;
   readonly stages: StageTrace[];
   /** What the node printed while it cooked (console, and its stages' stdout/stderr). Absent when nothing. */
   logs?: LogLine[];
@@ -134,6 +136,7 @@ export class RunTrace {
         const cooking = this.cooking.get(event.nodeId);
         if (!cooking) return;
         cooking.node.ms = Math.round(performance.now() - cooking.started);
+        if (event.cached) cooking.node.cached = true;
         this.cooking.delete(event.nodeId);
         if (this.current === cooking) this.current = null;
       }

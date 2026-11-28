@@ -127,7 +127,7 @@ export const VERBS: readonly Verb[] = [
       {
         name: 'cook',
         description: 'Run a graph headlessly, optionally only the given node (cascade run). `data.images` lists each image output\'s file; `out` copies them there as <node>[.<port>].<ext>, `outNodes` adds mid-graph nodes.',
-        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, timeoutMs: { type: 'number' } }, ['graph']),
+        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' }, timeoutMs: { type: 'number' } }, ['graph']),
         call: {
           kind: 'cli',
           argv: (args, resolve) => [
@@ -135,6 +135,7 @@ export const VERBS: readonly Verb[] = [
             ...(args.node ? ['--node', args.node] : []),
             ...(args.out ? ['--out', resolve(args.out)] : []),
             ...(args.outNodes ?? []).flatMap((node: string) => ['--out-node', node]),
+            ...(args.noCache ? ['--no-cache'] : []),
             ...envArgs(args),
           ],
           timeoutMs: (args) => args.timeoutMs,
@@ -152,6 +153,7 @@ export const VERBS: readonly Verb[] = [
           outNodes,
           env,
           scene: { type: 'string', description: 'A scene file to apply first' },
+          noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' },
           timeoutMs: { type: 'number' },
         }, ['graph', 'frames']),
         call: {
@@ -163,6 +165,7 @@ export const VERBS: readonly Verb[] = [
             ...(args.scene ? ['--scene', resolve(args.scene)] : []),
             ...(args.nodes ?? []).flatMap((node: string) => ['--node', node]),
             ...(args.outNodes ?? []).flatMap((node: string) => ['--out-node', node]),
+            ...(args.noCache ? ['--no-cache'] : []),
             ...envArgs(args),
           ],
           timeoutMs: (args) => args.timeoutMs ?? 30 * 60_000,
@@ -581,6 +584,7 @@ export const VERBS: readonly Verb[] = [
         cell: { type: 'integer', description: 'Sheet cell width (default 360; 0 = own size)' },
         columns: { type: 'integer' },
         max: { type: 'integer', description: 'Allow more than 64 cells' },
+        noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' },
         timeoutMs: { type: 'number' },
       }, ['graph', 'vary']),
       call: {
@@ -596,6 +600,7 @@ export const VERBS: readonly Verb[] = [
           ...(args.cell !== undefined ? ['--cell', String(args.cell)] : []),
           ...(args.columns ? ['--columns', String(args.columns)] : []),
           ...(args.max ? ['--max', String(args.max)] : []),
+          ...(args.noCache ? ['--no-cache'] : []),
         ],
         timeoutMs: (args) => args.timeoutMs ?? 30 * 60_000,
       },

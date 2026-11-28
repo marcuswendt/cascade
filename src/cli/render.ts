@@ -109,6 +109,7 @@ Options:
   --fps <number>      Frame rate to evaluate at and play at
   --seed <n>          Cook with this graph seed
   --fresh             Cook every node on every frame
+  --no-cache          Do not read or write the per-node cache beside the graph
   --progress <n>      A progress line every n frames (default: about 20 lines)
   --job <id>          Note progress on this Cairn job (default: $CAIRN_JOB),
                       with cairn jobs update <id> --note
@@ -151,6 +152,7 @@ export function parseRenderArgs(args: readonly string[]): RenderOptions {
       }
       case '--seed': options.seed = integer(value(index, flag), flag, 0, 0xffffffff); index += 1; break;
       case '--fresh': options.fresh = true; break;
+      case '--no-cache': process.env.CASCADE_NO_CACHE = '1'; break;
       case '--progress': options.progressEvery = integer(value(index, flag), flag, 1); index += 1; break;
       case '--job': options.job = value(index, flag); index += 1; break;
       case '--env': options.env = { ...options.env, ...parseEnvArgs(['--env', value(index, flag)]) }; index += 1; break;

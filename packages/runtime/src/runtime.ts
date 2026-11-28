@@ -50,6 +50,8 @@ import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
+import { flushAutoWrites, planAutoCache, pureCapabilities } from "./autoCache.js";
+import type { PendingWrite } from "./autoCache.js";
 import type {
   CascadeDocument,
   CascadeDocumentConnection,
@@ -83,8 +85,10 @@ interface CachePlan {
   /** Caches that pass the value through, with why. */
   readonly off: Map<string, string>;
   readonly cookMs: Map<string, number>;
+  /** The automatic per-node cache (`host.autoCache`): keys, hits, and what this run cooked and will store. */
+  readonly auto: { keys: Map<string, CacheKeyInfo>; hits: Map<string, RuntimeCacheHit>; writes: PendingWrite[] };
 }
-const noCachePlan = (): CachePlan => ({ info: new Map(), hits: new Map(), cut: new Set(), off: new Map(), cookMs: new Map() });
+const noCachePlan = (): CachePlan => ({ info: new Map(), hits: new Map(), cut: new Set(), off: new Map(), cookMs: new Map(), auto: { keys: new Map(), hits: new Map(), writes: [] } });
 
 interface RuntimeConnection extends ConnectionInspection {
   readonly kind: "data" | "trigger";
@@ -921,6 +925,10 @@ class Graph implements LoadedCascadeGraph {
           enqueue,
         );
       }
+      if (!signal.aborted && this.host.cache && this.cachePlan.auto.writes.length)
+        await flushAutoWrites(this.host.cache, this.cachePlan.auto.writes, (message) =>
+          this.host.report({ phase: "run", code: "runtime/auto-cache", message }),
+        );
       return this.finish(
         runId,
         signal.aborted ? "cancelled" : "completed",
@@ -1064,7 +1072,8 @@ class Graph implements LoadedCascadeGraph {
   private async planCaches(ordered: readonly RuntimeNode[]): Promise<CachePlan> {
     const plan = noCachePlan();
     const caches = ordered.filter((node) => node.moduleId === CACHE_MODULE);
-    if (!caches.length) return plan;
+    const automatic = !!this.host.autoCache && !!this.host.cache;
+    if (!caches.length && !automatic) return plan;
     const store = this.host.cache;
     if (!store) {
       for (const cache of caches) plan.off.set(cache.id, "this host has no cache store");
@@ -1089,7 +1098,7 @@ class Graph implements LoadedCascadeGraph {
         ),
         stateful: !!node.parent || !!node.definition.container || triggerPort(node),
       });
-    const keys = await keyCaches(views, caches.map((node) => node.id), store);
+    const keys = caches.length ? await keyCaches(views, caches.map((node) => node.id), store) : new Map<string, CacheKeyInfo>();
     const hitInfo = new Map<string, CacheKeyInfo>();
     for (const cache of caches) {
       const info = keys.get(cache.id)!;
@@ -1114,6 +1123,26 @@ class Graph implements LoadedCascadeGraph {
       consumers.set(connection.source.nodeId, list);
     }
     for (const id of exclusiveCone(hitInfo, consumers, new Set(ordered.map((node) => node.id)))) plan.cut.add(id);
+    if (automatic) {
+      const auto = await planAutoCache(
+        ordered.map((node) => {
+          const pure = !!node.execute && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node);
+          const outputs = Object.values(node.definition.outputs ?? {});
+          return {
+            id: node.id,
+            moduleId: node.moduleId,
+            pure,
+            stores: pure && node.moduleId !== CACHE_MODULE && outputs.some((port) => port.kind === "data"),
+            source: node.execute?.toString() ?? "",
+          };
+        }),
+        views,
+        plan.cut,
+        store,
+      );
+      plan.auto.keys = auto.keys;
+      plan.auto.hits = auto.hits;
+    }
     return plan;
   }
   /** Sets a Cache node's outputs and tells listeners, for a hit or for the status after a miss. */
@@ -1168,6 +1197,20 @@ class Graph implements LoadedCascadeGraph {
     ) => void,
   ): Promise<void> {
     this.emit({ type: "node:start", runId, nodeId: node.id });
+    const autoHit = this.cachePlan.auto.hits.get(node.id);
+    if (autoHit) {
+      // Every output this node set last time comes off disk; the node does not cook.
+      const stored = (autoHit.value as { outputs: Record<string, unknown> }).outputs;
+      for (const [name, value] of Object.entries(stored)) {
+        const definition = node.definition.outputs?.[name];
+        if (!definition || definition.kind !== "data") continue;
+        const output = outputValue(value, definition, `${node.id}.${name}`, this.values);
+        node.outputs.set(name, output);
+        this.emit({ type: "node:output", runId, nodeId: node.id, outputName: name, value: this.expose(output) });
+      }
+      this.emit({ type: "node:complete", runId, nodeId: node.id, cached: true });
+      return;
+    }
     const hit = this.cachePlan.hits.get(node.id);
     if (hit) {
       // A Cache hit: the value comes off disk and nothing upstream was cooked for it.
@@ -1371,6 +1414,7 @@ class Graph implements LoadedCascadeGraph {
         this.emit({ type: "node:progress", runId, nodeId: node.id, ...event }),
     };
     const seed = nodeSeed(this.seed, node.id);
+    const cookStart = this.host.now();
     await node.execute({
       nodeId: node.id,
       ...(this.host.graphFile ? { graphFile: this.host.graphFile } : {}),
@@ -1405,6 +1449,10 @@ class Graph implements LoadedCascadeGraph {
       }
     }
     if (node.moduleId === CACHE_MODULE) await this.finishCache(node, pendingData);
+    const autoKey = this.cachePlan.auto.keys.get(node.id);
+    const autoCook = this.host.now() - cookStart;
+    if (autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs)
+      this.cachePlan.auto.writes.push({ id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 });
     for (const name of Object.keys(node.definition.outputs ?? {}))
       if (pendingData.has(name)) {
         const value = pendingData.get(name);
