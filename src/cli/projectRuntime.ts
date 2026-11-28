@@ -387,14 +387,17 @@ export async function runDeterministicProjectGraph(
  * the outputs of one node, or of every node. Used by `cascade freeze` and
  * `cascade run --write`, which need values rather than a side effect.
  */
-export async function cookProjectGraph(
-  file: string,
-  document: any,
-  target?: string,
-  observe?: GraphObserver,
-  /** `frame`: cook a timeline graph at that frame instead of its first. */
-  options: { frame?: number } = {},
-): Promise<{ outputs: Map<string, ReadonlyMap<string, unknown>>; assets?: { read(ref: any, options: any): Promise<Uint8Array> } }> {
+export type CookedGraph = { outputs: Map<string, ReadonlyMap<string, unknown>>; assets?: { read(ref: any, options: any): Promise<Uint8Array> } };
+
+/** A loaded graph that can be cooked more than once; `reuse` keeps what an earlier cook left unchanged. */
+export interface OpenProjectGraph {
+  /** Writes props (`node.prop` keys) into the loaded graph; false when one cannot be set live (structural), so the caller reloads. */
+  setProps(set: Record<string, unknown>): Promise<boolean>;
+  cook(target?: string, options?: { frame?: number; reuse?: boolean }): Promise<CookedGraph>;
+  dispose(): Promise<void>;
+}
+
+export async function openProjectGraph(file: string, document: any, observe?: GraphObserver): Promise<OpenProjectGraph> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
   reportUnresolved(prepared);
@@ -402,22 +405,57 @@ export async function cookProjectGraph(
     throw new Error('This graph mixes execution styles or uses dynamic modules; only definition-v1 graphs can be cooked for their values');
   const host = createProjectHost(file, prepared.registrations);
   const runtime = createRuntime({ host, nodes: prepared.registrations });
+  let graph: LoadedCascadeGraph;
   try {
-    const graph = await runtime.load(document);
+    graph = await runtime.load(document);
     observe?.(graph);
-    const result = await graph.run({
-      ...(target ? { target: { kind: 'node' as const, nodeId: target } } : {}),
-      ...(options.frame === undefined ? {} : { frame: options.frame }),
-    });
-    if (result.status !== 'completed')
-      throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
-    await settleProjectImages({ root: path.dirname(path.resolve(file)) });
-    const outputs = new Map<string, ReadonlyMap<string, unknown>>();
-    for (const node of graph.inspect().nodes) outputs.set(node.id, new Map(graph.getOutputs(node.id)));
-    return { outputs, assets: (host as any).capabilities?.assets };
-  } finally {
+  } catch (error) {
     try { await runtime.dispose(); }
     finally { await disposeProjectGpu(host); }
+    throw error;
+  }
+  return {
+    async setProps(set) {
+      for (const [key, value] of Object.entries(set)) {
+        const dot = key.lastIndexOf('.');
+        try { await graph.setProp(key.slice(0, dot), key.slice(dot + 1), value); }
+        catch { return false; }
+      }
+      return true;
+    },
+    async cook(target, options = {}) {
+      const result = await graph.run({
+        ...(target ? { target: { kind: 'node' as const, nodeId: target } } : {}),
+        ...(options.frame === undefined ? {} : { frame: options.frame }),
+        ...(options.reuse ? { reuse: true } : {}),
+      });
+      if (result.status !== 'completed')
+        throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
+      await settleProjectImages({ root: path.dirname(path.resolve(file)) });
+      const outputs = new Map<string, ReadonlyMap<string, unknown>>();
+      for (const node of graph.inspect().nodes) outputs.set(node.id, new Map(graph.getOutputs(node.id)));
+      return { outputs, assets: (host as any).capabilities?.assets };
+    },
+    async dispose() {
+      try { await runtime.dispose(); }
+      finally { await disposeProjectGpu(host); }
+    },
+  };
+}
+
+export async function cookProjectGraph(
+  file: string,
+  document: any,
+  target?: string,
+  observe?: GraphObserver,
+  /** `frame`: cook a timeline graph at that frame instead of its first. */
+  options: { frame?: number } = {},
+): Promise<CookedGraph> {
+  const open = await openProjectGraph(file, document, observe);
+  try {
+    return await open.cook(target, options);
+  } finally {
+    await open.dispose();
   }
 }
 
