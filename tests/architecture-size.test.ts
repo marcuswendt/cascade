@@ -35,7 +35,9 @@ const LIMIT = 750;
 // library round 5); same expiry.
 // Raised 103,700 → 103,900 on 2026-11-27 for video Frames, alias ports and Crop units and
 // rotate (unified node library lane D2); same expiry.
-const SOURCE_LINES_CEILING = 103900;
+// Raised 103,900 → 104,000 on 2026-11-28 for the pixel kernel interface and the 8-bit
+// LUT and row-copy kernels (round 4 lane A, items 9 and 10); same expiry.
+const SOURCE_LINES_CEILING = 104000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

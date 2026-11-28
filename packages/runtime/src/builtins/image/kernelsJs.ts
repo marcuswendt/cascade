@@ -1,9 +1,9 @@
 import type { ImagePixels } from "@cascade/contracts";
 
-import { featherPlanar, invertPlanar } from "./channels.js";
+import { featherPlanar } from "./channels.js";
 import { blend, boxBlur, gaussianBlur, maskCoverage, transformPlanar } from "./filters.js";
 import type { CompositeProps, FitMode, PixelKernels, ResolutionMode, StackKernel, StackProps } from "./kernelTypes.js";
-import { curvesPlanar, levelsPlanar } from "./library.js";
+import { curvesU8, cropU8, invertU8, levelsU8 } from "./kernelsU8.js";
 import { cropPlanar, StackAccumulator } from "./ops.js";
 import { Planar, resample, resizeToFit, resolveOutputSize } from "./planar.js";
 
@@ -59,12 +59,12 @@ export const jsKernels: PixelKernels = {
   resample: (source, width, height) => through(source, (image) => resample(image, width, height)),
   fit: (source, width, height, mode) => through(source, (image) => resizeToFit(image, width, height, mode)),
   transform: (source, props) => through(source, (image) => transformPlanar(image, props)),
-  crop: (source, props) => through(source, (image) => cropPlanar(image, props)),
+  crop: async (source, props) => cropU8(source, props) ?? through(source, (image) => cropPlanar(image, props)),
   blur: (source, props) => through(source, (image) => (props.method === "gaussian" ? gaussianBlur(image, props.radius, props.wrapEdges) : boxBlur(image, props.radius, props.wrapEdges))),
   composite: async (base, layer, mask, props) => composite(base, layer, mask, props),
   stack,
-  levels: (source, props) => through(source, (image) => levelsPlanar(image, props)),
-  curves: (source, props) => through(source, (image) => curvesPlanar(image, props)),
-  invert: (source, props) => through(source, (image) => invertPlanar(image, props)),
+  levels: async (source, props) => levelsU8(source, props),
+  curves: async (source, props) => curvesU8(source, props),
+  invert: async (source, props) => invertU8(source, props),
   feather: (source, props) => through(source, (image) => featherPlanar(image, props)),
 };

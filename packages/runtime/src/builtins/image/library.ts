@@ -107,7 +107,7 @@ export function curveTable(value: unknown, size = 1024): Float32Array {
   return table;
 }
 
-function lookup(table: Float32Array, value: number): number {
+export function lookup(table: Float32Array, value: number): number {
   const position = clamp01(value) * (table.length - 1);
   const low = Math.floor(position);
   const high = Math.min(table.length - 1, low + 1);

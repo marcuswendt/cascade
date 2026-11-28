@@ -42,7 +42,6 @@ async function unary<P>(
   context.outputs.image.set(await writePixels(context, await run(kernelsOf(context.capabilities.assets), pixels, context.props)));
 }
 
-
 export const executeBlur = (context: NodeExecutionContext<typeof blurDefinition>) => unary(context, (k, p, props) => k.blur(p, props));
 export const executeTransform = (context: NodeExecutionContext<typeof transformDefinition>) => unary(context, (k, p, props) => k.transform(p, props));
 export const executeCrop = (context: NodeExecutionContext<typeof cropDefinition>) => unary(context, (k, p, props) => k.crop(p, props));

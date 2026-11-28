@@ -236,18 +236,7 @@ function areaResample(source: Planar, width: number, height: number): Planar {
 export function resample(source: Planar, width: number, height: number): Planar {
   const scaleX = source.width / width;
   const scaleY = source.height / height;
-  if (scaleX >= 2 && scaleY >= 2) return areaResample(source, width, height);
-  const result = Planar.rgba(width, height);
-  for (let c = 0; c < Math.min(source.channelCount, 4); c++) {
-    const dst = result.channels[c]!;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        dst[y * width + x] = source.sample(x * scaleX, y * scaleY, c);
-      }
-    }
-  }
-  if (source.channelCount < 4) result.fill(3, 1);
-  return result;
+  return scaleX >= 2 && scaleY >= 2 ? areaResample(source, width, height) : resizeToFit(source, width, height, "stretch");
 }
 
 export type ResolutionMode = "input" | "input1" | "input2" | "largest" | "smallest" | "custom";
