@@ -15,7 +15,9 @@ import {
   runTool,
   type Clip,
   type MediaContext,
+  type Recipe,
 } from "./ffmpeg.js";
+import { compile, leaves, mapLabel } from "./fuse.js";
 
 const WHO = "cascade.video.Encode";
 
@@ -75,6 +77,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   let input: string[];
   let sources: string[];
   let source: Clip | null = null;
+  let recipe: Recipe | null = null;
   let sourceFps = props.fps > 0 ? props.fps : 25;
   let duration = 0;
   let hasOwnAudio = false;
@@ -84,7 +87,8 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   if (wiredClip) {
     source = wiredClip as Clip;
     if (source.kind !== "video.clip") throw new Error(`${WHO}: "clip" must come from a cascade.video node (Source, Trim, Concat, Crossfade, Retime, Loop, PerFrame).`);
-    input = ["-i", source.path]; sources = [source.path];
+    recipe = source.recipe ?? null;
+    input = recipe ? [] : ["-i", source.path]; sources = recipe ? leaves(recipe) : [source.path];
     sourceFps = props.fps > 0 ? props.fps : source.fps; duration = source.duration; hasOwnAudio = source.hasAudio;
   } else if (wiredFrames.length) {
     frameCount = wiredFrames.length;
@@ -132,10 +136,10 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
 
   const out = props.out.trim()
     ? props.out.trim().replace(/\.(mp4|mov|m4v)$/i, "") + `.${preset.ext}`
-    : `${VIDEO_CACHE}/encode-${hashText(JSON.stringify([props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null]))}.${preset.ext}`;
+    : `${VIDEO_CACHE}/encode-${hashText(JSON.stringify([props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null, ...(recipe ? [recipe] : [])]))}.${preset.ext}`;
 
   const prints = await Promise.all([...sources, ...(audio ? [audio.path] : [])].map((path) => fingerprint(media, path)));
-  const key = hashText(JSON.stringify([props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null]));
+  const key = hashText(JSON.stringify([props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null, ...(recipe ? [recipe] : [])]));
   const stamp = `${VIDEO_CACHE}/encode-${hashText(out)}.key`;
   const { files, } = media.capabilities;
   const stampBytes = await files.read(stamp, { signal: media.signal }).catch(() => null);
@@ -148,12 +152,20 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   } else {
     await ensureFolderOf(media, WHO, out);
     if (listFile) await files.write(listFile, textToBytes(listText), { signal: media.signal });
+    // A lazy clip is its whole edit as one graph, with this encode's filters at the end.
+    const graph = recipe ? await compile(media, recipe) : null;
     const audioInput = audio ? ["-i", audio.path] : [];
-    const maps = audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
+    const own = graph ? (graph.audio ? mapLabel(graph.audio) : "") : "0:a:0";
+    const maps = graph
+      ? ["-map", "[out]", ...(audio ? ["-map", `${graph.inputs.length}:a:0`] : hasOwnAudio && own ? ["-map", own] : [])]
+      : audio ? ["-map", "0:v:0", "-map", "1:a:0"] : hasOwnAudio ? ["-map", "0:v:0", "-map", "0:a:0"] : ["-map", "0:v:0"];
+    const picture = graph
+      ? ["-filter_complex", `${graph.filters};[${graph.video}]${filters.join(",")}[out]`]
+      : ["-vf", filters.join(",")];
     const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
     const encode = (name: string) => runTool(media, WHO, "ffmpeg", [
-      "-nostdin", "-y", "-loglevel", "error", ...input, ...audioInput, ...maps,
-      "-vf", filters.join(","), "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
+      "-nostdin", "-y", "-loglevel", "error", ...(graph ? graph.inputs.flatMap((path) => ["-i", path]) : input), ...audioInput, ...maps,
+      ...picture, "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
     ]);
     try {
       await encode(props.preset);

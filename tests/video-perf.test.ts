@@ -55,6 +55,67 @@ async function cook(fixture: { file: string }, document: Doc, node: string) {
   return cookNode(fixture.file, full, node);
 }
 
+const frameHashes = (file: string): string[] => execFileSync(ffmpeg!, ['-nostdin', '-v', 'error', '-i', file, '-f', 'framemd5', '-'], { encoding: 'utf8' })
+  .split('\n').filter((line) => line && !line.startsWith('#'));
+
+/** Source a -> Trim -> Trim and Source b -> Trim into a Crossfade and an Encode. */
+const chain = (out: string, extra: any[] = [], wires: any[] = []): Doc => ({
+  nodes: [
+    { id: 'a', module: 'cascade.video.Source', props: { file: 'a.mp4' } },
+    { id: 'b', module: 'cascade.video.Source', props: { file: 'b.mp4' } },
+    { id: 't1', module: 'cascade.video.Trim', props: { start: 0, end: 3 } },
+    { id: 't2', module: 'cascade.video.Trim', props: { start: 0.5, end: 2.5 } },
+    { id: 't3', module: 'cascade.video.Trim', props: { start: 0, end: 2 } },
+    { id: 'x', module: 'cascade.video.Crossfade', props: { duration: 0.5 } },
+    { id: 'enc', module: 'cascade.video.Encode', props: { preset: 'h264', out } },
+    ...extra,
+  ],
+  connections: [
+    [['a', 0, 'clip'], ['t1', 0, 'clip']], [['t1', 0, 'clip'], ['t2', 0, 'clip']], [['b', 0, 'clip'], ['t3', 0, 'clip']],
+    [['t2', 0, 'clip'], ['x', 0, 'a']], [['t3', 0, 'clip'], ['x', 0, 'b']], [['x', 0, 'clip'], ['enc', 0, 'clip']],
+    ...wires,
+  ],
+});
+
+run('video fusion', () => {
+  it('Source, Trim, Trim, Crossfade and Encode run one ffmpeg, and its frames equal one hand-written graph', async () => {
+    const fixture = project();
+    fixture.reset();
+    await cook(fixture, chain('out/fused.mp4'), 'enc');
+    expect(fixture.stats().spawns).toBe(1);
+    const trim = (from: string, start: string, end: string, label: string) => `[${from}]trim=start=${start}:end=${end},setpts=PTS-STARTPTS`;
+    const norm = 'scale=160:120:force_original_aspect_ratio=increase,crop=160:120,setsar=1,fps=10,format=yuv420p,settb=AVTB';
+    const graph = `${trim('0:v', '0.000', '3.000', '')},trim=start=0.500:end=2.500,setpts=PTS-STARTPTS,${norm}[va];`
+      + `${trim('1:v', '0.000', '2.000', '')},${norm}[vb];[va][vb]xfade=transition=fade:duration=0.500:offset=1.500[v];[v]pad=ceil(iw/2)*2:ceil(ih/2)*2[out]`;
+    execFileSync(ffmpeg!, ['-nostdin', '-y', '-loglevel', 'error', '-i', path.join(fixture.root, 'a.mp4'), '-i', path.join(fixture.root, 'b.mp4'),
+      '-filter_complex', graph, '-map', '[out]', '-r', '10', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+      '-movflags', '+faststart', '-an', '-t', '3.500', path.join(fixture.root, 'hand.mp4')]);
+    const fused = frameHashes(path.join(fixture.root, 'out/fused.mp4'));
+    expect(fused).toHaveLength(35);
+    expect(fused).toEqual(frameHashes(path.join(fixture.root, 'hand.mp4')));
+    fixture.reset();
+    await cook(fixture, chain('out/fused.mp4'), 'enc');
+    expect(fixture.stats().spawns).toBe(0);
+  }, 90_000);
+
+  it('a middle node renders only when something reads it, once, and a fused reader reuses that file', async () => {
+    const fixture = project();
+    fixture.reset();
+    const middle = await cook(fixture, chain('out/fused.mp4'), 't2');
+    expect(fixture.stats().spawns).toBe(0);
+    const clip = middle.outputs.get('clip') as { path: string };
+    expect(fs.existsSync(path.join(fixture.root, clip.path))).toBe(false);
+    const readers = chain('out/fused.mp4', [{ id: 'g', module: 'cascade.video.Frame', props: { index: 3 } }], [[['t2', 0, 'clip'], ['g', 0, 'clip']]]);
+    await cook(fixture, readers, 'g');
+    expect(fixture.stats().spawns).toBe(2);
+    expect(fs.existsSync(path.join(fixture.root, clip.path))).toBe(true);
+    fixture.reset();
+    await cook(fixture, readers, 'g');
+    await cook(fixture, readers, 'enc');
+    expect(fixture.stats().spawns).toBe(1);
+  }, 90_000);
+});
+
 run('video process counts', () => {
   it('Frames: one seek per frame, four at a time, in request order', async () => {
     const fixture = project();

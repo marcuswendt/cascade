@@ -17,6 +17,7 @@ import {
   type MediaContext,
   type Track,
 } from "../video/ffmpeg.js";
+import { realise } from "../video/fuse.js";
 
 const who = (name: string): string => `cascade.audio.${name}`;
 const sec = (value: number): string => (Math.round(value * 1000) / 1000).toFixed(3);
@@ -169,8 +170,9 @@ export async function executeMux(context: NodeExecutionContext<typeof muxDefinit
   const { props } = context;
   const media = context as unknown as MediaContext;
   if (!context.inputs.clip) return;
-  const clip = asClip(context.inputs.clip, who("Mux"));
-  if (!context.inputs.track) { context.outputs.clip.set(clip as never); return; }
+  const wired = asClip(context.inputs.clip, who("Mux"));
+  if (!context.inputs.track) { context.outputs.clip.set(wired as never); return; }
+  const clip = await realise(media, who("Mux"), wired);
   const track = asTrack(context.inputs.track, who("Mux"));
   const delay = Math.round(props.offset * 1000);
   const bed = `[1:a]${STEREO}${delay > 0 ? `,adelay=${delay}|${delay}` : ""},apad[t]`;

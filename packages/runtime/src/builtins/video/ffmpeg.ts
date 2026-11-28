@@ -28,7 +28,21 @@ export interface Clip {
   /** Seconds. */
   readonly duration: number;
   readonly hasAudio: boolean;
+  /**
+   * Set while the clip is lazy: `path` is where the file will be written, and
+   * nothing has been rendered yet. Editing nodes extend the recipe and the sink
+   * (Encode) renders it as one ffmpeg graph; anything that needs the file calls
+   * `realise` (video/fuse.ts).
+   */
+  readonly recipe?: Recipe;
 }
+
+/** What a lazy clip is made of: source files and the filters between them. `as` is the planned file of a step. */
+export type Recipe =
+  | { readonly op: "file"; readonly path: string; readonly audio: boolean }
+  | { readonly op: "chain"; readonly from: Recipe; readonly v: string; readonly a: string; readonly as?: string }
+  | { readonly op: "concat"; readonly from: readonly Recipe[]; readonly v: string; readonly audio: boolean; readonly as?: string }
+  | { readonly op: "xfade"; readonly from: readonly [Recipe, Recipe]; readonly v: string; readonly xfade: string; readonly acrossfade: string; readonly audio: boolean; readonly as?: string };
 
 /** An audio file the next node can read. */
 export interface Track {
@@ -183,6 +197,15 @@ export async function fingerprint(context: MediaContext, path: string): Promise<
   }
 }
 
+/** Where `materialise` writes: name, props and the sources' fingerprints give the key. */
+export async function keyedPath(
+  context: MediaContext,
+  options: { name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[] },
+): Promise<string> {
+  const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
+  return `${options.dir}/${options.name}-${hashText(JSON.stringify([options.name, options.parts, prints]))}.${options.ext}`;
+}
+
 /**
  * Render once, reuse after. `parts` is everything the file depends on (the
  * node's props and its inputs' paths); the sources' fingerprints are added
@@ -192,9 +215,7 @@ export async function materialise(
   context: MediaContext,
   options: { who: string; name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[]; build: (out: string) => string[] | Promise<string[]> },
 ): Promise<{ out: string; cached: boolean }> {
-  const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
-  const key = hashText(JSON.stringify([options.name, options.parts, prints]));
-  const out = `${options.dir}/${options.name}-${key}.${options.ext}`;
+  const out = await keyedPath(context, options);
   const { files, } = context.capabilities;
   if (await files.stat(out, { signal: context.signal })) return { out, cached: true };
   // ffmpeg does not make folders; a file write does.
