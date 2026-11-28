@@ -41,9 +41,9 @@ const LIMIT = 750;
 // Feather, Composite on sharp; round 4 lane A, item 11); same expiry.
 // Raised 104,400 → 104,500 on 2026-11-28 for the wasm-vips browser kernels and the plan
 // shared with sharp (vipsPlan.ts; round 4 lane A, item 11b); same expiry.
-// Raised 104,500 → 104,600 on 2026-11-28 for video fusion (lazy clips, video/fuse.ts; round 4
-// item 14); same expiry.
-const SOURCE_LINES_CEILING = 104600;
+// Raised 104,500 → 104,700 on 2026-11-28 for video fusion (lazy clips, video/fuse.ts; round 4
+// item 14) and the shared media helpers (builtins/media.ts, item 17); same expiry.
+const SOURCE_LINES_CEILING = 104700;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
