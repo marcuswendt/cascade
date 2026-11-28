@@ -1,4 +1,5 @@
 import { isGeometrySerialized } from "./geometry.js";
+import { suggestName } from "./bundle.js";
 import { CORE_TYPES, TYPE_COMPONENTS, type JsonValue } from "./values.js";
 import type { NodeCapabilityName } from "./capabilities.js";
 import {
@@ -39,14 +40,14 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities gpuLimits source ioBound label description category tags replaces icon inputs outputs props",
+  "apiVersion runsOn container capabilities gpuLimits source ioBound requires keys label description category tags replaces icon inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic min max step accept control options schema fields",
 );
 const OUTPUT_FIELDS = fields("kind type description schema fields");
 const PROP_FIELDS = fields(
-  "type default label description min max step accept control options expression action",
+  "type default label description min max step accept control options expression action file",
 );
 
 function diagnostic(code: string, message: string, path?: string): Diagnostic {
@@ -65,6 +66,21 @@ function finiteJson(value: unknown): value is JsonValue {
   if (Array.isArray(value)) return value.every(finiteJson);
   return isRecord(value) && Object.values(value).every(finiteJson);
 }
+/**
+ * The Cascade release that first accepted each definition field added after
+ * 0.12. A node written for a newer Cascade names a field an older one does not
+ * know, and the bare "is not allowed" does not say the node is fine and the
+ * Cascade is old. Add a row whenever a field is added to the sets above.
+ */
+export const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
+  gpuLimits: "0.12.0",
+  replaces: "0.16.0",
+  ioBound: "0.20.1",
+  requires: "0.23.0",
+  keys: "0.23.0",
+  file: "0.23.0",
+};
+
 function unknownFields(
   value: Record<string, unknown>,
   allowed: ReadonlySet<string>,
@@ -72,13 +88,18 @@ function unknownFields(
 ): Diagnostic[] {
   return Object.keys(value)
     .filter((key) => !allowed.has(key))
-    .map((key) =>
-      diagnostic(
-        "unknown-field",
-        `${path}.${key} is not allowed`,
-        `${path}.${key}`,
-      ),
-    );
+    .map((key) => {
+      const since = Object.prototype.hasOwnProperty.call(DEFINITION_FIELD_SINCE, key)
+        ? DEFINITION_FIELD_SINCE[key]
+        : undefined;
+      const near = suggestName(key, allowed);
+      const hint = since
+        ? ` — "${key}" needs Cascade ${since} or newer; upgrade Cascade (npm install cascade@latest)`
+        : near
+          ? ` — did you mean "${near}"? If it is a field from a newer Cascade, upgrade Cascade`
+          : " — if this node was written for a newer Cascade, upgrade Cascade";
+      return diagnostic("unknown-field", `${path}.${key} is not allowed${hint}`, `${path}.${key}`);
+    });
 }
 function defaultMatches(type: string, value: unknown): boolean {
   if (!finiteJson(value)) return false;
@@ -122,6 +143,16 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
     add("invalid-source", "source must be \"live\" when present", "source");
   if (value.ioBound !== undefined && typeof value.ioBound !== "boolean")
     add("invalid-io-bound", "ioBound must be a boolean when present", "ioBound");
+  if (
+    value.requires !== undefined &&
+    !(Array.isArray(value.requires) && value.requires.every((item) => item === "webgl2"))
+  )
+    add("invalid-requires", "requires must be an array of host features: \"webgl2\"", "requires");
+  if (
+    value.keys !== undefined &&
+    !(Array.isArray(value.keys) && value.keys.every((item) => typeof item === "string" && item.length > 0))
+  )
+    add("invalid-keys", "keys must be an array of variable names; join alternatives with \"|\"", "keys");
   if (
     value.category !== undefined &&
     !(NODE_CATEGORIES as readonly unknown[]).includes(value.category)
@@ -377,6 +408,8 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
           "expression must be a non-empty string",
           `${path}.expression`,
         );
+      if (section === "props" && "file" in raw && (raw.file !== true || type !== "string"))
+        add("invalid-file", "file must be true, on a string prop", `${path}.file`);
       for (const field of ["min", "max"] as const) {
         if (
           field in raw &&
