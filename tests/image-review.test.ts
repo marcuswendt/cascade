@@ -92,6 +92,34 @@ describe('ContactSheet drawing', () => {
     }
   });
 
+  it('shrinks a big held source to its cell before drawing: same layout, a sheet close to the unshrunk one, small sources untouched', async (context) => {
+    await needsCanvas(context);
+    const canvas = await installHeadlessCanvas();
+    try {
+      const big = solid(1200, 800, [200, 40, 40, 255]);
+      for (let y = 0; y < 800; y += 1) for (let x = 0; x < 1200; x += 1) big.data[(y * 1200 + x) * 4 + 2] = (x * 255) / 1200;
+      const small = solid(30, 20, [10, 200, 10, 255]);
+      const options = { columns: 2, gap: 4, margin: 4, cellWidth: 100, fit: 'contain' as const, background: [1, 1, 1, 1] };
+      const asked: [number, number][] = [];
+      const shrink = async (source: ImagePixels, width: number, height: number) => {
+        asked.push([width, height]);
+        const { data, info } = await sharp(Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength), { raw: { width: source.width, height: source.height, channels: 4 } }).resize(width, height, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+        return { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
+      };
+      const plain = await composeContactSheet([big, small], options);
+      const shrunk = await composeContactSheet([big, small], { ...options, shrink });
+      // The big image (1200 -> 100 wide) is shrunk to its cell; the small one (30 -> 100 wide) is drawn as it is.
+      expect(asked).toEqual([[100, 67]]);
+      expect(shrunk.layout).toEqual(plain.layout);
+      const [a, b] = await Promise.all([plain.bytes, shrunk.bytes].map((bytes) => sharp(bytes).ensureAlpha().raw().toBuffer()));
+      let sum = 0;
+      for (let i = 0; i < a.length; i += 1) sum += Math.abs(a[i]! - b[i]!);
+      expect(sum / a.length).toBeLessThan(2);
+    } finally {
+      canvas.dispose();
+    }
+  });
+
   it('sizes the label strip for several lines and writes JPEG on ask', async (context) => {
     await needsCanvas(context);
     const canvas = await installHeadlessCanvas();

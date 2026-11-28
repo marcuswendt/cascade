@@ -62,30 +62,30 @@ export const checkersRegistration = lazy("Checkers", checkersDefinition, async (
 export const noiseRegistration = lazy("Noise", noiseDefinition, async () => (await import("./generators.js")).executeNoise);
 export const rampRegistration = lazy("Ramp", rampDefinition, async () => (await import("./generators.js")).executeRamp);
 export const textRegistration = lazy("Text", textDefinition, async () => (await import("./text.js")).executeText);
-export const imageRegistration = lazy("Image", imageDefinition, async () => (await import("./file.js")).executeImage);
-export const cairnAssetRegistration = lazy("CairnAsset", cairnAssetDefinition, async () => (await import("./file.js")).executeCairnAsset);
-export const blurRegistration =lazy("Blur", blurDefinition, async () => (await import("./filters.js")).executeBlur);
+export const imageRegistration = lazy("Image", imageDefinition, async () => (await import("./kernelNodes.js")).executeImage);
+export const cairnAssetRegistration = lazy("CairnAsset", cairnAssetDefinition, async () => (await import("./kernelNodes.js")).executeCairnAsset);
+export const blurRegistration =lazy("Blur", blurDefinition, async () => (await import("./kernelNodes.js")).executeBlur);
 export const normalMapRegistration = lazy("NormalMap", normalMapDefinition, async () => (await import("./filters.js")).executeNormalMap);
-export const resizeRegistration = lazy("Resize", resizeDefinition, async () => (await import("./filters.js")).executeResize);
-export const transformRegistration = lazy("Transform", transformDefinition, async () => (await import("./filters.js")).executeTransform);
-export const compositeRegistration = lazy("Composite", compositeDefinition, async () => (await import("./filters.js")).executeComposite);
+export const resizeRegistration = lazy("Resize", resizeDefinition, async () => (await import("./kernelNodes.js")).executeResize);
+export const transformRegistration = lazy("Transform", transformDefinition, async () => (await import("./kernelNodes.js")).executeTransform);
+export const compositeRegistration = lazy("Composite", compositeDefinition, async () => (await import("./kernelNodes.js")).executeComposite);
 
-export const cropRegistration = lazy("Crop", cropDefinition, async () => (await import("./ops.js")).executeCrop);
-export const stackRegistration = lazy("Stack", stackDefinition, async () => (await import("./ops.js")).executeStack);
+export const cropRegistration = lazy("Crop", cropDefinition, async () => (await import("./kernelNodes.js")).executeCrop);
+export const stackRegistration = lazy("Stack", stackDefinition, async () => (await import("./kernelNodes.js")).executeStack);
 export const folderRegistration = lazy("Folder", folderDefinition, async () => (await import("./ops.js")).executeFolder);
 
 export const exportBatchRegistration = lazy("ExportBatch", exportBatchDefinition, async () => (await import("./libraryOut.js")).executeExportBatch);
 export const iccProofRegistration = lazy("IccProof", iccProofDefinition, async () => (await import("./libraryOut.js")).executeIccProof);
-export const levelsRegistration = lazy("Levels", levelsDefinition, async () => (await import("./library.js")).executeLevels);
-export const curvesRegistration = lazy("Curves", curvesDefinition, async () => (await import("./library.js")).executeCurves);
+export const levelsRegistration = lazy("Levels", levelsDefinition, async () => (await import("./kernelNodes.js")).executeLevels);
+export const curvesRegistration = lazy("Curves", curvesDefinition, async () => (await import("./kernelNodes.js")).executeCurves);
 export const maskRegistration = lazy("Mask", maskDefinition, async () => (await import("./library.js")).executeMask);
 export const vignetteRegistration = lazy("Vignette", vignetteDefinition, async () => (await import("./library.js")).executeVignette);
 export const frameRegistration = lazy("Frame", frameDefinition, async () => (await import("./library.js")).executeFrame);
 
 export const splitChannelsRegistration = lazy("SplitChannels", splitChannelsDefinition, async () => (await import("./channels.js")).executeSplitChannels);
 export const mergeChannelsRegistration = lazy("MergeChannels", mergeChannelsDefinition, async () => (await import("./channels.js")).executeMergeChannels);
-export const invertRegistration = lazy("Invert", invertDefinition, async () => (await import("./channels.js")).executeInvert);
-export const featherRegistration = lazy("Feather", featherDefinition, async () => (await import("./channels.js")).executeFeather);
+export const invertRegistration = lazy("Invert", invertDefinition, async () => (await import("./kernelNodes.js")).executeInvert);
+export const featherRegistration = lazy("Feather", featherDefinition, async () => (await import("./kernelNodes.js")).executeFeather);
 
 export const measureRegistration = lazy("Measure", measureDefinition, async () => (await import("./measure.js")).executeMeasure);
 export const diffRegistration = lazy("Diff", diffDefinition, async () => (await import("./diff.js")).executeDiff);

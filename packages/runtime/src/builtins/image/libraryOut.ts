@@ -63,6 +63,7 @@ export async function executeExportBatch(context: NodeExecutionContext<typeof ex
       profile: props.icc as IccProfile,
       flatten: props.flatten,
       compression: props.compression,
+      optimise: props.optimise,
     });
     const target = `${folder}/${file}`;
     await capabilities.files.write(target, bytes, { signal: context.signal });

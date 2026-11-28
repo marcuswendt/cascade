@@ -1252,6 +1252,7 @@ Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff,
 | `icc` | `string` | `"none"` |  | none writes no profile. Others convert from sRGB into that space and embed its profile. |
 | `flatten` | `bool` | `false` |  | Drop transparency. JPEG always flattens. |
 | `compression` | `int` | `6` | 0…9 | 0 fastest, 9 smallest. |
+| `optimise` | `bool` | `false` |  | JPEG only: the slow mozjpeg encoder, a file 1 to 3 percent smaller for about 14 times the time. Off: plain libjpeg. |
 
 **Outputs**
 
