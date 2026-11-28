@@ -204,6 +204,13 @@ export interface RunOptions {
    * outputs meanwhile (`cascade run`: a final PNG encode and the entries overlap).
    */
   readonly deferCacheWrites?: boolean;
+  /**
+   * A node whose every reader is an automatic cache hit is not cooked: its
+   * values are not needed and the hit already holds what it fed. Only for a
+   * host that reads the outputs of nodes nothing downstream consumes (`cascade
+   * run` with no --node/--out-node): a skipped node has no outputs to show.
+   */
+  readonly skipHitCones?: boolean;
 }
 export interface RunResult {
   readonly runId: string;

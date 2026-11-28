@@ -16,11 +16,20 @@ import type { RuntimeCacheStore } from "./types.js";
 
 export const CACHE_MODULE = "cascade.core.Cache";
 
-/** Modules whose value is not a function of wires and props alone. */
+/**
+ * Modules whose value is not a function of wires and props alone, so nothing
+ * that reads them can be keyed.
+ *
+ * Uncacheable constructs, exactly: Feedback and Previous (a loop carries state
+ * from step to step), anything inside a Feedback container, any node with a
+ * trigger port (its values depend on when events arrive), and a node that is
+ * remote-only or impure (decided by the runtime). A Subnet is NOT on this list:
+ * its Input nodes are keyed by the key of the outer wire feeding them (or the
+ * typed value on the subnet's unconnected input), its Output nodes by what
+ * feeds them, and the Subnet itself by its wires plus its Outputs, so a node
+ * inside a subnet is keyed by its module, props, seed and what feeds it.
+ */
 const UNSUPPORTED = new Set([
-  "cascade.core.Subnet",
-  "cascade.core.Input",
-  "cascade.core.Output",
   "cascade.core.Feedback",
   "cascade.core.Previous",
 ]);
@@ -60,11 +69,18 @@ export async function keyCaches(
 ): Promise<Map<string, CacheKeyInfo>> {
   const memo = new Map<string, { key: string; cone: Set<string>; files: Map<string, string>; modules: Set<string>; unsupported?: string }>();
   const visiting = new Set<string>();
+  // One stat per path per planning pass, shared by every node that names it.
+  const hashed = new Map<string, Promise<string | null>>();
+  const hashOnce = (path: string): Promise<string | null> => {
+    let known = hashed.get(path);
+    if (!known) hashed.set(path, (known = store.hashFile(path)));
+    return known;
+  };
 
   async function leaves(value: unknown, files: Map<string, string>): Promise<unknown> {
     if (typeof value === "string") {
       if (value.length < 2 || value.length > 1024 || value.includes("\n")) return value;
-      const hash = await store.hashFile(value);
+      const hash = await hashOnce(value);
       if (hash === null) return value;
       files.set(value, hash);
       return { file: hash };
@@ -72,7 +88,9 @@ export async function keyCaches(
     if (Array.isArray(value)) return Promise.all(value.map((item) => leaves(item, files)));
     if (value && typeof value === "object") {
       const out: Record<string, unknown> = {};
-      for (const name of Object.keys(value).sort()) out[name] = await leaves((value as Record<string, unknown>)[name], files);
+      const names = Object.keys(value).sort();
+      const items = await Promise.all(names.map((name) => leaves((value as Record<string, unknown>)[name], files)));
+      names.forEach((name, index) => { out[name] = items[index]; });
       return out;
     }
     return value;
@@ -101,6 +119,12 @@ export async function keyCaches(
       wires.push([source.input, upstream.key, source.output]);
     }
     entry.modules.add(node.moduleId);
+    if (entry.unsupported) {
+      // Nothing keys through this node: no hashing, no stat.
+      visiting.delete(id);
+      memo.set(id, entry);
+      return entry;
+    }
     const own = new Map<string, string>();
     // How a cache is used (mode, protect) is not part of what it holds.
     const props = node.moduleId === CACHE_MODULE ? {} : node.props;
@@ -133,7 +157,7 @@ export async function keyCaches(
       key: entry.key,
       cone: [...entry.cone],
       parents,
-      files: [...entry.files].map(([path, hash]) => ({ path, hash })),
+      files: [...entry.files].map(([path, hash]) => ({ path, hash })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
       modules: [...entry.modules].sort(),
       ...(entry.unsupported ? { unsupported: entry.unsupported } : {}),
     });

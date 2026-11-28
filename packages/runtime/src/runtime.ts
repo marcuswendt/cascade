@@ -29,7 +29,7 @@ import { NO_GPU_RUNS, planGpuRuns, type GpuRunPlan } from "./gpuRuns.js";
 import { DEFAULT_GRAPH_SEED, graphSeed, nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
-import { AutoWriter, callsStage, planAutoCache, pureCapabilities } from "./autoCache.js";
+import { AutoWriter, callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
 import type {
   CascadeDocument,
   CascadePreset,
@@ -281,6 +281,7 @@ class Graph implements LoadedCascadeGraph {
   /** Writes the automatic cache entries of the run in progress, as its nodes complete. */
   private autoWriter: AutoWriter | undefined;
   private deferCacheWrites = false;
+  private skipHitCones = false;
   private cacheDrains: Promise<void>[] = [];
   private activeRun?: Promise<RunResult>;
   private disposal?: Promise<void>;
@@ -612,6 +613,7 @@ class Graph implements LoadedCascadeGraph {
     // states which frame it wants and gets exactly that, with no dependence on
     // what the previous run left behind.
     this.deferCacheWrites = options.deferCacheWrites === true;
+    this.skipHitCones = options.skipHitCones === true;
     if (options.fps !== undefined) this.setFps(options.fps);
     if (options.frame !== undefined) this.setFrame(options.frame);
     // Every bound parameter, resolved before any node executes — so a node
@@ -1048,25 +1050,62 @@ class Graph implements LoadedCascadeGraph {
       for (const cache of caches) plan.off.set(cache.id, "this host has no cache store");
       return plan;
     }
+    // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
+    const codeOf = new Map<string, { source: string; stage: boolean }>();
+    const candidates = automatic
+      ? ordered.map((node) => {
+          // The executor's text and its runStage scan are per module, not per node.
+          let code = codeOf.get(node.moduleId);
+          if (!code && node.execute) {
+            code = { source: node.execute.toString(), stage: callsStage(node.execute) };
+            codeOf.set(node.moduleId, code);
+          }
+          const pure = !!code && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node) && !code.stage;
+          const outputs = Object.values(node.definition.outputs ?? {});
+          return {
+            id: node.id,
+            moduleId: node.moduleId,
+            pure,
+            stores: pure && node.moduleId !== CACHE_MODULE && !isBoundaryModule(node.moduleId) && outputs.some((port) => port.kind === "data"),
+            source: code?.source ?? "",
+          };
+        })
+      : [];
+    // A graph where nothing can be stored and no Cache node exists plans nothing.
+    if (!caches.length && !candidates.some((candidate) => candidate.stores)) return plan;
     const triggerPort = (node: RuntimeNode) =>
       [...Object.values(node.definition.inputs ?? {}), ...Object.values(node.definition.outputs ?? {})].some((port) => port.kind === "trigger");
+    const insideFeedback = this.feedbackDescendants();
     const views = new Map<string, CacheNodeView>();
-    for (const node of this.nodes)
+    const wires = (id: string, name: string, as: string) =>
+      (this.dataConnectionsByInput.get(`${id}\0${name}`) ?? []).map((connection) => ({
+        input: as,
+        nodeId: connection.source.nodeId,
+        output: connection.source.outputName,
+      }));
+    for (const node of this.nodes) {
+      let sources = Object.keys(node.definition.inputs ?? {}).flatMap((name) => wires(node.id, name, name));
+      let inputs = node.inputs;
+      if (node.moduleId === "cascade.core.Input" && node.parent) {
+        // A subnet's Input is its parent's wired input: keyed by the outer wire (or the typed value there).
+        const name = `input_${integerProp(node.props.inputIndex)}`;
+        sources = wires(node.parent, name, "value");
+        inputs = { value: this.byId.get(node.parent)?.inputs[name] ?? null };
+      } else if (node.moduleId === "cascade.core.Subnet")
+        // A subnet's value is what its inner Outputs hold.
+        for (const child of this.nodes)
+          if (child.parent === node.id && child.moduleId === "cascade.core.Output")
+            sources.push({ input: `inner:${child.id}`, nodeId: child.id, output: "output" });
       views.set(node.id, {
         id: node.id,
         moduleId: node.moduleId,
         props: node.props,
-        inputs: node.inputs,
+        inputs,
         seed: nodeSeed(this.seed, node.id),
-        sources: Object.keys(node.definition.inputs ?? {}).flatMap((name) =>
-          (this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? []).map((connection) => ({
-            input: name,
-            nodeId: connection.source.nodeId,
-            output: connection.source.outputName,
-          })),
-        ),
-        stateful: !!node.parent || !!node.definition.container || triggerPort(node),
+        sources,
+        stateful: node.definition.container === "feedback" || insideFeedback.has(node.id) || triggerPort(node),
       });
+    }
     const keys = caches.length ? await keyCaches(views, caches.map((node) => node.id), store) : new Map<string, CacheKeyInfo>();
     const hitInfo = new Map<string, CacheKeyInfo>();
     for (const cache of caches) {
@@ -1091,26 +1130,23 @@ class Graph implements LoadedCascadeGraph {
       list.push(connection.target.nodeId);
       consumers.set(connection.source.nodeId, list);
     }
-    for (const id of exclusiveCone(hitInfo, consumers, new Set(ordered.map((node) => node.id)))) plan.cut.add(id);
+    // Boundary reads have no connection: an Output is read by its Subnet, a subnet's
+    // Input reads the outer wire. They are readers all the same.
+    for (const view of views.values())
+      if (view.moduleId === "cascade.core.Input" || view.moduleId === "cascade.core.Subnet")
+        for (const source of view.sources) {
+          const list = consumers.get(source.nodeId) ?? [];
+          list.push(view.id);
+          consumers.set(source.nodeId, list);
+        }
+    const inRun = new Set(ordered.map((node) => node.id));
+    for (const id of exclusiveCone(hitInfo, consumers, inRun)) plan.cut.add(id);
     if (automatic) {
-      const auto = await planAutoCache(
-        ordered.map((node) => {
-          const pure = !!node.execute && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node) && !callsStage(node.execute);
-          const outputs = Object.values(node.definition.outputs ?? {});
-          return {
-            id: node.id,
-            moduleId: node.moduleId,
-            pure,
-            stores: pure && node.moduleId !== CACHE_MODULE && outputs.some((port) => port.kind === "data"),
-            source: node.execute?.toString() ?? "",
-          };
-        }),
-        views,
-        plan.cut,
-        store,
-      );
+      const auto = await planAutoCache(candidates, views, plan.cut, store);
       plan.auto.keys = auto.keys;
       plan.auto.hits = auto.hits;
+      if (this.skipHitCones && auto.hits.size)
+        for (const id of exclusiveCone(new Map([...auto.hits.keys()].map((id) => [id, auto.keys.get(id)!])), consumers, inRun)) plan.cut.add(id);
     }
     return plan;
   }
