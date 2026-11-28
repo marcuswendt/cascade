@@ -62,7 +62,9 @@ const LIMIT = 750;
 // assets (round 5 studio lane).
 // Raised 105,670 → 105,971 on 2026-11-28 for the band-kernel worker pool and the Noise kernel
 // (round 5 noise lane; simplex.ts moved to tests/fixtures, which offsets 95 lines).
-const SOURCE_LINES_CEILING = 105971;
+// Raised 105,971 → 106,100 on 2026-11-28 for node-path overhead cuts (parallel chunk hashing,
+// cache writer lanes; round 5 overhead lane; measured 106,071 with all round 5 lanes merged).
+const SOURCE_LINES_CEILING = 106100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
