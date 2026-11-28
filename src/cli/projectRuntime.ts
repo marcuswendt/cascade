@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
-import ts from 'typescript';
+import { loadTypescript } from './typescriptLazy.js';
 import { build } from 'esbuild';
 import { CAPABILITIES_BY_ENVIRONMENT, type Diagnostic, type NodeDefinition } from '../../packages/contracts/src/index.js';
 import { createRuntime, PREFLIGHT_WARNING_CODES } from '../../packages/runtime/src/index.js';
@@ -667,6 +667,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
 
     const source = await fs.readFile(moduleFile, 'utf8');
     const mentionsDefinition = /\bexport\s+const\s+definition\b/.test(source);
+    const ts = await loadTypescript();
     const extracted = extractNodeDefinition(source, moduleFile, ts);
     if (!extracted.ok) {
       const reExport = reExportedDefinition(source);

@@ -27,6 +27,7 @@
  * process that claims to be a page would take the browser branch of each.
  */
 
+import { createRequire } from 'node:module';
 import { installImageHost } from '../../server/src/runtime/image.js';
 
 export const CANVAS_PACKAGE = '@napi-rs/canvas';
@@ -68,18 +69,25 @@ interface NapiCanvasModule {
   GlobalFonts: { register(font: Uint8Array, nameAlias?: string): unknown };
 }
 
-let modulePromise: Promise<NapiCanvasModule> | undefined;
+const nodeRequire = createRequire(import.meta.url);
+let loaded: NapiCanvasModule | undefined;
 
 /** Load the renderer, or fail with the one sentence. Cached, including across
- *  a dispose — the binary is loaded once per process either way. */
+ *  a dispose — the binary is loaded once per process either way. Synchronous
+ *  (the package is CommonJS) so a global can load it on first use. */
+function loadCanvasSync(): NapiCanvasModule {
+  if (loaded) return loaded;
+  try {
+    const module = nodeRequire(CANVAS_PACKAGE);
+    loaded = (module.default ?? module) as NapiCanvasModule;
+    return loaded;
+  } catch (error) {
+    throw new MissingCanvasError(error);
+  }
+}
+
 async function loadCanvasModule(): Promise<NapiCanvasModule> {
-  modulePromise ??= import(/* @vite-ignore */ CANVAS_PACKAGE)
-    .then((module) => (module.default ?? module) as NapiCanvasModule)
-    .catch((error) => {
-      modulePromise = undefined;
-      throw new MissingCanvasError(error);
-    });
-  return modulePromise;
+  return loadCanvasSync();
 }
 
 /** Whether this process can draw. Never throws — callers decide what a `false`
@@ -99,7 +107,14 @@ export async function canvasAvailable(): Promise<boolean> {
  * a graph with no canvas node in it still runs on a machine without one.
  */
 export async function installHeadlessCanvas(): Promise<CanvasHost> {
-  const canvas = await loadCanvasModule();
+  // Resolving finds the package without loading its 30 MB binary; the binary
+  // loads when a node first touches one of the globals below (round 4: it was
+  // 100+ ms of every CLI call, image-only graphs included).
+  try {
+    nodeRequire.resolve(CANVAS_PACKAGE);
+  } catch (error) {
+    throw new MissingCanvasError(error);
+  }
   const globals = globalThis as Record<string, unknown>;
 
   /**
@@ -109,6 +124,8 @@ export async function installHeadlessCanvas(): Promise<CanvasHost> {
    * The only addition is `convertToBlob`, which is the browser's name for what
    * `encode` already does.
    */
+  const build = (): Record<string, unknown> => {
+  const canvas = loadCanvasSync();
   class HeadlessOffscreenCanvas extends canvas.Canvas {
     async convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
       const type = options.type ?? 'image/png';
@@ -154,12 +171,29 @@ export async function installHeadlessCanvas(): Promise<CanvasHost> {
     DOMRect: canvas.DOMRect,
     createImageBitmap: createBitmap,
   };
+  return installed;
+  };
 
-  const previous = new Map<string, unknown>();
-  for (const [name, value] of Object.entries(installed)) {
-    if (value === undefined) continue;
-    previous.set(name, globals[name]);
-    globals[name] = value;
+  // Each global is an accessor that builds the set on first read, then turns
+  // itself into a plain value, so a graph that never draws never loads Skia.
+  let built: Record<string, unknown> | undefined;
+  const NAMES = ['OffscreenCanvas', 'Image', 'ImageData', 'Path2D', 'DOMMatrix', 'DOMPoint', 'DOMRect', 'createImageBitmap'];
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const name of NAMES) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globals, name));
+    Object.defineProperty(globals, name, {
+      configurable: true,
+      enumerable: false,
+      get() {
+        built ??= build();
+        const value = built[name];
+        Object.defineProperty(globals, name, { value, configurable: true, writable: true, enumerable: false });
+        return value;
+      },
+      set(value) {
+        Object.defineProperty(globals, name, { value, configurable: true, writable: true, enumerable: false });
+      },
+    });
   }
 
   const renderer = `${CANVAS_PACKAGE} (Skia)`;
@@ -168,7 +202,7 @@ export async function installHeadlessCanvas(): Promise<CanvasHost> {
   const disposeImageHost = installImageHost({
     renderer,
     registerFont(family, bytes) {
-      canvas.GlobalFonts.register(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), family);
+      loadCanvasSync().GlobalFonts.register(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), family);
     },
   });
 
@@ -176,9 +210,9 @@ export async function installHeadlessCanvas(): Promise<CanvasHost> {
     renderer,
     dispose() {
       disposeImageHost();
-      for (const [name, value] of previous) {
-        if (value === undefined) delete globals[name];
-        else globals[name] = value;
+      for (const [name, descriptor] of previous) {
+        if (descriptor === undefined) delete globals[name];
+        else Object.defineProperty(globals, name, descriptor);
       }
     },
   };

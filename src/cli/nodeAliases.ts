@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { loadTypescript } from './typescriptLazy.js';
 import type { NodeDefinition } from '../../packages/contracts/src/index.js';
 import { builtinNodeRegistration, builtinNodeRegistrations } from '../../packages/runtime/src/builtins/index.js';
 import { extractNodeDefinition } from '../../packages/runtime/src/definition/extract.js';
@@ -59,7 +59,7 @@ async function projectReplaces(root: string): Promise<Array<{ moduleId: string; 
     let source: string;
     try { source = await fs.readFile(file, 'utf8'); } catch { continue; }
     if (!/\breplaces\s*:/.test(source)) continue;
-    const extracted = extractNodeDefinition(source, file, ts);
+    const extracted = extractNodeDefinition(source, file, await loadTypescript());
     if (extracted.ok) found.push({ moduleId: `project.${name}`, definition: extracted.definition });
   }
   return found;

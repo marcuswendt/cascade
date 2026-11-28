@@ -19,7 +19,8 @@ import path from 'path';
 import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './pathSafety.js';
 import { readProjectManifest } from './projectConfig.js';
 import { ShellService } from './shell/service.js';
-import * as ts from 'typescript';
+import { createRequire } from 'node:module';
+import type * as TS from 'typescript';
 import { extractNodeDefinition } from '@cascade/runtime/definition/extract';
 import type { NodeDefinition } from '@cascade/contracts';
 
@@ -41,10 +42,17 @@ const BROWSER_ONLY_IDENTIFIERS = new Set([
   'requestAnimationFrame',
 ]);
 
+/** TypeScript, read on first use: a project with no node source to classify never pays its ~100 ms. */
+let typescriptModule: typeof TS | undefined;
+function typescript(): typeof TS {
+  return (typescriptModule ??= createRequire(import.meta.url)('typescript') as typeof TS);
+}
+
 function usesBrowserOnlyApi(source: string, fileName: string): boolean {
+  const ts = typescript();
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   let found = false;
-  const visit = (node: ts.Node): void => {
+  const visit = (node: TS.Node): void => {
     if (found) return;
     if (ts.isIdentifier(node) && BROWSER_ONLY_IDENTIFIERS.has(node.text)) {
       const parent = node.parent;
@@ -353,7 +361,7 @@ export class ProjectRoot {
    */
   private definitionOf(moduleName: string, source: string): NodeDefinition | null {
     try {
-      const result = extractNodeDefinition(source, `nodes/${moduleName}/index.ts`, ts);
+      const result = extractNodeDefinition(source, `nodes/${moduleName}/index.ts`, typescript());
       return result.ok ? result.definition : null;
     } catch {
       return null;
