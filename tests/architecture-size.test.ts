@@ -68,7 +68,9 @@ const LIMIT = 750;
 // round 5 dawn lane).
 // Raised 106,200 → 106,250 on 2026-11-28 for opt-in Studio https (studioTls.ts, flags on
 // studio and serve; measured 106,236).
-const SOURCE_LINES_CEILING = 106250;
+// Raised 106,250 → 107,000 on 2026-11-28 for GPU run fusion (runtime planner and image runner,
+// Dawn pixel backend, --gpu-runs; measured 106,898).
+const SOURCE_LINES_CEILING = 107000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
