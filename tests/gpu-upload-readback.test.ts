@@ -53,7 +53,7 @@ describe('upload and readback on a real Dawn adapter', () => {
       ({ stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/fixtures/dawn-roundtrip.ts', mode], { timeout: 90_000, cwd: fileURLToPath(new URL('..', import.meta.url)) }));
     } catch (error) {
       const failure = error as { signal?: string; code?: number | string };
-      throw new Error(`Dawn child died (signal ${failure.signal ?? 'none'}, code ${failure.code ?? 'none'})`, { cause: error });
+      throw new Error(`Dawn child died (signal ${failure.signal ?? 'none'}, code ${failure.code ?? 'none'}): ${String(error)}`);
     }
     const last = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as { skip?: string; ok?: boolean };
     if (last.skip) return context.skip(`no Dawn adapter here: ${last.skip}`);
