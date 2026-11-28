@@ -253,6 +253,13 @@ export type PropDefinition<T extends PropDataType> = {
    * interpret it; a `panel:` prefix is a Studio convention, not a contract.
    */
   readonly action?: string;
+  /**
+   * This string prop is the path of a file the node reads. `cascade check` and
+   * the start of `cascade run` then refuse a graph whose file is missing or
+   * unreadable, naming the node and the prop, before anything cooks. An empty
+   * value, or a prop driven by an expression, is not checked. String props only.
+   */
+  readonly file?: T extends "string" ? true : never;
 } & NumericMetadata<T> &
   AcceptMetadata<T> &
   SelectMetadata<T>;
@@ -310,6 +317,22 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * start order, trace order and cache keys are the same.
    */
   readonly ioBound?: boolean;
+  /**
+   * Host features beyond `capabilities` that the node cannot run without.
+   * `"webgl2"`: it draws with a WebGL2 context, which Studio and the exported
+   * editor have and a headless `cascade run` does not (yet). `check` and the
+   * start of `run` refuse such a graph in milliseconds instead of cooking its
+   * upstream nodes first.
+   */
+  readonly requires?: readonly "webgl2"[];
+  /**
+   * Environment variables (or the project's `.env`, or the shared commons
+   * `.env`) a paid or keyed node needs. Each entry names one variable, or
+   * alternatives joined with `|` (`"GOOGLE_API_KEY|GEMINI_API_KEY"`: either
+   * will do). `check` and the start of `run` refuse the graph when none of an
+   * entry's names resolves, naming the node.
+   */
+  readonly keys?: readonly string[];
   readonly label?: string;
   /**
    * What the node does, in one or two plain sentences a person (or an agent

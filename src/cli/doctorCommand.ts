@@ -12,9 +12,9 @@
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { provisionPythonEnv, pythonEnvStatus } from '../../server/src/pythonEnv.js';
+import { envNames, projectEnvNames, sharedEnvFile } from './keyResolution.js';
 
 export interface DoctorCheck {
   readonly name: string;
@@ -114,14 +114,6 @@ export async function doctor(root: string, options: { fix?: boolean; log?: (line
 /** Key names every project may use; project and shared files add their own names. */
 const KNOWN_KEYS = ['GOOGLE_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_MAPS_API_KEY', 'FAL_KEY'];
 
-function envNames(file: string): string[] {
-  try {
-    return fs.readFileSync(file, 'utf8').split(/\r?\n/)
-      .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
-      .filter((name): name is string => Boolean(name));
-  } catch { return []; }
-}
-
 /**
  * Which API keys resolve and from where, names only, never a value. The rule is
  * shared by default: process env, then the project's .env (an override), then
@@ -129,10 +121,8 @@ function envNames(file: string): string[] {
  * @field/cascade-kit/keys and its Python twin implement the same order.
  */
 export function keysCheck(root: string, env: NodeJS.ProcessEnv = process.env): DoctorCheck {
-  const shared = env.CASCADE_SHARED_ENV?.trim() || path.join(os.homedir(), 'Documents', 'Cascade', 'commons', '.env');
-  const projectFile = path.join(root, '.env');
-  const isStore = (() => { try { return fs.realpathSync(projectFile) === fs.realpathSync(shared); } catch { return false; } })();
-  const project = new Set(isStore ? [] : envNames(projectFile));
+  const shared = sharedEnvFile(env);
+  const project = projectEnvNames(root, env);
   const store = new Set(envNames(shared));
   const names = [...new Set([...KNOWN_KEYS, ...project, ...store])];
   const rows = names.map((name) => {

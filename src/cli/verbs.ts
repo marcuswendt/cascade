@@ -104,6 +104,10 @@ const object = (properties: Record<string, unknown>, required: string[] = []) =>
 
 const edit = (operation: (args: Record<string, any>) => GraphEditOperation): McpCall => ({ kind: 'edit', operations: (args) => [operation(args)] });
 
+/** What `run`, `validate`, `check` and `inspect` accept (runFlags.ts refuses the rest). `--scene` and `--write` go to the editor handler first. */
+const cookFlags = { node: 'list', 'entry-node': 'value', env: 'list', seed: 'value', strict: 'flag', verbose: 'flag', json: 'flag', fresh: 'flag', 'no-cache': 'flag' } as const;
+const runOptions = { ...cookFlags, 'out-node': 'list', frames: 'value', fps: 'value', out: 'value', mp4: 'value', crf: 'value', timeout: 'value', 'gpu-runs': 'flag', scene: 'value', write: 'flag' } as const;
+
 // ---------------------------------------------------------------------------
 // The table
 
@@ -122,12 +126,12 @@ export const VERBS: readonly Verb[] = [
 
   // Running
   {
-    ...runVerb, name: 'run', usage: '<graph-file> [options]', summary: 'Execute a graph file', json: 'keep',
+    ...runVerb, name: 'run', usage: '<graph-file> [options]', summary: 'Execute a graph file', json: 'keep', options: runOptions,
     mcp: [
       {
         name: 'cook',
-        description: 'Run a graph headlessly, optionally only the given node (cascade run). `data.images` lists each image output\'s file; `out` copies them there as <node>[.<port>].<ext>, `outNodes` adds mid-graph nodes.',
-        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' }, gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' }, timeoutMs: { type: 'number' } }, ['graph']),
+        description: 'Run a graph headlessly, optionally only the given node (cascade run). `data.images` lists each image output\'s file; `out` copies them there as <node>[.<port>].<ext>, `outNodes` adds mid-graph nodes. `data.outputs` is { node: { port: value } } as plain JSON (buffers are { $bytes }, huge values { $truncated }).',
+        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' }, gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' }, timeoutMs: { type: 'number' } }, ['graph']),
         call: {
           kind: 'cli',
           argv: (args, resolve) => [
@@ -154,7 +158,7 @@ export const VERBS: readonly Verb[] = [
           outNodes,
           env,
           scene: { type: 'string', description: 'A scene file to apply first' },
-          noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' },
+          noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' },
           gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' },
           timeoutMs: { type: 'number' },
         }, ['graph', 'frames']),
@@ -177,9 +181,9 @@ export const VERBS: readonly Verb[] = [
     ],
   },
   { name: 'render', usage: '<graph-file> [--frames <range>] [--node <id>] [--workers N] [--final] [--prores]', summary: 'Render an animation across worker processes, then a preview video (cascade render --help)', section: 'run', handler: 'render', json: 'keep', help: 'own', version: 'handler' },
-  { ...runVerb, name: 'validate', usage: '<graph-file> [options]', summary: 'Validate a graph file without executing', json: 'envelope' },
+  { ...runVerb, name: 'validate', usage: '<graph-file> [options]', summary: 'Validate a graph file without executing', json: 'envelope', options: cookFlags },
   {
-    ...runVerb, name: 'check', usage: '<graph-file> [options]', summary: 'Statically check node definitions, types, and graph structure', json: 'envelope',
+    ...runVerb, name: 'check', usage: '<graph-file> [options]', summary: 'Statically check node definitions, types, and graph structure', json: 'envelope', options: { ...cookFlags, fix: 'flag' },
     mcp: [{
       name: 'check',
       description: 'Statically check a graph: node definitions, port types and the host capabilities a run needs (cascade check).',
@@ -188,7 +192,7 @@ export const VERBS: readonly Verb[] = [
     }],
   },
   {
-    ...runVerb, name: 'inspect', usage: '<graph-file>', summary: 'Print a machine-readable graph and node-definition summary', json: 'envelope',
+    ...runVerb, name: 'inspect', usage: '<graph-file>', summary: 'Print a machine-readable graph and node-definition summary', json: 'envelope', options: cookFlags,
     mcp: [{
       name: 'inspect',
       description: 'Every node with its classification and full definition (cascade inspect).',
@@ -587,7 +591,7 @@ export const VERBS: readonly Verb[] = [
         cell: { type: 'integer', description: 'Sheet cell width (default 360; 0 = own size)' },
         columns: { type: 'integer' },
         max: { type: 'integer', description: 'Allow more than 64 cells' },
-        noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node cache' },
+        noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' },
         timeoutMs: { type: 'number' },
       }, ['graph', 'vary']),
       call: {

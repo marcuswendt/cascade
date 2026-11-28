@@ -82,6 +82,8 @@ const prop = object(
     expression: { type: "string", minLength: 1 },
     // A button that fires a named host action instead of an editable field.
     action: { type: "string", minLength: 1 },
+    // A string prop holding the path of a file the node reads: checked before a run.
+    file: { const: true },
   },
   ["type", "default"],
 );
@@ -111,6 +113,8 @@ export const nodeDefinitionSchema = {
       },
       gpuLimits: record({ type: "number", minimum: 0 }),
       ioBound: { type: "boolean" },
+      requires: { type: "array", items: { enum: ["webgl2"] }, uniqueItems: true },
+      keys: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
       label: description,
       description,
       category: { enum: NODE_CATEGORIES },

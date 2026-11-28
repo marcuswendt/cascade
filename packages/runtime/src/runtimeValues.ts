@@ -222,8 +222,29 @@ export function runtimeValue(
       type !== "int" &&
       type !== "bool" &&
       type !== "string");
-  if (!valid) misuse("runtime/value-type", `${path} is not a valid ${type}`);
+  if (!valid) misuse("runtime/value-type", `${path} is not a valid ${type}: expected ${type}, got ${describeReceived(value)}`);
   return keep(value);
+}
+
+/**
+ * The value a typed port received, in a few words, for the error that refuses
+ * it: `null`, `number NaN`, `string "abc"`, `array of 3`, `object {a, b}`.
+ * An agent reading "expected bool, got null" knows the producer returned
+ * nothing; "is not a valid bool" says only that something went wrong.
+ */
+function describeReceived(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return `array of ${value.length}`;
+  switch (typeof value) {
+    case "string": return `string ${JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}...` : value)}`;
+    case "number": return `number ${value}`;
+    case "boolean": return `boolean ${value}`;
+    case "object": {
+      const keys = Object.keys(value as object);
+      return `object {${keys.slice(0, 4).join(", ")}${keys.length > 4 ? ", ..." : ""}}`;
+    }
+    default: return typeof value;
+  }
 }
 
 export function sameValues(a: readonly unknown[], b: readonly unknown[], equal: (x: unknown, y: unknown) => boolean): boolean {

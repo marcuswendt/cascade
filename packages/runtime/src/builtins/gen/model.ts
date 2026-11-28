@@ -121,7 +121,8 @@ function checkRequest(req: ModelRequest, cacheMode: string): void {
 interface Media { readonly url?: string; readonly bytes?: Uint8Array; readonly ext: string }
 interface ProviderResult { readonly response: Record<string, unknown>; readonly media: Media[] }
 
-const KEY_NAMES: Record<string, readonly string[]> = {
+/** The environment variables each paid provider reads (also read by the CLI's preflight). */
+export const KEY_NAMES: Record<string, readonly string[]> = {
   fal: ["FAL_KEY"], gemini: ["GOOGLE_API_KEY", "GEMINI_API_KEY"], magnific: ["MAGNIFIC_KEY"], topaz: ["TOPAZ_API_KEY"],
 };
 

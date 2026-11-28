@@ -34,7 +34,7 @@ export const sourceDefinition = {
     frames: { kind: "data", type: "array", description: "Project paths of the frame PNGs, in order; empty unless extractFrames is on." },
   },
   props: {
-    file: { type: "string", default: "", label: "File", description: "Project path of the video (mp4, mov, webm ...). Empty does nothing." },
+    file: { type: "string", default: "", label: "File", description: "Project path of the video (mp4, mov, webm ...). Empty does nothing.", file: true },
     start: { type: "int", default: 0, min: 0, label: "First frame", description: "First frame to keep, counting from 0." },
     end: { type: "int", default: 0, min: 0, label: "End frame", description: "Frame to stop before. 0 keeps everything to the end." },
     fps: { type: "float", default: 0, min: 0, max: 240, label: "Frame rate", description: "Resample to this many frames per second. 0 keeps the file's rate." },
@@ -57,7 +57,7 @@ export const frameDefinition = {
   inputs: { clip: { kind: "data", type: "object", description: "A clip, from Source or any edit node." } },
   outputs: { image: { kind: "data", type: "image", description: "The frame at full clip size." } },
   props: {
-    file: { type: "string", default: "", label: "File", description: "A video path to read when no clip is wired." },
+    file: { type: "string", default: "", label: "File", description: "A video path to read when no clip is wired.", file: true },
     index: { type: "int", default: 0, min: 0, label: "Frame", description: "Frame number, counting from 0; past the end gives the last frame." },
     time: { type: "float", default: -1, label: "Time (s)", description: "Seconds into the clip. Negative uses the frame number instead." },
   },
@@ -80,7 +80,7 @@ export const framesDefinition = {
     info: { kind: "data", type: "object", description: "path, duration, and per frame: seconds, label and file." },
   },
   props: {
-    file: { type: "string", default: "", label: "File", description: "A video path to read when no clip is wired." },
+    file: { type: "string", default: "", label: "File", description: "A video path to read when no clip is wired.", file: true },
     times: { type: "string", default: "", label: "Times (s)", description: "Comma-separated seconds into the clip, for example `0, 2.5, 10`. Past the end gives the last frame." },
     fractions: { type: "string", default: "", label: "Fractions", description: "Comma-separated positions as a fraction of the duration (`0.25, 0.5`) or percentages (`25%, 50%`)." },
     count: { type: "int", default: 0, min: 0, max: 64, label: "Count", description: "When times and fractions are empty: this many frames evenly spaced through the clip (each in the middle of its share). 0 gives one." },
@@ -281,7 +281,7 @@ export const encodeDefinition = {
       ],
     },
     out: { type: "string", default: "", label: "Output", description: "Project path of the file. Empty writes to .cascade-cache/video/. The extension is set by the preset (.mp4 or .mov)." },
-    file: { type: "string", default: "", label: "Source video", description: "A video file to re-encode when no clip, frames or pattern are given (resize, change codec)." },
+    file: { type: "string", default: "", label: "Source video", description: "A video file to re-encode when no clip, frames or pattern are given (resize, change codec).", file: true },
     pattern: { type: "string", default: "", label: "Frame pattern", description: "Numbered frames in ffmpeg form, such as renders/foil.%04d.png, when nothing is wired." },
     startNumber: { type: "int", default: 1, min: 0, label: "First number", description: "The first frame number in the pattern." },
     fps: { type: "float", default: 0, min: 0, max: 240, label: "Frame rate", description: "Output frames per second. 0 uses the clip's rate, or 25 for frames." },

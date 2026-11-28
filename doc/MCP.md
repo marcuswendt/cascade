@@ -33,7 +33,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | `subnet_create`, `subnet_move`, `subnet_dissolve` | `cascade subnet create \| move \| dissolve` |
 | `edit` | `cascade edit` (a batch of operations, all or nothing) |
 | `check`, `inspect` | `cascade check \| inspect` |
-| `cook` | `cascade run <graph> [--node <id>] [--out] [--out-node]… [--no-cache] [--gpu-runs]`; `outNodes`, `noCache`, `gpuRuns` |
+| `cook` | `cascade run <graph> [--node <id>] [--out] [--out-node]… [--no-cache] [--gpu-runs]`; `outNodes`, `noCache` (skips `<graph>.cache` only; the `.cascade-cache` stage store stays on), `gpuRuns`. Returns `data.outputs` (`{ node: { port: value } }`, see CLI_REFERENCE "Outputs as data"); a graph that cannot run fails at once with preflight codes. |
 | `render` | `cascade run <graph> --frames … [--fps] [--out] [--node]… [--out-node]… [--scene] [--no-cache] [--gpu-runs]` |
 | `export` | `cascade export <graph> --plan \| --out <dir>` |
 | `share` | `cascade share <graph \| directory> [--name] [--scope] [--protected]` (deploys; `data.url` is the link) |

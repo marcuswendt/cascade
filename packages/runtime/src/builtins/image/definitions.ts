@@ -222,7 +222,7 @@ export const imageDefinition = {
   inputs: { image: { kind: "data", type: "image", description: "Used instead of the file when wired." } },
   outputs: { image: { kind: "data", type: "image" } },
   props: {
-    file: { type: "string", default: "", label: "File", description: "A project-relative image path." },
+    file: { type: "string", default: "", label: "File", description: "A project-relative image path.", file: true },
     resolutionMode: {
       description: "Original keeps the file's size; Max Resolution only shrinks a larger image; Fixed Resolution resizes to the given size.",
       type: "string", default: "original", label: "Resolution Mode", control: "select",

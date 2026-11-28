@@ -2,6 +2,20 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `cascade run --json` returns `data.outputs`: `{ node: { port: value } }` as plain JSON, so an agent reads a Measure, a Diff or a report from the run's answer. Buffers are `{ "$bytes": n }` / `{ "$array", length }`, oversized values `{ "$truncated": true }`.
+- Preflight in `cascade check` and at the start of `cascade run`: a missing or outside-project file, a missing key, WebGL2 in a headless run and a stale Python environment stop the graph in milliseconds, naming the node (an absolute path that exists, and a value outside `min`/`max`, are warnings). Node definitions declare it with `file: true` on a string prop, `requires: ['webgl2']` and `keys: ['A|B']`.
+- `run`, `validate`, `check` and `inspect` refuse an unknown flag and name the nearest one (a misspelt `--no-cache` was ignored before).
+- A graph node that names a type that does not exist, and a project node that imports a package the project has not installed, now get a "did you mean" and an `npm install` message instead of a cache-file path.
+
+### Changed
+
+- Headless runs read absolute file paths as they are (the leading slash was stripped, giving `<project>/Users/...` and a doubled-path ENOENT). Writes stay in the cache folder.
+- Documented that `--no-cache` (MCP `noCache`) skips only `<graph>.cache`; the `.cascade-cache` stage store stays on, and there is no `--cold`.
+
 ## 0.22.0 — 2026-11-28
 
 ### Added
