@@ -157,7 +157,8 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
   }
 
   function attach(value: unknown, directory: string, refs: ReadonlySet<string>): unknown {
-    if (typeof value === 'string') return refs.has(value) ? path.join(directory, value) : value;
+    // Project-relative, like every other file a node names: the image loader reads `/abs` as `abs` inside the project.
+    if (typeof value === 'string') return refs.has(value) ? path.relative(base, path.join(directory, value)) : value;
     if (Array.isArray(value)) return value.map((item) => attach(item, directory, refs));
     if (value && typeof value === 'object')
       return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, attach(item, directory, refs)]));

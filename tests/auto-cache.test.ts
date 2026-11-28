@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { runGraph } from '@/cli/runner';
 import { clearCache, listCache } from '@/cli/locks/graphCache';
 import { createNodeCacheStore } from '@/cli/nodeCacheStore';
@@ -144,6 +145,38 @@ describe('automatic node cache', () => {
     await run(file);
     expect(calls()).toEqual(['p']);
     expect(fs.existsSync(path.join(root, 'plate.txt'))).toBe(true);
+  });
+
+  it('feeds an image node from a stored entry (the path is project-relative) and saves the same bytes', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-auto-cache-img-')));
+    roots.push(root);
+    const raw = Buffer.alloc(64 * 48 * 3);
+    for (let i = 0; i < raw.length; i++) raw[i] = (i * 2654435761) >>> 24;
+    await sharp(raw, { raw: { width: 64, height: 48, channels: 3 } }).png().toFile(path.join(root, 'in.png'));
+    const file = path.join(root, 'g.cascade');
+    const write = (radius: number) =>
+      fs.writeFileSync(file, JSON.stringify({
+        version: '0.2',
+        nodes: [
+          { id: 'n0', module: 'cascade.image.Image', props: { file: 'in.png', resolutionMode: 'fixed', fixedResolution: [64, 48] } },
+          { id: 'n1', module: 'cascade.image.Blur', props: { radius: 3 } },
+          { id: 'n2', module: 'cascade.image.Invert', props: {} },
+          { id: 'n3', module: 'cascade.image.Blur', props: { radius } },
+        ],
+        connections: [[['n0', 0, 'image'], ['n1', 0, 'image']], [['n1', 0, 'image'], ['n2', 0, 'image']], [['n2', 0, 'image'], ['n3', 0, 'image']]],
+      }));
+    const saved = async (radius: number, name: string) => {
+      write(radius);
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      await runGraph({ file, json: true, nodes: ['n3'], out: path.join(root, name) });
+      return fs.readFileSync(path.join(root, name, fs.readdirSync(path.join(root, name))[0]!));
+    };
+    await saved(5, 'a');
+    const warm = await saved(6, 'b');
+    process.env.CASCADE_NO_CACHE = '1';
+    const plain = await saved(6, 'c');
+    expect(warm.equals(plain)).toBe(true);
   });
 
   it('evicts least recently used entries past the limit', async () => {
