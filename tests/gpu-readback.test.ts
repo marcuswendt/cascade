@@ -61,9 +61,18 @@ describe('explicit RGBA texture readback', () => {
     f.buffer.mapAsync.mockImplementation(() => new Promise(() => {}));
     const controller = new AbortController();
     const pending = readTexture(f.device, f.texture, { signal: controller.signal });
+    await vi.waitFor(() => expect(f.buffer.mapAsync).toHaveBeenCalled());
     controller.abort();
     await expect(pending).rejects.toThrow(/abort/i);
     expect(f.buffer.destroy).toHaveBeenCalledOnce();
+  });
+  it('aborted before the copy starts allocates nothing', async () => {
+    const f = fixture();
+    const controller = new AbortController();
+    const pending = readTexture(f.device, f.texture, { signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toThrow(/abort/i);
+    expect(f.device.createBuffer).not.toHaveBeenCalled();
   });
   it('rejects unsupported formats before allocating', async () => {
     const f = fixture();
