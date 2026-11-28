@@ -70,7 +70,7 @@ export function blurTaps(sigma: number): { readonly weights: readonly number[]; 
 }
 
 /** The tables of a node as one 4 x 256 byte block. */
-function packTables(tables: ChannelTables): Uint8Array {
+export function packTables(tables: ChannelTables): Uint8Array {
   const out = new Uint8Array(1024);
   for (let c = 0; c < 4; c++) {
     const table = tables[c];

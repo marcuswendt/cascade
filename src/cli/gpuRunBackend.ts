@@ -10,9 +10,11 @@
  * `createComputePipelineAsync` and are cached on the host.
  *
  * Byte-exact where the maths is integer: the lookup operations use the very
- * tables the u8 kernels use, and Blur is libvips' integer taps with clamped
- * edges. Composite is float maths on the bytes, within a stated tolerance of
- * libvips (`tests/gpu-runs-native.test.ts`).
+ * tables the u8 kernels use. Blur uses libvips' integer taps with clamped edges,
+ * horizontal pass first, but libvips' own rounding is not a function of the tap
+ * sum (its vector path), so Blur lands within 2 of it, byte-exact only for the
+ * tiny kernels. Composite is float maths on the bytes, within 2 of libvips
+ * (`tests/gpu-runs-native.test.ts` states the measured tolerances).
  */
 import type { ImagePixels } from '../../packages/contracts/src/index.js';
 import type { GpuHost } from '../../packages/runtime/src/gpu.js';
