@@ -364,6 +364,8 @@ export async function runDeterministicProjectGraph(
   observe?: GraphObserver,
   /** Called after a completed run, before the runtime is disposed: saving outputs, checking assertions. */
   afterRun?: (graph: LoadedCascadeGraph) => Promise<void>,
+  /** Nodes whose outputs are saved (`--node`, `--out-node`); GPU run fusion never absorbs them. Defaults to the entry node. */
+  keep: readonly string[] = entryNode ? [entryNode] : [],
 ): Promise<boolean> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
@@ -376,7 +378,7 @@ export async function runDeterministicProjectGraph(
     nodes: prepared.registrations,
     // A run trusts what its nodes hand over instead of walking it to freeze
     // (Studio and `cook` keep `"freeze"`), and overlaps independent stages.
-    ...headlessExecution(host, entryNode ? [entryNode] : []),
+    ...headlessExecution(host, keep),
   });
   let graph: LoadedCascadeGraph | undefined;
   try {

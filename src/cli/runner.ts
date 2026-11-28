@@ -351,7 +351,8 @@ export async function runGraph(options: RunOptions): Promise<void> {
       const cook = runs[runs.length - 1]?.ms;
       if (cook !== undefined) trace.recordSaved(cook + performance.now() - saving);
     };
-    if (await runDeterministicProjectGraph(file, graphData, target, observe, saveImages)) {
+    const keep = [...(nodes?.length ? nodes : entryNode ? [entryNode] : []), ...(options.outNodes ?? [])];
+    if (await runDeterministicProjectGraph(file, graphData, target, observe, saveImages, keep)) {
       if (verbose) console.log('Graph execution completed');
       releaseHost();
       const tracePath = writeTrace();
