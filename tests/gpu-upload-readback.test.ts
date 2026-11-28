@@ -47,16 +47,19 @@ describe('uploadPixels', () => {
 // Native part: a child process, so a segfault fails this test instead of the
 // runner, and a machine without Dawn or an adapter skips cleanly.
 describe('upload and readback on a real Dawn adapter', () => {
-  it('round-trips byte-identically and survives 20 readbacks after pipeline creation', async (context) => {
+  async function child(mode: string, context: { skip(note: string): never }) {
     let stdout: string;
     try {
-      ({ stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/fixtures/dawn-roundtrip.ts'], { timeout: 90_000, cwd: fileURLToPath(new URL('..', import.meta.url)) }));
+      ({ stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/fixtures/dawn-roundtrip.ts', mode], { timeout: 90_000, cwd: fileURLToPath(new URL('..', import.meta.url)) }));
     } catch (error) {
       const failure = error as { signal?: string; code?: number | string };
-      throw new Error(`Dawn child died (signal ${failure.signal ?? 'none'}, code ${failure.code ?? 'none'}); this is the readback segfault`, { cause: error });
+      throw new Error(`Dawn child died (signal ${failure.signal ?? 'none'}, code ${failure.code ?? 'none'})`, { cause: error });
     }
     const last = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as { skip?: string; ok?: boolean };
     if (last.skip) return context.skip(`no Dawn adapter here: ${last.skip}`);
-    expect(last.ok).toBe(true);
+    return last;
+  }
+  it('round-trips byte-identically, 1 px to 4K', async (context) => {
+    expect((await child('trip', context))?.ok).toBe(true);
   }, 100_000);
 });

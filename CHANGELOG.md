@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- Node GPU code can now upload pixels to a texture (`uploadPixels` in `server/src/runtime/gpu`), the mirror of `readTexture`. Round trips are byte-identical up to 4K.
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed

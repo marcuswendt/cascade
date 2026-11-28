@@ -77,28 +77,6 @@ export const ColorWrite = {
   ALL: 0xf,
 } as const;
 
-/**
- * Let the event loop turn once before a copy that ends in `mapAsync`.
- *
- * Dawn's Node binding (`webgpu` 0.6.0 and 0.6.2) segfaults (exit 139) when a
- * readback starts straight after a synchronous stretch that created compute
- * pipelines: the pipeline work finishes on a Dawn thread and the binding hands
- * its completion to the loop, so a `submit` + `mapAsync` that runs before the
- * loop has turned races it. Reproduced 28 Nov 2026 at 256 px: four pipelines,
- * a few ms of plain JavaScript, then a readback crashed 6 runs in 12; with one
- * `setImmediate` before the copy, 0 in 48. Any node that builds a pipeline and
- * then calls `writeTexture` in the same turn hits this, so the helpers yield.
- * Browsers and fake devices lose nothing: one macrotask is microseconds.
- */
-export function yieldToGpu(): Promise<void> {
-  if (process.env.NOYIELD) return Promise.resolve();
-  return new Promise((resolve) => {
-    const turn = (globalThis as { setImmediate?: (fn: () => void) => unknown }).setImmediate;
-    if (turn) turn(resolve);
-    else setTimeout(resolve, 0);
-  });
-}
-
 /** Read one single-sample rgba8unorm 2D texture into owned, tightly packed
  * top-left RGBA bytes. No colour conversion, PNG encoding or graph transport.
  * The caller owns the source texture and must give it COPY_SRC usage.
@@ -122,7 +100,6 @@ export async function readTexture(
   const { width, height } = texture;
   const rowBytes = width * 4;
   const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
-  await yieldToGpu();
   if (signal?.aborted) throw new Error('GPU readback aborted');
   let buffer: GPUBuffer | undefined;
   let mapped = false;
@@ -196,7 +173,6 @@ export async function uploadPixels(
   const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
   const usage = options.usage ?? UPLOAD_USAGE;
   if (!(usage & TextureUsage.COPY_DST) && !options.texture) throw new Error('GPU upload requires COPY_DST usage');
-  await yieldToGpu();
   const source = pixels.data instanceof Uint8Array ? pixels.data
     : ArrayBuffer.isView(pixels.data) ? new Uint8Array(pixels.data.buffer, pixels.data.byteOffset, pixels.data.byteLength)
     : Uint8Array.from(pixels.data);
