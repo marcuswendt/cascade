@@ -20,6 +20,7 @@ under the MIT license. [Getting started and features](https://cascade.field.io).
 - Expressions on parameters, with Houdini's variables and functions: `$F`, `$FF`, `$T`, `$FPS`, and `ch()` to read another parameter.
 - Keyframe channels on parameters, edited through a timeline panel with transport, playhead, scrubbing, and a dope sheet.
 - Offline rendering with `cascade run`: Skia for Canvas2D, optional Dawn for compatible WebGPU nodes, and `--frames 1-100` for numbered image sequences.
+- Fast image work: image nodes run on libvips (`sharp` headless, `wasm-vips` in Studio), every node is cached across runs, independent nodes cook in parallel, and `cascade run --gpu-runs` cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run (opt-in; libvips stays the default).
 - A coding-agent console per project, running in the project directory, with a watcher that picks up the files it rewrites without a reload.
 - Explicit browser and server capabilities for WebGPU, files, media, Python, and allowlisted shell commands.
 - A Svelte Studio with an infinite canvas, Inspector, Viewer, timeline, and project workbench.
@@ -133,6 +134,18 @@ Then open `http://KURO:3030`. Cascade uses a specific non-loopback `--host` as
 both the bind target and allowed browser hostname. Use repeatable
 `--trusted-host` only when the bind address and browser hostname differ.
 Wildcard remote binds, unknown options, and invalid ports fail immediately.
+
+Over plain http a remote browser cooks images on the slower JS kernels, because
+browsers only allow wasm-vips in a secure page. Give Studio a certificate and
+key to serve https instead (on a tailnet, `tailscale cert <name>` writes both):
+
+```bash
+cascade . --host kuro.tailnet.ts.net --tls-cert kuro.tailnet.ts.net.crt --tls-key kuro.tailnet.ts.net.key
+```
+
+Then open `https://kuro.tailnet.ts.net:3030`. `cascade serve start|restart|install`
+take the same `--https`, `--tls-cert` and `--tls-key` flags; see the
+[CLI reference](doc/CLI_REFERENCE.md).
 
 An HTTPS reverse proxy may terminate TLS and forward to a loopback Studio. In
 that case, name both sides explicitly:
@@ -382,7 +395,7 @@ a second set of node algorithms.
 | Headless CLI | Executes all-definition-v1 or all-dynamic documents; mixed documents are rejected. Both styles can render frame sequences. |
 | Embedded runtime | `cascade/runtime` is the neutral definition-v1 API for Node and browser hosts. It does not load Studio or interpret dynamic nodes. |
 | Static browser player | `cascade build` exports definition-v1 browser/portable graphs with assets and optional browser WebGPU. No server operations, dynamic modules or project Studio panels. Same-origin JavaScript controls; ordinary cross-origin iframe embeds. |
-| GPU | Studio and the optional Dawn CLI host provide a shared device, adapter metadata, limits, and per-node caches. Portable GPU nodes render offscreen and explicitly read RGBA8 pixels through `cascade/gpu`; graph ports still carry images. See [headless GPU rendering](doc/HEADLESS_GPU.md). |
+| GPU | Studio and the optional Dawn CLI host provide a shared device, adapter metadata, limits, and per-node caches. Portable GPU nodes render offscreen and explicitly read RGBA8 pixels through `cascade/gpu`; graph ports still carry images. The opt-in `cascade run --gpu-runs` cooks chains of built-in image nodes as one Dawn run, falling back to libvips per step. See [headless GPU rendering](doc/HEADLESS_GPU.md). |
 | External services | Project-owned and optional. Cascade itself requires no paid provider or model subscription. |
 
 ## Repository map

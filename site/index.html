@@ -117,7 +117,7 @@
     <li><strong>2D and 3D geometry systems</strong> using a shared geometry type, transforms, merging, copying to points, SVG export, scenes, lights, and Houdini-style cameras.</li>
     <li><strong>Motion and simulation</strong> with expressions, keyframes, a timeline, explicit Feedback loops, particles, forces, bounded checkpoints, and trails that remain printable geometry.</li>
     <li><strong>Interactive browser work</strong> as a standalone static player, without shipping Studio or running a Cascade server.</li>
-    <li><strong>Offline stills and sequences</strong> through the CLI, using Skia for Canvas2D work or optional Dawn for portable WebGPU nodes.</li>
+    <li><strong>Offline stills and sequences</strong> through the CLI, using libvips for image work, Skia for Canvas2D, or optional Dawn for portable WebGPU nodes.</li>
     <li><strong>Project-specific tools</strong> as typed TypeScript nodes and trusted Studio panels, including file, Python, media, and allowlisted shell stages where the host permits them.</li>
   </ul>
 
@@ -251,12 +251,38 @@ Files:
 cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 120000</pre>
   <p>Portable WebGPU nodes run through optional Dawn on supported machines. Dawn loads only when a GPU node cooks; CPU projects do not require it. It is a native GPU host, not a browser emulator, and does not provide DOM, video, WebGL, or browser-only APIs. Agent callers should bound frame counts and dimensions, set a timeout, check the exit code, and retain the graph, code, assets, seed, and settings with selected outputs.</p>
 
+  <h2>Fast image work</h2>
+  <p>New in 0.20 to 0.22. Image nodes run on libvips: <code>sharp</code> in the CLI and <code>wasm-vips</code> in Studio, with the JS kernels kept as the fallback and the reference. In Studio an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit shows in 0.2 s instead of 13 s.</p>
+  <ul>
+    <li><strong>Every node is cached across runs</strong>, keyed on its inputs, props, seed and source, beside the graph in <code>&lt;graph&gt;.cache</code> (20 GB per graph, oldest out first). Change one parameter and only what depends on it cooks again. <code>--no-cache</code> skips it; <code>cascade cache ls|clear</code> shows and clears it.</li>
+    <li><strong>Independent nodes cook in parallel</strong>, and Noise runs on worker threads: eight 8 MP branches take 3.2 s instead of 18 s. <code>CASCADE_CPU_LANES</code> sets how many at once.</li>
+    <li><strong>GPU runs, opt-in.</strong> <code>cascade run --gpu-runs</code> cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run: each input uploaded once, one readback. A 4K ten-node chain takes 31 ms instead of 152 ms. Levels, Invert and Curves match libvips exactly; Blur and Composite are within 2 per channel. A step the GPU cannot take cooks on libvips, with a warning.</li>
+  </ul>
+  <pre>cascade run index.cascade --out renders
+cascade run index.cascade --gpu-runs --out renders
+cascade run index.cascade --no-cache
+cascade cache ls index.cascade</pre>
+  <div class="note">
+    <p>A browser only runs <code>wasm-vips</code> in a secure page. On localhost that is automatic. For Studio on another machine, serve it over https (next section) or it cooks on the slower JS kernels; the browser console says which is active.</p>
+  </div>
+
+  <h2>Studio on another machine</h2>
+  <p>Studio serves on localhost by default. <code>--host</code> exposes it to a trusted network, and a certificate and key make it https, so the remote browser gets libvips too. On a tailnet, <code>tailscale cert</code> writes both files; any certificate that names the host you type works.</p>
+  <pre>tailscale cert kuro.tailnet.ts.net
+cascade . --host kuro.tailnet.ts.net --tls-cert kuro.tailnet.ts.net.crt --tls-key kuro.tailnet.ts.net.key</pre>
+  <p>Then open <code>https://kuro.tailnet.ts.net:3030</code>. <code>cascade serve start</code> takes the same flags and keeps them. Tailscale certificates last 90 days; run <code>tailscale cert</code> again and <code>cascade serve restart</code>.</p>
+
   <h2>Useful commands</h2>
   <pre>cascade new &lt;name&gt;            create a sketch and open it
 cascade .                     open the sketch in this folder
 cascade node &lt;Name&gt;           scaffold a typed custom node
 cascade run &lt;graph.cascade&gt;   execute a graph headlessly, no browser
 cascade run &lt;graph&gt; --frames 1-48 --fps 24
+cascade run &lt;graph&gt; --gpu-runs  chain image nodes on the GPU
+cascade sweep &lt;graph&gt; &lt;node.prop&gt;=a,b,c  one sheet of variants
+cascade look &lt;graph&gt;          one sheet of every output
+cascade cache ls &lt;graph&gt;      what is cached beside a graph
+cascade serve start           Studio as a background service
 cascade build &lt;graph&gt; --out &lt;new-directory&gt;
 cascade export &lt;graph&gt; --plan   what a shared editor would ship
 cascade export &lt;graph&gt; --out &lt;dir&gt;
@@ -271,7 +297,7 @@ cascade --help                all of it</pre>
   <h2>A few things worth knowing</h2>
   <ul>
     <li>Some sketches need more than Node. A project may use Python, native image libraries, external tools, or optional Dawn; check its README and <code>package.json</code> before assuming it is broken.</li>
-    <li>Studio serves on localhost by default. <code>--host</code> exposes it on your network for a browser on another machine, and that is for a trusted network only. <strong>Never put Studio on the public internet</strong>; it compiles and runs code from the project folder by design.</li>
+    <li>Studio on another machine is for a trusted network only, https or not. <strong>Never put Studio on the public internet</strong>; it compiles and runs code from the project folder by design.</li>
     <li>A static player is the public deployment surface. It includes only compatible graph code and declared assets, and needs no Cascade API.</li>
     <li>GPU output can vary across hardware and drivers. Record adapter information and use image tolerances rather than assuming identical pixels everywhere.</li>
     <li>A project declares the credential names it needs, never their values. Values default to <code>~/.cascade/credentials.yaml</code>, or to the file selected by <code>CASCADE_CREDENTIALS</code>, and are never stored in a graph.</li>
@@ -347,7 +373,9 @@ cascade --help                all of it</pre>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/PROJECT_AUTHORING.md">Project authoring</a> — project layout, graph files, and typed nodes.</li>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/EDITOR_EXPORT.md">Shareable editors</a>: publishing parameters, the export boundary, scenes and deploying.</li>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/WEB_PLAYER.md">Browser player</a> — embedding, controls, assets, and host limits.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/HEADLESS_GPU.md">Headless WebGPU</a> — Dawn setup, JSON render manifests, testing, and platform caveats.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/HEADLESS_GPU.md">Headless WebGPU</a> — Dawn setup, GPU runs, JSON render manifests, testing, and platform caveats.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/CLI_REFERENCE.md">CLI reference</a> — every command and flag, the cache, https Studio and isolation settings.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/MCP.md">MCP server</a> — the graph tools for coding agents, and the CLI command behind each.</li>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/NODE_REFERENCE.md">Node reference</a> — the generated reference for core, geometry, particle, and scene nodes.</li>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/ARCHITECTURE.md">Architecture</a> — contracts, runtime, hosts, and dependency boundaries.</li>
   </ul>
