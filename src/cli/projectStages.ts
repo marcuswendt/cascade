@@ -20,6 +20,7 @@
  * that ask for fresh processes (`cascade parity`, which must see what a cold
  * process draws), keep the one-shot path.
  */
+import os from 'node:os';
 import { installStageBridge } from '../../server/src/runtime/stage.js';
 import { callStage, type StageTrace } from '../../server/src/stageCache.js';
 import { readStageConfig, runProjectStage } from '../../server/src/stageRunner.js';
@@ -70,14 +71,54 @@ function stageWorkerCount(config: { workers?: number }, poolSize?: number): numb
 const LANES_KEY = '__cascadeStageLanes';
 
 /**
- * How many nodes a headless run should cook at once: the stage pool's size
- * while a bridge with a warm worker is installed, else 1. Nodes overlap only
- * where they wait on Python; a graph of JS nodes keeps cooking one at a time,
- * so its trace's node timings stay its own.
+ * How many Python stage calls a headless run keeps in flight: the warm pool's
+ * size while a bridge with a warm worker is installed, else 1 (one-shot
+ * subprocesses are not overlapped). Not the node concurrency any more: see
+ * `cpuLaneLimit`.
  */
 export function installedStageLanes(): number {
   const lanes = (globalThis as Record<string, unknown>)[LANES_KEY];
   return typeof lanes === 'number' && lanes > 1 ? lanes : 1;
+}
+
+const CPU_LANES_KEY = '__cascadeCpuLanes';
+
+/**
+ * How many independent nodes a headless run cooks at once: `CASCADE_CPU_LANES`
+ * when it is an integer of 1 or more (1 is the old serial run), else 1 where
+ * the installed bridge pins it (a `cascade render` worker is one of several
+ * processes already), else `min(8, cpus - 1)`.
+ *
+ * Nodes whose work is async (sharp/libvips, ffmpeg, Python, files) overlap on
+ * this many lanes. A synchronous pure-JS kernel holds the main thread and
+ * does not, however many lanes there are. Python stage calls keep their own
+ * limit (`installedStageLanes`); `ioBound` nodes theirs (`ioLaneLimit`).
+ * Per-node trace times are each node's own wall time, so with overlap they sum
+ * to more than the run's `ms`; `frameMs` stays the wall clock.
+ */
+export function cpuLaneLimit(): number {
+  const fromEnv = Number(process.env.CASCADE_CPU_LANES);
+  if (Number.isInteger(fromEnv) && fromEnv >= 1) return fromEnv;
+  const pinned = (globalThis as Record<string, unknown>)[CPU_LANES_KEY];
+  if (typeof pinned === 'number') return pinned;
+  const cpus = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  return Math.max(1, Math.min(8, cpus - 1));
+}
+
+/** A counting semaphore: `limit()` holders at once, the rest wait in order. */
+export function createLimiter(limit: () => number): <T>(run: () => Promise<T>) => Promise<T> {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    while (active >= Math.max(1, limit())) await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      return await run();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
 }
 
 const IO_ACTIVE_KEY = '__cascadeStageIoActive';
@@ -145,6 +186,11 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
     if (worker) worker.process.size = poolSizeNow(worker.base);
   };
   const previousLanes = globals[LANES_KEY];
+  const previousCpu = globals[CPU_LANES_KEY];
+  // A render worker (fixed pool of one) is one of several processes already.
+  globals[CPU_LANES_KEY] = options.poolSize !== undefined ? 1 : undefined;
+  // One-shot stage calls are subprocesses: as many at once as the Python lanes (1), whatever the node lanes.
+  const oneShot = createLimiter(installedStageLanes);
   try {
     const config = readStageConfig(project);
     globals[LANES_KEY] = options.worker === false || !config.worker ? 1 : stageWorkerCount(config, options.poolSize);
@@ -170,7 +216,7 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
         warm.callWithMeta(stage, args, { signal: callOptions?.signal, cascade: envelope }), { onTrace: options.onTrace });
       return result;
     }
-    const { result } = await callStage(project, config, stage, args, async (envelope) => ({
+    const { result } = await callStage(project, config, stage, args, (envelope) => oneShot(async () => ({
       result: await runProjectStage(project, stage, args, {
         // A superseded cook kills its subprocess rather than waiting for it.
         signal: callOptions?.signal,
@@ -192,12 +238,13 @@ export function installProjectStages(project: ProjectRoot, options: ProjectStage
             }
           : undefined,
       }),
-    }), { onTrace: options.onTrace });
+    })), { onTrace: options.onTrace });
     return result;
   });
   return () => {
     dispose();
     globals[LANES_KEY] = previousLanes;
+    globals[CPU_LANES_KEY] = previousCpu;
     globals[IO_ACTIVE_KEY] = previousIo;
     ioActive = 0;
     worker?.process.shutdown();

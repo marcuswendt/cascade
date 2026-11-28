@@ -8,6 +8,10 @@ Notable changes to Cascade. Newest first.
 
 - A saved output taken from the cache is now the same file as a computed one (it was a 14 MB PNG against 3.5 MB for the same pixels). The final PNG is kept beside the cache entry, so a hit copies it (about 0.1 s for eight 8 MP outputs) instead of encoding again. `--out` and frame-sequence saves write independent outputs in parallel (eight 8 MP outputs: 4.3 s to 1.1 s). `--no-cache` skips `<graph>.cache` as before; the help and docs now say `.cascade-cache/` (working images, paid media) is a separate folder that is still written.
 
+### Changed
+
+- `cascade run` and `cascade render` cook independent nodes at the same time without a warm Python worker: up to `min(8, cpus - 1)` at once, `CASCADE_CPU_LANES` to change it (1 is the old one-at-a-time run). Eight 8 MP libvips branches cook about 27% faster; a graph of pure-JS nodes such as Noise gains nothing, as those hold the main thread. Python stage calls and `ioBound` nodes keep their own limits. Saved outputs are now the same bytes whichever order nodes finish in (an evicted intermediate used to be copied as a larger level-1 PNG). In the run trace, node times are each node's own wall time, so with overlap they add up to more than `ms`.
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed

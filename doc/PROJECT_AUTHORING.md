@@ -901,7 +901,7 @@ in `cascade run --json` under `stages`, and in the run trace.
   the code hash, because Python accepts a `.pyc` whose source kept its size
   within the same second.
 - `workers` (headless runs only) is how many warm workers `cascade run` keeps
-  for the project, and so how many independent nodes it cooks at once: sibling
+  for the project, and so how many Python stage calls run at once: sibling
   stage calls in one frame (the morph's four renders) run side by side. Default
   2–4, one per four cores and per 8 GB of memory; `CASCADE_STAGE_WORKERS`
   overrides it, and `cascade render` workers keep one each. A second worker
@@ -909,6 +909,15 @@ in `cascade run --json` under `stages`, and in the run trace.
   graph's order, so the run trace lists them the same way every run; a stage
   that writes a fixed path shared with another node is the one thing this can
   break, and `"workers": 1` turns it off.
+- **CPU lanes** (headless runs). Independent nodes cook at the same time on up to
+  `min(8, cpus - 1)` lanes, with or without warm Python workers;
+  `CASCADE_CPU_LANES` (an integer of 1 or more) sets it, and 1 cooks one node at
+  a time as before. Work that is async (libvips, ffmpeg, Python, files) overlaps;
+  a synchronous pure-JS node (Noise) holds the main thread, so a graph of those
+  does not speed up. Python stage calls are still limited to the warm pool
+  (`workers`; one at a time without a worker). In the run trace each node's `ms`
+  is its own wall time, so overlapping nodes add up to more than the run's `ms`;
+  `frameMs` is the wall clock. A `cascade render` worker keeps one lane.
 - **`ioBound` nodes** (headless runs). A node definition may set
   `ioBound: true` ("this cook waits on the network, not the CPU"; `cascade.gen.Model`
   does). These nodes are counted against their own lane limit, 8 by default and

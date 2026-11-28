@@ -234,7 +234,8 @@ export async function copyImageFile(
   }
   await store?.settle(clean);
   const source = project.resolveMedia(clean);
-  // A cache hit has no pixels in hand, only the stored intermediate (level 1).
+  // A cache hit, or an image let go over the resident budget (which depends on timing under
+  // parallel nodes), has no pixels in hand, only the stored intermediate (level 1).
   // Saved at the same settings as a computed output, the file is the same bytes
   // and a quarter of the size; a file written at any other level is copied.
   if (/\.png$/i.test(clean) && await isFastEncodedPng(source)) {
@@ -247,12 +248,16 @@ export async function copyImageFile(
     }
     const sharp = await loadSharp();
     if (sharp) {
-      const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      const pixels = { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
-      const bytes = await encodePixelsPng(pixels, FINAL_PNG);
-      encodeStats.final += 1;
-      await Promise.all([writeWhole(destination, bytes), sidecar ? writeWhole(sidecar, bytes).catch(() => {}) : undefined]);
-      return;
+      try {
+        const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const pixels = { width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) };
+        const bytes = await encodePixelsPng(pixels, FINAL_PNG);
+        encodeStats.final += 1;
+        await Promise.all([writeWhole(destination, bytes), sidecar ? writeWhole(sidecar, bytes).catch(() => {}) : undefined]);
+        return;
+      } catch {
+        // Not a PNG sharp can read: copied as it is.
+      }
     }
   }
   await fs.copyFile(source, destination);
