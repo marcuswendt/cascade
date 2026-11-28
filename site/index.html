@@ -105,7 +105,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.19.0, on npm as <code>@field/cascade</code>.</p>
+    <p class="release">Current release: 0.20.1, on npm as <code>@field/cascade</code>.</p>
   </header>
 
   <h2>What it is</h2>
@@ -282,9 +282,9 @@ cascade --help                all of it</pre>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
     <dt>0.20.1 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Fixes a Studio image cook that hung with an empty Viewer in 0.20.0.</li><li><code>ioBound</code> nodes: model calls count against their own lane limit (8, <code>CASCADE_IO_LANES</code>), so independent ones run together; <code>gen.Model</code> is one.</li></ul></dd>
+    <dd><ul><li><code>ioBound?: boolean</code> on node definitions (and in the definition schema and validator): the cook waits on the network, not the CPU.</li><li>Studio: an image cook no longer hangs with an empty Viewer.</li></ul></dd>
     <dt>0.20.0 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Resize, Composite, Transform and Blur run on libvips: a Gaussian blur at 8 MP goes from 10 s to 9 ms. Pixels differ slightly from 0.19 (a Blur by about 1 level on average).</li><li>Every node is cached across runs automatically (20 GB cap; <code>--no-cache</code> turns it off): an identical rerun of a ten-node chain takes 0.29 s, not 8 s.</li><li>Video chains fuse into one ffmpeg call; sweeps cook the shared upstream once; cold start is about 4x faster.</li></ul></dd>
+    <dd><ul><li>Resize, Composite, Transform, Blur and Feather run on libvips (<code>sharp</code> headless, <code>wasm-vips</code> in Studio), behind a <code>PixelKernels</code> interface; the JS kernels stay as the fallback and the golden reference.</li><li>Levels, Curves and Invert use 8-bit lookup tables; Crop copies rows.</li><li>JPEG export is plain by default; <code>optimise</code> is the opt-in.</li><li>Automatic per-node cache across runs, keyed on the node's inputs, capped at 20 GB per graph with least-recently-used eviction.</li></ul></dd>
     <dt>0.19.0 <span>27 Nov 2026</span></dt>
     <dd><ul><li><code>cascade sweep &lt;graph&gt; node.prop=a,b,c …</code>: renders every combination at preview size without editing the graph, then writes one labelled sheet and a JSON manifest (paths, timings).</li><li><code>cascade look &lt;graph&gt;</code>: cooks the graph and writes one review sheet of every image output, labelled by node id.</li><li><code>cascade.image.ContactSheet</code> takes a list of items, <code>fit</code> (contain or cover), <code>aspect</code>, <code>margin</code>, multi-line labels and JPEG output, leaves a blank cell for a missing file, and outputs its layout as <code>info</code>.</li><li><code>cascade.image.Measure</code>: per-channel mean, std, min and max, histogram, bounding box, alpha or ink area, row and column profiles, edge positions.</li></ul></dd>
     <dt>0.18.0 <span>27 Nov 2026</span></dt>
