@@ -81,6 +81,9 @@ export function packTables(tables: ChannelTables): Uint8Array {
 
 const SLICE_PIXELS = 4_000_000;
 
+// The runtime package compiles without DOM or Node typings; timers exist on every host that runs it.
+declare function setTimeout(handler: () => void, ms: number): unknown;
+
 /** Whether every alpha byte is 255, scanned in slices under ~4M pixels with a yield between them so the event loop breathes. */
 export async function opaqueSliced(pixels: ImagePixels): Promise<boolean> {
   const { data } = pixels;
