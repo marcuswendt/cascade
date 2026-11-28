@@ -12,7 +12,7 @@ import path from 'node:path';
 import { parseAddress, parseAsset, resolveCairnAddress } from '@/cli/cairnAssets';
 import { createNodeAssetCapability } from '@/cli/nodeAssets';
 import { ProjectRoot } from '../server/src/project';
-import { executeCairnAsset } from '../packages/runtime/src/builtins/image/file.js';
+import { executeCairnAsset } from '../packages/runtime/src/builtins/image/kernelNodes.js';
 
 const roots: string[] = [];
 afterEach(() => {

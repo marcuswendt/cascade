@@ -1,5 +1,7 @@
 import type { AssetCapability, ImagePixels } from "@cascade/contracts";
 
+import type { KernelOverrides } from "./kernelTypes.js";
+
 /**
  * What a host that has a real image library (sharp, in `cascade run` and the
  * MCP) gives the image nodes beyond a canvas: formats a canvas cannot read
@@ -21,6 +23,8 @@ export interface ImageCodec {
   encode(pixels: ImagePixels, options: EncodeOptions): Promise<Uint8Array>;
   /** sRGB pixels through a profile and back: how the image looks in that space. */
   softProof(pixels: ImagePixels, options: SoftProofOptions): Promise<ImagePixels>;
+  /** Faster pixel kernels this host can offer (libvips); see `kernelTypes.ts`. Anything missing runs as JS. */
+  readonly kernels?: KernelOverrides;
 }
 
 export type EncodeFormat = "png" | "jpeg" | "webp" | "tiff" | "avif";
@@ -38,6 +42,8 @@ export interface EncodeOptions {
   readonly flatten: boolean;
   /** PNG zlib effort, 0 to 9. */
   readonly compression: number;
+  /** JPEG only: the slow mozjpeg encoder (about 14 times the time for a file 1 to 3 percent smaller). Off by default. */
+  readonly optimise?: boolean;
 }
 
 export interface SoftProofOptions {

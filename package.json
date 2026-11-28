@@ -188,7 +188,8 @@
     "tsx": "^4.23.12",
     "typescript7": "npm:typescript@^7.0.2",
     "vite": "^8.2.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "wasm-vips": "0.0.19"
   },
   "overrides": {
     "dompurify": "$dompurify"

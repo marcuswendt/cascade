@@ -1,14 +1,9 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
-import type {
-  blurDefinition,
-  compositeDefinition,
-  normalMapDefinition,
-  resizeDefinition,
-  transformDefinition,
-} from "./definitions.js";
+import type { normalMapDefinition } from "./definitions.js";
 import { output, readPlanar } from "./io.js";
-import { Planar, resample, resizeToFit, resolveOutputSize, type FitMode, type ResolutionMode } from "./planar.js";
+import type { TransformProps } from "./kernelTypes.js";
+import { Planar } from "./planar.js";
 
 /**
  * `cascade.image.Blur`, `NormalMap`, `Resize`, `Transform` and `Composite`:
@@ -70,7 +65,7 @@ function boxBlurPass(data: Float32Array, w: number, h: number, r: number, wrap: 
   }
 }
 
-function boxBlur(source: Planar, radius: number, wrapEdges: boolean): Planar {
+export function boxBlur(source: Planar, radius: number, wrapEdges: boolean): Planar {
   if (radius <= 0) return source.clone();
   const boxes = boxesForGauss(radius, 3);
   const result = source.emptyClone();
@@ -129,13 +124,6 @@ export function gaussianBlur(source: Planar, radius: number, wrapEdges: boolean)
   return result;
 }
 
-export async function executeBlur(context: NodeExecutionContext<typeof blurDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  const { method, radius, wrapEdges } = context.props;
-  await output(context, method === "gaussian" ? gaussianBlur(source, radius, wrapEdges) : boxBlur(source, radius, wrapEdges));
-}
-
 // ---------------------------------------------------------------- NormalMap
 
 export async function executeNormalMap(context: NodeExecutionContext<typeof normalMapDefinition>): Promise<void> {
@@ -168,18 +156,6 @@ export async function executeNormalMap(context: NodeExecutionContext<typeof norm
   await output(context, result);
 }
 
-// ---------------------------------------------------------------- Resize
-
-export async function executeResize(context: NodeExecutionContext<typeof resizeDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  const { props } = context;
-  const scaled = props.mode === "scale";
-  const width = scaled ? Math.round(source.width * props.scale) : props.width;
-  const height = scaled ? Math.round(source.height * props.scale) : props.height;
-  await output(context, resample(source, width, height));
-}
-
 // ---------------------------------------------------------------- Transform
 
 function pivotPoint(pivot: string, custom: readonly number[], width: number, height: number): [number, number] {
@@ -207,23 +183,6 @@ function wrapCoord(coord: number, size: number, mode: string): number {
     return Math.max(0, Math.min(size - 1, coord));
   }
   return coord; // transparent: checked before sampling
-}
-
-export interface TransformProps {
-  readonly translate: readonly number[];
-  readonly rotation: number;
-  readonly scale: readonly number[];
-  readonly uniformScale: boolean;
-  readonly pivot: string;
-  readonly customPivot: readonly number[];
-  readonly filter: string;
-  readonly wrap: string;
-}
-
-export async function executeTransform(context: NodeExecutionContext<typeof transformDefinition>): Promise<void> {
-  const input = await readPlanar(context, context.inputs.image);
-  if (!input) return;
-  await output(context, transformPlanar(input, context.props));
 }
 
 export function transformPlanar(input: Planar, props: TransformProps): Planar {
@@ -400,33 +359,4 @@ export function maskCoverage(mask: Planar): Float32Array {
   const out = new Float32Array(mask.pixelCount);
   for (let i = 0; i < out.length; i++) out[i] = (0.2126 * r[i]! + 0.7152 * g[i]! + 0.0722 * b[i]!) * a[i]!;
   return out;
-}
-
-export async function executeComposite(context: NodeExecutionContext<typeof compositeDefinition>): Promise<void> {
-  const { props } = context;
-  const inputs = [await readPlanar(context, context.inputs.image1), await readPlanar(context, context.inputs.image2)];
-  const { width, height } = resolveOutputSize(
-    props.outputResolution as ResolutionMode,
-    inputs,
-    props.customResolution as readonly [number, number],
-  );
-  const [base, fitted] = inputs.map((buffer) => {
-    if (!buffer || (buffer.width === width && buffer.height === height)) return buffer;
-    return resizeToFit(buffer, width, height, props.fitMode as FitMode);
-  });
-  if (!base || !fitted) return;
-  // Place: offset (px, from the centre-aligned fit) and scale the layer on the canvas.
-  const [placeX, placeY] = props.place;
-  const layer =
-    placeX !== 0 || placeY !== 0 || props.placeScale !== 1
-      ? transformPlanar(fitted, {
-          translate: [placeX, placeY], rotation: 0, scale: [props.placeScale, props.placeScale], uniformScale: true,
-          pivot: "center", customPivot: [0.5, 0.5], filter: "bilinear", wrap: "transparent",
-        })
-      : fitted;
-  const maskInput = await readPlanar(context, context.inputs.mask);
-  const mask = maskInput
-    ? maskCoverage(maskInput.width === width && maskInput.height === height ? maskInput : resizeToFit(maskInput, width, height, "stretch"))
-    : undefined;
-  await output(context, blend(base, layer, props.blendMode, props.opacity, mask));
 }

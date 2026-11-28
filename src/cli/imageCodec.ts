@@ -14,6 +14,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { ImageCodec, EncodeOptions, SoftProofOptions } from '../../packages/runtime/src/builtins/image/codec.js';
 import type { ImagePixels } from '../../packages/contracts/src/index.js';
+import { createSharpKernels } from './sharpKernels.js';
 
 type SharpFactory = typeof import('sharp').default;
 let sharpLoad: Promise<SharpFactory> | undefined;
@@ -167,6 +168,7 @@ async function decodeHeicWithSips(sharp: typeof import('sharp').default, bytes: 
 
 export function createImageCodec(): ImageCodec {
   return {
+    kernels: createSharpKernels(loadSharp),
     async decode(bytes) {
       const sharp = await loadSharp();
       // autoOrient: the file's EXIF orientation, applied here once and not again.
@@ -195,7 +197,7 @@ export function createImageCodec(): ImageCodec {
         case 'png':
           return new Uint8Array(await image.png({ compressionLevel: Math.max(0, Math.min(9, Math.round(options.compression))) }).toBuffer());
         case 'jpeg':
-          return new Uint8Array(await image.jpeg({ quality: options.quality, mozjpeg: true }).toBuffer());
+          return new Uint8Array(await image.jpeg({ quality: options.quality, mozjpeg: options.optimise === true }).toBuffer());
         case 'webp':
           return new Uint8Array(await image.webp({ quality: options.quality }).toBuffer());
         case 'avif':

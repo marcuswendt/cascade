@@ -1,4 +1,6 @@
 import type { AssetCapability } from '../../../packages/contracts/src/index.js';
+import type { KernelOverrides } from '../../../packages/runtime/src/builtins/image/kernelTypes.js';
+import { wasmKernels } from './wasmVipsBrowser.js';
 import { isStudioImage, keepStudioImage, studioImageBytes, studioImagePixels, studioImageUrl } from './studioImages.js';
 
 /**
@@ -56,8 +58,10 @@ export const browserAssetCapability: AssetCapability = {
  * nodes keep the plain capability, so what they write still lands on disk
  * where a server stage can read it.
  */
-export const studioImageAssetCapability: AssetCapability = {
+export const studioImageAssetCapability: AssetCapability & { readonly kernels: KernelOverrides } = {
   ...browserAssetCapability,
+  /** libvips in wasm for Resize, Transform, Blur, Feather and Composite; JS where it cannot load (`kernelsOf`). */
+  kernels: wasmKernels,
   async keepImage(pixels, metadata) {
     return { path: keepStudioImage(pixels, metadata.suggestedName), mediaType: 'image/png' };
   },
