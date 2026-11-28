@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { jsKernels } from '../packages/runtime/src/builtins/image/kernelsJs.js';
 import { createWasmKernels } from '../src/nodes/definition/wasmKernels.js';
+import { isolatedForSharedMemory } from '../src/nodes/definition/wasmVipsBrowser.js';
 import { CASES, H, W, base, composite, diff, layer, ramp, transform, type Kernels } from './kernelCases.js';
 import { loadVipsInNode } from './wasmVipsNode.js';
 
@@ -46,6 +47,37 @@ describe('wasm-vips kernels against the JS reference', () => {
     expect(await wasm.transform!(base, nearest)).toEqual(await jsKernels.transform(base, nearest));
     expect(await wasm.composite!(base, layer, layer, composite())).toEqual(await jsKernels.composite(base, layer, layer, composite()));
     expect(await wasm.composite!(ramp, layer, null, composite())).toEqual(await jsKernels.composite(ramp, layer, null, composite()));
+  });
+});
+
+describe('freeing libvips images (the browser build throws on a second delete)', () => {
+  it('deletes each image once, on the translucent paths that keep a helper result again', async () => {
+    const vips = await loadVipsInNode();
+    const proto = vips.Image.prototype as unknown as { delete: () => void };
+    const original = proto.delete;
+    const seen = new WeakSet<object>();
+    proto.delete = function (this: object) {
+      if (seen.has(this)) throw new Error('Image instance already deleted');
+      seen.add(this);
+      return original.call(this);
+    };
+    try {
+      const guarded = createWasmKernels(async () => vips);
+      await guarded.resample!(ramp, 100, 80);
+      await guarded.resample!(ramp, 900, 700);
+      await guarded.transform!(ramp, transform({ rotation: 20 }) as never);
+      await guarded.composite!(base, ramp, null, composite({ blendMode: 'normal', opacity: 0.6 }));
+    } finally {
+      proto.delete = original;
+    }
+  });
+});
+
+describe('the isolation guard in the browser loader', () => {
+  it('only lets wasm-vips load in a cross-origin isolated page (otherwise its worker start never settles)', () => {
+    expect(isolatedForSharedMemory({ crossOriginIsolated: true })).toBe(true);
+    expect(isolatedForSharedMemory({ crossOriginIsolated: false })).toBe(false);
+    expect(isolatedForSharedMemory({})).toBe(false);
   });
 });
 

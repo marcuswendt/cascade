@@ -28,9 +28,11 @@ export function createWasmKernels(load: () => Promise<Vips>): KernelOverrides {
   async function scoped<T>(work: (vips: Vips, keep: <I extends Image>(image: I) => I) => T): Promise<T | null> {
     const vips = await vipsOrNull();
     if (!vips) return null;
-    const made: Image[] = [];
+    // A set: a helper's result is often kept again by its caller, and the browser build throws on a second delete().
+    // A set: a helper's result is often kept again by its caller, and the browser build throws on a second delete().
+    const made = new Set<Image>();
     try {
-      return work(vips, (image) => { made.push(image); return image; });
+      return work(vips, (image) => { made.add(image); return image; });
     } finally {
       for (const image of made) image.delete();
     }

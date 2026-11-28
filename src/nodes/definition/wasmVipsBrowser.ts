@@ -9,8 +9,14 @@ import type { Vips } from './wasmKernels.js';
  * is a dynamic import that Vite emits as its own chunk. Any failure (no
  * WebAssembly, offline, blocked) leaves the JS kernels answering.
  */
+export const isolatedForSharedMemory = (scope: { crossOriginIsolated?: boolean } = globalThis): boolean => scope.crossOriginIsolated === true;
+
 async function loadWasmVips(): Promise<Vips> {
   if (typeof WebAssembly === 'undefined') throw new Error('WebAssembly is not available');
+  // wasm-vips runs libvips on pthread workers over shared memory. In a page that is not cross-origin isolated
+  // (COOP same-origin + COEP require-corp) its worker start throws and the factory promise never settles,
+  // which would hang every kernel call instead of falling back: refuse here so the JS kernels answer.
+  if (!isolatedForSharedMemory()) throw new Error('wasm-vips needs a cross-origin isolated page (SharedArrayBuffer)');
   const [{ default: factory }, { default: wasmUrl }] = await Promise.all([import('wasm-vips'), import('wasm-vips/vips.wasm?url')]);
   // No heif / jxl / resvg side modules: Cascade decodes images in the browser itself.
   return factory({ dynamicLibraries: [], locateFile: (name: string) => (name.endsWith('vips.wasm') ? wasmUrl : name) });
