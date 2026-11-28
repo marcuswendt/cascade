@@ -13,7 +13,9 @@ import { describe, expect, it } from 'vitest';
 import { kernelsOf } from '../../packages/runtime/src/builtins/image/kernels.js';
 import type { PixelKernels } from '../../packages/runtime/src/builtins/image/kernelTypes.js';
 import { Planar } from '../../packages/runtime/src/builtins/image/planar.js';
+import { createSharpKernels } from '../../src/cli/sharpKernels.js';
 
+const sharp = await import('sharp').then((module) => module.default).catch(() => null);
 const W = 1600;
 const H = 1250;
 const MP = (W * H) / 1e6;
@@ -57,7 +59,10 @@ describe('image kernels, ms per MP at 2 MP', () => {
   const a = frame(W, H, 1);
   const b = frame(W, H, 2);
 
-  for (const kernels of [kernelsOf({} as never)]) {
+  // The JS reference, and the headless host's libvips kernels (same ceilings: they must never be slower than JS allows).
+  const backends = [kernelsOf({} as never)];
+  if (sharp) backends.push(kernelsOf({ kernels: createSharpKernels(async () => sharp) } as never));
+  for (const kernels of backends) {
     it(`${kernels.backend}: every node under its ratio ceiling`, async () => {
       const yardstick = await median(3, () => Planar.fromPixels(a).toPixels());
       const rows: string[] = [`BENCH yardstick float round trip ${(yardstick / MP).toFixed(1)} ms/MP`];
