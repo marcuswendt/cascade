@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `cascade studio` can serve https, so remote Studio (LAN or tailnet) is a secure context and runs wasm-vips instead of the JS kernels: `--https`, `--tls-cert <file>`, `--tls-key <file>` (or `CASCADE_STUDIO_HTTPS`, `CASCADE_STUDIO_TLS_CERT`, `CASCADE_STUDIO_TLS_KEY`), also on `cascade serve start|restart|install`. You supply the certificate (`tailscale cert <name>.<tailnet>.ts.net` writes one); a half-specified pair is an error, not a silent http fallback. COOP, COEP and CORP are unchanged and sent over https too, and plain http stays the default and stays on the JS kernels. doc/CLI_REFERENCE.md, "Studio's fast kernels".
+
 ## 0.21.0 — 2026-11-28
 
 ### Added

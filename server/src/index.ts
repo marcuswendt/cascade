@@ -1,5 +1,6 @@
 import express from 'express';
 import { createServer } from 'http';
+import { createServer as createSecureServer } from 'https';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -56,6 +57,8 @@ export interface StartServerOptions {
   readonly hostRetryMs?: number;
   /** Cross-origin isolation headers; default from CASCADE_STUDIO_ISOLATION, else `require-corp`. */
   readonly isolation?: StudioIsolation;
+  /** PEM certificate and key: serve https (a secure context, so wasm-vips loads on a LAN or tailnet name). Default plain http. */
+  readonly tls?: { readonly cert: string | Buffer; readonly key: string | Buffer };
 }
 
 /** The HTTP server plus where it is actually bound, which may be a fallback. */
@@ -189,7 +192,8 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     console.warn(`[cascade-server] no build found at ${CASCADE_DIST} — run "npm run build" in the Cascade repo first. API-only for now.`);
   }
 
-  const server = createServer(app);
+  const scheme = opts.tls ? 'https' : 'http';
+  const server = (opts.tls ? createSecureServer(opts.tls, app) : createServer(app)) as ReturnType<typeof createServer>;
 
   // Resolve-or-fall-back rather than a bare listen: a missing tailnet name or
   // address used to crash Studio on start (see hostBinding.ts).
@@ -200,9 +204,9 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     ...(opts.hostRetryMs === undefined ? {} : { retryMs: opts.hostRetryMs }),
   });
   binding.ready.then((state) => {
-    console.log(`🚀 Cascade running on http://${state.host}:${PORT}${state.fallback ? ` (fallback; preferred ${HOST} unavailable)` : ''}`);
+    console.log(`🚀 Cascade running on ${scheme}://${state.host}:${PORT}${state.fallback ? ` (fallback; preferred ${HOST} unavailable)` : ''}`);
     console.log(`📁 Project: ${project.root}${project.isGitRepo ? ' (git)' : ' (not a git repo yet)'}`);
-    if (trustedHosts.length > 0) console.log(`🔐 Trusted Studio URL: http://${trustedAuthority(trustedHosts[0], PORT)} (all reachable VPN/interface peers are trusted)`);
+    if (trustedHosts.length > 0) console.log(`🔐 Trusted Studio URL: ${scheme}://${trustedAuthority(trustedHosts[0], PORT)} (all reachable VPN/interface peers are trusted)`);
   }, (error) => {
     // Not a host problem (a port in use, a permission error): surface it as
     // the server's own error, as a bare listen() did.

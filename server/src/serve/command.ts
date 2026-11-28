@@ -13,6 +13,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { authority } from '../security.js';
 import { parseStudioArgs } from '../cliCommands.js';
+import { resolveStudioTls } from '../studioTls.js';
 import {
   AlreadyRunningError,
   cascadeVersion,
@@ -34,6 +35,7 @@ import type { ServerState } from './state.js';
 
 const SERVE_USAGE = `Usage:
   cascade serve start   [project] [--port N] [--host H] [--fallback-host H]... [--trusted-host H]...
+                        [--https] [--tls-cert FILE --tls-key FILE]
   cascade serve stop    [project]
   cascade serve restart [project] [same options as start]
   cascade serve status  [project] [--all] [--json]
@@ -66,6 +68,9 @@ export function parseServeArgs(args: readonly string[]): ServeArgs {
   const trustedHosts: string[] = [];
   let port: number | undefined;
   let host: string | undefined;
+  let https = false;
+  let tlsCert: string | undefined;
+  let tlsKey: string | undefined;
   let json = false, all = false, follow = false, load = true, print = false;
   let lines = 50;
   let waitMs = 30_000;
@@ -89,6 +94,9 @@ export function parseServeArgs(args: readonly string[]): ServeArgs {
       case '--wait': waitMs = positiveInteger(value(), name) * 1000; break;
       case '--port': port = positiveInteger(value(), name); break;
       case '--host': host = value(); break;
+      case '--https': https = true; break;
+      case '--tls-cert': tlsCert = path.resolve(value()); break;
+      case '--tls-key': tlsKey = path.resolve(value()); break;
       case '--fallback-host': fallbackHosts.push(value()); break;
       case '--trusted-host': trustedHosts.push(value()); break;
       default:
@@ -104,6 +112,9 @@ export function parseServeArgs(args: readonly string[]): ServeArgs {
     ...(host === undefined ? {} : { host }),
     ...(fallbackHosts.length ? { fallbackHosts } : {}),
     ...(trustedHosts.length ? { trustedHosts } : {}),
+    ...(https ? { https } : {}),
+    ...(tlsCert === undefined ? {} : { tlsCert }),
+    ...(tlsKey === undefined ? {} : { tlsKey }),
   };
   return { action, project: positional[0], overrides, json, all, follow, lines, load, print, waitMs };
 }
@@ -123,6 +134,9 @@ export function studioArgs(project: string, options: ServeOptions): string[] {
     ...(options.host ? ['--host', options.host] : []),
     ...options.fallbackHosts.flatMap((host) => ['--fallback-host', host]),
     ...options.trustedHosts.flatMap((host) => ['--trusted-host', host]),
+    ...(options.https ? ['--https'] : []),
+    ...(options.tlsCert ? ['--tls-cert', options.tlsCert] : []),
+    ...(options.tlsKey ? ['--tls-key', options.tlsKey] : []),
   ];
 }
 
@@ -143,9 +157,13 @@ function resolveOptions(paths: ServicePaths, overrides: Partial<ServeOptions>): 
     fallbackHosts: overrides.fallbackHosts ?? saved.fallbackHosts ?? [],
     trustedHosts: overrides.trustedHosts ?? saved.trustedHosts ?? [],
     ...((overrides.host ?? saved.host) ? { host: overrides.host ?? saved.host } : {}),
+    ...((overrides.https ?? saved.https) ? { https: true } : {}),
+    ...((overrides.tlsCert ?? saved.tlsCert) ? { tlsCert: overrides.tlsCert ?? saved.tlsCert } : {}),
+    ...((overrides.tlsKey ?? saved.tlsKey) ? { tlsKey: overrides.tlsKey ?? saved.tlsKey } : {}),
   };
   // Validate exactly as Studio will, so a bad host fails here and not in a log.
   parseStudioArgs(studioArgs('.', options).slice(1));
+  resolveStudioTls(options);
   return options;
 }
 

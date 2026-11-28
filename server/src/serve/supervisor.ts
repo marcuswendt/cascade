@@ -26,6 +26,10 @@ export interface ServeOptions {
   readonly host?: string;
   readonly fallbackHosts: readonly string[];
   readonly trustedHosts: readonly string[];
+  /** Serve https with this certificate and key (absolute paths); see studioTls.ts. */
+  readonly https?: boolean;
+  readonly tlsCert?: string;
+  readonly tlsKey?: string;
 }
 
 /** serve.json: what the supervisor is and what it is running. */

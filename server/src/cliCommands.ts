@@ -11,6 +11,7 @@ import { shutdownAllPythonWorkers, pythonWorkerStatuses } from './pythonWorker.j
 import { runServeCommand } from './serve/command.js';
 import { startStateReporter } from './serve/state.js';
 import { cascadeVersion } from './serve/files.js';
+import { loadStudioTls, resolveStudioTls } from './studioTls.js';
 
 export interface StudioCliArgs {
   readonly positional: string[];
@@ -18,6 +19,10 @@ export interface StudioCliArgs {
   readonly host?: string;
   readonly port?: number;
   readonly trustedHosts: string[];
+  /** Serve https (needs a certificate and key, see studioTls.ts). */
+  readonly https?: boolean;
+  readonly tlsCert?: string;
+  readonly tlsKey?: string;
   /** Hosts to bind, in order, when --host is unavailable. Empty: the default (127.0.0.1). */
   readonly fallbackHosts?: string[];
 }
@@ -27,6 +32,9 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
   const trustedHosts: string[] = [];
   const fallbackHosts: string[] = [];
   let noOpen = false;
+  let https = false;
+  let tlsCert: string | undefined;
+  let tlsKey: string | undefined;
   let host: string | undefined;
   let port: number | undefined;
 
@@ -36,11 +44,17 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
       noOpen = true;
       continue;
     }
+    if (argument === '--https') {
+      https = true;
+      continue;
+    }
     const [name, inlineValue] = argument.startsWith('--') ? argument.split('=', 2) : [argument, undefined];
-    if (name === '--host' || name === '--port' || name === '--trusted-host' || name === '--fallback-host') {
+    if (name === '--host' || name === '--port' || name === '--trusted-host' || name === '--fallback-host' || name === '--tls-cert' || name === '--tls-key') {
       const value = inlineValue ?? args[++index];
       if (!value || value.startsWith('--')) throw new Error(`${name} requires a value`);
       if (name === '--host') host = value;
+      else if (name === '--tls-cert') tlsCert = value;
+      else if (name === '--tls-key') tlsKey = value;
       else if (name === '--fallback-host') {
         if (isWildcardHost(value)) throw new Error('--fallback-host must be a specific address, not a wildcard');
         fallbackHosts.push(value);
@@ -88,6 +102,9 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
     ...(port === undefined ? {} : { port }),
     trustedHosts,
     ...(fallbackHosts.length ? { fallbackHosts } : {}),
+    ...(https ? { https } : {}),
+    ...(tlsCert === undefined ? {} : { tlsCert }),
+    ...(tlsKey === undefined ? {} : { tlsKey }),
   };
 }
 
@@ -97,7 +114,8 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
     process.exitCode = await runServeCommand(args.slice(1), resolveProjectTarget);
     return;
   }
-  const { noOpen, positional, host, port, trustedHosts, fallbackHosts } = parseStudioArgs(args);
+  const parsedArgs = parseStudioArgs(args);
+  const { noOpen, positional, host, port, trustedHosts, fallbackHosts } = parsedArgs;
   const config = loadConfig();
 
   if (positional[0] === 'projects') {
@@ -125,11 +143,14 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
 
   const project = ProjectRoot.fromArg(resolveProjectTarget(positional[0] ?? '.'));
   const envFallbacks = (process.env.CASCADE_FALLBACK_HOSTS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+  const tlsFiles = resolveStudioTls(parsedArgs);
+  const tls = tlsFiles ? loadStudioTls(tlsFiles) : undefined;
   const studioPort = await defaultStudioPort(host, port);
   const server = startServer(project, {
     host,
     port: studioPort,
     trustedHosts,
+    ...(tls ? { tls } : {}),
     ...(fallbackHosts || envFallbacks.length ? { fallbackHosts: fallbackHosts ?? envFallbacks } : {}),
   });
 
@@ -179,7 +200,7 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
     const browserHost = bound.fallback
       ? (isLoopbackHost(bound.host!) ? 'localhost' : bound.host!)
       : trustedHosts[0] ?? (host && !isLoopbackHost(host) ? host : 'localhost');
-    const url = `http://${trustedAuthority(browserHost, port)}`;
+    const url = `${tls ? 'https' : 'http'}://${trustedAuthority(browserHost, port)}`;
     if (!noOpen) {
       const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
       execFile(opener, [url], (error) => {
