@@ -295,6 +295,17 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   context.outputs.report.set({ file, width: props.width, fps: props.fps, colors: props.colors, bytes: stat?.size ?? null } as never);
 }
 
+/**
+ * The `cascade` call PerFrame makes: `render` (frames across worker processes,
+ * no video; the files are named exactly as `run --frames` names them) or, when
+ * a node cannot be rendered in parallel, the single-process `run --frames`.
+ */
+function perFrameArgs(graph: string, range: string, folder: string, node: string, parallel: boolean): string[] {
+  return parallel
+    ? ["render", graph, "--frames", range, "--out", folder, "--no-video", ...(node ? ["--node", node] : [])]
+    : ["run", graph, "--frames", range, "--out", folder, ...(node ? ["--out-node", node] : [])];
+}
+
 export async function executePerFrame(context: NodeExecutionContext<typeof perFrameDefinition>): Promise<void> {
   const { props } = context;
   const media = context as unknown as MediaContext;
@@ -305,9 +316,18 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
   const folder = props.folder.replace(/\/+$/, "");
   const node = props.node.trim();
   const range = `${props.start}-${last - 1}`;
+  const attempt = async (args: string[]): Promise<void> => {
+    const result = await media.capabilities.shell.run("cascade", args, { timeout: 6 * 60 * 60_000, signal: media.signal });
+    if (result.code !== 0) throw new Error(`${result.stderr}\n${result.stdout}`.trim().split("\n").slice(-4).join(" | "));
+  };
   try {
-    const result = await media.capabilities.shell.run("cascade", ["run", props.graph, "--frames", range, "--out", folder, ...(node ? ["--out-node", node] : [])], { timeout: 6 * 60 * 60_000, signal: media.signal });
-    if (result.code !== 0) throw new Error(result.stderr.trim().split("\n").slice(-4).join(" | "));
+    try {
+      await attempt(perFrameArgs(props.graph, range, folder, node, true));
+    } catch (error) {
+      // A node that writes every frame to one fixed file cannot be rendered in parallel: do it in one process.
+      if (!/Cannot render in parallel/.test(error instanceof Error ? error.message : String(error))) throw error;
+      await attempt(perFrameArgs(props.graph, range, folder, node, false));
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/.test(message)) {
