@@ -542,6 +542,8 @@ export const definition = {
 
 The runtime refuses unsupported host/capability combinations before executing the graph.
 
+A node that declares no capability but `assets` is cached automatically beside the graph (`<graph>.cache`, `--no-cache` or `CASCADE_NO_CACHE=1` to skip) under a key built from its wires, props, seed, the files they name and its own source text, so a helper file it imports is not part of the key: touch the node's `index.ts` (or run `cascade cache clear`) after changing a helper, or declare a capability to opt out.
+
 ### Draw an image in any host
 
 A node that draws, reads or writes an image uses `cascade/image`, and then one

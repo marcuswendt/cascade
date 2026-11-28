@@ -457,11 +457,20 @@ export async function openCopy(root: string, tree: SourceTree, label: string): P
       // Removed first: the copy's graph may be a clone or link of the live one.
       await fs.rm(graphFile, { force: true });
       await fs.writeFile(graphFile, `${JSON.stringify(document, null, 2)}\n`);
-      return cookIn(real, graphFile, document, {
-        ...options,
-        traceRoot: root,
-        traceGraph: path.join(root, graphRelative),
-      });
+      // A replay proves the recorded code reproduces the recorded output, so it never reads or writes
+      // the automatic node cache (the copy's cache would be thrown away with it anyway).
+      const previous = process.env.CASCADE_NO_CACHE;
+      process.env.CASCADE_NO_CACHE = '1';
+      try {
+        return await cookIn(real, graphFile, document, {
+          ...options,
+          traceRoot: root,
+          traceGraph: path.join(root, graphRelative),
+        });
+      } finally {
+        if (previous === undefined) delete process.env.CASCADE_NO_CACHE;
+        else process.env.CASCADE_NO_CACHE = previous;
+      }
     },
   };
 }
