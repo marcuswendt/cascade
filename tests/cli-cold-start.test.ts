@@ -77,7 +77,9 @@ describe('CLI cold start', () => {
 
   it('is split in the published build, so handlers keep their packages to themselves', () => {
     const script = fs.readFileSync(path.resolve('scripts/build-cli.mjs'), 'utf8');
-    const cliBuild = script.slice(script.indexOf("entryPoints: ['src/cli/index.ts']"), script.indexOf('});', script.indexOf("entryPoints: ['src/cli/index.ts']")));
+    const start = script.indexOf("index: 'src/cli/index.ts'");
+    expect(start).toBeGreaterThan(-1);
+    const cliBuild = script.slice(start, script.indexOf('});', start));
     expect(cliBuild).toContain('splitting: true');
   });
 });

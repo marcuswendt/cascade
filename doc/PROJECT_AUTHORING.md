@@ -913,11 +913,36 @@ in `cascade run --json` under `stages`, and in the run trace.
   `min(8, cpus - 1)` lanes, with or without warm Python workers;
   `CASCADE_CPU_LANES` (an integer of 1 or more) sets it, and 1 cooks one node at
   a time as before. Work that is async (libvips, ffmpeg, Python, files) overlaps;
-  a synchronous pure-JS node (Noise) holds the main thread, so a graph of those
-  does not speed up. Python stage calls are still limited to the warm pool
+  a synchronous pure-JS node holds the main thread, so a graph of those does not
+  speed up unless the node is a band kernel (next entry; Noise is). Python stage calls are still limited to the warm pool
   (`workers`; one at a time without a worker). In the run trace each node's `ms`
   is its own wall time, so overlapping nodes add up to more than the run's `ms`;
   `frameMs` is the wall clock. A `cascade render` worker keeps one lane.
+- **Band kernels** (headless runs; built-in nodes). A pure pixel loop (capabilities
+  `assets` at most, no `runStage`) can run on `worker_threads` instead of the main
+  thread. The node writes the loop as a `BandKernel` in a module of its own, a
+  function from `{ props, width, height, y0, y1 }` to the 8-bit RGBA of rows
+  `y0..y1` (`packages/runtime/src/kernels/types.ts`; first user
+  `builtins/image/noiseKernel.ts`), describes it with
+  `bandKernel(siblingModule(import.meta.url, "<file>"), "<export>", fn)` and calls
+  `runBandKernel({ kernel, props, width, height, signal })` from `execute`
+  (`kernels/pool.ts`). The pool splits the image into one row band per worker,
+  runs them in parallel across all nodes cooking (a shared queue, so eight Noise
+  nodes and one big one both use every worker), and joins the bands in order, so
+  one node speeds up too. The kernel must be pure (no clock, random, I/O or state
+  kept between calls): the bytes are identical on the calling thread, on one
+  worker and on eight, and `tests/noise-kernel.test.ts` is the pattern for a
+  golden. Workers: `CASCADE_KERNEL_WORKERS`, else the CPU lanes, else
+  `min(8, cpus - 1)`; fewer than 2 (or `CASCADE_CPU_LANES=1`, a `cascade render`
+  worker) runs on the calling thread, as does an image under 1 MP, Studio and
+  the browser (no Worker path there yet). A kernel error comes back as the node's
+  error; workers do not keep the process alive. In the CLI build the worker and
+  each kernel module are entries in `scripts/build-cli.mjs` (flat beside
+  `index.js`); in the runtime package they are the compiled `.js` files, and a
+  kernel module that is not found beside the code runs on the calling thread.
+  Round 5: one 8 MP Noise cooks in about 0.15 s (1.3 s before: 0.7 s from the
+  faster loop alone, the rest from the bands); the 8-branch Noise, Blur,
+  Vignette graph in 2.7 s (13 s).
 - **`ioBound` nodes** (headless runs). A node definition may set
   `ioBound: true` ("this cook waits on the network, not the CPU"; `cascade.gen.Model`
   does). These nodes are counted against their own lane limit, 8 by default and

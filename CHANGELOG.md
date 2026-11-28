@@ -8,6 +8,10 @@ Notable changes to Cascade. Newest first.
 
 - `cascade.gen.Model` has a `mockLatencyMs` prop (mock provider only, default 0) so model-call overlap can be tested without a network. Eight 300 ms mock calls through `cascade run` take 2.49 s on 1 I/O lane, 0.68 s on 4 and 0.37 s on 8. Tests now cover this end to end, plus the video `preview` preset's software fallback when VideoToolbox fails. Studio runs wasm-vips (isolated) in Chromium, Safari's WebKit and Firefox.
 
+### Changed (speed)
+
+- Noise is about 9 times faster headless with the same pixels: the loop itself is 1.9 times faster, and it now runs on worker threads, split into row bands (one 8 MP node 1.3 s to 0.15 s; the review's 8-branch Noise, Blur, Vignette graph 17.8 s to 4.0 s). `CASCADE_KERNEL_WORKERS` sets the workers (0 keeps it on the main thread); `CASCADE_CPU_LANES=1` does too. The worker mechanism is general (`runBandKernel`, see doc/PROJECT_AUTHORING.md, "Band kernels"); other pure pixel nodes can opt in. Studio runs Noise on the main thread as before, with the faster loop.
+
 ### Fixed
 
 - A saved output taken from the cache is now the same file as a computed one (it was a 14 MB PNG against 3.5 MB for the same pixels). The final PNG is kept beside the cache entry, so a hit copies it (about 0.1 s for eight 8 MP outputs) instead of encoding again. `--out` and frame-sequence saves write independent outputs in parallel (eight 8 MP outputs: 4.3 s to 1.1 s). `--no-cache` skips `<graph>.cache` as before; the help and docs now say `.cascade-cache/` (working images, paid media) is a separate folder that is still written.

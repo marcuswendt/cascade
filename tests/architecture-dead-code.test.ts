@@ -11,6 +11,7 @@ import { duplicatedLines, importGraph, unimportedFiles, unusedExports } from '..
  *  entry or a bin. `main.ts` and `index.ts` files are entries by name. */
 const ENTRY_POINTS = [
   'packages/contracts/src/schema.ts', // cascade/contracts/schema
+  'packages/runtime/src/kernels/kernelWorker.ts', // worker thread of the band-kernel pool (new Worker in kernels/pool.ts; build entry in scripts/build-cli.mjs)
   'packages/kit/src/cli.ts', // cascade-kit bin
   'packages/kit/src/keys.ts', // @field/cascade-kit/keys
   'packages/kit/src/video.ts', // @field/cascade-kit/video
