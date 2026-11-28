@@ -27,7 +27,7 @@
  * for one process, and the envelope tells the stage so (`cache: "off"`), so a
  * project's own cache can stand aside too. `cascade parity` sets it.
  */
-import { createHash } from 'node:crypto';
+import { digestHex } from './hash.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -163,7 +163,7 @@ export function stageCacheKey(
   });
   const cascade = cascadeVersion();
   const blob = JSON.stringify({ format: CACHE_FORMAT, stage, code, cascade, params });
-  return { key: createHash('sha256').update(blob).digest('hex').slice(0, 32), code, cascade, inputs };
+  return { key: digestHex(blob, 'sha256', 32), code, cascade, inputs };
 }
 
 interface StoredEntry {

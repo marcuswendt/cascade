@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { digestHex } from '../../server/src/hash.js';
 import type {
   CascadeDocument,
   EditorDeclaration,
@@ -238,11 +239,10 @@ export async function sceneDocument(graph: string, sceneFile: string): Promise<{
 }
 
 async function locateSceneFile(project: ProjectRoot, file: SceneFile): Promise<string | undefined> {
-  const { createHash } = await import('node:crypto');
   const safe = path.basename(file.name).replace(/[^A-Za-z0-9._-]/g, '_');
   if (file.data) {
     const bytes = fromBase64(file.data);
-    const digest = createHash('sha256').update(bytes).digest('hex');
+    const digest = digestHex(bytes);
     if (digest !== file.sha256) throw new Error(`Scene file ${file.name} does not match its hash`);
     const name = `assets/scenes/${digest.slice(0, 12)}-${safe}`;
     await fs.mkdir(path.dirname(project.resolve(name)), { recursive: true });
@@ -250,7 +250,7 @@ async function locateSceneFile(project: ProjectRoot, file: SceneFile): Promise<s
     return name;
   }
   for (const candidate of await filesNamed(project.root, path.basename(file.name))) {
-    const digest = createHash('sha256').update(await fs.readFile(candidate)).digest('hex');
+    const digest = digestHex(await fs.readFile(candidate));
     if (digest === file.sha256) return path.relative(project.root, candidate).split(path.sep).join('/');
   }
   return undefined;

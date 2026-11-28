@@ -20,44 +20,17 @@
  * `raw=1` still gets the array itself.
  */
 import express, { Router } from 'express';
-import crypto from 'crypto';
+import { digestHex } from '../hash.js';
 import fs from 'fs';
 import fssync from 'fs';
 import path from 'path';
-import type sharpNamespace from 'sharp';
+import { requireSharp } from '../runtime/sharp.js';
 
-/**
- * Loaded on first use, not at import time.
- *
- * `sharp` ships its platform binaries as its own optional dependencies, so an
- * install that skips optional packages — or a platform sharp has no prebuild
- * for — leaves the JS present and the binary missing. A top-level import then
- * throws while the module graph is still loading, which killed the whole CLI
- * before it printed anything: `cascade run` died on a thumbnailing dependency
- * it was never going to call.
- *
- * Deferring it confines that failure to the one route that needs it, where it
- * can be reported as a 501 naming the missing package instead of taking the
- * process down.
- */
-let sharpModule: typeof sharpNamespace | null = null;
-let sharpError: string | null = null;
-
-async function loadSharp(): Promise<typeof sharpNamespace> {
-  if (sharpModule) return sharpModule;
-  if (sharpError) throw new Error(sharpError);
-  try {
-    sharpModule = (await import('sharp')).default;
-    return sharpModule;
-  } catch (err) {
-    // Cached, because a missing native binary does not become present on a
-    // retry and every request would otherwise pay the failed load again.
-    sharpError = `Image transformation needs the "sharp" package, which failed to load: ${
-      err instanceof Error ? err.message : String(err)
-    }`;
-    throw new Error(sharpError);
-  }
-}
+/** sharp comes from the one host (`runtime/sharp.ts`); a missing binary is reported as a 501 naming the package. */
+const loadSharp = () =>
+  requireSharp(
+    (reason) => `Image transformation needs the "sharp" package, which failed to load: ${reason}`,
+  );
 import type { ProjectRoot } from '../project.js';
 import { PathSafetyError } from '../pathSafety.js';
 
@@ -166,7 +139,7 @@ const CACHE_DIR = '.cascade-cache';
 
 /** `.cascade-cache/webgl-tone.png` -> `.cascade-cache/webgl-tone.<hash>.png` */
 function contentAddressed(rel: string, body: Buffer): string {
-  const hash = crypto.createHash('sha1').update(body).digest('hex').slice(0, 12);
+  const hash = digestHex(body, 'sha1', 12);
   const dir = path.posix.dirname(rel);
   const name = path.posix.basename(rel);
   const [stem, ...rest] = name.split('.');

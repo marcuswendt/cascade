@@ -12,6 +12,7 @@
  * place, and a hard link would change the cached value with it.
  */
 import { createHash } from 'node:crypto';
+import { digestHex } from '../../server/src/hash.js';
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
@@ -184,7 +185,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
       }
       held = total;
     },
-    digest: async (text) => createHash('sha256').update(text).digest('hex'),
+    digest: async (text) => digestHex(text),
     hashFile,
     async read(nodeId, key): Promise<RuntimeCacheHit | null> {
       const directory = entryDirectory(nodeId, key);

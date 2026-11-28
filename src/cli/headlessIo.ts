@@ -30,11 +30,13 @@
  * the pixels at full compression. Without residency `keep` encodes at once.
  */
 import crypto from 'node:crypto';
+import { digestHex } from '../../server/src/hash.js';
 import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ImagePixels, IoBridge } from '../../server/src/runtime/io.js';
 import { installIoBridge } from '../../server/src/runtime/io.js';
+import { loadSharp } from '../../server/src/runtime/sharp.js';
 import type { ProjectRoot } from '../../server/src/project.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 
@@ -42,7 +44,7 @@ const CACHE_DIR = '.cascade-cache';
 
 /** `.cascade-cache/logo.png` -> `.cascade-cache/logo.<hash>.png` */
 export function contentAddressed(relative: string, body: Uint8Array): string {
-  return addressed(relative, crypto.createHash('sha1').update(body).digest('hex').slice(0, 12));
+  return addressed(relative, digestHex(body, 'sha1', 12));
 }
 
 /** The same name, addressed by the pixels rather than by one encoding of them. */
@@ -69,31 +71,23 @@ function addressed(relative: string, hash: string): string {
  * 1 26 ms for a file about 1.8x larger. An intermediate is read once by the
  * next node and re-made by a re-cook, so the time is worth more than the bytes.
  */
-export const INTERMEDIATE_PNG = { level: 1, adaptiveFiltering: false } as const;
+const INTERMEDIATE_PNG = { level: 1, adaptiveFiltering: false } as const;
 
 /**
  * How a run's saved outputs are written: the default zlib level with adaptive
  * filtering, within 3% of Skia's size (1,024 vs 999 KB on a field-logo frame)
  * in 77 ms rather than 168.
  */
-export const FINAL_PNG = { level: 6, adaptiveFiltering: true } as const;
+const FINAL_PNG = { level: 6, adaptiveFiltering: true } as const;
 
 type PngOptions = { readonly level: number; readonly adaptiveFiltering: boolean };
-type SharpFactory = typeof import('sharp').default;
-let sharpLoad: Promise<SharpFactory | null> | undefined;
-
-/** sharp, loaded once; null when its native binary is missing. */
-function loadSharp(): Promise<SharpFactory | null> {
-  sharpLoad ??= import('sharp').then((module) => module.default, () => null);
-  return sharpLoad;
-}
 
 /**
  * Lossless PNG bytes for pixels. sharp when it loads, which encodes on its own
  * threads; otherwise the installed canvas's encoder, which has no level to set
  * but is still lossless. Throws only when neither exists.
  */
-export async function encodePixelsPng(pixels: ImagePixels, options: PngOptions = INTERMEDIATE_PNG): Promise<Uint8Array> {
+async function encodePixelsPng(pixels: ImagePixels, options: PngOptions = INTERMEDIATE_PNG): Promise<Uint8Array> {
   const sharp = await loadSharp();
   if (sharp) {
     const raw = Buffer.from(pixels.data.buffer, pixels.data.byteOffset, pixels.data.byteLength);
@@ -118,7 +112,7 @@ const writeWhole = (full: string, data: Uint8Array): Promise<void> => writeFileA
  * is already written are let go. 512 MB is 128 images at 1024²: several
  * frames of a long filter chain, so a node reading its input always finds it.
  */
-export const RESIDENT_BUDGET_BYTES = 512 * 1024 * 1024;
+const RESIDENT_BUDGET_BYTES = 512 * 1024 * 1024;
 
 interface HeldImage {
   readonly pixels: ImagePixels;

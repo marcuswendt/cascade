@@ -15,37 +15,43 @@ const LIMIT = 750;
  * Round 3 plan target: 95,600 before the image library landed (+2.4k), 90,000
  * after the Canvas split and the runtime.ts split.
  */
-// Raised 98,100 → 98,441 on 2026-11-26 for node aliases (round 3 A3); expires
-// with the runtime.ts split, which must bring it back under 98,100.
+// The runtime.ts split these raises were waiting on landed on 2026-11-28 (round 4 wave 4):
+// runtime.ts went from 2,827 to about 1,780 lines across six files, and the dead-code,
+// sharp-loader and hash cleanups beside it paid for the module headers, so the split
+// itself is line-neutral (105,199 measured; the ceiling stays 105,200). The raises
+// therefore no longer expire with it: the next real cut is items 9, 17 and 20 of the
+// round 4 plan (the compat engine, 46 importers). Every raise below is dated; the commits
+// that raised without a `Ratchet-Raise:` trailer are listed in CHANGELOG.md (Unreleased).
+// Raised 98,100 → 98,441 on 2026-11-26 for node aliases (round 3 A3).
 // Raised 98,441 → 98,600 on 2026-11-26 for `cascade return` and `open --lock`
-// (Cairn creative bench asks 3 and lock=); same expiry.
+// (Cairn creative bench asks 3 and lock=).
 // Raised 98,600 → 99,000 on 2026-11-26 for `cascade cache ls|clear`, `context.graphFile`
-// and the Cache node's upstream skip (Marcus, Cloud Observatory p47); same expiry.
+// and the Cache node's upstream skip (Marcus, Cloud Observatory p47).
 // Raised 99,000 → 99,400 on 2026-11-26 for `cascade.core.Cache` itself (key arithmetic,
-// the host store, the skip pre-pass; Marcus, Cloud Observatory p47); same expiry.
+// the host store, the skip pre-pass; Marcus, Cloud Observatory p47).
 // Raised 99,400 → 99,700 on 2026-11-26 for the channel nodes (Split, Merge, Invert,
-// Feather; general-purpose image editing); same expiry.
+// Feather; general-purpose image editing).
 // Raised 99,700 → 100,300 on 2026-11-27 for the `anim` library (Keyframes, Ease, Wiggle,
-// TextAnimate, Sequence; unified node library round 4); same expiry.
+// TextAnimate, Sequence; unified node library round 4).
 // Raised 100,300 → 101,700 on 2026-11-27 for `cascade sweep`, `cascade look`, ContactSheet
-// growth, Measure and Diff (unified node library round 1); same expiry.
+// growth, Measure and Diff (unified node library round 1).
 // Raised 101,700 → 103,000 on 2026-11-27 for the video and audio libraries (unified node
-// library round 3); same expiry.
+// library round 3).
 // Raised 103,000 → 103,700 on 2026-11-27 for the gen library (Model, Blender; unified node
-// library round 5); same expiry.
+// library round 5).
 // Raised 103,700 → 103,900 on 2026-11-27 for video Frames, alias ports and Crop units and
-// rotate (unified node library lane D2); same expiry.
+// rotate (unified node library lane D2).
 // Raised 103,900 → 104,000 on 2026-11-28 for the pixel kernel interface and the 8-bit
-// LUT and row-copy kernels (round 4 lane A, items 9 and 10); same expiry.
+// LUT and row-copy kernels (round 4 lane A, items 9 and 10).
 // Raised 104,000 → 104,400 on 2026-11-28 for the libvips kernels (Resize, Transform, Blur,
-// Feather, Composite on sharp; round 4 lane A, item 11); same expiry.
+// Feather, Composite on sharp; round 4 lane A, item 11).
 // Raised 104,400 → 104,500 on 2026-11-28 for the wasm-vips browser kernels and the plan
-// shared with sharp (vipsPlan.ts; round 4 lane A, item 11b); same expiry.
+// shared with sharp (vipsPlan.ts; round 4 lane A, item 11b).
 // Raised 104,500 → 104,700 on 2026-11-28 for video fusion (lazy clips, video/fuse.ts; round 4
-// item 14) and the shared media helpers (builtins/media.ts, item 17); same expiry.
+// item 14) and the shared media helpers (builtins/media.ts, item 17).
 // Raised 104,700 → 105,100 on 2026-11-28 for the automatic per-node cache (autoCache.ts,
-// the store's LRU trim and watch hashes; round 4 lane B, item 13); same expiry.
-// Raised 105,100 → 105,200 on 2026-11-28 after merging lanes A, C and B (measured 105,147); same expiry.
+// the store's LRU trim and watch hashes; round 4 lane B, item 13).
+// Raised 105,100 → 105,200 on 2026-11-28 after merging lanes A, C and B (measured 105,147).
 const SOURCE_LINES_CEILING = 105200;
 
 /** Over the limit on main on 2026-11-06 (19 files). */

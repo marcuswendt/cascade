@@ -2,7 +2,7 @@ import type { NodeDefinition, NodeExecutionContext } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
 
-export const randomDefinition = {
+const randomDefinition = {
   apiVersion: 1,
   label: "Random",
   description: "Generate a deterministic unit value from an explicit seed.",
@@ -42,7 +42,7 @@ export function randomFromSeed(seed: number, sample = 0): number {
   return ((value ^ (value >>> 14)) >>> 0) / 0x1_0000_0000;
 }
 
-export function executeRandom(
+function executeRandom(
   context: NodeExecutionContext<typeof randomDefinition>,
 ): void {
   context.outputs.value.set(randomFromSeed(context.inputs.seed, context.inputs.sample));

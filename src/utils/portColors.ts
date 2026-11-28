@@ -1,4 +1,4 @@
-import type { InputPort, OutputPort, DataType } from '@/types/node.types';
+import type { InputPort, OutputPort } from '@/types/node.types';
 import { TYPE_COLORS, typeColor, isImageRef } from '@/types/coreTypes';
 
 /**

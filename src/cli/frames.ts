@@ -18,14 +18,9 @@
  *
  *     <out>/<node id>.<frame, 4 digits>.<ext>
  */
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import type { Graph } from '../nodes/Graph.js';
 import type { Node } from '../nodes/Node.js';
 import type { ProjectRoot } from '../../server/src/project.js';
-import { cascade } from '../engine/cascade.js';
-import { evaluateFrameRange } from '../engine/animation/frameRange.js';
-import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
 
 export interface FrameSpec {
   start: number;

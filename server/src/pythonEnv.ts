@@ -18,7 +18,7 @@
  * or the requirements file's contents) and interpreter as cascade.json now.
  */
 import { execFile } from 'node:child_process';
-import crypto from 'node:crypto';
+import { digestHex } from './hash.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -81,7 +81,7 @@ function pythonEnvKey(root: string, spec: PythonEnvSpec): string {
   const requirements = typeof spec.requirements === 'string'
     ? `file ${spec.requirements}\n${fs.readFileSync(containedPath(root, spec.requirements, 'python.requirements'), 'utf8')}`
     : `list\n${spec.requirements.join('\n')}`;
-  return crypto.createHash('sha256').update(`${spec.interpreter}\0${requirements}`).digest('hex');
+  return digestHex(`${spec.interpreter}\0${requirements}`);
 }
 
 export function pythonEnvStatus(root: string): PythonEnvStatus {

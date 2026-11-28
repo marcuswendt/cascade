@@ -16,18 +16,11 @@ import type { ImageCodec, EncodeOptions, SoftProofOptions } from '../../packages
 import type { ImagePixels } from '../../packages/contracts/src/index.js';
 import { createSharpKernels } from './sharpKernels.js';
 
-type SharpFactory = typeof import('sharp').default;
-let sharpLoad: Promise<SharpFactory> | undefined;
+import { requireSharp } from '../../server/src/runtime/sharp.js';
+import type { SharpFactory } from '../../server/src/runtime/sharp.js';
 
-function loadSharp(): Promise<SharpFactory> {
-  sharpLoad ??= import('sharp').then(
-    (module) => module.default,
-    () => {
-      throw new Error('cascade: this needs sharp, whose native binary is not installed (npm install sharp)');
-    },
-  );
-  return sharpLoad;
-}
+const loadSharp = (): Promise<SharpFactory> =>
+  requireSharp(() => 'cascade: this needs sharp, whose native binary is not installed (npm install sharp)');
 
 // ------------------------------------------------------------- Adobe RGB profile
 

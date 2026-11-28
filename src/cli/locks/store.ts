@@ -9,7 +9,7 @@
  * Objects are stored as plain bytes, not compressed, so any one of them can be
  * opened with `cat` — a lock is meant to be inspectable without Cascade.
  */
-import crypto from 'node:crypto';
+import { digestHex } from '../../../server/src/hash.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -22,7 +22,7 @@ const OBJECTS_DIR = path.join('.cascade', 'objects');
 export type Digest = `sha256:${string}`;
 
 export function digest(bytes: Uint8Array | string): Digest {
-  return `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
+  return `sha256:${digestHex(bytes)}`;
 }
 
 export async function digestFile(file: string): Promise<Digest> {

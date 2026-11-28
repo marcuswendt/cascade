@@ -30,10 +30,12 @@ const DUPLICATED_LINES_CEILING = 1142;
 /** Value exports (functions, consts, classes) named in no other file, outside
  *  packages/kit (whether the kit is a public API is undecided). 154 on
  *  2026-11-26 before the cleanup. Only goes down: delete the export, or the
- *  function when nothing in its own file uses it either. The leftovers belong
- *  to the image I/O lane and to the core twins' deletion. List them with
+ *  function when nothing in its own file uses it either. 30 on 2026-11-28 before round 4 wave 4 un-exported the
+ *  internal ones. The nine left are the public `cascade/io` and `cascade/image` surface that
+ *  commons nodes import (loadFloats, context2d and the like): they stay until the image I/O
+ *  host is one module. List them with
  *  `node scripts/architecture.mjs --unused`. */
-const UNUSED_EXPORTS_CEILING = 30;
+const UNUSED_EXPORTS_CEILING = 9;
 
 describe('architecture: dead code', () => {
   it('has no source file that nothing imports', () => {

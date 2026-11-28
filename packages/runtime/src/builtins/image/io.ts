@@ -95,7 +95,7 @@ export function imageReference(value: unknown): { path: string } | null {
 }
 
 /** Decode stored bytes to 8-bit RGBA through the realm's canvas. */
-export async function decodePixels(bytes: Uint8Array): Promise<ImagePixels> {
+async function decodePixels(bytes: Uint8Array): Promise<ImagePixels> {
   const globals = canvasGlobals();
   if (!globals.createImageBitmap || !globals.Blob) throw new Error(NO_CANVAS);
   const bitmap = await globals.createImageBitmap(new globals.Blob([bytes]));

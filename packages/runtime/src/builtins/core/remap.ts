@@ -2,7 +2,7 @@ import type { NodeDefinition, NodeExecutionContext } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
 
-export const remapDefinition = {
+const remapDefinition = {
   apiVersion: 1,
   label: "Remap",
   description: "Map a number from one range into another.",
@@ -44,7 +44,7 @@ export function remap(
   return outMin + amount * (outMax - outMin);
 }
 
-export function executeRemap(
+function executeRemap(
   context: NodeExecutionContext<typeof remapDefinition>,
 ): void {
   const { value, inMin, inMax, outMin, outMax } = context.inputs;

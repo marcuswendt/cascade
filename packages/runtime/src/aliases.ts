@@ -9,8 +9,8 @@
  */
 import type { NodeAlias, NodeDefinition } from "@cascade/contracts";
 
-export const DEPRECATED_ALIAS = "node/deprecated-alias";
-export const DEPRECATED_PROP_ALIAS = "node/deprecated-prop-alias";
+const DEPRECATED_ALIAS = "node/deprecated-alias";
+const DEPRECATED_PROP_ALIAS = "node/deprecated-prop-alias";
 
 /** Spellings a prop name also accepts, core-wide: the convention name is the key. */
 export const CONVENTION_PROP_ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -54,7 +54,7 @@ const moduleOf = (node: GraphNode): string =>
   typeof node.module === "string" ? node.module : typeof node.type === "string" ? node.type : "";
 
 /** Follow old -> keeper (-> keeper...), composing prop maps and `set`; null when `id` is not an alias. */
-export function resolveAlias(id: string, table: AliasTable): ResolvedAlias | null {
+function resolveAlias(id: string, table: AliasTable): ResolvedAlias | null {
   let current = table.get(id);
   if (!current) return null;
   let module = current.module;

@@ -33,7 +33,7 @@ export interface ImageOutput {
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ppm', '.pgm', '.tif', '.tiff', '.exr', '.bmp', '.avif', '.hdr']);
 
 /** True when an `any`-typed value is an image: an asset with an image media type, or a path with an image extension. */
-export function looksLikeImage(value: unknown): boolean {
+function looksLikeImage(value: unknown): boolean {
   const file = imagePath(value);
   if (!file) return false;
   const mediaType = value && typeof value === 'object' ? (value as { mediaType?: unknown }).mediaType : undefined;
@@ -48,7 +48,7 @@ export function looksLikeImage(value: unknown): boolean {
  * - plus, either way, the image outputs of `extra` (`--out-node`), which are
  *   usually mid-graph and connected.
  */
-export function collectImageOutputs(
+function collectImageOutputs(
   graph: LoadedCascadeGraph,
   options: { nodes?: readonly string[]; extra?: readonly string[] } = {},
 ): ImageOutput[] {
@@ -120,12 +120,12 @@ export function unknownNodes(graph: LoadedCascadeGraph, ids: readonly string[]):
 const safe = (text: string) => text.replace(/[^a-zA-Z0-9_-]/g, '_');
 
 /** `<node>[.<port>]` for one output. */
-export function outputStem(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>): string {
+function outputStem(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>): string {
   return output.shared ? `${safe(output.nodeId)}.${safe(output.port)}` : safe(output.nodeId);
 }
 
 /** The still's file name: `<node>[.<port>].<ext>`. */
-export function stillFileName(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>, source: string): string {
+function stillFileName(output: Pick<ImageOutput, 'nodeId' | 'port' | 'shared'>, source: string): string {
   return `${outputStem(output)}${path.extname(source) || '.png'}`;
 }
 

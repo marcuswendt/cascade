@@ -12,12 +12,12 @@
  * a version bump without a rebuild does not change what the browser runs.
  */
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
+import { digestHex } from './hash.js';
 
 export function buildId(distDir: string): string | null {
   try {
     const contents = fs.readFileSync(`${distDir}/index.html`);
-    return createHash('sha256').update(contents).digest('hex').slice(0, 16);
+    return digestHex(contents, 'sha256', 16);
   } catch {
     // Running API-only against no build at all, which the server already warns
     // about at startup. No id is honest here; a fabricated one would make

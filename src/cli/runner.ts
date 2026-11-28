@@ -12,7 +12,7 @@ import { installProjectStages } from './projectStages.js';
 import { captureNodeConsole, cookingNode, RunTrace } from './runTrace.js';
 import { applyEnv } from './runEnv.js';
 import { installProjectIo } from './headlessIo.js';
-import { installHeadlessCanvas, MISSING_CANVAS_MESSAGE, type CanvasHost } from './headlessCanvas.js';
+import { installHeadlessCanvas, type CanvasHost } from './headlessCanvas.js';
 import { parseFrameSpec } from './frames.js';
 import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { RenderedFrame } from './projectRuntime.js';
@@ -110,22 +110,6 @@ export function renderSuggestion(file: string, frames: string, count: number): s
   if (count < RENDER_SUGGESTION_FRAMES) return null;
   return `${count} frames in one process. cascade render ${file} --frames ${frames} renders them across worker processes `
     + '(and encodes a preview mp4; --no-video for frames only).';
-}
-
-/**
- * A drawing failure in a Node process that has no canvas reads as
- * `OffscreenCanvas is not defined` — which sounds like a broken node and is
- * really a missing renderer. When the optional renderer failed to load, say so
- * instead.
- */
-function looksLikeCanvasFailure(message: string): boolean {
-  return /OffscreenCanvas|createImageBitmap|ImageData|Path2D|DOMMatrix|getContext|createRadialGradient/.test(message);
-}
-
-/** Print the install sentence once, under everything else — never once per
- *  failed node, which is how a four-node graph produced it four times. */
-function reportMissingCanvas(messages: string[], canvasError: Error | null): void {
-  if (canvasError && messages.some(looksLikeCanvasFailure)) console.error(`\n${MISSING_CANVAS_MESSAGE}`);
 }
 
 export async function runGraph(options: RunOptions): Promise<void> {

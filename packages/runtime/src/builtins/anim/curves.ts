@@ -10,10 +10,10 @@
  */
 import { randomFromSeed } from "../core/random.js";
 
-export const EASE_NAMES = ["linear", "ease-in", "ease-out", "ease-in-out", "cubic-bezier", "steps", "hold"] as const;
+const EASE_NAMES = ["linear", "ease-in", "ease-out", "ease-in-out", "cubic-bezier", "steps", "hold"] as const;
 export type EaseName = (typeof EASE_NAMES)[number];
 
-export const isEaseName = (value: unknown): value is EaseName =>
+const isEaseName = (value: unknown): value is EaseName =>
   typeof value === "string" && (EASE_NAMES as readonly string[]).includes(value);
 
 export function assertEase(node: string, value: unknown): EaseName {
@@ -126,7 +126,7 @@ export function wiggleValue(seed: number, seconds: number, frequency: number, oc
 
 // ---------------------------------------------------------------- text
 
-export const TEXT_MODES = ["decode", "typewriter", "counter", "clock"] as const;
+const TEXT_MODES = ["decode", "typewriter", "counter", "clock"] as const;
 export type TextMode = (typeof TEXT_MODES)[number];
 
 export function assertMode(node: string, value: unknown): TextMode {
@@ -209,7 +209,7 @@ export interface CounterOptions {
   readonly ease: EaseName;
 }
 
-export function counterValue(timing: TextTiming, opts: CounterOptions): number {
+function counterValue(timing: TextTiming, opts: CounterOptions): number {
   return opts.from + (opts.to - opts.from) * applyEase(opts.ease, progressOf(timing));
 }
 

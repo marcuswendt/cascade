@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { digestHex } from '../hash.js';
 import { fileURLToPath } from 'node:url';
 import { writeFileAtomicSync } from '../atomicWrite.js';
 
@@ -36,7 +36,7 @@ function serveRoot(): string {
 /** A readable, collision-free name for a project: `cloud-plots-1a2b3c4d`. */
 export function serviceId(projectRoot: string): string {
   const name = path.basename(projectRoot).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
-  const hash = createHash('sha256').update(path.resolve(projectRoot)).digest('hex').slice(0, 8);
+  const hash = digestHex(path.resolve(projectRoot), 'sha256', 8);
   return `${name}-${hash}`;
 }
 

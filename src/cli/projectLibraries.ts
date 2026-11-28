@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseDeclaredLibraries, undeclaredLibraryErrors } from '../../packages/runtime/src/libraries.js';
 
-export async function declaredLibraries(root: string): Promise<string[]> {
+async function declaredLibraries(root: string): Promise<string[]> {
   let raw: string;
   try { raw = await fs.readFile(path.join(root, 'cascade.json'), 'utf8'); }
   catch { return []; }

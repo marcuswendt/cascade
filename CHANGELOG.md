@@ -2,6 +2,34 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased — round 4 wave 4 (shape)
+
+### Changed
+
+- runtime: `runtime.ts` (2,827 lines) split into `runtimeTypes.ts` (node and connection shapes, cache plan), `runtimeAbort.ts` (abort signals, shell binding), `runtimeMaterialize.ts` (document to runtime nodes, validation), `runtimeTopology.ts` (ordering, dependencies, port naming) and `runtimePreflight.ts` (preflight and bundle diagnostics); `runtime.ts` keeps the runtime and graph classes (about 1,780 lines). No behaviour change; `createRuntime`, `PREFLIGHT_WARNING_CODES` and `runtimeValueCopies` are exported as before.
+- One sharp loader (`server/src/runtime/sharp.ts`) for the CLI codec, the headless PNG writer and the media route; the message each caller shows when sharp is missing is unchanged.
+- One hex-digest helper (`server/src/hash.ts`) for the single-update `createHash` sites; every key is byte-identical. Left on their own hashers on purpose: the multi-part digests (`nodeCacheStore` key builder, `headlessIo` addressed names, `stageSources`), and `builtins/media.ts` `hashText` (a different, 14-digit hash that names video and audio artefacts).
+- Un-exported 21 values nothing outside their own file used; the unused-export ceiling goes 30 to 9. The nine left are the public `cascade/io` and `cascade/image` surface that commons nodes import.
+
+### Size ratchet: raises recorded after the fact
+
+Every raise of `SOURCE_LINES_CEILING` in `tests/architecture-size.test.ts` now carries a date. Only the last one (884180a, 105,100 to 105,200) had a `Ratchet-Raise:` trailer. These commits changed the ceiling without one (short sha, date, subject):
+
+- d3b06e4 2026-11-26 cascade return and open --lock
+- b0be2e0 2026-11-26 cascade cache ls|clear, context.graphFile
+- f2d35dd 2026-11-26 cascade.core.Cache
+- a43e803 2026-11-26 image channel nodes
+- 6b67c19 2026-11-27 anim library
+- 98fdfe8 2026-11-27 land review and check (sweep, look, ContactSheet, Measure, Diff)
+- fc3cc94 2026-11-27 video Frames, Crop units
+- b9d3e5b 2026-11-28 8-bit kernels
+- 7bfd209 2026-11-28 libvips kernels
+- e81f42f 2026-11-28 wasm-vips kernels in Studio
+- 477e60d 2026-11-28 video fusion and media helpers
+- 1b2fc2c 2026-11-28 video fusion (same change as 477e60d)
+
+The ceiling comments no longer say the raises expire with the runtime.ts split: the split is done and is line-neutral (105,199 measured, ceiling 105,200).
+
 ## 0.19.0 — 2026-11-27
 
 ### Added

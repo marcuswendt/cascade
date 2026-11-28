@@ -32,7 +32,7 @@
  * when everything agrees within `--tolerance` (a channel difference out of 255,
  * default 0), 1 otherwise. doc/PRODUCTION_READINESS.md, item 5.
  */
-import { createHash } from 'node:crypto';
+import { digestHex } from '../../server/src/hash.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -96,7 +96,7 @@ type Snapshots = Map<string, Snapshot>; // `${node}.${port}` -> snapshot
 // ----------------------------------------------------------------- snapshot
 
 function sha(bytes: Uint8Array | string): string {
-  return createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  return digestHex(bytes, 'sha256', 16);
 }
 
 /** JSON with typed arrays as arrays and object keys sorted, so equal values
