@@ -1,6 +1,7 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 
 import { encodePng, imageReference, output, readPixels, readPlanar } from "../image/io.js";
+import { contentKey } from "../media.js";
 import { decodeText, encodeText, httpFetch, logLine, processEnv, sleepMs } from "./platform.js";
 import {
   blenderArgs, checkBlenderPlan, combinedScript, FORMAT_EXT, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
@@ -89,12 +90,12 @@ export async function executeBlender(context: NodeExecutionContext<typeof blende
   const folder = props.folder.replace(/\/+$/, "");
   const source = props.script ? decoder.decode(await files.read(props.script, { signal })) : props.code;
   const settings = { blend: props.blend, script: props.script || props.code, params: props.params as Record<string, unknown>, frame: props.frame, frameStart: props.frameStart, frameEnd: props.frameEnd, engine: props.engine, width: props.width, height: props.height, format: props.format, folder, name: props.name };
-  const stem = (await sha256Hex(JSON.stringify(settings))).slice(0, 10);
+  const stem = contentKey(settings).slice(0, 10);
   const plan: BlenderPlan = { ...settings, script: props.script, scriptPath: `.cascade-cache/gen/blender/${props.name}-${stem}.py` };
   checkBlenderPlan(plan);
   const blend = props.blend ? await files.stat(props.blend, { signal }).catch(() => null) : null;
   // What the frames depend on beyond the settings: the script's text and the .blend file's size and time.
-  const stamp = await sha256Hex(JSON.stringify([settings, source, blend && [blend.size, blend.modifiedAt]]));
+  const stamp = contentKey(settings, source, blend && [blend.size, blend.modifiedAt]);
   const stampPath = `${plan.scriptPath}.done`;
   const existing = framePaths(plan);
   if (await stampMatches(context, stampPath, stamp) && (await Promise.all(existing.map((path) => files.stat(path, { signal })))).every((entry) => entry !== null)) {

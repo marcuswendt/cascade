@@ -4,6 +4,8 @@
  * fixes. The shell call itself lives in execute.ts, so tests need no Blender.
  */
 
+import { isCommandRefused } from "../media.js";
+
 const NAME = "cascade.gen.Blender";
 
 const BLENDER_MAC_APP = "/Applications/Blender.app/Contents/MacOS/Blender";
@@ -85,5 +87,5 @@ export function missingBlender(alias: string, detail: string): Error {
 }
 
 export function isMissingBlender(message: string): boolean {
-  return /not allowed|not available|MISSING_EXECUTABLE|COMMAND_NOT_ALLOWED|ENOENT|spawn/i.test(message);
+  return isCommandRefused(message) || /ENOENT|spawn/i.test(message);
 }

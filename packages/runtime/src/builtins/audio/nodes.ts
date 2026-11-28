@@ -16,7 +16,7 @@ import {
   textToBytes,
   type MediaContext,
   type Track,
-} from "../video/ffmpeg.js";
+} from "../media.js";
 import { realise } from "../video/fuse.js";
 
 const who = (name: string): string => `cascade.audio.${name}`;

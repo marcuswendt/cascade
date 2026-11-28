@@ -120,6 +120,24 @@ export function asTrack(value: unknown, who: string): Track {
   return track as Track;
 }
 
+/** Whether an error says the host refused or could not find a command (the one classifier every node library uses). */
+export const isCommandRefused = (message: string): boolean => /not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/i.test(message);
+
+/** The cache key for a list of parts: a hash of their JSON, so equal parts give equal names. */
+export const contentKey = (...parts: readonly unknown[]): string => hashText(JSON.stringify(parts));
+
+/** `<dir>/<name>-<key>[.<ext>]`: the one way cache files are named. */
+export const artefactPath = (dir: string, name: string, key: string, ext?: string): string => `${dir}/${name}-${key}${ext ? `.${ext}` : ""}`;
+
+/** Make a folder (ffmpeg does not): a file write inside it does. */
+export async function ensureFolder(context: MediaContext, folder: string): Promise<void> {
+  await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
+}
+
+/** ffmpeg with the flags every call here wants: no stdin, overwrite, errors only. */
+export const runFfmpeg = (context: MediaContext, who: string, args: readonly string[]) =>
+  runTool(context, who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args]);
+
 /** Run a command through the shell capability; a non-zero exit or a missing command is an error that names the fix. */
 export async function runTool(context: MediaContext, who: string, command: "ffmpeg" | "ffprobe", args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
   let result;
@@ -127,7 +145,7 @@ export async function runTool(context: MediaContext, who: string, command: "ffmp
     result = await context.capabilities.shell.run(command, args, { timeout: 30 * 60_000, signal: context.signal });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/.test(message)) throw new Error(`${who}: ${message}. ${FIX}`);
+    if (isCommandRefused(message)) throw new Error(`${who}: ${message}. ${FIX}`);
     const stderr = (error as { result?: { stderr?: string } }).result?.stderr;
     throw new Error(`${who}: ${command} failed: ${(stderr || message).trim().split("\n").slice(-4).join(" | ")}`);
   }
@@ -203,7 +221,7 @@ export async function keyedPath(
   options: { name: string; ext: string; dir: string; parts: readonly unknown[]; sources: readonly string[] },
 ): Promise<string> {
   const prints = await Promise.all(options.sources.map((source) => fingerprint(context, source)));
-  return `${options.dir}/${options.name}-${hashText(JSON.stringify([options.name, options.parts, prints]))}.${options.ext}`;
+  return artefactPath(options.dir, options.name, contentKey(options.name, options.parts, prints), options.ext);
 }
 
 /**
@@ -218,9 +236,8 @@ export async function materialise(
   const out = await keyedPath(context, options);
   const { files, } = context.capabilities;
   if (await files.stat(out, { signal: context.signal })) return { out, cached: true };
-  // ffmpeg does not make folders; a file write does.
-  await files.write(`${options.dir}/.keep`, new Uint8Array(), { signal: context.signal });
-  await runTool(context, options.who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...await options.build(out)]);
+  await ensureFolder(context, options.dir);
+  await runFfmpeg(context, options.who, await options.build(out));
   return { out, cached: false };
 }
 
@@ -234,7 +251,7 @@ export async function ensureFolderOf(context: MediaContext, who: string, file: s
   if (slash <= 0) return;
   const folder = file.slice(0, slash);
   try {
-    await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
+    await ensureFolder(context, folder);
   } catch (error) {
     throw new Error(`${who}: cannot write to ${folder}/ (${error instanceof Error ? error.message : String(error)}). Add "${folder.split("/")[0]}" to "writes" in cascade.json, or leave the output empty to write under .cascade-cache/video/.`);
   }

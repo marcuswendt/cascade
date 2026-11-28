@@ -3,7 +3,9 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 import type { encodeDefinition } from "./definitions.js";
 import {
   VIDEO_CACHE,
+  artefactPath,
   asTrack,
+  contentKey,
   bytesToText,
   textToBytes,
   conform,
@@ -12,11 +14,11 @@ import {
   fingerprint,
   hashText,
   pathOf,
-  runTool,
+  runFfmpeg,
   type Clip,
   type MediaContext,
   type Recipe,
-} from "./ffmpeg.js";
+} from "../media.js";
 import { compile, leaves, mapLabel } from "./fuse.js";
 
 const WHO = "cascade.video.Encode";
@@ -96,7 +98,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     duration = frameCount / sourceFps;
     const step = (1 / sourceFps).toFixed(6);
     listText = wiredFrames.map((path) => `file '${fromListFile(path).replace(/'/g, "'\\''")}'\nduration ${step}`).join("\n") + `\nfile '${fromListFile(wiredFrames[wiredFrames.length - 1]!).replace(/'/g, "'\\''")}'\n`;
-    listFile = `${VIDEO_CACHE}/frames-${hashText(listText)}.txt`;
+    listFile = artefactPath(VIDEO_CACHE, "frames", hashText(listText), "txt");
     input = ["-f", "concat", "-safe", "0", "-i", listFile];
     sources = [wiredFrames[0]!, wiredFrames[wiredFrames.length - 1]!];
   } else if (props.pattern.trim()) {
@@ -136,11 +138,11 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
 
   const out = props.out.trim()
     ? props.out.trim().replace(/\.(mp4|mov|m4v)$/i, "") + `.${preset.ext}`
-    : `${VIDEO_CACHE}/encode-${hashText(JSON.stringify([props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null, ...(recipe ? [recipe] : [])]))}.${preset.ext}`;
+    : artefactPath(VIDEO_CACHE, "encode", contentKey(props.preset, sources, props.size, props.width, props.fit, crf, props.preview, sourceFps, audio?.path ?? null, ...(recipe ? [recipe] : [])), preset.ext);
 
   const prints = await Promise.all([...sources, ...(audio ? [audio.path] : [])].map((path) => fingerprint(media, path)));
-  const key = hashText(JSON.stringify([props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null, ...(recipe ? [recipe] : [])]));
-  const stamp = `${VIDEO_CACHE}/encode-${hashText(out)}.key`;
+  const key = contentKey(props.preset, filters, crf, sourceFps, withAudio, prints, props.startNumber, listText ? hashText(listText) : null, ...(recipe ? [recipe] : []));
+  const stamp = artefactPath(VIDEO_CACHE, "encode", hashText(out), "key");
   const { files, } = media.capabilities;
   const stampBytes = await files.read(stamp, { signal: media.signal }).catch(() => null);
   const current = stampBytes ? bytesToText(stampBytes) === key : false;
@@ -163,8 +165,8 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
       ? ["-filter_complex", `${graph.filters};[${graph.video}]${filters.join(",")}[out]`]
       : ["-vf", filters.join(",")];
     const cap = duration > 0 ? ["-t", duration.toFixed(3)] : [];
-    const encode = (name: string) => runTool(media, WHO, "ffmpeg", [
-      "-nostdin", "-y", "-loglevel", "error", ...(graph ? graph.inputs.flatMap((path) => ["-i", path]) : input), ...audioInput, ...maps,
+    const encode = (name: string) => runFfmpeg(media, WHO, [
+      ...(graph ? graph.inputs.flatMap((path) => ["-i", path]) : input), ...audioInput, ...maps,
       ...picture, "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
     ]);
     try {

@@ -3,12 +3,13 @@ import {
   INTERMEDIATE_VIDEO,
   VIDEO_CACHE,
   describeClip,
+  ensureFolder,
   keyedPath,
-  runTool,
+  runFfmpeg,
   type Clip,
   type MediaContext,
   type Recipe,
-} from "./ffmpeg.js";
+} from "../media.js";
 
 /**
  * Video fusion. Trim, Retime, Concat, Crossfade and a cutting Source do not
@@ -119,10 +120,9 @@ export async function realise(media: MediaContext, who: string, clip: Clip): Pro
   const { files } = media.capabilities;
   if (!await files.stat(clip.path, { signal: media.signal })) {
     const graph = await compile(media, clip.recipe);
-    // ffmpeg does not make folders; a file write does.
-    await files.write(`${VIDEO_CACHE}/.keep`, new Uint8Array(), { signal: media.signal });
-    await runTool(media, who, "ffmpeg", [
-      "-nostdin", "-y", "-loglevel", "error", ...graph.inputs.flatMap((path) => ["-i", path]), "-filter_complex", graph.filters,
+    await ensureFolder(media, VIDEO_CACHE);
+    await runFfmpeg(media, who, [
+      ...graph.inputs.flatMap((path) => ["-i", path]), "-filter_complex", graph.filters,
       "-map", mapLabel(graph.video), ...(graph.audio ? ["-map", mapLabel(graph.audio)] : []), ...tail(graph.audio !== null), clip.path,
     ]);
   }

@@ -14,22 +14,25 @@ import type {
 } from "./definitions.js";
 import {
   VIDEO_CACHE,
+  artefactPath,
   asClip,
   atempoChain,
   conform,
+  contentKey,
   describeClip,
+  ensureFolder,
   ensureFolderOf,
   fingerprint,
-  hashText,
+  isCommandRefused,
   mapLimit,
   materialise,
   pathOf,
   probe,
-  runTool,
+  runFfmpeg,
   safe,
   type Clip,
   type MediaContext,
-} from "./ffmpeg.js";
+} from "../media.js";
 import { lazyClip, plain, realise, recipeOf, shape, tail } from "./fuse.js";
 
 /** Seconds as ffmpeg wants them: millisecond precision, no exponent. */
@@ -91,13 +94,12 @@ export async function executeSource(context: NodeExecutionContext<typeof sourceD
 
 /** Every frame of a clip as numbered PNGs in the cache; the list of paths. */
 async function extractFrames(media: MediaContext, clip: Clip): Promise<string[]> {
-  const key = hashText(JSON.stringify([clip.path, await fingerprint(media, clip.path)]));
-  const dir = `${VIDEO_CACHE}/frames-${key}`;
+  const dir = artefactPath(VIDEO_CACHE, "frames", contentKey(clip.path, await fingerprint(media, clip.path)));
   const first = `${dir}/f00000.png`;
   const paths = Array.from({ length: clip.frames }, (_, index) => `${dir}/f${String(index).padStart(5, "0")}.png`);
   if (await media.capabilities.files.stat(first, { signal: media.signal })) return paths;
-  await media.capabilities.files.write(`${dir}/.keep`, new Uint8Array(), { signal: media.signal });
-  await runTool(media, who("Source"), "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", "-i", clip.path, "-start_number", "0", `${dir}/f%05d.png`]);
+  await ensureFolder(media, dir);
+  await runFfmpeg(media, who("Source"), ["-i", clip.path, "-start_number", "0", `${dir}/f%05d.png`]);
   return paths;
 }
 
@@ -257,7 +259,7 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   if (props.out.trim()) {
     file = props.out.trim();
     await ensureFolderOf(media, who("Gif"), file);
-    await runTool(media, who("Gif"), "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args(file)]);
+    await runFfmpeg(media, who("Gif"), args(file));
   } else {
     file = (await materialise(media, { who: who("Gif"), name: "gif", ext: "gif", dir: VIDEO_CACHE, parts: [props.fps, props.width, props.colors, props.dither, props.loop], sources: [clip.path], build: args })).out;
   }
@@ -301,7 +303,7 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/not allowed|not available|COMMAND_NOT_ALLOWED|MISSING_EXECUTABLE/.test(message)) {
+    if (isCommandRefused(message)) {
       throw new Error(`${who("PerFrame")}: ${message}. Add "cascade": "cascade" under "commands" in cascade.json.`);
     }
     throw new Error(`${who("PerFrame")}: rendering ${props.graph} over ${range} failed: ${message}`);
