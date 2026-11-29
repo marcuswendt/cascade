@@ -15,7 +15,9 @@
  * Any other listen error (a port already in use, a permission error) is not a
  * host problem and is reported as before: falling back would hide it.
  */
+import { lookup } from 'node:dns/promises';
 import net from 'node:net';
+import os from 'node:os';
 import type { Server } from 'node:http';
 
 /** Errors that mean "this host is not available here right now". */
@@ -159,7 +161,26 @@ export function bindWithFallback(server: Server, options: BindingOptions): Bindi
   };
 }
 
-function listen(server: Server, port: number, host: string): Promise<void> {
+/**
+ * Bun reports a host that does not resolve, or an address on no interface, as
+ * EADDRINUSE ("Is port N in use?"), which would be taken for a real port clash
+ * and skip the fallback. Ask the resolver and the interface list ourselves, so
+ * the error carries the code Node gives.
+ */
+async function bunHostError(host: string, port: number): Promise<NodeJS.ErrnoException | null> {
+  const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
+  if (net.isIP(host) === 0) {
+    try { await lookup(host); } catch (error) { return error as NodeJS.ErrnoException; }
+    return null;
+  }
+  const own = Object.values(os.networkInterfaces()).flatMap((list) => (list ?? []).map((entry) => entry.address));
+  const wildcard = host === '0.0.0.0' || host === '::';
+  return wildcard || own.includes(host) ? null : fail('EADDRNOTAVAIL', `listen EADDRNOTAVAIL: address not available ${host}:${port}`);
+}
+
+async function listen(server: Server, port: number, host: string): Promise<void> {
+  const unavailable = process.versions.bun ? await bunHostError(host, port) : null;
+  if (unavailable) throw unavailable;
   return new Promise((resolve, reject) => {
     const onError = (error: Error) => { server.off('listening', onListening); reject(error); };
     const onListening = () => { server.off('error', onError); resolve(); };
