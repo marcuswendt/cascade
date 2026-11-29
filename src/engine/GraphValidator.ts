@@ -1,4 +1,5 @@
-import type { Graph } from '../nodes/Graph.js';
+import type { GraphHost } from '../nodes/graphHost.js';
+import type { Node } from '../nodes/Node.js';
 
 export interface ValidationError {
   type: 'cycle' | 'invalid_connection' | 'orphaned_node' | 'invalid_entry_point';
@@ -21,7 +22,7 @@ export class GraphValidator {
    * Detect cycles in the graph using DFS
    * Returns array of node IDs involved in cycles
    */
-  static detectCycles(graph: Graph): string[][] {
+  static detectCycles(graph: GraphHost<Node>): string[][] {
     const cycles: string[][] = [];
     const visited = new Set<string>();
     const recStack = new Set<string>();
@@ -75,7 +76,7 @@ export class GraphValidator {
    * Check if adding a connection would create a cycle
    */
   static wouldCreateCycle(
-    graph: Graph,
+    graph: GraphHost<Node>,
     fromNodeId: string,
     toNodeId: string
   ): boolean {
@@ -113,7 +114,7 @@ export class GraphValidator {
    * Perform topological sort of nodes
    * Returns sorted node IDs, or throws if cycles exist
    */
-  static topologicalSort(graph: Graph): string[] {
+  static topologicalSort(graph: GraphHost<Node>): string[] {
     const cycles = this.detectCycles(graph);
     if (cycles.length > 0) {
       throw new Error(
@@ -164,7 +165,7 @@ export class GraphValidator {
    * Validate a connection before it's added
    */
   static validateConnection(
-    graph: Graph,
+    graph: GraphHost<Node>,
     fromNodeId: string,
     toNodeId: string,
     fromPortId: string,
@@ -216,7 +217,7 @@ export class GraphValidator {
   /**
    * Validate the entire graph
    */
-  static validateGraph(graph: Graph): ValidationResult {
+  static validateGraph(graph: GraphHost<Node>): ValidationResult {
     const errors: ValidationError[] = [];
     const warnings: ValidationError[] = [];
 

@@ -4,7 +4,7 @@
  */
 
 import { Node } from '../../Node.js';
-import type { Graph } from '../../Graph.js';
+import type { GraphHost } from '../../graphHost.js';
 
 export const nodeMetadata = {
   type: 'Subnet',
@@ -15,7 +15,7 @@ export const nodeMetadata = {
 };
 
 export class SubnetNode extends Node {
-  constructor(id: string, graph: Graph) {
+  constructor(id: string, graph: GraphHost<Node>) {
     super(id, 'Subnet', graph);
   }
 

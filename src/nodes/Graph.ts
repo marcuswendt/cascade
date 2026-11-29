@@ -1,4 +1,5 @@
 import { Node } from './Node.js';
+import type { GraphHost } from './graphHost.js';
 import type { ParameterCarryOverReport, ParameterDeclaration } from './Node.js';
 import { Annotation } from './annotations/Annotation.js';
 import { ImageAnnotation } from './annotations/Image.js';
@@ -92,7 +93,7 @@ export type CanvasAnnotation = Annotation & {
   points?: { x: number; y: number }[];
 };
 
-export class Graph {
+export class Graph implements GraphHost<Node> {
   private _elements: Node[] = [];
   private _elementMap: Map<string, Node> = new Map(); // O(1) lookup cache
   connections: Connection[] = [];
