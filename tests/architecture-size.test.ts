@@ -76,7 +76,6 @@ const SOURCE_LINES_CEILING = 108000;
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
   'src/editor/Canvas.svelte',
-  'packages/runtime/src/runtime.ts',
   'src/editor/Inspector.svelte',
   'src/nodes/Node.ts',
   'src/nodes/Graph.ts',

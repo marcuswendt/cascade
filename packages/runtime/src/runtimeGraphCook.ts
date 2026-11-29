@@ -1,0 +1,445 @@
+/**
+ * The loaded graph, layer 3 of 4: cooking one node. Resolve its inputs and
+ * props, run its execute with the declared capabilities, commit outputs,
+ * and step a feedback container through its inner nodes.
+ */
+import { selectBundleFields, type JsonValue, type NodeCapabilityName, type TriggerEvent } from "@cascade/contracts";
+import { outputValue, runtimeError, settle, snapshot } from "./runtimeValues.js";
+import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
+import { nodeSeed, seededRandom } from "./seed.js";
+import { CACHE_MODULE } from "./nodeCache.js";
+import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
+import { isRemote } from "./runtimePreflight.js";
+import type { RuntimeNode } from "./runtimeTypes.js";
+import { integerProp, readsBundleFields, topological } from "./runtimeTopology.js";
+import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
+
+export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
+  protected async executeNode(
+    node: RuntimeNode,
+    runId: string,
+    signal: MutableAbortSignal,
+    triggers: Record<string, TriggerEvent>,
+    enqueue: (
+      nodeId: string,
+      inputName: string,
+      payload: JsonValue | undefined,
+      source: TriggerEvent["source"],
+    ) => void,
+  ): Promise<void> {
+    const scope = this.execution.nodeScope;
+    const began = this.host.now();
+    try {
+      if (!scope) return await this.cookNode(node, runId, signal, triggers, enqueue);
+      return await scope(node.id, () => this.cookNode(node, runId, signal, triggers, enqueue));
+    } finally {
+      this.cachePlan.cookMs.set(node.id, this.host.now() - began);
+    }
+  }
+  protected async cookNode(
+    node: RuntimeNode,
+    runId: string,
+    signal: MutableAbortSignal,
+    triggers: Record<string, TriggerEvent>,
+    enqueue: (
+      nodeId: string,
+      inputName: string,
+      payload: JsonValue | undefined,
+      source: TriggerEvent["source"],
+    ) => void,
+  ): Promise<void> {
+    this.emit({ type: "node:start", runId, nodeId: node.id });
+    const autoHit = this.cachePlan.auto.hits.get(node.id);
+    if (autoHit) {
+      // Every output this node set last time comes off disk; the node does not cook.
+      const stored = (autoHit.value as { outputs: Record<string, unknown> }).outputs;
+      for (const [name, value] of Object.entries(stored)) {
+        const definition = node.definition.outputs?.[name];
+        if (!definition || definition.kind !== "data") continue;
+        const output = outputValue(value, definition, `${node.id}.${name}`, this.values);
+        node.outputs.set(name, output);
+        this.emit({ type: "node:output", runId, nodeId: node.id, outputName: name, value: this.expose(output) });
+      }
+      this.emit({ type: "node:complete", runId, nodeId: node.id, cached: true });
+      return;
+    }
+    const hit = this.cachePlan.hits.get(node.id);
+    if (hit) {
+      // A Cache hit: the value comes off disk and nothing upstream was cooked for it.
+      const info = this.cachePlan.info.get(node.id)!;
+      const cost = (hit.manifest.cost ?? {}) as { seconds?: number };
+      const values: Record<string, unknown> = {
+        value: hit.value,
+        cache: {
+          state: "hit",
+          cached: true,
+          mode: String(node.props.mode ?? "auto"),
+          key: info.key,
+          path: hit.path,
+          bytes: hit.bytes,
+          created: hit.manifest.created ?? null,
+          seconds: cost.seconds ?? null,
+        },
+      };
+      for (const [name, value] of Object.entries(values)) {
+        const stored = outputValue(value, { type: "any" }, `${node.id}.${name}`, this.values);
+        node.outputs.set(name, stored);
+        this.emit({ type: "node:output", runId, nodeId: node.id, outputName: name, value: this.expose(stored) });
+      }
+      this.emit({ type: "node:complete", runId, nodeId: node.id });
+      return;
+    }
+    /**
+     * `cascade.core.Previous` reads the carried state off its container, the
+     * same way `cascade.core.Input` reads the parent's wired input: a boundary's
+     * value comes from the parent's evaluation, not from a wire of its own.
+     *
+     * Outside a container it falls through to its own `initial`, which is what
+     * makes a node dragged out of a loop explicable rather than an error.
+     */
+    if (node.moduleId === "cascade.core.Previous") {
+      const container = this.enclosingFeedback(node);
+      const state = container ? this.feedbackState.get(container) : undefined;
+      if (state) {
+        node.outputs.set("value", state.value);
+        node.outputs.set("step", state.step);
+        this.emit({ type: "node:complete", runId, nodeId: node.id });
+        return;
+      }
+    }
+    const inputs = Object.fromEntries(
+      Object.entries(node.definition.inputs ?? {}).map(([name, definition]) => {
+        if (definition.kind === "trigger") return [name, triggers[name]];
+        if (
+          node.moduleId === "cascade.core.Input" &&
+          name === "value" &&
+          node.parent
+        ) {
+          const parent = this.requireNode(node.parent);
+          const index = integerProp(node.props.inputIndex);
+          return [name, this.dataInputValue(parent, `input_${index}`)];
+        }
+        const connections =
+          this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? [];
+        if (definition.variadic) {
+          const values = connections.map((connection) =>
+            this.requireNode(connection.source.nodeId).outputs.get(
+              connection.source.outputName,
+            ),
+          );
+          if (!values.length && node.inputs[name] !== undefined)
+            values.push(node.inputs[name]);
+          return [name, Object.freeze(values)];
+        }
+        const connection = connections[0];
+        const value = connection
+          ? this.requireNode(connection.source.nodeId).outputs.get(
+              connection.source.outputName,
+            )
+          : node.inputs[name];
+        // A consumer that declares the fields it reads sees only those, so
+        // the declaration is the dependency rather than a comment about it.
+        return [
+          name,
+          definition.type === "bundle" && definition.fields
+            ? selectBundleFields(value, definition.fields)
+            : value,
+        ];
+      }),
+    );
+    Object.freeze(inputs);
+    // A parameter whose expression reads a wired bundle field resolves now,
+    // when the bundle has been cooked, not at the start of the run.
+    if (readsBundleFields(node)) this.animator.resolveNode(node);
+    if (this.isRemote(node)) {
+      const bridge = this.host.capabilities.serverBridge;
+      if (!bridge)
+        throw runtimeError(
+          "runtime/bridge-missing",
+          `No server bridge for ${node.moduleId}`,
+        );
+      const progress = {
+        report: (event: {
+          progress?: number;
+          message?: string;
+          detail?: JsonValue;
+        }) =>
+          this.emit({
+            type: "node:progress",
+            runId,
+            nodeId: node.id,
+            ...event,
+          }),
+      };
+      const response = await bridge.execute(
+        {
+          moduleId: node.moduleId,
+          nodeId: node.id,
+          inputs: inputs as never,
+          props: Object.freeze({ ...node.props }) as never,
+        },
+        { signal, progress },
+      );
+      for (const diagnostic of response.diagnostics) {
+        this.diagnostics.push(diagnostic);
+        this.emit({ type: "diagnostic", runId, diagnostic });
+      }
+      for (const name of Object.keys(node.definition.outputs ?? {}))
+        if (name in response.outputs) {
+          const definition = node.definition.outputs?.[name];
+          if (!definition || definition.kind !== "data") continue;
+          const value = outputValue(
+            response.outputs[name],
+            definition,
+            `${node.id}.${name}`,
+            this.values,
+          );
+          node.outputs.set(name, value);
+          this.emit({
+            type: "node:output",
+            runId,
+            nodeId: node.id,
+            outputName: name,
+            value,
+          });
+        }
+      this.emit({ type: "node:complete", runId, nodeId: node.id });
+      return;
+    }
+    if (!node.execute)
+      throw runtimeError(
+        "runtime/executor-missing",
+        `Executor ${node.moduleId} was not loaded`,
+      );
+    const pendingData = new Map<string, unknown>();
+    const pendingTriggers: { name: string; payload?: JsonValue }[] = [];
+    const outputs = Object.fromEntries(
+      Object.entries(node.definition.outputs ?? {}).map(
+        ([name, definition]) => [
+          name,
+          definition.kind === "trigger"
+            ? {
+                trigger: (payload?: JsonValue) =>
+                  pendingTriggers.push({
+                    name,
+                    ...(payload === undefined
+                      ? {}
+                      : { payload: snapshot(payload) as JsonValue }),
+                  }),
+              }
+            : {
+                set: (value: unknown) =>
+                  pendingData.set(
+                    name,
+                    outputValue(value, definition, `${node.id}.${name}`, this.values),
+                  ),
+              },
+        ],
+      ),
+    );
+    const capabilityEntries: [NodeCapabilityName, unknown][] = [];
+    for (const name of node.definition.capabilities ?? []) {
+      const installed = this.host.capabilities[name];
+      if (name === "gpu" && isGpuHost(installed)) {
+        await installed.ensure();
+        const gpu = installed.forNode(node.id);
+        const shortfall = gpuLimitShortfall(node.id, node.definition.gpuLimits, gpu);
+        if (shortfall) throw new Error(shortfall);
+        capabilityEntries.push([name, gpu]);
+      } else {
+        capabilityEntries.push([
+          name,
+          name === "shell"
+            ? bindShellToRun(this.host.capabilities.shell, signal)
+            : installed,
+        ]);
+      }
+    }
+    const capabilities = Object.freeze(Object.fromEntries(capabilityEntries));
+    const props = Object.freeze({ ...node.props });
+    const progress = {
+      report: (event: {
+        progress?: number;
+        message?: string;
+        detail?: JsonValue;
+      }) =>
+        this.emit({ type: "node:progress", runId, nodeId: node.id, ...event }),
+    };
+    const seed = nodeSeed(this.seed, node.id);
+    const cookStart = this.host.now();
+    const fusedRun = this.fusion.tails.get(node.id);
+    const gpuRuns = this.execution.gpuRuns;
+    if (fusedRun && gpuRuns) {
+      // The whole chain cooks here, on the tail: its own inputs are not read, the head's and every layer's are.
+      const image = (outputs as unknown as { image: { set(value: unknown): void } }).image;
+      await gpuRuns.cook({
+        members: fusedRun,
+        input: (nodeId, name) => this.inputValue(this.requireNode(nodeId), name),
+        context: { nodeId: node.id, capabilities, signal },
+        set: (value) => image.set(value),
+      });
+    } else
+    await node.execute({
+      nodeId: node.id,
+      ...(this.host.graphFile ? { graphFile: this.host.graphFile } : {}),
+      inputs,
+      outputs,
+      props,
+      capabilities,
+      signal,
+      progress,
+      seed,
+      // Fresh per cook: a node that draws N numbers draws the same N each time.
+      random: seededRandom(seed),
+    } as never);
+    if (signal.aborted) return;
+    if (node.definition.container === "feedback") {
+      // Resolved here rather than in the node's own execute, because the loop
+      // needs the graph and a definition-v1 node is given only its own id.
+      const feedback = await this.runFeedback(node, runId, signal, enqueue);
+      if (signal.aborted) return;
+      pendingData.set("result", feedback.result);
+      pendingData.set("history", feedback.history);
+    }
+    if (node.moduleId === "cascade.core.Subnet") {
+      for (const child of this.nodes) {
+        if (
+          child.parent !== node.id ||
+          child.moduleId !== "cascade.core.Output"
+        ) continue;
+        const name = `output_${integerProp(child.props.outputIndex)}`;
+        if (node.definition.outputs?.[name]?.kind === "data")
+          pendingData.set(name, child.outputs.get("output"));
+      }
+    }
+    if (node.moduleId === CACHE_MODULE) await this.finishCache(node, pendingData);
+    const autoKey = this.cachePlan.auto.keys.get(node.id);
+    const autoCook = this.host.now() - cookStart;
+    // A fused tail never enters the cache: GPU pixels are not the libvips reference.
+    if (!fusedRun && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
+      const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
+      this.cachePlan.auto.writes.push(write);
+      if (!signal.aborted) this.autoWriter?.add(write);
+    }
+    for (const name of Object.keys(node.definition.outputs ?? {}))
+      if (pendingData.has(name)) {
+        const value = pendingData.get(name);
+        node.outputs.set(name, value);
+        // The stored value is already frozen (or trusted), so the event
+        // carries it as is rather than a fresh copy nobody may read.
+        this.emit({
+          type: "node:output",
+          runId,
+          nodeId: node.id,
+          outputName: name,
+          value: this.expose(value),
+        });
+      }
+    for (const emitted of pendingTriggers)
+      for (const connection of this.connections) {
+        if (
+          connection.kind === "trigger" &&
+          connection.source.nodeId === node.id &&
+          connection.source.outputName === emitted.name
+        )
+          enqueue(
+            connection.target.nodeId,
+            connection.target.inputName,
+            emitted.payload,
+            { nodeId: node.id, outputName: emitted.name },
+          );
+      }
+    this.emit({ type: "node:complete", runId, nodeId: node.id });
+  }
+
+  /**
+   * Run a feedback container's contents `steps` times and return the last
+   * result.
+   *
+   * The order the children run in is the graph's own topological order
+   * restricted to this container's descendants, which is what makes the forces
+   * inside behave like nodes rather than like a list: wiring one into another
+   * changes the order they apply in.
+   */
+  protected async runFeedback(
+    node: RuntimeNode,
+    runId: string,
+    signal: MutableAbortSignal,
+    enqueue: (
+      nodeId: string,
+      inputName: string,
+      payload: JsonValue | undefined,
+      source: TriggerEvent["source"],
+    ) => void,
+  ): Promise<Readonly<{ result: unknown; history: readonly unknown[] }>> {
+    const initial = this.dataInputValue(node, "initial");
+    const requested = this.dataInputValue(node, "steps");
+    const steps = Math.max(0, Math.trunc(Number(requested ?? 0)));
+    if (!Number.isFinite(steps))
+      throw runtimeError(
+        "runtime/feedback-steps",
+        `${node.id}.steps is not a finite number`,
+      );
+
+    const children = topological(this.nodes, this.connections).filter(
+      (child) => this.enclosingFeedback(child) === node.id,
+    );
+
+    // The step's result comes from the Output boundary at index 0, the same
+    // convention a subnet uses. Resolved before the loop so that a container
+    // with no Output fails immediately rather than after simulating everything
+    // and finding nothing to return.
+    const sink = children.find(
+      (child) =>
+        child.parent === node.id &&
+        child.moduleId === "cascade.core.Output" &&
+        integerProp(child.props.outputIndex) === 0,
+    );
+    if (steps > 0 && !sink)
+      throw runtimeError(
+        "runtime/feedback-no-output",
+        `${node.id} has no cascade.core.Output inside it, so a step has no result to carry. Add one and wire the step's result into it.`,
+      );
+
+    /**
+     * How many step results to keep for the `history` output.
+     *
+     * Zero by default and read once, before the loop: a simulation that
+     * quietly held every frame of its own geometry would be the difference
+     * between a preview and a tab that runs out of memory, so keeping history
+     * is something a graph asks for and bounds.
+     */
+    const keep = Math.max(0, integerProp(node.props.history));
+    const history: unknown[] = [];
+
+    // Zero steps is the initial state, not a failure: frame zero of a
+    // simulation is where it starts, and a graph that throws at the beginning
+    // of the timeline is unusable.
+    let carried = initial;
+    try {
+      for (let step = 0; step < steps; step += 1) {
+        if (signal.aborted) break;
+        this.feedbackState.set(node.id, { value: carried, step });
+        for (const child of children) {
+          if (signal.aborted) break;
+          await this.executeNode(child, runId, signal, {}, enqueue);
+        }
+        if (signal.aborted) break;
+        carried = sink!.outputs.get("output");
+        if (keep > 0) {
+          history.push(carried);
+          // Trimmed inside the loop rather than after it, so the peak memory is
+          // the cap and not the step count.
+          if (history.length > keep) history.shift();
+        }
+      }
+      return Object.freeze({
+        result: carried,
+        // Recorded as settled, so reading `history` back is not a copy.
+        history: settle(history),
+      });
+    } finally {
+      this.feedbackState.delete(node.id);
+    }
+  }
+}

@@ -1,0 +1,279 @@
+/**
+ * The loaded graph, layer 2 of 4: what a run decides before it cooks.
+ * Which nodes hit a cache and where misses are written, which GPU runs fuse,
+ * which nodes a feedback container owns, and the early-cutoff key for reuse.
+ */
+import { misuse, outputValue, sameJson, sameValues } from "./runtimeValues.js";
+import { NO_GPU_RUNS, planGpuRuns, type GpuRunPlan } from "./gpuRuns.js";
+import { nodeSeed } from "./seed.js";
+import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
+import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
+import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
+import { isRemote } from "./runtimePreflight.js";
+import { noCachePlan } from "./runtimeTypes.js";
+import type { CachePlan, RuntimeNode } from "./runtimeTypes.js";
+import { integerProp, readsBundleFields } from "./runtimeTopology.js";
+import { RuntimeGraphBase } from "./runtimeGraphBase.js";
+
+export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
+  /** Chains of fusable image nodes for this run, or none when fusion is off or the run is a reuse or trigger run. */
+  protected planFusion(ordered: readonly RuntimeNode[], off: boolean): GpuRunPlan {
+    const gpuRuns = this.execution.gpuRuns;
+    if (!gpuRuns || off) return NO_GPU_RUNS;
+    const plan = this.cachePlan;
+    return planGpuRuns({
+      ordered,
+      connections: this.connections.filter((connection) => connection.kind === "data"),
+      gpuRuns,
+      blocked: new Set([...plan.cut, ...plan.hits.keys(), ...plan.auto.hits.keys()]),
+      readsBundle: (node) => readsBundleFields(node as RuntimeNode),
+    });
+  }
+  /**
+   * Keys every `cascade.core.Cache` in the run, probes the host's store, and
+   * decides which upstream nodes a hit makes unnecessary. Runs before anything
+   * cooks, so a read-only miss fails the run before any work is spent.
+   */
+  protected async planCaches(ordered: readonly RuntimeNode[]): Promise<CachePlan> {
+    const plan = noCachePlan();
+    const caches = ordered.filter((node) => node.moduleId === CACHE_MODULE);
+    const automatic = !!this.host.autoCache && !!this.host.cache;
+    if (!caches.length && !automatic) return plan;
+    const store = this.host.cache;
+    if (!store) {
+      for (const cache of caches) plan.off.set(cache.id, "this host has no cache store");
+      return plan;
+    }
+    // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
+    const codeOf = new Map<string, { source: string; stage: boolean }>();
+    const candidates = automatic
+      ? ordered.map((node) => {
+          // The executor's text and its runStage scan are per module, not per node.
+          let code = codeOf.get(node.moduleId);
+          if (!code && node.execute) {
+            code = { source: node.execute.toString(), stage: callsStage(node.execute) };
+            codeOf.set(node.moduleId, code);
+          }
+          const pure = !!code && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node) && !code.stage;
+          const outputs = Object.values(node.definition.outputs ?? {});
+          return {
+            id: node.id,
+            moduleId: node.moduleId,
+            pure,
+            stores: pure && node.moduleId !== CACHE_MODULE && !isBoundaryModule(node.moduleId) && outputs.some((port) => port.kind === "data"),
+            source: code?.source ?? "",
+          };
+        })
+      : [];
+    // A graph where nothing can be stored and no Cache node exists plans nothing.
+    if (!caches.length && !candidates.some((candidate) => candidate.stores)) return plan;
+    const triggerPort = (node: RuntimeNode) =>
+      [...Object.values(node.definition.inputs ?? {}), ...Object.values(node.definition.outputs ?? {})].some((port) => port.kind === "trigger");
+    const insideFeedback = this.feedbackDescendants();
+    const views = new Map<string, CacheNodeView>();
+    const wires = (id: string, name: string, as: string) =>
+      (this.dataConnectionsByInput.get(`${id}\0${name}`) ?? []).map((connection) => ({
+        input: as,
+        nodeId: connection.source.nodeId,
+        output: connection.source.outputName,
+      }));
+    for (const node of this.nodes) {
+      let sources = Object.keys(node.definition.inputs ?? {}).flatMap((name) => wires(node.id, name, name));
+      let inputs = node.inputs;
+      if (node.moduleId === "cascade.core.Input" && node.parent) {
+        // A subnet's Input is its parent's wired input: keyed by the outer wire (or the typed value there).
+        const name = `input_${integerProp(node.props.inputIndex)}`;
+        sources = wires(node.parent, name, "value");
+        inputs = { value: this.byId.get(node.parent)?.inputs[name] ?? null };
+      } else if (node.moduleId === "cascade.core.Subnet")
+        // A subnet's value is what its inner Outputs hold.
+        for (const child of this.nodes)
+          if (child.parent === node.id && child.moduleId === "cascade.core.Output")
+            sources.push({ input: `inner:${child.id}`, nodeId: child.id, output: "output" });
+      views.set(node.id, {
+        id: node.id,
+        moduleId: node.moduleId,
+        props: node.props,
+        inputs,
+        seed: nodeSeed(this.seed, node.id),
+        sources,
+        stateful: node.definition.container === "feedback" || insideFeedback.has(node.id) || triggerPort(node),
+      });
+    }
+    const keys = caches.length ? await keyCaches(views, caches.map((node) => node.id), store) : new Map<string, CacheKeyInfo>();
+    const hitInfo = new Map<string, CacheKeyInfo>();
+    for (const cache of caches) {
+      const info = keys.get(cache.id)!;
+      if (info.unsupported) {
+        plan.off.set(cache.id, `cannot key the upstream graph: ${info.unsupported}`);
+        continue;
+      }
+      plan.info.set(cache.id, info);
+      const mode = String(cache.props.mode ?? "auto");
+      if (mode === "rebuild") continue;
+      const hit = await store.read(cache.id, info.key);
+      if (hit) {
+        plan.hits.set(cache.id, hit);
+        hitInfo.set(cache.id, info);
+      } else if (mode === "read-only")
+        misuse("runtime/cache-miss", `${cache.id} is read-only and nothing is stored for key ${info.key}`);
+    }
+    const consumers = new Map<string, string[]>();
+    for (const connection of this.connections) {
+      const list = consumers.get(connection.source.nodeId) ?? [];
+      list.push(connection.target.nodeId);
+      consumers.set(connection.source.nodeId, list);
+    }
+    // Boundary reads have no connection: an Output is read by its Subnet, a subnet's
+    // Input reads the outer wire. They are readers all the same.
+    for (const view of views.values())
+      if (view.moduleId === "cascade.core.Input" || view.moduleId === "cascade.core.Subnet")
+        for (const source of view.sources) {
+          const list = consumers.get(source.nodeId) ?? [];
+          list.push(view.id);
+          consumers.set(source.nodeId, list);
+        }
+    const inRun = new Set(ordered.map((node) => node.id));
+    for (const id of exclusiveCone(hitInfo, consumers, inRun)) plan.cut.add(id);
+    if (automatic) {
+      const auto = await planAutoCache(candidates, views, plan.cut, store);
+      plan.auto.keys = auto.keys;
+      plan.auto.hits = auto.hits;
+      if (this.skipHitCones && auto.hits.size)
+        for (const id of exclusiveCone(new Map([...auto.hits.keys()].map((id) => [id, auto.keys.get(id)!])), consumers, inRun)) plan.cut.add(id);
+    }
+    return plan;
+  }
+  /** Sets a Cache node's outputs and tells listeners, for a hit or for the status after a miss. */
+  protected async finishCache(node: RuntimeNode, pending: Map<string, unknown>): Promise<void> {
+    const plan = this.cachePlan;
+    const mode = String(node.props.mode ?? "auto");
+    const status = (value: Record<string, unknown>) =>
+      outputValue(value, { type: "any" }, `${node.id}.cache`, this.values);
+    const off = plan.off.get(node.id);
+    if (off !== undefined) {
+      pending.set("cache", status({ state: "off", cached: false, mode, reason: off }));
+      return;
+    }
+    const info = plan.info.get(node.id)!;
+    const seconds = Math.round(([...info.cone].reduce((total, id) => total + (plan.cookMs.get(id) ?? 0), 0) + (plan.cookMs.get(node.id) ?? 0))) / 1000;
+    const protect = node.props.protect === true;
+    try {
+      const written = await this.host.cache!.write(node.id, info.key, {
+        value: pending.get("value"),
+        protect,
+        manifest: {
+          format: "cascade.cache",
+          version: 1,
+          node: node.id,
+          key: info.key,
+          kind: "value",
+          input: { files: info.files },
+          engine: "cascade.core.Cache",
+          modules: info.modules,
+          settings: { mode, protect },
+          cost: { paid: false, seconds },
+          parents: info.parents,
+        },
+      });
+      if (written.value !== undefined) pending.set("value", outputValue(written.value, { type: "any" }, `${node.id}.value`, this.values));
+      pending.set("cache", status({ state: mode === "rebuild" ? "rebuilt" : "computed", cached: true, mode, key: info.key, path: written.path, bytes: written.bytes, created: written.created, seconds }));
+    } catch (error) {
+      if ((error as { code?: string }).code !== "cache/unstorable") throw error;
+      pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: (error as Error).message }));
+    }
+  }
+
+  /**
+   * Every node under a feedback container, transitively.
+   *
+   * These are excluded from the main cook order — the container runs them, once
+   * per step. Computed once per run rather than per step: the hierarchy cannot
+   * change mid-run, and this is walked for every node in the order.
+   */
+  /**
+   * Early cutoff for `run({ reuse: true })`: a node whose wired inputs are the
+   * very same values and whose resolved props are equal keeps its outputs.
+   *
+   * Sound because a definition-v1 node may observe only its inputs, its props
+   * and declared capabilities, and time reaches it through props. Upstream
+   * reuse keeps output identity, so one unchanged stage skips everything below
+   * it that is unchanged too. Trigger-driven, feedback and remote nodes always
+   * cook. Off by default: a host opts in when it re-runs a graph on every edit.
+   */
+  /** Whether any data input of `node` (or, for a subnet, any inner output)
+   *  comes from a node in `cooked`. */
+  protected feedsFrom(node: RuntimeNode, cooked: ReadonlySet<string>): boolean {
+    for (const name of Object.keys(node.definition.inputs ?? {})) {
+      for (const connection of this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? [])
+        if (cooked.has(connection.source.nodeId)) return true;
+    }
+    if (node.moduleId === "cascade.core.Input" && node.parent && cooked.size) return true;
+    if (node.moduleId === "cascade.core.Subnet")
+      for (const child of this.nodes) if (child.parent === node.id && cooked.has(child.id)) return true;
+    return false;
+  }
+  protected reusable(node: RuntimeNode): boolean {
+    const last = node.lastCook;
+    if (!last || this.isRemote(node) || node.definition.container === "feedback") return false;
+    if (Object.values(node.definition.inputs ?? {}).some((input) => input.kind === "trigger")) return false;
+    if (Object.values(node.definition.outputs ?? {}).some((output) => output.kind === "trigger")) return false;
+    const next = this.cookKey(node);
+    return sameValues(last.inputs, next.inputs, Object.is) && sameValues(last.props, next.props, sameJson);
+  }
+  protected cookKey(node: RuntimeNode): { inputs: unknown[]; props: unknown[] } {
+    const inputs: unknown[] = [];
+    for (const [name, definition] of Object.entries(node.definition.inputs ?? {})) {
+      if (definition.kind !== "data") continue;
+      if (node.moduleId === "cascade.core.Input" && name === "value" && node.parent) {
+        const parent = this.requireNode(node.parent);
+        inputs.push(this.dataInputValue(parent, `input_${integerProp(node.props.inputIndex)}`));
+        continue;
+      }
+      const connections = this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? [];
+      if (!connections.length) inputs.push(node.inputs[name]);
+      for (const connection of connections)
+        inputs.push(this.requireNode(connection.source.nodeId).outputs.get(connection.source.outputName));
+    }
+    // A subnet's outputs are its inner Output nodes' values, which are inputs in all but name.
+    if (node.moduleId === "cascade.core.Subnet")
+      for (const child of this.nodes)
+        if (child.parent === node.id && child.moduleId === "cascade.core.Output") inputs.push(child.outputs.get("output"));
+    return { inputs, props: Object.keys(node.definition.props ?? {}).map((name) => node.props[name]) };
+  }
+  protected feedbackDescendants(): Set<string> {
+    const containers = new Set(
+      this.nodes
+        .filter((node) => node.definition.container === "feedback")
+        .map((node) => node.id),
+    );
+    if (!containers.size) return new Set();
+    const inside = new Set<string>();
+    for (const node of this.nodes) {
+      let parent = node.parent;
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent)) {
+        seen.add(parent);
+        if (containers.has(parent)) {
+          inside.add(node.id);
+          break;
+        }
+        parent = this.byId.get(parent)?.parent;
+      }
+    }
+    return inside;
+  }
+
+  /** The nearest ancestor that is a feedback container, or undefined. */
+  protected enclosingFeedback(node: RuntimeNode): string | undefined {
+    let parent = node.parent;
+    const seen = new Set<string>();
+    while (parent && !seen.has(parent)) {
+      seen.add(parent);
+      const candidate = this.byId.get(parent);
+      if (candidate?.definition.container === "feedback") return candidate.id;
+      parent = candidate?.parent;
+    }
+    return undefined;
+  }
+}
