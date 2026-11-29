@@ -109,7 +109,7 @@ Options:
   --fps <number>      Frame rate to evaluate at and play at
   --seed <n>          Cook with this graph seed
   --fresh             Cook every node on every frame
-  --no-cache          Do not read or write the per-node cache beside the graph
+  --no-cache          Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild)
   --progress <n>      A progress line every n frames (default: about 20 lines)
   --job <id>          Note progress on this Cairn job (default: $CAIRN_JOB),
                       with cairn jobs update <id> --note

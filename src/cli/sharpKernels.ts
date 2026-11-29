@@ -96,5 +96,11 @@ export function createSharpKernels(load: () => Promise<Sharp>): KernelOverrides 
     return pixelsOf(over(result, 'over'));
   }
 
-  return { backend: 'libvips', resample, transform, blur, feather, composite };
+  /** Level 1, no adaptive filtering: a 3096x6894 ContactSheet takes about 0.15 s here against 1.3 s in Skia. Decoded pixels are identical; the file is larger. */
+  async function encodePng(pixels: ImagePixels): Promise<Uint8Array> {
+    const sharp = await load();
+    return new Uint8Array(await input(sharp, pixels).png({ compressionLevel: 1, adaptiveFiltering: false }).toBuffer());
+  }
+
+  return { backend: 'libvips', resample, transform, blur, feather, composite, encodePng };
 }

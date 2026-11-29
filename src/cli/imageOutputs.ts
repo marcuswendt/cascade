@@ -22,6 +22,7 @@ import { availableParallelism } from 'node:os';
 import type { LoadedCascadeGraph } from '../../packages/runtime/src/types.js';
 import { imagePath } from './sequence.js';
 import { copyImageFile } from './headlessIo.js';
+import { npyBehind, npyFile, writeNpyPng } from './npyFinal.js';
 
 export interface ImageOutput {
   readonly nodeId: string;
@@ -185,7 +186,12 @@ export async function saveStillImages(
     }
     const name = stillFileName(output, relative);
     const destination = path.join(out.directory, name);
-    jobs.push(() => (path.isAbsolute(relative) ? fs.copyFile(source, destination) : copyImageFile(project, relative, destination)));
+    // An npy-backed result (upres) saves its full-size pixels, not the 1600 px preview the port carries.
+    const behind = npyBehind(graph.getOutputs(output.nodeId), output.port);
+    jobs.push(async () => {
+      if (behind && await writeNpyPng(npyFile(project.root, behind), destination, 1600).then((size) => size !== null, () => false)) return;
+      await (path.isAbsolute(relative) ? fs.copyFile(source, destination) : copyImageFile(project, relative, destination));
+    });
     saved.push({ node: output.nodeId, port: output.port, source, file: out.spell(name) });
   }
   // Independent outputs encode side by side (sharp works off the main thread),

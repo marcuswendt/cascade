@@ -169,7 +169,7 @@ Unknown flags are refused too: `cascade run`, `validate`, `check` and `inspect` 
 
 ## The two stores and `--no-cache`
 
-`--no-cache` (MCP `noCache`) skips the per-node result cache `<graph>.cache`: every node cooks, nothing is read or written there. It leaves the `.cascade-cache/` stage store on: intermediates between nodes, downloaded and generated media, and paid results are still written there, because a run needs its own intermediates and a paid result must never be thrown away. There is no `--cold`; to start from nothing, run `cascade cache clear` and delete `.cascade-cache/` (paid results included) by hand.
+`--no-cache` (MCP `noCache`) skips the per-node result cache `<graph>.cache`: every node cooks, nothing is read or written there. It leaves the `.cascade-cache/` stage store on: intermediates between nodes, downloaded and generated media, and paid results are still written there, because a run needs its own intermediates and a paid result must never be thrown away. It does not reach a cache a node keeps for itself: the commons `upres` node reads its engine master from `<graph>.cache/<node>/` (and imports an older one from `renders/still-cache`) whatever `--no-cache` says, so "cold" is not cold for upres. That is by design: forcing it would mean `cacheMode=rebuild`, which makes a paid engine (Magnific, Topaz) buy the result again. To redo a free engine, pass `cacheMode=rebuild` on the node (`cascade sweep <graph> <node>.cacheMode=rebuild --node <node>`). There is no `--cold`; to start from nothing, run `cascade cache clear` and delete `.cascade-cache/` (paid results included) by hand.
 
 ## GPU runs (`run --gpu-runs`)
 
