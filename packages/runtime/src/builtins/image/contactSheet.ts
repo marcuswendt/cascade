@@ -151,6 +151,7 @@ interface SheetContext {
   fillRect(x: number, y: number, width: number, height: number): void;
   drawImage(image: Bitmap, sx: number, sy: number, sw: number, sh: number, x: number, y: number, width: number, height: number): void;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
+  getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
 }
 
 interface SheetSurface {
