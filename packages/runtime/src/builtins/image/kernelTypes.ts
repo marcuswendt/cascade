@@ -98,6 +98,8 @@ export interface PixelKernels {
   curves(source: ImagePixels, props: CurvesProps): Promise<ImagePixels>;
   invert(source: ImagePixels, props: { readonly channels: string }): Promise<ImagePixels>;
   feather(source: ImagePixels, props: { readonly radius: number; readonly target: string }): Promise<ImagePixels>;
+  /** Lossless PNG bytes for pixels, on the host's fast encoder; absent where the canvas's own encoder is all there is. */
+  encodePng?(pixels: ImagePixels): Promise<Uint8Array>;
 }
 
 /** What a host may supply: any subset; the JS kernels answer for the rest. */

@@ -38,6 +38,8 @@ export interface ContactSheetOptions {
   readonly format?: "png" | "jpeg";
   readonly quality?: number;
   /** Shrinks held pixels to a cell's size before they are drawn (the host's resample kernel). */
+  /** Encodes the finished sheet's pixels as a PNG on the host's fast encoder; the canvas encoder answers when absent or when it throws. */
+  readonly encodePng?: (pixels: ImagePixels) => Promise<Uint8Array>;
   readonly shrink?: (source: ImagePixels, width: number, height: number) => Promise<ImagePixels>;
 }
 
@@ -149,6 +151,7 @@ interface SheetContext {
   fillRect(x: number, y: number, width: number, height: number): void;
   drawImage(image: Bitmap, sx: number, sy: number, sw: number, sh: number, x: number, y: number, width: number, height: number): void;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
+  getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
 }
 
 interface SheetSurface {
@@ -275,6 +278,12 @@ export async function composeContactSheet(
       });
     }
     const jpeg = options.format === "jpeg";
+    if (!jpeg && options.encodePng) {
+      try {
+        const sheet = context.getImageData(0, 0, layout.width, layout.height);
+        return { bytes: await options.encodePng({ width: layout.width, height: layout.height, data: sheet.data }), layout };
+      } catch { /* the canvas encoder below */ }
+    }
     const type = jpeg ? "image/jpeg" : "image/png";
     // `type` is the browser's name; the headless canvas (napi-rs) names it `mime`, so both are given.
     const blob = await surface.convertToBlob({ type, mime: type, ...(jpeg ? { quality: Math.min(1, Math.max(0.01, (options.quality ?? 85) / 100)) } : {}) } as { type?: string; quality?: number });
@@ -336,6 +345,7 @@ export async function executeContactSheet(
     format: jpeg ? "jpeg" : "png",
     quality: props.quality,
     shrink: kernelsOf(context.capabilities.assets).resample,
+    encodePng: kernelsOf(context.capabilities.assets).encodePng,
     labels: [...items.map((item) => item.label), ...references.map((reference, index) => (props.labels ? props.labels.split("\n")[index] : undefined) || reference.label || "")],
     labelSize: props.labelSize,
     background: props.background as unknown as readonly number[],

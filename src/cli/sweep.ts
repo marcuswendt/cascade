@@ -22,6 +22,7 @@ import path from 'node:path';
 import { ProjectRoot } from '../../server/src/project.js';
 import { cookCells } from './locks/cook.js';
 import { moduleDefinitions, moduleId } from './projectRuntime.js';
+import { npyBehind, npyFile, writeNpyPng } from './npyFinal.js';
 import { imageFiles, measureFile, writeReviewSheet, type SheetTile } from './sweepSheet.js';
 
 const DEFAULT_MAX = 64;
@@ -39,7 +40,7 @@ export const SWEEP_USAGE = `cascade sweep <graph> <node>.<prop>=<a,b,c> [<node>.
                    (default <project>/.cascade/sweeps/<graph>-<time>)
   --frame <n>      Cook a timeline graph at this frame
   --final          Full size: leave the node's size alone (default: preview, see --size)
-  --no-cache       Do not read or write the per-node cache beside the graph
+  --no-cache       Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild)
   --size <px>      Preview: scale the node's size so its long edge is this (default ${DEFAULT_PREVIEW})
   --cell <px>      Sheet cell width (default 360; 0 = each image at its own size)
   --columns <n>    Sheet columns (default: the last swept prop's value count)
@@ -214,11 +215,30 @@ export function previewOverrides(
   return overrides;
 }
 
+const SHEET_RASTER = /\.(png|jpe?g|webp)$/i;
+
+/** The file a node wrote through one of its string props (`out`, `filename`): a path-like value, bare or as `<node>.<prop>`, that exists once the cook succeeded (a cache hit leaves the file from the earlier cook). */
+export async function writtenFile(props: Record<string, unknown>, node: string, bases: readonly string[]): Promise<string | undefined> {
+  for (const [key, value] of Object.entries(props)) {
+    // Only an output-named prop (out, outPath, filename, dest...): an input path that exists is not a result.
+    if (typeof value !== 'string' || !/\.[a-z0-9]{2,5}$/i.test(value) || value.includes('\n') || (key.includes('.') && !key.startsWith(`${node}.`))) continue;
+    if (!/^(out|output|file|filename|dest|destination|save)/i.test(key.replace(`${node}.`, ''))) continue;
+    for (const base of bases) {
+      const file = path.resolve(base, value);
+      const stat = await fs.stat(file).catch(() => null);
+      if (stat?.isFile()) return file;
+    }
+  }
+  return undefined;
+}
+
 export interface SweepCell {
   readonly index: number;
   readonly label: string;
   readonly set: Record<string, unknown>;
   readonly image?: string;
+  /** A non-image file the node wrote through a file prop: the cell made it, so it is not a failure. */
+  readonly file?: string;
   readonly cookMs: number;
   readonly size?: [number, number];
   readonly mean?: number;
@@ -304,10 +324,22 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
       const cellStarted = performance.now();
       try {
         const cooked = await session.cook({ ...previewSet, ...step.set });
-        const [made] = imageFiles(project, cooked.outputs);
+        const [found] = imageFiles(project, cooked.outputs);
+        const behind = found ? npyBehind(cooked.outputs, found.port) : undefined;
+        // A node that writes its result to a file prop makes no image output; the file it wrote is the cell.
+        const written = found ? undefined : await writtenFile({ ...nodeFor(target, target).props, ...step.set }, target, [project.root]);
+        if (written && !SHEET_RASTER.test(written)) {
+          cells.push({ index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, file: written, cookMs: Math.round(performance.now() - cellStarted) });
+          tiles.push({ file: null, label: `${label}\n${path.basename(written)}` });
+          continue;
+        }
+        const made = found ?? (written ? { port: 'file', file: written } : undefined);
         if (!made) throw new Error(`node "${target}" made no raster image (outputs: ${[...cooked.outputs.keys()].join(', ') || 'none'}); pass --node <id> for a node that outputs an image`);
-        const copy = path.join(directory, `${String(index + 1).padStart(2, '0')}${path.extname(made.file).toLowerCase()}`);
-        await fs.copyFile(made.file, copy);
+        const stem = path.join(directory, String(index + 1).padStart(2, '0'));
+        // An npy-backed result (upres) is written at its full size, not as the 1600 px preview.
+        const full = behind && (await writeNpyPng(npyFile(project.root, behind), `${stem}.png`, 1600).catch(() => null));
+        const copy = full ? `${stem}.png` : `${stem}${path.extname(made.file).toLowerCase()}`;
+        if (!full) await fs.copyFile(made.file, copy);
         const measured = await measureFile(copy);
         cells.push({
           index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, image: copy, cookMs: Math.round(performance.now() - cellStarted),
@@ -325,8 +357,8 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
   const sheetStarted = performance.now();
   const last = options.axes[options.axes.length - 1]!;
   const columns = options.columns || (options.axes.length > 1 && last.values.length > 1 && last.values.length <= 8 ? last.values.length : undefined);
-  const made = cells.filter((cell) => cell.image).length;
-  const sheet = made ? await writeReviewSheet(tiles, { out: path.join(directory, 'sheet.png'), columns, cellWidth: options.cell }) : undefined;
+  const made = cells.filter((cell) => !cell.error).length;
+  const sheet = cells.some((cell) => cell.image) ? await writeReviewSheet(tiles, { out: path.join(directory, 'sheet.png'), columns, cellWidth: options.cell }) : undefined;
   const sheetMs = Math.round(performance.now() - sheetStarted);
 
   const manifest = path.join(directory, 'manifest.json');
@@ -356,7 +388,7 @@ export async function runSweepCommand(args: readonly string[]): Promise<void> {
     const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
     console.log(`Swept ${result.count} cells of "${result.node}" in ${seconds(result.timings.totalMs)} (startup ${seconds(result.timings.startupMs)}, cooking ${seconds(result.timings.cookMs)})${result.preview.on && Object.keys(result.preview.overrides).length ? `, preview ${JSON.stringify(result.preview.overrides)}; --final for full size` : ''}`);
     if (result.sheet) console.log(`Sheet: ${result.sheet.file} (${result.sheet.size.join('x')}, ${result.sheet.columns} columns)`);
-    for (const cell of result.cells) console.log(`  ${cell.index}. ${cell.label}  ${cell.image ?? `FAILED: ${cell.error}`}`);
+    for (const cell of result.cells) console.log(`  ${cell.index}. ${cell.label}  ${cell.image ?? cell.file ?? `FAILED: ${cell.error}`}`);
     console.log(`Manifest: ${result.manifest}`);
   }
   if (result.status === 'failed') process.exitCode = 1;

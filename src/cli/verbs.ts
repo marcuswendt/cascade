@@ -131,7 +131,7 @@ export const VERBS: readonly Verb[] = [
       {
         name: 'cook',
         description: 'Run a graph headlessly, optionally only the given node (cascade run). `data.images` lists each image output\'s file; `out` copies them there as <node>[.<port>].<ext>, `outNodes` adds mid-graph nodes. `data.outputs` is { node: { port: value } } as plain JSON (buffers are { $bytes }, huge values { $truncated }).',
-        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' }, gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' }, timeoutMs: { type: 'number' } }, ['graph']),
+        inputSchema: object({ graph, node: { type: 'string' }, out: { type: 'string', description: 'Directory to save image outputs to, project-relative' }, outNodes, env, noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there. A node own cache (upres engine master) is not reached: set that node cacheMode=rebuild' }, gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' }, timeoutMs: { type: 'number' } }, ['graph']),
         call: {
           kind: 'cli',
           argv: (args, resolve) => [
@@ -158,7 +158,7 @@ export const VERBS: readonly Verb[] = [
           outNodes,
           env,
           scene: { type: 'string', description: 'A scene file to apply first' },
-          noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' },
+          noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there. A node own cache (upres engine master) is not reached: set that node cacheMode=rebuild' },
           gpuRuns: { type: 'boolean', description: 'Opt in: cook chains of Levels, Invert, Curves, Blur and Composite as one GPU run (within 2 of libvips per byte); libvips is the default' },
           timeoutMs: { type: 'number' },
         }, ['graph', 'frames']),
@@ -591,7 +591,7 @@ export const VERBS: readonly Verb[] = [
         cell: { type: 'integer', description: 'Sheet cell width (default 360; 0 = own size)' },
         columns: { type: 'integer' },
         max: { type: 'integer', description: 'Allow more than 64 cells' },
-        noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there' },
+        noCache: { type: 'boolean', description: 'Cook every node; do not read or write the per-node result cache (<graph>.cache). The .cascade-cache stage store stays on: intermediates and paid results are still written there. A node own cache (upres engine master) is not reached: set that node cacheMode=rebuild' },
         timeoutMs: { type: 'number' },
       }, ['graph', 'vary']),
       call: {
