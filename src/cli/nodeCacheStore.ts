@@ -69,6 +69,17 @@ function engineStamp(): string {
 
 const FILE_KEYS = new Set(['path', 'npy']);
 
+/** A deep copy of the JSON-shaped parts of a value; anything else is left as it is (and refused later by `detach`). */
+function plainCopy(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plainCopy);
+  if (value && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, plainCopy(item)]));
+  }
+  return value;
+}
+
 function unstorable(message: string): Error {
   return Object.assign(new Error(message), { code: 'cache/unstorable' });
 }
@@ -212,6 +223,8 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
       return { value: attach(value, directory, refs), manifest, path: directory, bytes: await bytesIn(directory) };
     },
     async write(nodeId, key, entry: RuntimeCacheWrite) {
+      // Copied before the first await: a trusted value is shared with the next node, which may mutate it while this write runs behind.
+      entry = { ...entry, value: plainCopy(entry.value) };
       const directory = entryDirectory(nodeId, key);
       const staging = `${directory}.tmp-${process.pid}`;
       // An image the run holds in memory is still being written behind: until it is a file the value

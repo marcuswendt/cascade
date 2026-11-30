@@ -200,6 +200,24 @@ describe('automatic node cache', () => {
     expect(left).not.toContain('k1');
   });
 
+  it('a trust-mode value mutated right after the cook cannot corrupt the stored entry', async () => {
+    const { file } = slowChain();
+    const store = createNodeCacheStore(file);
+    const value = { bundle: { a: 1, list: [1, 2, 3], nested: { n: 'kept' } } };
+    // The runtime hands the write over without waiting for it; the next node may mutate the shared object at once.
+    const pending = store.write('n', 'k', {
+      value,
+      protect: false,
+      manifest: { format: 'cascade.cache', version: 1, node: 'n', key: 'k', kind: 'outputs', input: { files: [] }, engine: 'auto', modules: [], settings: {}, cost: { paid: false, seconds: 1 }, parents: [] },
+    });
+    value.bundle.a = 999;
+    value.bundle.list.push(4);
+    value.bundle.nested.n = 'corrupted';
+    await pending;
+    const hit = await store.read('n', 'k');
+    expect(hit?.value).toEqual({ bundle: { a: 1, list: [1, 2, 3], nested: { n: 'kept' } } });
+  });
+
   it('lists and clears automatic entries with cache ls and clear', async () => {
     const { file } = slowChain();
     await run(file);
