@@ -201,7 +201,12 @@ describe('Blender: command line', () => {
 });
 
 const BLENDER = ['/opt/homebrew/bin/blender', '/usr/local/bin/blender', '/Applications/Blender.app/Contents/MacOS/Blender'].find((p) => fs.existsSync(p));
-describe.skipIf(!BLENDER)('Blender: a real still', () => {
+/** An installed Blender that cannot start (a blocked first launch, a GPU hang) is skipped, not a failure: probe it for 20 s. */
+function blenderStarts(): boolean {
+  if (!BLENDER) return false;
+  try { execFileSync(BLENDER, ['--version'], { stdio: 'pipe', timeout: 20_000 }); return true; } catch { return false; }
+}
+describe.skipIf(!blenderStarts())('Blender: a real still', () => {
   it('renders a cube script to a PNG with the generated command line', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-blender-'));
     const plan: BlenderPlan = {
