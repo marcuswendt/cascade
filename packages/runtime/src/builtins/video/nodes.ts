@@ -144,16 +144,19 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
     const count = Math.max(1, props.count);
     for (let index = 0; index < count; index++) requested.push((clip.duration * (index + 0.5)) / count);
   }
-  // Seeks are independent processes: four at a time, results kept in request order.
-  const frames = await mapLimit(requested, SEEK_PARALLEL, async (wanted) => {
-    const seconds = Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000;
+  const times = requested.map((wanted) => Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000);
+  // Seeks are independent processes: four at a time, one per distinct time (a time asked for twice
+  // names one file, and two overlapping seeks for it would both run), results kept in request order.
+  const files = new Map<number, string>();
+  await mapLimit([...new Set(times)], SEEK_PARALLEL, async (seconds) => {
     const { out } = await materialise(media, {
       who: who("Frames"), name: `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
       parts: [seconds], sources: [clip.path],
       build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
     });
-    return { seconds, label: `${Math.round(seconds * 10) / 10}s`, file: out };
+    files.set(seconds, out);
   });
+  const frames = times.map((seconds) => ({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: files.get(seconds)! }));
   context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
   context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
   context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
