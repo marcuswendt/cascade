@@ -176,6 +176,7 @@
     "@testing-library/user-event": "^14.6.6",
     "@tsconfig/svelte": "^5.0.8",
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.2.0",
     "@types/node": "^26.0.0",
     "@vitest/coverage-v8": "^4.1.11",
     "dockview": "^8.2.0",
