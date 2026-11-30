@@ -100,6 +100,29 @@ describe('Model: polling', () => {
   });
 });
 
+describe('Model: polling', () => {
+  it('checks again after 1 s, backs off to 5 s, and stops at once when the job completes', async () => {
+    const { io } = memoryIO();
+    const sleeps: number[] = [];
+    let polls = 0;
+    const reply = (body: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(body), arrayBuffer: async () => new ArrayBuffer(0) });
+    io.secret = async () => 'key';
+    io.sleep = async (ms) => { sleeps.push(ms); };
+    io.fetch = (async (url: string) => {
+      if (url.endsWith('/status')) { polls += 1; return reply({ status: polls < 8 ? 'IN_QUEUE' : 'COMPLETED' }); }
+      return reply({ url: 'https://queue.fal.run/result', images: [] });
+    }) as unknown as ModelIO['fetch'];
+    // The submit answer names the status and result urls.
+    const submit = io.fetch;
+    io.fetch = (async (url: string, init?: unknown) => (url === 'https://queue.fal.run/m/x' ? reply({ status_url: 'https://q/status', response_url: 'https://q/result' }) : submit(url, init as never))) as unknown as ModelIO['fetch'];
+    const { code } = await runModel(world, mode(), io);
+    await runModel({ ...world, model: 'm/x' }, mode({ enabled: true, approve: (await runModel({ ...world, model: 'm/x' }, mode(), io)).code, timeoutMs: 600_000 }), io);
+    expect(polls).toBe(8);
+    expect(sleeps).toEqual([1000, 2000, 4000, 5000, 5000, 5000, 5000]);
+    expect(code).toBeTruthy();
+  });
+});
+
 describe('Model: cache key', () => {
   it('depends on image content and settings, not on enabled or approve, and not on key order', async () => {
     const base = await cacheKey(world);

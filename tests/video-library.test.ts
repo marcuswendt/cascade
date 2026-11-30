@@ -194,6 +194,19 @@ run('cascade.video library', () => {
     expect(probe(fixture.root, 'out/alpha.mov').codec).toBe('hevc');
   }, 60_000);
 
+  it('Encode preview writes an H.264 mp4 (hardware encoder, x264 where there is none)', async () => {
+    const fixture = project();
+    const { outputs } = await cook(fixture, {
+      nodes: [
+        { id: 'a', module: 'cascade.video.Source', props: { file: 'a.mp4' } },
+        { id: 'enc', module: 'cascade.video.Encode', props: { preset: 'preview', out: 'out/preview.mp4' } },
+      ],
+      connections: [[['a', 0, 'clip'], ['enc', 0, 'clip']]],
+    }, 'enc');
+    expect(outputs.get('file')).toBe('out/preview.mp4');
+    expect(probe(fixture.root, 'out/preview.mp4').codec).toBe('h264');
+  }, 60_000);
+
   it('names the fix when a clip is not wired', async () => {
     const fixture = project();
     await expect(cook(fixture, {
