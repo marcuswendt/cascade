@@ -7,6 +7,7 @@ import type {
   GeometryJson,
   GeometrySerialized,
 } from "./geometry.js";
+import type { Vec2, Vec3, Vec4, Vec2i, Vec3i, Vec4i } from "./vectors.js";
 
 export const CORE_TYPES = [
   "float",
@@ -103,12 +104,7 @@ export function canConnectTypes(source: string, target: string): boolean {
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue =
   JsonPrimitive | { readonly [key: string]: JsonValue } | readonly JsonValue[];
-export type Vec2 = readonly [number, number];
-export type Vec3 = readonly [number, number, number];
-export type Vec4 = readonly [number, number, number, number];
-export type Vec2i = Vec2;
-export type Vec3i = Vec3;
-export type Vec4i = Vec4;
+export type { Vec2, Vec3, Vec4, Vec2i, Vec3i, Vec4i } from "./vectors.js";
 export type Mat2 = readonly [number, number, number, number];
 export type Mat3 = readonly [
   number,

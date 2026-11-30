@@ -27,7 +27,7 @@ import type { NodeDefinition, NodeExecute } from '../../../packages/contracts/sr
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import type { LoadedModule } from '../../engine/nodeModuleLoader.js';
 import type { NodeFunction } from '../../utils/nodeTypeUtils.js';
-import type { Graph } from '../Graph.js';
+import type { GraphHost } from '../graphHost.js';
 import type { Node } from '../Node.js';
 import { attachDefinition } from './DefinitionNode.js';
 import { browserAssetCapability } from './browserCapabilities.js';
@@ -150,7 +150,7 @@ export function moduleNodeFunction(
   // The caller keeps its own .catch on modulePromise for the compile failure;
   // this one only stops an unhandled rejection from the adapt step.
   prepared.catch(() => {});
-  return (n: Node, g: Graph) => prepared.then((fn) => fn(n, g));
+  return (n: Node, g: GraphHost<Node>) => prepared.then((fn) => fn(n, g));
 }
 
 /** The dispatch itself, exported for the direct callers that already hold a resolved module. */
@@ -161,7 +161,7 @@ export function adaptModule(
   capabilities: RuntimeCapabilities = studioCapabilities,
 ): NodeFunction {
   if (!declaresDefinitionV1(module.definition)) {
-    return (n: Node, g: Graph) => module.execute(n, g) as void | Promise<void>;
+    return (n: Node, g: GraphHost<Node>) => module.execute(n, g) as void | Promise<void>;
   }
   const invalid = definitionAdapterError(module.definition);
   if (invalid) throw new Error(`${moduleId} exports an invalid definition-v1 literal:\n${invalid}`);

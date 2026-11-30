@@ -2,7 +2,7 @@
  * The layering ARCHITECTURE.md states, as a failing test: contracts import
  * nothing, the runtime imports only contracts, and the engine, nodes, CLI and
  * player never import the Studio editor. Import cycles may not grow past the
- * five groups that existed when the guard landed (2026-11-06).
+ * groups listed below (five when the guard landed, 2026-11-06).
  *
  * The lists below are ratchets: shrink them when an offender goes, never add
  * to them. A new edge or cycle is fixed in the code, not here.
@@ -20,16 +20,9 @@ const KNOWN_LAYER_VIOLATIONS = [
 
 /** Import cycles on main on 2026-11-06, largest first. A cycle may shrink or
  *  go; it may not gain a file, and no new one may appear. */
+// The 16-file Graph/Node group went on 2026-11-29: the code under Graph names it
+// through src/nodes/graphHost.ts. The contracts group went the same day (vectors.ts).
 const KNOWN_CYCLES = [
-  // The compatibility engine core: Graph and Node import each other.
-  [
-    'src/engine/GraphValidator.ts', 'src/engine/ModuleResolver.ts', 'src/engine/expressions/ExpressionEngine.ts',
-    'src/engine/expressions/index.ts', 'src/nodes/CookScheduler.ts', 'src/nodes/Graph.ts', 'src/nodes/Node.ts',
-    'src/nodes/annotations/Annotation.ts', 'src/nodes/annotations/Group.ts', 'src/nodes/annotations/Image.ts',
-    'src/nodes/annotations/Line.ts', 'src/nodes/annotations/Polyline.ts', 'src/nodes/annotations/Text.ts',
-    'src/nodes/definition/DefinitionNode.ts', 'src/nodes/definition/projectDefinition.ts', 'src/utils/nodeTypeUtils.ts',
-  ],
-  ['packages/contracts/src/camera.ts', 'packages/contracts/src/color.ts', 'packages/contracts/src/scene.ts', 'packages/contracts/src/values.ts'],
   ['src/editor/components/BundleValue.svelte', 'src/editor/components/CoreValue.svelte', 'src/editor/components/registerRenderers.ts'],
   ['server/src/serve/command.ts', 'server/src/cliCommands.ts'],
   ['server/src/project.ts', 'server/src/shell/service.ts'],

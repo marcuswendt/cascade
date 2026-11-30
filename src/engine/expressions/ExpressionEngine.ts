@@ -21,27 +21,39 @@ import type {
   ExpressionScope,
   PathWarning
 } from '@cascade/runtime/expressions';
-import type { Node } from '../../nodes/Node.js';
 import { parseBundleFieldPath } from '../../../packages/runtime/src/expressions/bundlePaths.js';
-import type { Graph } from '../../nodes/Graph.js';
+import type { InputPort, Prop } from '../../types/node.types.js';
+import type { NodeLookup } from '../../nodes/graphHost.js';
+
+/**
+ * The part of a Studio `Node` an expression reads. Structural, so this file
+ * does not import Node.ts, which imports the engine singleton below.
+ */
+export interface ExpressionNode {
+  id: string;
+  props: Record<string, Prop>;
+  inputs: InputPort[];
+  path(): string;
+  node(relativePath: string): ExpressionNode | null;
+}
 
 /** Expression context passed to evaluated expressions */
-export type ExpressionContext = RuntimeExpressionContext<Node>;
+export type ExpressionContext = RuntimeExpressionContext<ExpressionNode>;
 
 /** Compiled expression ready for evaluation */
-export type CompiledExpression = RuntimeCompiledExpression<Node>;
+export type CompiledExpression = RuntimeCompiledExpression<ExpressionNode>;
 
 export type { PathWarning };
 
 /**
  * Expression Engine - compiles and evaluates expressions against a Studio graph
  */
-export class ExpressionEngine extends ExpressionEvaluator<Node> {
-  private graph: Graph | null = null;
+export class ExpressionEngine extends ExpressionEvaluator<ExpressionNode> {
+  private graph: NodeLookup<ExpressionNode> | null = null;
 
   constructor() {
     super();
-    const scope: ExpressionScope<Node> = {
+    const scope: ExpressionScope<ExpressionNode> = {
       resolveParam: (from, path) => this.resolveNodePath(from, path),
       nodeExists: (from, path) => from.node(path) !== null,
       inputNode: (from, index) => this.resolveInput(from, index)
@@ -52,14 +64,14 @@ export class ExpressionEngine extends ExpressionEvaluator<Node> {
   /**
    * Set the graph reference for node lookups
    */
-  setGraph(graph: Graph): void {
+  setGraph(graph: NodeLookup<ExpressionNode>): void {
     this.graph = graph;
   }
 
   /**
    * Resolve a path to get the parameter value
    */
-  private resolveNodePath(fromNode: Node, path: string): { value: unknown } | null {
+  private resolveNodePath(fromNode: ExpressionNode, path: string): { value: unknown } | null {
     // Parse path: could be node path or node/param path
     const lastSlash = path.lastIndexOf('/');
 
@@ -87,7 +99,7 @@ export class ExpressionEngine extends ExpressionEvaluator<Node> {
    * input. Read off the input port, so it is whatever the producer committed
    * on its last cook, which the wire guarantees came first.
    */
-  private resolveBundleField(node: Node, name: string): { value: unknown } | null {
+  private resolveBundleField(node: ExpressionNode, name: string): { value: unknown } | null {
     const reference = parseBundleFieldPath(name);
     if (!reference) return null;
     const port = node.inputs.find(input => input.name === reference.port);
@@ -101,7 +113,7 @@ export class ExpressionEngine extends ExpressionEvaluator<Node> {
   /**
    * Get input node by index
    */
-  private resolveInput(node: Node, index: number): Node | null {
+  private resolveInput(node: ExpressionNode, index: number): ExpressionNode | null {
     if (!this.graph) return null;
 
     const inputPort = node.inputs[index];

@@ -1,9 +1,9 @@
 import type { InputPort, OutputPort, PortOptions, PortType, Prop, PropControlType, NodeParameter, ParamOptions, DataType } from '../types/node.types.js';
-import type { Graph } from './Graph.js';
-import { typeToPackagePath, isStandardLibraryNode } from '../utils/nodeTypeUtils.js';
+import type { GraphHost } from './graphHost.js';
+import { typeToPackagePath, isStandardLibraryNode } from '../utils/nodeTypePaths.js';
 import { normalizeColor, isColorValue } from '../utils/colorUtils.js';
 import { normalizeType } from '../types/coreTypes.js';
-import { expressionEngine } from '../engine/expressions/index.js';
+import { expressionEngine } from '../engine/expressions/ExpressionEngine.js';
 import {
   deleteKey as channelDeleteKey,
   deserializeChannel,
@@ -564,7 +564,7 @@ export class Node {
   private nodeFunction?: Function;
 
   // Graph reference
-  protected graph: Graph;
+  protected graph: GraphHost<Node>;
 
   /** The owning graph's document `seed`, which `context.seed` derives from. */
   get documentSeed(): number | undefined {
@@ -577,7 +577,7 @@ export class Node {
   // Port index map for O(1) lookups (portId -> port)
   private _portMap: Map<string, InputPort | OutputPort> = new Map();
 
-  constructor(id: string, type: string, graph: Graph) {
+  constructor(id: string, type: string, graph: GraphHost<Node>) {
     this.id = id;
     this.type = type;
     this.graph = graph;

@@ -1,5 +1,5 @@
 import { Node } from '../Node.js';
-import type { Graph } from '../Graph.js';
+import type { GraphHost } from '../graphHost.js';
 import type { OutputPort } from '../../types/node.types.js';
 
 /**
@@ -35,7 +35,7 @@ export class Annotation extends Node {
   caption?: string;
   containedElements?: string[];
 
-  constructor(id: string, type: string, graph: Graph) {
+  constructor(id: string, type: string, graph: GraphHost<Node>) {
     super(id, type, graph);
   }
 

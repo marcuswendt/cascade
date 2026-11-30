@@ -1,4 +1,4 @@
-import type { Vec2i, Vec3 } from "./values.js";
+import type { Vec2i, Vec3 } from "./vectors.js";
 
 /**
  * A camera, following Houdini's `/obj/cam`.

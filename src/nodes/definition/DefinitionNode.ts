@@ -9,7 +9,7 @@ import type {
 } from '../../../packages/runtime/src/types.js';
 import type { DataType, ParamOptions } from '../../types/node.types.js';
 import { packagePathToType, registerNodeClasses, registerNodeMetadata, type NodeClass, type NodeFunction } from '../../utils/nodeTypeUtils.js';
-import type { Graph } from '../Graph.js';
+import type { GraphHost } from '../graphHost.js';
 import { Node } from '../Node.js';
 import { gpuLimitShortfall, isGpuHost } from '../../../packages/runtime/src/gpu.js';
 import { graphSeed, nodeSeed, seededRandom } from '../../../packages/runtime/src/seed.js';
@@ -247,7 +247,7 @@ export function registerDefinitionNodes(
     const nodeType = packagePathToType(registration.moduleId);
     const classes = libraries.get(libraryId) ?? {};
     classes[nodeType] = class extends Node {
-      constructor(id: string, graph: Graph) {
+      constructor(id: string, graph: GraphHost<Node>) {
         super(id, nodeType, graph);
       }
 

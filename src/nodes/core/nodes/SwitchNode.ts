@@ -4,7 +4,7 @@
  */
 
 import { Node } from '../../Node.js';
-import type { Graph } from '../../Graph.js';
+import type { GraphHost } from '../../graphHost.js';
 import type { OutputPort } from '@/types/node.types';
 
 export const nodeMetadata = {
@@ -18,7 +18,7 @@ export const nodeMetadata = {
 export class SwitchNode extends Node {
   private output!: OutputPort<any>;
 
-  constructor(id: string, graph: Graph) {
+  constructor(id: string, graph: GraphHost<Node>) {
     super(id, 'Switch', graph);
   }
 

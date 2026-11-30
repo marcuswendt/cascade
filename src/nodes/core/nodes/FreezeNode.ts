@@ -6,7 +6,7 @@
  */
 
 import { Node } from '../../Node.js';
-import type { Graph } from '../../Graph.js';
+import type { GraphHost } from '../../graphHost.js';
 import type { InputPort, OutputPort } from '@/types/node.types';
 import { createSurface, hasPixels } from '@/utils/renderSurface';
 
@@ -28,7 +28,7 @@ export class FreezeNode extends Node {
 	private frozenValue: unknown = null;
 	private hasCaptured: boolean = false;
 
-	constructor(id: string, graph: Graph) {
+	constructor(id: string, graph: GraphHost<Node>) {
 		super(id, 'Freeze', graph);
 	}
 

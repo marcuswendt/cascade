@@ -1,6 +1,6 @@
 import type { Camera } from "./camera.js";
 import type { Geometry } from "./geometry.js";
-import type { Vec3, Vec4 } from "./values.js";
+import type { Vec3, Vec4 } from "./vectors.js";
 
 /**
  * A scene: geometry, an optional camera, and lights.

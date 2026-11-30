@@ -1,4 +1,4 @@
-import type { Graph } from './Graph.js';
+import type { GraphHost, NodeCookScheduler } from './graphHost.js';
 import type { Node } from './Node.js';
 
 export type CookPhase = 'idle' | 'scheduled' | 'cooking';
@@ -51,7 +51,7 @@ type CookListener = (status: Readonly<CookStatus>) => void;
  * Coalesces invalidations and executes only the affected nodes. Node owns the
  * per-node state; this class owns ordering and graph-level progress.
  */
-export class CookScheduler {
+export class CookScheduler implements NodeCookScheduler<Node> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private activeRun: Promise<void> | null = null;
   private rerunRequested = false;
@@ -75,7 +75,7 @@ export class CookScheduler {
     elapsed: 0
   };
 
-  constructor(private readonly graph: Graph, readonly debounceMs = 50) {}
+  constructor(private readonly graph: GraphHost<Node>, readonly debounceMs = 50) {}
 
   get status(): Readonly<CookStatus> {
     return this._status;

@@ -1,4 +1,4 @@
-import type { Vec4 } from "./values.js";
+import type { Vec4 } from "./vectors.js";
 
 /**
  * Colour is a four-component vector, always. Marcus ruled on that 2026-09-04:
