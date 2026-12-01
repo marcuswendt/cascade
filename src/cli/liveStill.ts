@@ -7,7 +7,8 @@
  * graph (a cached node counts, it is finished), `frame` is null. `live.png` is
  * the newest image any finished node handed over, at most 1280 px wide, so the
  * preview follows the cook through the graph. Throttled to one write every
- * 3 s, the final state always writes; never throws, a preview that cannot be
+ * 3 s and only once a cook has run that long (a fast one leaves no files), the
+ * final state then always writes; never throws, a preview that cannot be
  * written warns once and the cook carries on.
  */
 import * as fs from 'fs/promises';
@@ -53,7 +54,8 @@ export function liveStill(
   let total = 0;
   let done = 0;
   let image: string | null = null;
-  let last = 0;
+  let last = performance.now();
+  let wrote = false;
   let writing: Promise<void> = Promise.resolve();
   let warned = false;
   let shown: string | null = null;
@@ -95,7 +97,7 @@ export function liveStill(
     attach(graph) {
       total = graph.inspect().nodes.length;
       return graph.subscribe((event) => {
-        if (event.type === 'run:start') void write('running');
+        if (event.type === 'run:start') last = performance.now();
         else if (event.type === 'node:complete') {
           done += 1;
           try {
@@ -105,10 +107,11 @@ export function liveStill(
             }
           } catch { /* a node with no readable outputs just has no preview */ }
           const now = performance.now();
-          if (now - last >= EVERY_MS) { last = now; void write('running'); }
+          if (now - last >= EVERY_MS) { last = now; wrote = true; void write('running'); }
         }
       });
     },
-    finish: (state, error) => write(state, error),
+    // A cook that finished inside the first interval never showed a preview: leave no files.
+    finish: (state, error) => (wrote ? write(state, error) : writing),
   };
 }

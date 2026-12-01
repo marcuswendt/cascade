@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { liveStill } from '@/cli/liveStill';
 
 function fakeGraph(images: Record<string, string>) {
@@ -32,12 +32,26 @@ describe('single-frame live view', () => {
     live.attach(graph);
 
     emit({ type: 'run:start', runId: 'r' });
+    const real = performance.now.bind(performance);
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => real() + 4000);
     emit({ type: 'node:complete', runId: 'r', nodeId: 'a' });
+    spy.mockRestore();
     await live.finish('done');
 
     const meta = JSON.parse(await fs.readFile(path.join(root, 'out', 'live.json'), 'utf8'));
     expect(meta).toMatchObject({ state: 'done', job: 'job_x', done: 1, total: 2, percent: 100, frame: null });
     expect((await sharp(path.join(root, 'out', 'live.png')).metadata()).width).toBe(1280);
     expect(warnings).toEqual([]);
+  });
+
+  it('leaves no files when the cook ends inside the first interval', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cascade-live-still-'));
+    const live = liveStill(path.join(root, 'out'), (relative) => path.join(root, relative), undefined, () => {});
+    const { graph, emit } = fakeGraph({});
+    live.attach(graph);
+    emit({ type: 'run:start', runId: 'r' });
+    emit({ type: 'node:complete', runId: 'r', nodeId: 'a' });
+    await live.finish('done');
+    await expect(fs.readdir(path.join(root, 'out'))).rejects.toThrow();
   });
 });
