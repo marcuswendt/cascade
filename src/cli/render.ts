@@ -34,6 +34,7 @@ import { encodeSequence, frameSequences, hasFfmpeg, timelineFrameSpec, type Enco
 import { runGraph } from './runner.js';
 import { parseEnvArgs } from './runEnv.js';
 import type { RenderedFrame } from './projectRuntime.js';
+import type { LiveProgress } from './liveStill.js';
 
 export interface RenderOptions {
   file: string;
@@ -265,21 +266,7 @@ function cairnNotifier(job: string | undefined, run: (args: string[]) => Promise
   return note;
 }
 
-export interface LiveProgress {
-  state: 'running' | 'done' | 'failed';
-  job?: string;
-  done: number;
-  total: number;
-  percent: number;
-  fps: number;
-  elapsedMs: number;
-  etaMs: number | null;
-  /** The frame number `live.png` shows. */
-  frame: number | null;
-  updatedAt: string;
-  /** Set when state is `failed`. */
-  error?: string;
-}
+export type { LiveProgress } from './liveStill.js';
 
 const LIVE_EVERY_MS = 3000;
 const LIVE_WIDTH = 1280;

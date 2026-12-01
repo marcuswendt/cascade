@@ -14,7 +14,23 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import type { LoadedCascadeGraph } from '../../packages/runtime/src/types.js';
 import { imagePath } from './sequence.js';
-import type { LiveProgress } from './render.js';
+
+/** `live.json`, shared by `cascade render` (frames) and a single-frame cook (nodes). */
+export interface LiveProgress {
+  state: 'running' | 'done' | 'failed';
+  job?: string;
+  done: number;
+  total: number;
+  percent: number;
+  fps: number;
+  elapsedMs: number;
+  etaMs: number | null;
+  /** The frame number `live.png` shows; null for a single-frame cook. */
+  frame: number | null;
+  updatedAt: string;
+  /** Set when state is `failed`. */
+  error?: string;
+}
 
 const EVERY_MS = 3000;
 const WIDTH = 1280;
