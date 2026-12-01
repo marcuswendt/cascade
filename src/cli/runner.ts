@@ -17,7 +17,8 @@ import { parseFrameSpec } from './frames.js';
 import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { RenderedFrame } from './projectRuntime.js';
 import { encodeMp4, timelineFrameSpec } from './encode.js';
-import { saveStillImages, type SavedImage } from './imageOutputs.js';
+import { outDirectory, saveStillImages, type SavedImage } from './imageOutputs.js';
+import { liveStill, type LiveStill } from './liveStill.js';
 import { collectOutputs, type OutputValues } from './runOutputs.js';
 /**
  * The class-based standard library used to be registered here, because the
@@ -282,6 +283,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
     if (errors.length) throw errors[0];
   };
 
+  let live: LiveStill | undefined;
   try {
   if (frameSpec) {
     // A definition-v1 graph renders its sequence through the deterministic
@@ -356,7 +358,15 @@ export async function runGraph(options: RunOptions): Promise<void> {
       if (cook !== undefined) trace.recordSaved(cook + performance.now() - saving);
     };
     const keep = [...(nodes?.length ? nodes : entryNode ? [entryNode] : []), ...(options.outNodes ?? [])];
-    if (await runDeterministicProjectGraph(file, graphData, target, observe, saveImages, keep)) {
+    // A one-frame cook has no frame loop; with `--out` its node events feed
+    // `<out>/live.png` and `live.json` (the files `cascade render` writes).
+    if (out && project && !options.worker) {
+      const dir = outDirectory(out, (relative) => project!.resolve(relative)).directory;
+      live = liveStill(dir, (relative) => project!.resolveMedia(relative), process.env.CAIRN_JOB || undefined, (line) => console.error(line));
+    }
+    const watch = live;
+    if (await runDeterministicProjectGraph(file, graphData, target, watch ? (graph) => { const stop = observe(graph); const off = watch.attach(graph); return () => { stop?.(); off(); }; } : observe, saveImages, keep)) {
+      await live?.finish('done');
       if (verbose) console.log('Graph execution completed');
       releaseHost();
       const tracePath = writeTrace();
@@ -380,6 +390,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
     }
   }
   } catch (error) {
+    await live?.finish('failed', (error instanceof Error ? error.message : String(error)).split('\n')[0]);
     releaseHost();
     // A failed run is the one whose trace is most wanted: what each node
     // printed before it failed. Its path goes on the error.
