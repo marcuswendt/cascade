@@ -21,7 +21,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
@@ -438,6 +438,30 @@ Runs on `portable`. Category `data`. Tags: subnet, port, public, interface.
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `output` | `any` |  |  |  |
+
+### `cascade.core.Look`
+
+Look — A table of named looks (each a bundle of values) and the one at `index`; a fractional index crossfades between neighbours. Read the bundle with ch("look.field") on a node's prop, or Pick.
+
+Runs on `portable`. Category `data`. Tags: look, preset, variant, bundle, table, crossfade, blend, named, state.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `looks` | `string` | `"[]"` |  | JSON array, one object per look: [{"name":"dawn","hour":6.5,"fog":0.2},{"name":"noon","hour":12}]. `name` names the look; every other field goes into the bundle. A field missing from one look takes the other look's value. |
+| `index` | `float` | `0` |  | 0-based look to output. 2.25 blends 25% of the way from look 2 to look 3. Drive it with $F or key it to crossfade. |
+| `wrap` | `bool` | `false` |  | Past the last look, blend back to the first and repeat. Off: hold at the ends. |
+| `circular` | `string` | `""` |  | Comma-separated field names that are angles in degrees, blended the short way round (359 to 1 passes through 0). `*Hue` matches every field ending in Hue. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `bundle` | `bundle` |  |  | The fields of the look at `index`, blended with the next look by the fractional part. |
+| `name` | `string` |  |  | Name of the nearest look. Wire it to Export Batch `label` to name a file after its look. |
+| `index` | `int` |  |  | Index of the nearest look. |
+| `count` | `int` |  |  | How many looks the table holds. |
 
 ### `cascade.core.Merge`
 
@@ -1240,13 +1264,14 @@ Runs on `server`. Category `export`. Tags: export, save, batch, png, jpeg, tiff,
 | --- | --- | --- | --- | --- |
 | `images` | `image` |  |  |  |
 | `list` | `array` |  |  | More images after the wired ones: image values or project-relative paths. |
+| `label` | `string` |  |  | A name for {label} in the pattern, e.g. a Look's name, so a loop over frames writes one named file per frame. |
 
 **Props**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `folder` | `string` | `".cascade-cache/export"` |  | Where files go: .cascade-cache/… or a folder declared in cascade.json "writes". |
-| `pattern` | `string` | `"{name}"` |  | File name without extension. {name}: the source file's name (or the node id and number for a generated image); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension. |
+| `pattern` | `string` | `"{name}"` |  | File name without extension. {name}: the source file's name (or the node id and number for a generated image); {label}: the label input (else the same as {name}); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension. |
 | `format` | `string` | `"png"` |  | File format of every image written; also the file extension. |
 | `quality` | `int` | `90` | 1…100 | JPEG, WebP and AVIF. PNG and TIFF are lossless. |
 | `dpi` | `int` | `0` | 0…4800 | Pixels per inch written into the file (print size = pixels / dpi). 0: none. |

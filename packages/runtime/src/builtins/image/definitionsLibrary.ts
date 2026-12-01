@@ -19,6 +19,7 @@ export const exportBatchDefinition = {
   inputs: {
     images: { kind: "data", type: "image", variadic: true },
     list: { kind: "data", type: "array", description: "More images after the wired ones: image values or project-relative paths." },
+    label: { kind: "data", type: "string", description: "A name for {label} in the pattern, e.g. a Look's name, so a loop over frames writes one named file per frame." },
   },
   outputs: {
     list: { kind: "data", type: "array", description: "The project paths written, in order." },
@@ -28,7 +29,7 @@ export const exportBatchDefinition = {
     folder: { type: "string", default: ".cascade-cache/export", label: "Folder", description: "Where files go: .cascade-cache/… or a folder declared in cascade.json \"writes\"." },
     pattern: {
       type: "string", default: "{name}", label: "Name pattern",
-      description: "File name without extension. {name}: the source file's name (or the node id and number for a generated image); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension.",
+      description: "File name without extension. {name}: the source file's name (or the node id and number for a generated image); {label}: the label input (else the same as {name}); {n}: 1-based number, {n:3} zero-padded to 3; {format}: the extension.",
     },
     format: {
       type: "string", default: "png", label: "Format", control: "select",

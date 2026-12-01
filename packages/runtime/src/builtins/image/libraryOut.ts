@@ -25,9 +25,10 @@ function sourceName(path: string, fallback: string): string {
   return safeName(dot > 0 ? base.slice(0, dot) : base);
 }
 
-/** `{name}`, `{n}`, `{n:3}` (zero-padded) and `{format}` filled in; folders in a pattern are refused. */
-export function fileNameFor(pattern: string, name: string, n: number, extension: string): string {
+/** `{name}`, `{label}` (the label input, else the name), `{n}`, `{n:3}` (zero-padded) and `{format}` filled in; folders in a pattern are refused. */
+export function fileNameFor(pattern: string, name: string, n: number, extension: string, label = ""): string {
   const filled = pattern
+    .replace(/\{label\}/g, safeName(label || name))
     .replace(/\{name\}/g, name)
     .replace(/\{format\}/g, extension)
     .replace(/\{n(?::(\d+))?\}/g, (_match, pad?: string) => String(n).padStart(pad ? Number(pad) : 1, "0"));
@@ -44,6 +45,7 @@ export async function executeExportBatch(context: NodeExecutionContext<typeof ex
   const references = [...context.inputs.images, ...(context.inputs.list ?? [])]
     .map(imageReference)
     .filter((reference): reference is { path: string } => reference !== null);
+  const label = typeof context.inputs.label === "string" ? context.inputs.label : "";
   const folder = props.folder.replace(/\/+$/, "");
   const format = props.format as EncodeFormat;
   const written: string[] = [];
@@ -51,7 +53,7 @@ export async function executeExportBatch(context: NodeExecutionContext<typeof ex
   for (let index = 0; index < references.length; index++) {
     const reference = references[index]!;
     const pixels = await readPixels(context, reference);
-    const file = fileNameFor(props.pattern, sourceName(reference.path, context.nodeId), index + 1, EXTENSION[format]);
+    const file = fileNameFor(props.pattern, sourceName(reference.path, context.nodeId), index + 1, EXTENSION[format], label);
     if (seen.has(file)) {
       throw new Error(`cascade.image.ExportBatch: two images would both be written as ${file}; add {n} to the name pattern`);
     }

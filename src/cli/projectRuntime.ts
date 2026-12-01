@@ -604,6 +604,9 @@ export async function renderDeterministicProjectFrames(
     // The graph's shape is fixed for the run: plan which ports to save once,
     // then read just those outputs per frame.
     const imageOutputs = planImageOutputs(graph, { nodes: targets, extra });
+    /** An Export Batch is the graph's output: it writes its own files, so a frame with no image port left over is a finished frame. */
+    const exportsItself = !targets.length && !extra.length
+      && (document.nodes as ProjectNode[]).some((node) => moduleId(node) === 'cascade.image.ExportBatch');
     for await (const frame of options.frameSource ?? frameRange(options.start, options.end, options.step ?? 1)) {
       const frameStarted = performance.now();
       if (options.signal?.aborted) {
@@ -643,6 +646,12 @@ export async function renderDeterministicProjectFrames(
       }
 
       const outputs = imageOutputs.collect();
+      if (!outputs.length && exportsItself) {
+        frames.push(frame);
+        await options.onFrame?.({ frame, outputs: [], durationMs: performance.now() - frameStarted });
+        if (options.verbose) console.log(`  frame ${frame} (written by Export Batch)`);
+        continue;
+      }
       if (!outputs.length) {
         throw new Error(
           targets.length || extra.length

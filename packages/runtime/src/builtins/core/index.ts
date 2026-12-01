@@ -1,6 +1,7 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
 import { packRegistration, pickRegistration } from "./bundle.js";
 import { cameraRegistration } from "./camera.js";
+import { lookRegistration } from "./look.js";
 import { randomRegistration } from "./random.js";
 import { remapRegistration } from "./remap.js";
 import { cacheRegistration, frozenRegistration, mergeRegistration, nullRegistration, selectRegistration, switchRegistration } from "./routing.js";
@@ -21,6 +22,7 @@ export {
   previousRegistration,
   inputRegistration,
   mergeRegistration,
+  lookRegistration,
   nullRegistration,
   outputRegistration,
   packRegistration,
@@ -41,6 +43,7 @@ export const coreNodeRegistrations: readonly DefinitionNodeRegistration[] = Obje
   mergeRegistration,
   nullRegistration,
   selectRegistration,
+  lookRegistration,
   pickRegistration,
   packRegistration,
   randomRegistration,
