@@ -265,6 +265,83 @@ function cairnNotifier(job: string | undefined, run: (args: string[]) => Promise
   return note;
 }
 
+export interface LiveProgress {
+  state: 'running' | 'done' | 'failed';
+  job?: string;
+  done: number;
+  total: number;
+  percent: number;
+  fps: number;
+  elapsedMs: number;
+  etaMs: number | null;
+  /** The frame number `live.png` shows. */
+  frame: number | null;
+  updatedAt: string;
+  /** Set when state is `failed`. */
+  error?: string;
+}
+
+const LIVE_EVERY_MS = 3000;
+const LIVE_WIDTH = 1280;
+const LIVE_EXT = /\.(png|jpe?g|webp|tiff?)$/i;
+
+/**
+ * The live view of a render: `<out>/live.png` (the newest frame, at most
+ * 1280 px wide) and `<out>/live.json` (progress), both replaced atomically so a
+ * reader never sees a half-written file. The first frame writes at once, then
+ * at most one refresh every 3 s; the final state always writes. Never throws:
+ * a preview that cannot be written must not fail the render.
+ */
+export function liveWriter(dir: string, root: string, job: string | undefined, total: number, started: number, warn: (line: string) => void) {
+  let last = 0;
+  let busy = false;
+  let warned = false;
+  const atomic = async (name: string, data: string | Buffer) => {
+    const tmp = path.join(dir, `.${name}.${process.pid}.tmp`);
+    await fs.writeFile(tmp, data);
+    await fs.rename(tmp, path.join(dir, name));
+  };
+  const write = async (state: LiveProgress['state'], done: number, frame: RenderedFrame | null, error?: string) => {
+    try {
+      await fs.mkdir(dir, { recursive: true });
+      const elapsedMs = performance.now() - started;
+      const fps = elapsedMs > 0 ? done / (elapsedMs / 1000) : 0;
+      const image = frame?.outputs.find((output) => LIVE_EXT.test(output.file));
+      if (image) {
+        const { default: sharp } = await import('sharp');
+        const png = await sharp(path.resolve(root, image.file)).resize({ width: LIVE_WIDTH, withoutEnlargement: true }).png().toBuffer();
+        await atomic('live.png', png);
+      }
+      const progress: LiveProgress = {
+        state, ...(job ? { job } : {}), done, total,
+        percent: total ? Math.floor((done / total) * 100) : 100,
+        fps: Math.round(fps * 100) / 100, elapsedMs: Math.round(elapsedMs),
+        etaMs: fps > 0 && state === 'running' ? Math.round(((total - done) / fps) * 1000) : null,
+        frame: frame?.frame ?? null, updatedAt: new Date().toISOString(),
+        ...(error ? { error } : {}),
+      };
+      await atomic('live.json', `${JSON.stringify(progress, null, 2)}\n`);
+    } catch (e) {
+      if (!warned) warn(`Could not write the live preview in ${dir}: ${e instanceof Error ? e.message : e}`);
+      warned = true;
+    }
+  };
+  return {
+    /** Throttled: skipped while a write is in flight or inside the interval. */
+    frame(done: number, frame: RenderedFrame) {
+      const now = performance.now();
+      if (busy || (last && now - last < LIVE_EVERY_MS)) return;
+      busy = true; last = now;
+      void write('running', done, frame).finally(() => { busy = false; });
+    },
+    /** Always writes, after any write in flight. */
+    async finish(state: 'done' | 'failed', done: number, frame: RenderedFrame | null, error?: string) {
+      while (busy) await new Promise((resolve) => setTimeout(resolve, 20));
+      await write(state, done, frame, error);
+    },
+  };
+}
+
 function runCairn(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('cairn', args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -332,9 +409,16 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
     passProbe();
   };
 
+  // A single-frame render has nothing to refresh; skip the live view.
+  const live = all.length > 1
+    ? liveWriter(path.resolve(root, out), root, job || undefined, all.length, started, (line) => console.error(line))
+    : null;
+  let newest: RenderedFrame | null = null;
   let lastLogged = 0;
   const onFrame = (frame: RenderedFrame) => {
     rendered.set(frame.frame, frame);
+    newest = frame;
+    if (!failure) live?.frame(rendered.size, frame);
     if (probeFrames.length === 2 && probeFrames.every((value) => rendered.has(value))) {
       const shared = sharedOutputPaths(rendered.get(probeFrames[0]!)!, rendered.get(probeFrames[1]!)!);
       if (shared.length) fail(new Error(fixedPathMessage(shared, probeFrames[0]!, probeFrames[1]!)));
@@ -391,12 +475,14 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
 
   await Promise.all(Array.from({ length: workers }, (_, index) => runWorker(index)));
   if (failure) {
+    await live?.finish('failed', rendered.size, newest, (failure as Error).message.split('\n')[0]);
     await note(`render ${what} failed: ${(failure as Error).message.split('\n')[0]}`, true);
     throw failure;
   }
   const missing = all.filter((frame) => !rendered.has(frame));
   if (missing.length) throw new Error(`render finished without ${missing.length} frames (first: ${missing[0]})`);
 
+  await live?.finish('done', rendered.size, newest);
   const frames = [...all];
   const files = frames.flatMap((frame) => rendered.get(frame)!.outputs.map((output) => output.file));
 
