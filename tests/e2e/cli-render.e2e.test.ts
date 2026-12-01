@@ -126,7 +126,8 @@ describe('cascade render across workers', () => {
   it('refuses a node that writes every frame to one fixed file before the other workers render', async () => {
     const { root, file } = project('Fixed');
     await expect(renderGraph(quiet({ file, workers: 3, video: false }))).rejects.toThrow(/Cannot render in parallel: node "ramp" \(work\/fixed.ppm\) wrote frames 1 and 2/);
-    expect(fs.readdirSync(path.join(root, 'renders')).sort()).toEqual(['ramp.0001.ppm', 'ramp.0002.ppm']);
+    // Only the probe's two frames; live.json records the failed state (live.png needs a png/jpg output, a ppm has none).
+    expect(fs.readdirSync(path.join(root, 'renders')).filter((name) => !name.startsWith('live.')).sort()).toEqual(['ramp.0001.ppm', 'ramp.0002.ppm']);
 
     // One worker has nobody to collide with.
     const serial = await renderGraph(quiet({ file, workers: 1, video: false }));
