@@ -4,7 +4,15 @@
   "description": "Shared helpers for Cascade sketch projects: OKLCH colour and palettes, seeded random and noise, paper, pen plots, frames to MP4, Cairn and Observatory data, a code-keyed disk cache, and borrowed nodes",
   "license": "MIT",
   "author": "FIELD.IO <marcus@field.io>",
-  "private": true,
+  "homepage": "https://cascade.field.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcuswendt/cascade.git",
+    "directory": "packages/kit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
