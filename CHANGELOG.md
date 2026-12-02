@@ -2,9 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.24.0 — 2026-12-02
 
 ### Added
+
+- The sketch kit ships inside the package: import `@field/cascade/kit/<module>`; Cascade Commons installs from npm alone.
+- `cascade run --out` on a single frame, and `cascade render`, write `live.png` and `live.json` beside the frames during the cook, refreshed every 3 s from node events, so a long render can be watched.
 
 - `cascade.core.Look`: a table of named looks (a JSON array of objects, one per look) and the look at `index`, as a bundle. A fractional index crossfades between neighbours: numbers and number lists mix linearly, fields named in `circular` (`*Hue` matches a suffix) mix the short way round the colour wheel, text switches at the half. Outputs `bundle`, `name`, `index`, `count`. One node can then stand where six copies carried the same 47 props: declare a `bundle` input (say `look`) on it, wire the Look in, and give each prop the expression `ch("look.hour")`. Key or drive `index` (`$F - 1`) to step or crossfade.
 - Export Batch takes a `label` input and a `{label}` name token (the label, else `{name}`). Recipe for N named stills from one graph: Look `index` = `$F - 1`, Look `name` into Export Batch `label`, pattern `sky-{label}`, then `cascade run <graph> --frames 1-N`.
@@ -12,6 +15,12 @@ Notable changes to Cascade. Newest first.
 ### Changed
 
 - `cascade run --frames` no longer stops with "No image output to save" on a graph that has an Export Batch and no `--node`: the Export Batch writes the files, so a frame with no other image port is a finished frame.
+- The website has a "Made with Cascade" section and links to [cascade-commons](https://github.com/marcuswendt/cascade-commons).
+
+### Fixed
+
+- The node cache store copies a value before the behind-write: a trusted value mutated by the next node no longer corrupts the cached entry.
+- Video Frames cuts a time that is asked for twice once (it seeked twice).
 
 ## 0.23.0 — 2026-11-28
 

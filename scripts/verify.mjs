@@ -157,6 +157,7 @@ const steps = [
     name: 'built CLI present',
     run: () => {
       if (!fs.existsSync(path.join(root, 'dist', 'contracts', 'index.js'))) throw new Error('dist/ has no package build: run `npm run build:cli` once in this checkout');
+      if (!fs.existsSync(path.join(root, 'dist', 'kit', 'paper.js'))) throw new Error('dist/kit/paper.js is missing: the sketch kit ships inside @field/cascade; run `npm run build:cli --force` once');
     },
   },
   { name: 'types: src + tests', run: typecheckSourceAndTests },

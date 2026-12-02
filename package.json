@@ -1,6 +1,6 @@
 {
   "name": "@field/cascade",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "description": "Visual programming for generative art",
   "license": "MIT",
   "author": "FIELD.IO <marcus@field.io>",
@@ -50,6 +50,14 @@
     "cascade": "./dist/cli/index.js"
   },
   "exports": {
+    "./kit": {
+      "types": "./dist/kit/index.d.ts",
+      "default": "./dist/kit/index.js"
+    },
+    "./kit/*": {
+      "types": "./dist/kit/*.d.ts",
+      "default": "./dist/kit/*.js"
+    },
     "./contracts": {
       "types": "./dist/contracts/index.d.ts",
       "default": "./dist/contracts/index.js"

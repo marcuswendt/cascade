@@ -1,10 +1,12 @@
 # The sketch kit: `@field/cascade-kit`
 
+Published inside @field/cascade: import from '@field/cascade/kit/<module>' (or 'cascade/kit/<module>' when aliased).
+
 The helpers that sketch projects kept rebuilding, as one package a project
 imports like any other dependency. It lives in this repository at
-`packages/kit` and is not part of Cascade: the core never imports it, the
-published `@field/cascade` does not ship it, and nothing in it needs a network
-or an account.
+`packages/kit` (private, never published alone) and the build copies it to
+`dist/kit`. The core never imports it, and nothing in it needs a network or an
+account.
 
 Something earns a place here after about three real sketches have written it
 themselves. Each module started as the copies found in `~/Documents/Cascade/`

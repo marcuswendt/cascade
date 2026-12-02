@@ -10,9 +10,7 @@
     "url": "git+https://github.com/marcuswendt/cascade.git",
     "directory": "packages/kit"
   },
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "engines": {
