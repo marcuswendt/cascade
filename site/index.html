@@ -344,6 +344,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.24.0 <span>2 Dec 2026</span></dt>
+    <dd><ul><li>The sketch kit ships inside the package: import <code>@field/cascade/kit/&lt;module&gt;</code>; Cascade Commons installs from npm alone.</li><li><code>cascade run --out</code> on a single frame, and <code>cascade render</code>, write <code>live.png</code> and <code>live.json</code> beside the frames during the cook, refreshed every 3 s from node events, so a long render can be watched.</li><li><code>cascade.core.Look</code>: a table of named looks (a JSON array of objects, one per look) and the look at <code>index</code>, as a bundle.</li><li>Export Batch takes a <code>label</code> input and a <code>{label}</code> name token (the label, else <code>{name}</code>).</li></ul></dd>
     <dt>0.23.0 <span>28 Nov 2026</span></dt>
     <dd><ul><li>Needs Node 26 or newer.</li><li><code>cascade run --json</code> returns each node's values, and a graph that cannot run (missing file, key or WebGL2, unknown flag) is refused in milliseconds with every problem named.</li><li>Nodes inside a subnet are cached across runs: a subnet-heavy graph re-runs in 0.4 s instead of 3.1 s.</li></ul></dd>
     <dt>0.22.0 <span>28 Nov 2026</span></dt>
