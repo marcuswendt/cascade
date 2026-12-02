@@ -5,6 +5,8 @@ Cascade is a TypeScript node-graph runtime and optional visual workspace for gen
 Created by Marcus Wendt at [FIELD.IO](https://www.field.io). Free and open source
 under the MIT license. [Getting started and features](https://cascade.field.io).
 
+**[Cascade Commons](https://github.com/marcuswendt/cascade-commons)** is the companion repository: the shared nodes (pen plotter, paper, upscaling, Street View, video) and the real job graphs we make with Cascade. Clone it to see how a graph is built or to borrow a node.
+
 ## What Cascade provides
 
 - A typed, inspectable graph model with lazy execution and explicit triggers.

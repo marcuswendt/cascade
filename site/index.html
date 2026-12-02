@@ -88,6 +88,9 @@
   .versions dt span { font-weight: 400; color: var(--ink-soft); margin-left: 0.5rem; }
   .versions dd { margin: 0.25rem 0 0; }
   .versions ul { margin: 0; padding-left: 1.2rem; }
+  .made figure { margin: 0 0 2rem; }
+  .made video { display: block; width: 100%; height: auto; border-radius: 6px; background: #111; }
+  #commons + p { margin-top: 0; }
   figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; }
   figcaption { color: var(--ink-soft); font-size: 0.9em; margin-top: 0.5rem; }
   ul { margin: 0 0 1rem; padding-left: 1.3rem; }
@@ -105,8 +108,34 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.23.0, on npm as <code>@field/cascade</code>.</p>
+    <p class="release">Current release: 0.23.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
+
+  <h2>Made with Cascade</h2>
+  <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. A few things from the last three months, all of them graphs you can open in <a href="#commons">Cascade Commons</a> or the projects linked below.</p>
+  <div class="made">
+    <figure>
+      <img src="/img/made-field-orb.webp" width="1024" height="1024" alt="The FIELD.IO orb: a deep blue sphere fading to pale cyan on a light ground" loading="lazy">
+      <figcaption><strong>The FIELD logo as a procedural asset.</strong> The orb is one eccentric radial gradient whose focus sits exactly on its circumference. Rebuilt from the Illustrator file as a node, it renders at any size, a mean 0.89 levels out of 255 from the original.</figcaption>
+    </figure>
+    <figure>
+      <video src="/img/made-cloud-volume-spin.mp4" poster="/img/made-cloud-volume.webp" autoplay muted loop playsinline width="1080" height="1080"></video>
+      <figcaption><strong>Cloud volumes.</strong> A moment from a mountain race (Lake Aoos, 06:12, 8.4°C) as a volumetric colour painting: the weather and the photo become a lit cube, raymarched on the GPU.</figcaption>
+    </figure>
+    <figure class="wide">
+      <img src="/img/made-cloud-plot-dots.webp" width="2000" height="1340" alt="A cloud photograph turned into thousands of white stipple dots on black" loading="lazy">
+      <figcaption><strong>Cloud plots.</strong> A ninety-node graph in seven stages turns a sky photo into pen-plotter dots, type and a data sidebar, ready for paper.</figcaption>
+    </figure>
+    <figure class="wide">
+      <img src="/img/made-cloud-plots.webp" width="1398" height="2000" alt="Eight book spreads, each a different sky in stipple dots under the headline In Search of a Longer Now" loading="lazy">
+      <figcaption>Eight skies, eight spreads, one graph.</figcaption>
+    </figure>
+    <figure class="wide">
+      <img src="/img/made-winter-skies.webp" width="2000" height="667" alt="Four tall soft-gradient skies side by side: blue and amber, rust, grey dusk, pale dawn" loading="lazy">
+      <figcaption><strong>Winter Skies.</strong> Orkney, Hampstead, the Embankment and Norfolk: one sky model, a table of named looks, a still per look.</figcaption>
+    </figure>
+  </div>
+  <p>And the interactive side: <a href="https://cloud-type.vercel.app">Cloud Type</a>, further down, is a graph exported as an editor anyone can use in a browser.</p>
 
   <h2>What it is</h2>
   <p>Cascade separates a visual system from the application around it. You author typed stages as a graph; the runtime validates and schedules them; Studio, the CLI, a browser player, or another host supplies the environment. A project is an ordinary folder of TypeScript, assets, and diffable <code>.cascade</code> files.</p>
@@ -163,6 +192,14 @@ npm install</pre>
 cascade my-sketch</pre>
     </div>
   </div>
+
+  <h2 id="commons">Cascade Commons</h2>
+  <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is the shared project we work in: 87 custom nodes (pen plotter, paper, social layouts, upscaling, Street View, video, app icons) and over a hundred real job graphs. Clone it to see how a graph is built, or to borrow a node for your own sketch.</p>
+  <pre>git clone https://github.com/marcuswendt/cascade-commons ~/Documents/Cascade/commons
+cd ~/Documents/Cascade/commons
+npm install
+cascade .</pre>
+  <p>Some nodes call paid services (fal, Magnific, Topaz) or tools like Blender and ffmpeg. They read keys from <code>commons/.env</code>, which is never committed; a graph without its key tells you which one is missing.</p>
 
   <h2>Working in Studio</h2>
   <p>Studio is dockable: a graph canvas, an inspector, a viewer, a code editor, logs, and panels a project defines itself. Tab adds a node, and the graph is a plain <code>.cascade</code> file you can commit and diff.</p>
@@ -384,7 +421,7 @@ cascade --help                all of it</pre>
 
   <footer>
     <p><strong>Cascade is a shared creative instrument.</strong> FIELD uses it to explore and deliver visual systems, and develops it in the open so the whole team—and anyone else—can inspect it, extend it, and build with agents. It is free and MIT licensed.</p>
-    <p><a href="https://github.com/marcuswendt/cascade">github.com/marcuswendt/cascade</a> &middot; <a href="https://www.npmjs.com/package/@field/cascade">npm</a> &middot; MIT</p>
+    <p><a href="https://github.com/marcuswendt/cascade">github.com/marcuswendt/cascade</a> &middot; <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> &middot; <a href="https://www.npmjs.com/package/@field/cascade">npm</a> &middot; MIT</p>
   </footer>
 </main>
 </body>
