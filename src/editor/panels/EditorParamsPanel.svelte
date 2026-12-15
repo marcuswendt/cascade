@@ -94,7 +94,9 @@
           {/key}
           {#if row.published.help}<p class="help">{row.published.help}</p>{/if}
         {:else}
-          <p class="missing">{row.published.label ?? row.published.id}: {row.published.node}.{row.published.prop} is not in this graph</p>
+          <p class="missing">{row.published.label ?? row.published.id}: {row.published.node}.{row.published.prop} {graph?.getNode(row.published.node)?.parameters.length === 0
+            ? 'is unavailable: its node did not load (the Log in Studio says why)'
+            : 'is not in this graph'}</p>
         {/if}
       {/each}
     </section>
