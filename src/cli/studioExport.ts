@@ -41,7 +41,9 @@ export async function exportStudio(file: string, outOption: string, studio = STU
   }
   const manifest: FrozenStudioManifest = {
     format: 'cascade.frozen-studio', version: 1,
-    graph: { file: plan.graph, document }, nodes, compiled, embedded: {},
+    // The shipped document drops `source`, and Studio's Graph.fromJSON loads a module as project code only when it is there.
+    graph: { file: plan.graph, document: { ...document, nodes: document.nodes.map((node) => (node.module && Object.hasOwn(compiled, node.module.replace(/^project\./, '')) ? { ...node, source: 'project' } : node)) } },
+    nodes, compiled, embedded: {},
     project: { name: path.basename(project.root) },
   };
   await fs.mkdir(path.dirname(out), { recursive: true });

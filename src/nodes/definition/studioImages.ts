@@ -27,8 +27,10 @@ const STUDIO_IMAGE_ROOT = '.cascade-studio/';
 const PER_NAME = 3;
 const BUDGET_BYTES = 512 * 1024 * 1024;
 
+/** Pixels from the image library, or a written file's bytes (a page with no server: frozenStudio.ts). */
 interface Kept {
-  readonly pixels: ImagePixels;
+  readonly pixels?: ImagePixels;
+  readonly file?: Uint8Array;
   readonly name: string;
   url?: string;
 }
@@ -41,19 +43,31 @@ function clean(path: string): string {
   return path.replace(/^\.\//, '');
 }
 
+const size = (entry: Kept) => (entry.pixels?.data ?? entry.file!).byteLength;
+
 function drop(path: string): void {
   const entry = kept.get(path);
   if (!entry) return;
   kept.delete(path);
-  bytes -= entry.pixels.data.byteLength;
+  bytes -= size(entry);
+  if (entry.file && entry.url) URL.revokeObjectURL(entry.url);
 }
 
 /** Keep pixels under a fresh path. `name` groups a node's successive images. */
 export function keepStudioImage(pixels: ImagePixels, name = 'image.png'): string {
-  const safe = name.replace(/[^A-Za-z0-9._-]/g, '_') || 'image.png';
+  return keep({ pixels, name });
+}
+
+/** Keep a written file's bytes under a fresh path, shown through a blob URL. */
+export function keepStudioFile(file: Uint8Array, name = 'asset.bin', mediaType = ''): string {
+  return keep({ file, name, url: URL.createObjectURL(new Blob([file as BlobPart], { type: mediaType })) });
+}
+
+function keep(entry: Kept): string {
+  const safe = entry.name.replace(/[^A-Za-z0-9._-]/g, '_') || 'image.png';
   const path = `${STUDIO_IMAGE_ROOT}${++sequence}-${safe}`;
-  kept.set(path, { pixels, name: safe });
-  bytes += pixels.data.byteLength;
+  kept.set(path, { ...entry, name: safe });
+  bytes += size(entry);
   const siblings = [...kept].filter(([, entry]) => entry.name === safe).map(([key]) => key);
   for (const old of siblings.slice(0, Math.max(0, siblings.length - PER_NAME))) drop(old);
   for (const old of kept.keys()) {
@@ -102,7 +116,8 @@ function draw(pixels: ImagePixels): CanvasLike {
 export async function studioImageBytes(path: string): Promise<Uint8Array | undefined> {
   const entry = kept.get(clean(path));
   if (!entry) return undefined;
-  const canvas = draw(entry.pixels) as CanvasLike & {
+  if (entry.file) return entry.file;
+  const canvas = draw(entry.pixels!) as CanvasLike & {
     toBlob?(callback: (blob: Blob | null) => void, type?: string): void;
     convertToBlob?(options: { type: string }): Promise<Blob>;
   };
@@ -117,6 +132,6 @@ export async function studioImageBytes(path: string): Promise<Uint8Array | undef
 export function studioImageUrl(path: string): string | undefined {
   const entry = kept.get(clean(path));
   if (!entry) return undefined;
-  entry.url ??= (draw(entry.pixels) as CanvasLike & { toDataURL(type?: string): string }).toDataURL('image/png');
+  entry.url ??= (draw(entry.pixels!) as CanvasLike & { toDataURL(type?: string): string }).toDataURL('image/png');
   return entry.url;
 }

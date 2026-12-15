@@ -847,8 +847,7 @@ class DockviewStore {
     const viewerId = api.panels.find(panel => panel.id === 'viewer-main')?.id
       ?? api.panels.find(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')?.id;
     const groups = api.groups.map(group => ({ id: group.id, panelIds: group.panels.map(panel => panel.id) }));
-    const plan = editorLayoutPlan(groups, { ...options, viewerId });
-    const record = { hidden: [] as string[], added: [] as string[] };
+    const plan = editorLayoutPlan(groups, { ...options, viewerId });    const record = { hidden: [] as string[], added: [] as string[] };
     this._editorMode = record;
     this.unfoldGroupContainingPanel(plan.viewer);
     for (const panel of plan.add) {
@@ -869,8 +868,7 @@ class DockviewStore {
   exitEditorMode(): void {
     const api = this._api;
     const record = this._editorMode;
-    if (!api || !record) return;
-    for (const id of record.hidden) api.getGroup(id)?.api.setVisible(true);
+    if (!api || !record) return;    for (const id of record.hidden) api.getGroup(id)?.api.setVisible(true);
     for (const id of record.added) this.removePanel(id);
     this._editorMode = null;
   }

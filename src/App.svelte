@@ -1565,7 +1565,7 @@
       }
 
       // Ctrl+Shift+P - Reset layout
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'P') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'P' && !frozenStudio()) {
         e.preventDefault();
         dockviewStore.resetLayout();
       }

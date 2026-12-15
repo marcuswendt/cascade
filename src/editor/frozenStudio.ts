@@ -8,6 +8,7 @@
  * seam, and the app is locked to Editor mode. Without the tag nothing here runs.
  */
 import { setEmbeddedCompiler, setProjectModuleCompiler } from '../engine/nodeModuleLoader';
+import { keepStudioFile } from '../nodes/definition/studioImages';
 
 export interface FrozenStudioManifest {
   readonly format: 'cascade.frozen-studio';
@@ -50,6 +51,7 @@ export function frozenAnswer(manifest: FrozenStudioManifest, method: string, url
     const code = own(manifest.embedded, String((JSON.parse(body ?? '{}') as { code?: unknown }).code ?? ''));
     return code === undefined ? { status: 404, body: { error: 'This embedded module is not in this export' } } : { status: 200, body: code };
   }
+  if (route === '/api/panels') return { status: 200, body: { panels: [] } };
   if (route === '/api/project/capability') return { status: 200, body: { capability: 'frozen' } };
   if (route === '/api/project') return get
     ? { status: 200, body: { ok: true, manifest: { name: manifest.project.name, commands: {}, credentials: [], settings: {} }, requiredCredentials: [], missingCredentials: [] } }
@@ -75,6 +77,12 @@ export function installFrozenStudio(manifest: FrozenStudioManifest | Promise<Fro
     const url = local(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     if (!url) return network(input, init);
     const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+    // A node's written file stays in the page, where the Viewer and the next node read it.
+    const file = url.pathname === '/api/assets' && init?.body instanceof FormData ? init.body.get('file') : null;
+    if (file instanceof Blob) {
+      const name = 'name' in file ? String(file.name) : 'asset.bin';
+      return Response.json({ path: keepStudioFile(new Uint8Array(await file.arrayBuffer()), name, file.type) });
+    }
     const answer = frozenAnswer(await ready, method, url, typeof init?.body === 'string' ? init.body : undefined);
     const text = typeof answer.body === 'string';
     return new Response(text ? (answer.body as string) : JSON.stringify(answer.body), {

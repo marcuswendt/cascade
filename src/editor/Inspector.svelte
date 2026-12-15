@@ -1023,7 +1023,7 @@
       </div>
     </div>
   </div>
-{:else if annotation && annotation.type === 'line'}
+{:else if annotation && (annotation.type === 'line' || annotation.type === 'polyline')}
   <div class="inspector" class:left={position === 'left'} class:no-animation={skipAnimation} class:embedded>
     <div class="content">
       <!-- Position -->
@@ -1054,8 +1054,7 @@
           </div>
         </div>
       </div>
-      
-      <!-- End Position -->
+      {#if annotation.type === 'line'}
       <div class="section">
         <div class="section-header">
           <span class="section-title">End Position</span>
@@ -1083,94 +1082,7 @@
           </div>
         </div>
       </div>
-      
-      <!-- Stroke -->
-      <div class="section">
-        <div class="section-header">
-          <span class="section-title">Stroke</span>
-        </div>
-        <div class="fill-controls">
-          <input
-            id="annotation-stroke-color"
-            type="color"
-            class="color-picker"
-            value={annotation.style?.strokeColor || '#ffffff'}
-            on:input={(e) => handleAnnotationStyleColorInput('strokeColor', e)}
-          />
-          <input
-            id="annotation-stroke-color-hex"
-            type="text"
-            class="color-hex-input"
-            value={(annotation.style?.strokeColor || '#ffffff').toUpperCase()}
-            on:input={handleAnnotationStrokeColorHexInput}
-            placeholder="#FFFFFF"
-          />
-        </div>
-        <div class="appearance-row" style="margin-top: 8px;">
-          <div class="appearance-input-group">
-            <label class="appearance-label" for="annotation-stroke-width">Width</label>
-            <div class="number-input-with-buttons">
-              <input
-                id="annotation-stroke-width"
-                type="number"
-                class="appearance-number-input"
-                min="1"
-                max="20"
-                step="1"
-                value={annotation.style?.strokeWidth || 2}
-                on:input={(e) => handleAnnotationStyleNumberInput('strokeWidth', e)}
-                on:wheel={(e) => handleNumberInputWheel(e, 1, 20, 1)}
-              />
-              <button
-                class="number-button decrement"
-                on:click={() => adjustNumberInput('annotation-stroke-width', -1, 1, 20, 1)}
-                type="button"
-                title="Decrease"
-              >−</button>
-              <button
-                class="number-button increment"
-                on:click={() => adjustNumberInput('annotation-stroke-width', 1, 1, 20, 1)}
-                type="button"
-                title="Increase"
-              >+</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-{:else if annotation && annotation.type === 'polyline'}
-  <div class="inspector" class:left={position === 'left'} class:no-animation={skipAnimation} class:embedded>
-    <div class="content">
-      <!-- Position -->
-      <div class="section">
-        <div class="section-header">
-          <span class="section-title">Position</span>
-        </div>
-        <div class="position-grid">
-          <div class="position-input-group">
-            <label class="position-label" for="annotation-x">X</label>
-            <input
-              id="annotation-x"
-              type="number"
-              class="position-input"
-              value={Math.round(annotation.position.x)}
-              on:input={handleAnnotationPositionXInput}
-            />
-          </div>
-          <div class="position-input-group">
-            <label class="position-label" for="annotation-y">Y</label>
-            <input
-              id="annotation-y"
-              type="number"
-              class="position-input"
-              value={Math.round(annotation.position.y)}
-              on:input={handleAnnotationPositionYInput}
-            />
-          </div>
-        </div>
-      </div>
-      
+      {/if}
       <!-- Stroke -->
       <div class="section">
         <div class="section-header">
