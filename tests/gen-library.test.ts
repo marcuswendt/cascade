@@ -13,6 +13,7 @@ import {
   blenderArgs, checkBlenderPlan, combinedScript, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
 } from '../packages/runtime/src/builtins/gen/blender.js';
 import { approvalCode, cacheKey, estimate, runModel, stableJson, type ModelIO, type ModelMode, type ModelRequest } from '../packages/runtime/src/builtins/gen/model.js';
+import { httpFetch, readSharedEnvFile } from '../packages/runtime/src/builtins/gen/platform.js';
 import { builtinNodeRegistration } from '../packages/runtime/src/builtins/index.js';
 import { undeclaredLibraryErrors } from '../packages/runtime/src/libraries.js';
 
@@ -241,5 +242,34 @@ describe.skipIf(!blenderStarts())('Blender: a real still', () => {
     execFileSync(BLENDER!, blenderArgs(plan), { cwd: dir, stdio: 'pipe', timeout: 120_000 });
     const png = fs.readFileSync(path.join(dir, framePaths(plan)[0]!));
     expect([...png.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+  });
+});
+
+describe('gen platform: key store and abort signal', () => {
+  it('hands fetch a real AbortSignal that follows the engine signal', async () => {
+    const seen: unknown[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init?: { signal?: unknown }) => { seen.push(init?.signal); return new Response('ok'); }) as typeof fetch;
+    try {
+      const listeners: Array<() => void> = [];
+      const engine = { aborted: false, reason: undefined as unknown, addEventListener: (_t: 'abort', l: () => void) => { listeners.push(l); } };
+      await httpFetch('https://example.test', { signal: engine });
+      const signal = seen[0] as AbortSignal;
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal.aborted).toBe(false);
+      engine.aborted = true; engine.reason = 'stop'; listeners.forEach((l) => l());
+      expect(signal.aborted).toBe(true);
+    } finally { globalThis.fetch = real; }
+  });
+
+  it('reads the shared key store from CASCADE_SHARED_ENV', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-shared-'));
+    const file = path.join(dir, 'shared.env');
+    fs.writeFileSync(file, 'GOOGLE_API_KEY=abc\n');
+    const before = process.env.CASCADE_SHARED_ENV;
+    process.env.CASCADE_SHARED_ENV = file;
+    try { expect(readSharedEnvFile()).toContain('GOOGLE_API_KEY=abc'); } finally { if (before === undefined) delete process.env.CASCADE_SHARED_ENV; else process.env.CASCADE_SHARED_ENV = before; }
+    process.env.CASCADE_SHARED_ENV = path.join(dir, 'missing.env');
+    try { expect(readSharedEnvFile()).toBeUndefined(); } finally { if (before === undefined) delete process.env.CASCADE_SHARED_ENV; else process.env.CASCADE_SHARED_ENV = before; }
   });
 });

@@ -2,7 +2,7 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 
 import { encodePng, imageReference, output, readPixels, readPlanar } from "../image/io.js";
 import { contentKey } from "../media.js";
-import { decodeText, encodeText, httpFetch, logLine, processEnv, sleepMs } from "./platform.js";
+import { decodeText, encodeText, httpFetch, logLine, processEnv, readSharedEnvFile, sleepMs } from "./platform.js";
 import {
   blenderArgs, checkBlenderPlan, combinedScript, FORMAT_EXT, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
 } from "./blender.js";
@@ -36,6 +36,12 @@ async function lookupSecret(context: NodeExecutionContext<typeof modelDefinition
       const values = parseEnv(decoder.decode(await context.capabilities.files.read(file, { signal: context.signal })));
       for (const name of names) if (values[name]) return values[name];
     } catch { /* not readable from here: try the next place */ }
+  }
+  // The shared key store, last: the order `cascade doctor` reports.
+  const shared = readSharedEnvFile();
+  if (shared) {
+    const values = parseEnv(shared);
+    for (const name of names) if (values[name]) return values[name];
   }
   return undefined;
 }

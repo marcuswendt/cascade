@@ -24,12 +24,37 @@ interface Globals {
   atob(text: string): string;
   crypto: { subtle: { digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer> } };
   setTimeout(callback: () => void, ms: number): unknown;
-  process?: { env?: Record<string, string | undefined> };
+  AbortController: new () => { signal: unknown; abort(reason?: unknown): void };
+  process?: { env?: Record<string, string | undefined>; getBuiltinModule?(id: string): unknown };
   console?: { info(text: string): void };
 }
 const g = (): Globals => globalThis as unknown as Globals;
 
-export const httpFetch = (url: string, init?: HttpInit) => g().fetch(url, init);
+/** The engine's run signal is not a web AbortSignal, and `fetch` rejects anything else: pass a real one that aborts when it does. */
+function realSignal(signal: unknown): unknown {
+  const source = signal as { aborted?: boolean; reason?: unknown; addEventListener?(type: "abort", listener: () => void, options?: { once?: boolean }): void } | undefined;
+  if (!source || typeof source.addEventListener !== "function") return undefined;
+  const controller = new (g().AbortController)();
+  if (source.aborted) controller.abort(source.reason);
+  else source.addEventListener("abort", () => controller.abort(source.reason), { once: true });
+  return controller.signal;
+}
+
+export const httpFetch = (url: string, init?: HttpInit) => {
+  if (!init || init.signal === undefined) return g().fetch(url, init);
+  return g().fetch(url, { ...init, signal: realSignal(init.signal) });
+};
+
+/** The shared key store (host only): `$CASCADE_SHARED_ENV`, else `~/Documents/Cascade/commons/.env`, the same default as the kit's keys. Undefined when unreadable or not on a Node-like host. */
+export function readSharedEnvFile(): string | undefined {
+  try {
+    const env = processEnv();
+    const home = env.HOME ?? env.USERPROFILE;
+    const path = env.CASCADE_SHARED_ENV?.trim() || (home ? `${home}/Documents/Cascade/commons/.env` : undefined);
+    const fs = g().process?.getBuiltinModule?.("node:fs") as { readFileSync(path: string, encoding: string): string } | undefined;
+    return path && fs ? fs.readFileSync(path, "utf8") : undefined;
+  } catch { return undefined; }
+}
 export const newForm = (): HttpForm => new (g().FormData)();
 export const newBlob = (bytes: Uint8Array, type: string): unknown => new (g().Blob)([bytes], { type });
 export const encodeText = (text: string): Uint8Array => new (g().TextEncoder)().encode(text);
