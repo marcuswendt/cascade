@@ -52,6 +52,8 @@
 
   let dockReady = false;
   let appliedGraph: Graph | undefined;
+  /** The graph last laid out in a visible graph panel. */
+  let studioGraph: Graph | undefined;
 
   /**
    * Bring the dock in line with `mode`. A different graph in Editor mode
@@ -60,7 +62,12 @@
   function applyMode(next: StudioMode, current: Graph | undefined, ready: boolean): void {
     if (!ready) return;
     if (next === 'studio') {
+      const wasEditor = dockviewStore.inEditorMode;
       dockviewStore.exitEditorMode();
+      // A graph that loaded while the graph panel was hidden was framed at
+      // zero size; frame it now that the panel has a size again.
+      if (wasEditor && current !== studioGraph) void tick().then(() => requestAnimationFrame(centerOnNodes));
+      studioGraph = current;
       return;
     }
     if (dockviewStore.inEditorMode && appliedGraph === current) return;
