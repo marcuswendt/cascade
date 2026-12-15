@@ -15,6 +15,7 @@ import { get } from 'svelte/store';
 import { writable, type Writable } from 'svelte/store';
 import { mount, unmount } from 'svelte';
 import type { ProjectPanelMeta } from '../projectPanels';
+import { editorLayoutPlan } from '../editorMode';
 import PanelIcon from '../components/PanelIcon.svelte';
 import {
   FOLDED_SIZE,
@@ -814,13 +815,64 @@ class DockviewStore {
    * `<name>.workspace.json` debounced. Called on every layout change.
    */
   saveLayout(): void {
-    if (!this._api || this._restoring) return;
+    // Editor mode's hidden groups and added panels are a view, not the
+    // workspace: saving them would open Studio with its graph hidden.
+    if (!this._api || this._restoring || this._editorMode) return;
     try {
       const map = get(foldedGroups);
       persistWorkspace(this._api.toJSON(), map.size ? serializeFolds(map) : undefined);
     } catch (error) {
       console.warn('Failed to save layout:', error);
     }
+  }
+
+  /** What entering Editor mode changed, so leaving undoes exactly that. */
+  private _editorMode: { hidden: string[]; added: string[] } | null = null;
+
+  get inEditorMode(): boolean { return this._editorMode !== null; }
+
+  /**
+   * Editor mode: hide every group but the viewer's and add the Editor panel
+   * (and the project panel, and a timeline when something is keyed) beside it.
+   * Groups are hidden with dockview's own visibility, never removed, so the
+   * graph, its camera and every mounted panel are exactly as they were on the
+   * way back (editorMode.ts).
+   */
+  enterEditorMode(options: Readonly<{ hasKeyframes: boolean; projectPanel?: string }>): void {
+    const api = this._api;
+    if (!api || this._editorMode) return;
+    if (!api.panels.some(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')) {
+      this.addPanel({ id: 'viewer-main', type: 'viewer', title: 'Viewer' });
+    }
+    const viewerId = api.panels.find(panel => panel.id === 'viewer-main')?.id
+      ?? api.panels.find(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')?.id;
+    const groups = api.groups.map(group => ({ id: group.id, panelIds: group.panels.map(panel => panel.id) }));
+    const plan = editorLayoutPlan(groups, { ...options, viewerId });
+    const record = { hidden: [] as string[], added: [] as string[] };
+    this._editorMode = record;
+    this.unfoldGroupContainingPanel(plan.viewer);
+    for (const panel of plan.add) {
+      if (api.getPanel(panel.id)) continue;
+      this.addPanel({ ...panel, type: panel.type as PanelType });
+      record.added.push(panel.id);
+    }
+    for (const id of plan.hide) {
+      const group = api.getGroup(id);
+      if (!group || !group.api.isVisible) continue;
+      group.api.setVisible(false);
+      record.hidden.push(id);
+    }
+    api.getPanel(plan.viewer)?.api.setActive();
+  }
+
+  /** Back to Studio: show what Editor mode hid, close what it added. */
+  exitEditorMode(): void {
+    const api = this._api;
+    const record = this._editorMode;
+    if (!api || !record) return;
+    for (const id of record.hidden) api.getGroup(id)?.api.setVisible(true);
+    for (const id of record.added) this.removePanel(id);
+    this._editorMode = null;
   }
 
   /**
