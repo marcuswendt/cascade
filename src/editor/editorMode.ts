@@ -1,0 +1,135 @@
+/**
+ * Editor mode: the same Studio with the graph, code and node panels put away.
+ *
+ * Nothing here owns graph state. The mode only decides which dock groups are
+ * visible and which extra panels sit beside the viewer, so values, undo,
+ * selection, the timeline and the viewer camera survive a switch because the
+ * stores and the mounted panels are the same ones (plan v3, step 1).
+ *
+ * Hiding rather than replacing the layout is the point: dockview keeps a
+ * hidden group's panels mounted, where `fromJSON` would rebuild every one.
+ */
+import { writable } from 'svelte/store';
+import type { EditorDeclaration, EditorPanelDeclaration, PublishedParameter } from '../../packages/contracts/src/index.js';
+
+export type StudioMode = 'studio' | 'editor';
+
+export const studioMode = writable<StudioMode>('studio');
+
+/** `?mode=editor` opens Studio in Editor mode; anything else is Studio. */
+export function modeFromSearch(search: string): StudioMode {
+  return new URLSearchParams(search).get('mode') === 'editor' ? 'editor' : 'studio';
+}
+
+/** The same URL with the mode written into it, so a reload keeps the mode. */
+export function urlWithMode(href: string, mode: StudioMode): string {
+  const url = new URL(href);
+  if (mode === 'editor') url.searchParams.set('mode', 'editor');
+  else url.searchParams.delete('mode');
+  return url.toString();
+}
+
+export const EDITOR_PANEL_ID = 'editor-main';
+export const EDITOR_TIMELINE_ID = 'timeline-editor';
+const VIEWER_PANEL_ID = 'viewer-main';
+
+export interface DockGroupSummary {
+  readonly id: string;
+  readonly panelIds: readonly string[];
+}
+
+export interface PanelToAdd {
+  readonly id: string;
+  readonly type: string;
+  readonly title: string;
+  readonly position: 'right' | 'below' | 'within';
+  readonly referencePanel: string;
+  readonly params?: Record<string, unknown>;
+}
+
+export interface EditorLayoutPlan {
+  /** Groups to hide on entry and show again on exit. */
+  readonly hide: readonly string[];
+  /** Panels Editor mode adds; exit removes exactly these. */
+  readonly add: readonly PanelToAdd[];
+  /** The viewer to bring forward in its group. */
+  readonly viewer: string;
+}
+
+/**
+ * Which groups Editor mode hides and which panels it adds. Only the group
+ * holding the viewer stays; the published parameters go to its right, the
+ * graph's project panel (if any) shares that column, and a timeline goes
+ * under the viewer only when something is keyed.
+ */
+export function editorLayoutPlan(
+  groups: readonly DockGroupSummary[],
+  options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; viewerId?: string }>,
+): EditorLayoutPlan {
+  const viewer = options.viewerId
+    ?? groups.flatMap(group => group.panelIds).find(id => id === VIEWER_PANEL_ID || id.startsWith('viewer'))
+    ?? VIEWER_PANEL_ID;
+  const hide = groups.filter(group => !group.panelIds.includes(viewer)).map(group => group.id);
+  const add: PanelToAdd[] = [{ id: EDITOR_PANEL_ID, type: 'editor', title: 'Editor', position: 'right', referencePanel: viewer }];
+  if (options.projectPanel) {
+    add.push({
+      id: `project:${options.projectPanel}:editor`, type: `project:${options.projectPanel}`, title: options.projectPanel,
+      position: 'below', referencePanel: EDITOR_PANEL_ID, params: { projectPanelName: options.projectPanel },
+    });
+  }
+  if (options.hasKeyframes) {
+    add.push({ id: EDITOR_TIMELINE_ID, type: 'timeline', title: 'Timeline', position: 'below', referencePanel: viewer });
+  }
+  return { hide, add, viewer };
+}
+
+/**
+ * The project panel an `editor.panel` names. Studio's panel host loads
+ * `panels/<name>/index.ts`, so only a module there can be shown in Studio.
+ */
+export function editorProjectPanel(panel: EditorPanelDeclaration | undefined): string | undefined {
+  const match = panel?.module.replace(/^\.\//, '').match(/^panels\/([^/]+)(?:\/index\.(?:ts|js|svelte))?$/);
+  return match?.[1];
+}
+
+export interface PublishedGroup {
+  readonly name: string;
+  readonly parameters: readonly PublishedParameter[];
+}
+
+/**
+ * Published parameters in display order: groups as `editor.groups` lists
+ * them, then unlisted groups in first-use order, ungrouped last; within a
+ * group by `order`, then declaration order.
+ */
+export function publishedParameterGroups(editor: EditorDeclaration | undefined): PublishedGroup[] {
+  const parameters = (editor?.parameters ?? []).map((parameter, index) => ({ parameter, index }));
+  const names = [...(editor?.groups ?? [])];
+  for (const { parameter } of parameters) {
+    const name = parameter.group ?? '';
+    if (!names.includes(name)) names.push(name);
+  }
+  const ungrouped = names.indexOf('');
+  if (ungrouped >= 0) names.push(...names.splice(ungrouped, 1));
+  return names
+    .map(name => ({
+      name,
+      parameters: parameters
+        .filter(({ parameter }) => (parameter.group ?? '') === name)
+        .sort((a, b) => (a.parameter.order ?? Infinity) - (b.parameter.order ?? Infinity) || a.index - b.index)
+        .map(({ parameter }) => parameter),
+    }))
+    .filter(group => group.parameters.length > 0);
+}
+
+/** Range a published parameter narrows its prop to; unset fields keep the prop's. */
+export function publishedRange(
+  parameter: PublishedParameter,
+  prop: Readonly<{ min?: number; max?: number; step?: number }>,
+): { min?: number; max?: number; step?: number } {
+  return {
+    min: parameter.min ?? prop.min,
+    max: parameter.max ?? prop.max,
+    step: parameter.step ?? prop.step,
+  };
+}
