@@ -16,6 +16,7 @@ import {
   type PublishedParameter,
   type SceneFile,
   type VisibleWhen,
+  validateEditorKeys,
 } from "@cascade/contracts";
 
 /** The first frame, where `editor.playback` starts its loop: the runtime's own lower bound. */
@@ -119,6 +120,9 @@ export function validateEditor(document: CascadeDocument): EditorDiagnostic[] {
         error("editor/playback-frames", `editor.playback.frames must be a positive whole number of frames to loop, got ${shown(frames)}`);
     }
   }
+  out.push(...validateEditorKeys(editor));
+  for (const object of editor.objects ?? [])
+    if (object.node !== undefined && !nodes.has(object.node)) error("editor/object-node", `Object ${object.id} is missing node ${object.node}`);
   return out;
 }
 

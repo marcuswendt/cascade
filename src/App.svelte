@@ -4,7 +4,8 @@
   import MenuBar from './editor/MenuBar.svelte';
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
-  import { modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
+  import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
+  import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio } from './editor/frozenStudio';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
@@ -80,6 +81,7 @@
     if (next === mode || frozenStudio()) return;
     mode = next;
     studioMode.set(next);
+    editorSelection.set(null);
     history.replaceState(history.state, '', urlWithMode(window.location.href, next));
   }
   let activeLibrary: string | null = null;
@@ -608,21 +610,35 @@
    * Scenes: published parameter values saved from an exported editor, or for
    * one. Opening applies them to this graph as an ordinary unsaved edit.
    */
+  async function applySceneToGraph(input: unknown) {
+    if (!graph) return;
+    const document = JSON.parse(serializeGraph(graph));
+    if (!document.editor) throw new Error('This graph declares no editor, so it has no published parameters for a scene to set.');
+    const { applySceneInStudio } = await import('./editor/studioScenes');
+    const { document: next, warnings } = await applySceneInStudio(document, input);
+    const candidate = await prepareGraphCandidate(next);
+    await replaceGraph(candidate, false);
+    hasUnsavedChanges = true;
+    updateWindowTitle();
+    await cookGraph().catch(err => console.warn('Graph execution failed:', err));
+    if (warnings.length) alert(`Scene opened with notes:\n\n${warnings.join('\n')}`);
+  }
+
+  async function sceneOfGraph(name: string) {
+    const document = JSON.parse(serializeGraph(graph!));
+    if (!document.editor) throw new Error('This graph declares no editor. Publish parameters first (cascade publish, doc/EDITOR_EXPORT.md).');
+    const { sceneFromStudio } = await import('./editor/studioScenes');
+    return sceneFromStudio(document, name);
+  }
+  // Saved versions (`editor.storage`) go through the same scene path as scene files.
+  setEditorSceneHost({ scene: () => sceneOfGraph(documentName || 'scene'), apply: applySceneToGraph });
+
   async function handleOpenScene() {
     if (!graph) return;
     try {
       const file = await triggerFileInput('.json');
       if (!file) return;
-      const document = JSON.parse(serializeGraph(graph));
-      if (!document.editor) throw new Error('This graph declares no editor, so it has no published parameters for a scene to set.');
-      const { applySceneInStudio } = await import('./editor/studioScenes');
-      const { document: next, warnings } = await applySceneInStudio(document, JSON.parse(await file.text()));
-      const candidate = await prepareGraphCandidate(next);
-      await replaceGraph(candidate, false);
-      hasUnsavedChanges = true;
-      updateWindowTitle();
-      await cookGraph().catch(err => console.warn('Graph execution failed:', err));
-      if (warnings.length) alert(`Scene opened with notes:\n\n${warnings.join('\n')}`);
+      await applySceneToGraph(JSON.parse(await file.text()));
     } catch (error) {
       alert('Failed to open scene: ' + (error as Error).message);
     }
@@ -631,12 +647,9 @@
   async function handleSaveScene() {
     if (!graph) return;
     try {
-      const document = JSON.parse(serializeGraph(graph));
-      if (!document.editor) throw new Error('This graph declares no editor. Publish parameters first (cascade publish, doc/EDITOR_EXPORT.md).');
       const name = prompt('Scene name', documentName || 'scene')?.trim();
       if (!name) return;
-      const { sceneFromStudio } = await import('./editor/studioScenes');
-      const scene = await sceneFromStudio(document, name);
+      const scene = await sceneOfGraph(name);
       const blob = new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = window.document.createElement('a');

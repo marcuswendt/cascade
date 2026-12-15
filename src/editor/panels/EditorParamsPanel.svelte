@@ -8,11 +8,17 @@
    */
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
-  import type { EditorPreset, PublishedParameter } from '../../../packages/contracts/src/index.js';
+  import type {
+    EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
+  } from '../../../packages/contracts/src/index.js';
   import ParameterRow from '../ParameterRow.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
-  import { presetChanges, publishedParameterGroups, publishedRange, publishedRows } from '../editorMode';
+  import {
+    editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedParameterGroups,
+    publishedRange, publishedRows, shortcutChanges, themeStyle,
+  } from '../editorMode';
+  import { editorSceneHost, editorStorageFor } from '../editorStorage';
 
   export let panelId: string;
   export let panelApi: any = undefined;
@@ -35,11 +41,52 @@
     }, 400);
     const release = () => { recorded = false; };
     window.addEventListener('mouseup', release);
-    return () => { clearInterval(timer); window.removeEventListener('mouseup', release); };
+    window.addEventListener('keydown', onKey);
+    return () => { clearInterval(timer); window.removeEventListener('mouseup', release); window.removeEventListener('keydown', onKey); };
   });
 
-  $: groups = version >= 0 ? publishedRows(graph, publishedParameterGroups(graph?.editor)) : [];
-  $: presets = (graph?.editor?.presets ?? []) as readonly EditorPreset[];
+  $: editor = graph?.editor as EditorDeclaration | undefined;
+  $: objects = editor?.objects ?? [];
+  $: picked = objects.find(object => object.id === $editorSelection);
+  $: groups = version >= 0 ? publishedRows(graph, groupsForObject(publishedParameterGroups(editor), picked)) : [];
+  $: presets = (editor?.presets ?? []) as readonly EditorPreset[];
+  $: storage = editor ? editorStorageFor(editor.storage, editor.id) : null;
+  $: if (storage) refreshVersions(storage);
+
+  /** `editor.shortcuts`, outside text fields only, so typing a value never fires one. */
+  function onKey(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null;
+    if (!graph || target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const shortcut = findShortcut(editor, eventShortcutKey(event));
+    if (!shortcut) return;
+    event.preventDefault();
+    applyChanges(shortcutChanges(graph, editor, shortcut));
+  }
+
+  let versions: EditorVersionInfo[] = [];
+  let versionError = '';
+  async function refreshVersions(adapter: EditorStorageAdapter) {
+    try { versions = await adapter.list(); versionError = ''; } catch (error) { versionError = (error as Error).message; }
+  }
+  let current: string | undefined;
+  async function versionAction(run: (adapter: EditorStorageAdapter) => Promise<unknown>) {
+    if (!storage) return;
+    try { await run(storage); } catch (error) { versionError = (error as Error).message; }
+    await refreshVersions(storage);
+  }
+  const host = () => { const h = editorSceneHost(); if (!h) throw new Error('Versions need Studio'); return h; };
+  const saveVersion = () => versionAction(async adapter => {
+    current = (await adapter.save(await host().scene(), { parent: current })).id;
+  });
+  const openVersion = (id: string) => versionAction(async adapter => {
+    const version = await adapter.load(id);
+    if (version) { await host().apply(version.scene); current = id; }
+  });
+  const forkVersion = (id: string) => versionAction(async adapter => { current = (await adapter.fork(id)).id; });
+  const labelVersion = (version: EditorVersionInfo) => versionAction(async adapter => {
+    const label = prompt('Label', version.label ?? '');
+    if (label !== null) await adapter.label(version.id, label.trim() || null);
+  });
 
   /** One history entry per gesture, as in the Inspector: a scrub is one undo. */
   let recorded = false;
@@ -55,9 +102,11 @@
   }
 
   function applyPreset(preset: EditorPreset) {
-    if (!graph) return;
-    const changes = presetChanges(graph, graph.editor, preset);
-    if (changes.length === 0) return;
+    if (graph) applyChanges(presetChanges(graph, graph.editor, preset));
+  }
+
+  function applyChanges(changes: { node: string; prop: string; value: unknown }[]) {
+    if (!graph || changes.length === 0) return;
     recordHistory?.();
     for (const change of changes) setStudioParameter(graph.getNode(change.node), change.prop, change.value);
     recorded = false;
@@ -65,7 +114,16 @@
   }
 </script>
 
-<div class="editor-panel">
+<div class="editor-panel" style={themeStyle(editor?.theme)}>
+  {#if editor?.help}<p class="about">{editor.help}</p>{/if}
+  {#if objects.length}
+    <div class="strip" aria-label="Objects">
+      {#each objects as object (object.id)}
+        <button class="chip" class:on={object.id === $editorSelection} title={object.help ?? ''}
+          on:click={() => editorSelection.set(object.id === $editorSelection ? null : object.id)}>{object.label ?? object.id}</button>
+      {/each}
+    </div>
+  {/if}
   <div class="strip">
     {#each presets as preset (preset.id)}
       <button class="chip" on:click={() => applyPreset(preset)}>{preset.label}</button>
@@ -101,6 +159,20 @@
       {/each}
     </section>
   {/each}
+  {#if storage}
+    <section>
+      <h3>Versions <button class="chip" on:click={saveVersion}>Save version</button></h3>
+      {#if versionError}<p class="missing">{versionError}</p>{/if}
+      {#each versions as version (version.id)}
+        <div class="version" class:on={version.id === current}>
+          <button class="link" on:click={() => openVersion(version.id)}>{version.label ?? new Date(version.savedAt).toLocaleString()}</button>
+          <span class="help">{version.line}</span>
+          <button class="chip" on:click={() => labelVersion(version)}>Label</button>
+          <button class="chip" on:click={() => forkVersion(version.id)}>Fork</button>
+        </div>
+      {/each}
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -136,9 +208,36 @@
     cursor: pointer;
   }
 
-  .chip:hover {
+  .chip:hover,
+  .chip.on {
     color: var(--text-primary);
-    border-color: var(--border-strong);
+    border-color: var(--editor-accent, var(--border-strong));
+  }
+
+  .about {
+    margin: 0 0 8px;
+    font-size: 11px;
+    white-space: pre-line;
+  }
+
+  .version {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+  }
+
+  .version.on .link {
+    color: var(--editor-accent, var(--text-primary));
+  }
+
+  .link {
+    flex: 1;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 2px 0;
+    color: inherit;
+    cursor: pointer;
   }
 
   h3 {

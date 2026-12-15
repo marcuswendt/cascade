@@ -196,6 +196,60 @@ anything else, or a file under `licensed/`, is refused.
   that frame. `fps` must be a positive number and `frames` a positive whole
   number. Without `playback`, the editor shows one frame and has no transport.
 
+### Optional keys read by Editor mode in Studio
+
+```json
+"viewport": { "camera": { "position": [0, 1, 5], "target": [0, 0, 0], "fov": 40 }, "background": "#101010", "fit": "contain" },
+"objects": [{ "id": "body", "label": "Body", "node": "volume", "parameters": ["size", "softness"] }],
+"shortcuts": [
+  { "key": "Mod+ArrowUp", "param": "size", "step": 1 },
+  { "key": "T", "param": "outline", "toggle": true },
+  { "key": "1", "preset": "calm" }
+],
+"theme": { "accent": "#ff5000", "background": "#0b0b0b", "text": "#eee", "muted": "#888", "border": "#333", "font": "DM Mono, monospace" },
+"storage": { "adapter": "local" },
+"help": "Drag a slider, or press 1 for the calm preset."
+```
+
+- **`viewport`** holds defaults a viewer may start from: a camera
+  (`position` and `target` as `[x, y, z]`, `fov` in degrees), a CSS
+  `background` and `fit` (`contain`, `cover` or `actual`). The keys are
+  declared and validated here. The viewer decides whether to read them, and a
+  camera someone has already moved stays where it is.
+- **`objects`** are named things someone can pick. The Editor panel lists them
+  as chips. Picking one narrows the parameters to its `parameters` (all of
+  them if it names none) and sets the `editorSelection` store, so a viewer can
+  frame its `node`. Picking it again clears the pick, and leaving Editor mode
+  clears it too.
+- **`shortcuts`** bind a key to a preset (`preset`) or to one change of a
+  published parameter (`param` with exactly one of `set`, `step` or
+  `toggle`). A `step` is clamped to the parameter's `min` and `max`. Keys are
+  `+`-joined, such as `Mod+Shift+R` or `ArrowUp`. `Mod` is ⌘ on a Mac and
+  Ctrl elsewhere, and `Cmd` and `Ctrl` mean `Mod` too. Shortcuts fire only
+  while the Editor panel is open and focus is not in a text field. Each one is
+  a single undo step.
+- **`theme`** restyles the Editor panel only. Studio's other panels and the
+  viewer keep their own look. The values must be plain CSS colours and a font
+  family list. Anything else is refused, because the values become CSS in the
+  page.
+- **`storage`** adds a Versions list to the panel with Save version, Open,
+  Label and Fork. Versions form a tree. Each one records its `parent` and its
+  `line`, and a fork starts a new line from an existing version. `local`
+  (the browser's localStorage, keyed by `namespace`, which defaults to the
+  editor id) is built in. A host can add another backend, such as a database
+  or a share service, by implementing `EditorStorageAdapter`
+  (`list`, `load`, `save`, `fork`, `label`, in `packages/contracts`) and
+  calling `registerEditorStorage(name, factory)` from `src/editor/editorStorage.ts`.
+  `storage.adapter` then names it. `options` reach the adapter unchanged.
+  They ship with the export, so they must never hold secrets. An adapter name
+  that nobody registered shows no Versions list.
+- **`help`** is plain text shown at the top of the Editor panel.
+
+`validateEditor` checks these keys through `validateEditorKeys` in
+`packages/contracts`. The checks catch a shortcut or object that names an
+unknown parameter or preset, a key bound twice, an object whose `node` is
+missing, and a theme value that is not a plain colour or font name.
+
 ## On a phone
 
 The same export works on a phone without any extra setup. The preview fills the

@@ -68,6 +68,201 @@ export interface EditorDeclaration {
    * editor shows one frame and has no transport.
    */
   readonly playback?: EditorPlayback;
+  /** Defaults the viewer may start from (camera, background, fit). Advisory: a viewer that has its own state keeps it. */
+  readonly viewport?: EditorViewport;
+  /** Named things someone can pick in the editor; picking one narrows the panel to its parameters. */
+  readonly objects?: readonly EditorObject[];
+  /** Keys bound to published-parameter changes or presets while the editor has focus. */
+  readonly shortcuts?: readonly EditorShortcut[];
+  /** Restyles the editor panel only, never the rest of Studio or the viewer. */
+  readonly theme?: EditorTheme;
+  /** Where saved versions go. `local` (the browser) is built in; a host registers others by name. */
+  readonly storage?: EditorStorageDeclaration;
+  /** Plain text shown at the top of the editor panel. */
+  readonly help?: string;
+}
+
+export type Vec3Tuple = readonly [number, number, number];
+
+export interface EditorViewport {
+  readonly camera?: Readonly<{ position?: Vec3Tuple; target?: Vec3Tuple; fov?: number }>;
+  /** A CSS colour behind the image. */
+  readonly background?: string;
+  readonly fit?: "contain" | "cover" | "actual";
+}
+
+export interface EditorObject {
+  readonly id: string;
+  readonly label?: string;
+  /** The node the object is, for a viewer that highlights or frames it. */
+  readonly node?: string;
+  /** Published parameter ids shown while the object is picked. */
+  readonly parameters?: readonly string[];
+  readonly help?: string;
+}
+
+/**
+ * A key and what it does: apply `preset`, or change published parameter
+ * `param` by `set` (a value), `step` (added to a number) or `toggle` (a bool).
+ * Keys are `+`-joined: `Mod+ArrowUp`, `Shift+R`, `1` (`Mod` is ⌘ on a Mac, Ctrl elsewhere).
+ */
+export interface EditorShortcut {
+  readonly key: string;
+  readonly label?: string;
+  readonly preset?: string;
+  readonly param?: string;
+  readonly set?: JsonValue;
+  readonly step?: number;
+  readonly toggle?: boolean;
+}
+
+/** CSS colours and a font family for the editor panel. */
+export interface EditorTheme {
+  readonly accent?: string;
+  readonly background?: string;
+  readonly text?: string;
+  readonly muted?: string;
+  readonly border?: string;
+  readonly font?: string;
+}
+
+export interface EditorStorageDeclaration {
+  /** Adapter name: `local`, or one a host registered (a database, a share service). */
+  readonly adapter: string;
+  /** Keeps one editor's versions apart from another's in the same store. Defaults to the editor id. */
+  readonly namespace?: string;
+  /** Passed to the adapter as it is; never secrets, since the declaration ships with the export. */
+  readonly options?: Readonly<Record<string, JsonValue>>;
+}
+
+/** One saved scene in a store. Versions form a tree: `parent` is the version it was saved from. */
+export interface EditorVersionInfo {
+  readonly id: string;
+  readonly parent?: string;
+  /** The line of work it belongs to. A fork starts a new line from an existing version. */
+  readonly line: string;
+  readonly label?: string;
+  readonly savedAt: string;
+}
+
+export interface EditorVersion extends EditorVersionInfo {
+  readonly scene: CascadeScene;
+}
+
+/**
+ * What an editor saves versions through. The editor shell knows only this;
+ * the browser's localStorage is the reference adapter, and a host plugs in a
+ * database by registering another one under the name `storage.adapter` gives.
+ */
+export interface EditorStorageAdapter {
+  /** Newest first. */
+  list(): Promise<EditorVersionInfo[]>;
+  load(id: string): Promise<EditorVersion | null>;
+  /** A new version after `parent` on its line (or a new line when there is none). */
+  save(scene: CascadeScene, options?: Readonly<{ parent?: string; label?: string }>): Promise<EditorVersionInfo>;
+  /** A new line that starts from version `id`, holding a copy of its scene. */
+  fork(id: string, label?: string): Promise<EditorVersionInfo>;
+  /** Names a version; `null` removes the name. */
+  label(id: string, label: string | null): Promise<EditorVersionInfo>;
+}
+
+export interface EditorKeyIssue {
+  readonly severity: "error" | "warning";
+  readonly code: string;
+  readonly message: string;
+}
+
+const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/+-]+\)|[a-z]+)$/i;
+const FONT = /^[\w\s"',.-]+$/;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isVec3 = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n));
+
+/**
+ * Checks `viewport`, `objects`, `shortcuts`, `theme`, `storage` and `help`
+ * against their shapes and against the declaration's own parameter and
+ * preset ids. Theme values must be plain colours and font names, since they
+ * become CSS in the page.
+ */
+export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] {
+  const out: EditorKeyIssue[] = [];
+  const error = (code: string, message: string) => out.push({ severity: "error", code: `editor/${code}`, message });
+  const warn = (code: string, message: string) => out.push({ severity: "warning", code: `editor/${code}`, message });
+  const params = new Set((editor.parameters ?? []).map((p) => p.id));
+  const presets = new Set((editor.presets ?? []).map((p) => p.id));
+  const { viewport, objects, shortcuts, theme, storage, help } = editor as unknown as Record<string, unknown>;
+  if (viewport !== undefined) {
+    if (!isObject(viewport)) error("viewport", "editor.viewport must be an object");
+    else {
+      const camera = viewport.camera;
+      if (camera !== undefined && (!isObject(camera)
+        || (camera.position !== undefined && !isVec3(camera.position))
+        || (camera.target !== undefined && !isVec3(camera.target))
+        || (camera.fov !== undefined && !(typeof camera.fov === "number" && camera.fov > 0 && camera.fov < 180))))
+        error("viewport-camera", "editor.viewport.camera takes position and target as [x, y, z] and fov in degrees (0 to 180)");
+      if (viewport.background !== undefined && !(typeof viewport.background === "string" && CSS_COLOR.test(viewport.background)))
+        error("viewport-background", `editor.viewport.background must be a CSS colour, got ${JSON.stringify(viewport.background)}`);
+      if (viewport.fit !== undefined && !["contain", "cover", "actual"].includes(viewport.fit as string))
+        error("viewport-fit", `editor.viewport.fit must be contain, cover or actual, got ${JSON.stringify(viewport.fit)}`);
+    }
+  }
+  if (objects !== undefined) {
+    if (!Array.isArray(objects)) error("objects", "editor.objects must be a list");
+    else {
+      const seen = new Set<string>();
+      for (const object of objects as unknown[]) {
+        if (!isObject(object) || typeof object.id !== "string" || !object.id) { error("objects", "Each editor object needs an id"); continue; }
+        if (seen.has(object.id)) error("duplicate-object", `Object id ${object.id} is used twice`);
+        seen.add(object.id);
+        for (const id of (Array.isArray(object.parameters) ? object.parameters : []) as string[])
+          if (!params.has(id)) warn("object-parameter", `Object ${object.id} shows unknown parameter ${id}`);
+      }
+    }
+  }
+  if (shortcuts !== undefined) {
+    if (!Array.isArray(shortcuts)) error("shortcuts", "editor.shortcuts must be a list");
+    else {
+      const keys = new Set<string>();
+      for (const shortcut of shortcuts as unknown[]) {
+        if (!isObject(shortcut) || typeof shortcut.key !== "string" || !shortcut.key.trim()) { error("shortcuts", "Each shortcut needs a key"); continue; }
+        const key = normalizeShortcutKey(shortcut.key);
+        if (keys.has(key)) error("duplicate-shortcut", `Shortcut ${shortcut.key} is bound twice`);
+        keys.add(key);
+        const actions = ["set", "step", "toggle"].filter((name) => shortcut[name] !== undefined).length;
+        if (typeof shortcut.preset === "string") {
+          if (shortcut.param !== undefined || actions) error("shortcut-action", `Shortcut ${shortcut.key} names a preset and a parameter change`);
+          else if (!presets.has(shortcut.preset)) error("shortcut-preset", `Shortcut ${shortcut.key} applies unknown preset ${shortcut.preset}`);
+        } else if (typeof shortcut.param === "string") {
+          if (!params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
+          if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step or toggle`);
+          if (shortcut.step !== undefined && !(typeof shortcut.step === "number" && Number.isFinite(shortcut.step)))
+            error("shortcut-action", `Shortcut ${shortcut.key} steps by a number`);
+        } else error("shortcut-action", `Shortcut ${shortcut.key} needs a preset or a param`);
+      }
+    }
+  }
+  if (theme !== undefined) {
+    if (!isObject(theme)) error("theme", "editor.theme must be an object");
+    else for (const [name, value] of Object.entries(theme)) {
+      if (!["accent", "background", "text", "muted", "border", "font"].includes(name)) warn("theme", `editor.theme.${name} is not a theme key`);
+      else if (typeof value !== "string" || !(name === "font" ? FONT : CSS_COLOR).test(value))
+        error("theme-value", `editor.theme.${name} must be a plain ${name === "font" ? "font family list" : "CSS colour"}, got ${JSON.stringify(value)}`);
+    }
+  }
+  if (storage !== undefined && !(isObject(storage) && typeof storage.adapter === "string" && storage.adapter
+    && (storage.namespace === undefined || typeof storage.namespace === "string")
+    && (storage.options === undefined || isObject(storage.options))))
+    error("storage", 'editor.storage must be { "adapter": name, "namespace"?: string, "options"?: object }');
+  if (help !== undefined && typeof help !== "string") error("help", "editor.help must be text");
+  return out;
+}
+
+/** `cmd+shift+r`, `Shift+Mod+R` and `Mod+Shift+R` are one binding: modifiers sorted, names as KeyboardEvent.key spells them. */
+export function normalizeShortcutKey(key: string): string {
+  const parts = key.split("+").map((part) => part.trim()).filter(Boolean);
+  const last = parts.pop() ?? "";
+  const alias: Record<string, string> = { cmd: "Mod", ctrl: "Mod", control: "Mod", meta: "Mod", mod: "Mod", shift: "Shift", alt: "Alt", option: "Alt" };
+  const modifiers = [...new Set(parts.map((part) => alias[part.toLowerCase()] ?? part))].sort();
+  return [...modifiers, last.length === 1 ? last.toUpperCase() : last].join("+");
 }
 
 export interface EditorPlayback {
