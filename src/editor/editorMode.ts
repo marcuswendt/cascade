@@ -10,7 +10,7 @@
  * hidden group's panels mounted, where `fromJSON` would rebuild every one.
  */
 import { writable } from 'svelte/store';
-import type { EditorDeclaration, EditorPanelDeclaration, PublishedParameter } from '../../packages/contracts/src/index.js';
+import type { EditorDeclaration, EditorPanelDeclaration, EditorPreset, PublishedParameter } from '../../packages/contracts/src/index.js';
 
 export type StudioMode = 'studio' | 'editor';
 
@@ -120,6 +120,49 @@ export function publishedParameterGroups(editor: EditorDeclaration | undefined):
         .map(({ parameter }) => parameter),
     }))
     .filter(group => group.parameters.length > 0);
+}
+
+/** The graph as the Editor panel reads it: nodes by id, each with its parameters. */
+export interface ParameterSource {
+  getNode(id: string): { id: string; parameters: readonly { name: string }[] } | null | undefined;
+}
+
+export interface PublishedRow<N = unknown, P = unknown> {
+  readonly published: PublishedParameter;
+  /** Null when the published node or parameter is not in this graph. */
+  readonly node: N | null;
+  readonly parameter: P | null;
+}
+
+/** Each published parameter resolved to the live node and parameter it sets. */
+export function publishedRows<S extends ParameterSource>(
+  graph: S | null | undefined,
+  groups: readonly PublishedGroup[],
+): { name: string; rows: PublishedRow<NonNullable<ReturnType<S['getNode']>>, any>[] }[] {
+  return groups.map(group => ({
+    name: group.name,
+    rows: group.parameters.map(published => {
+      const node = graph?.getNode(published.node) ?? null;
+      const parameter = node?.parameters.find(candidate => candidate.name === published.prop) ?? null;
+      return { published, node: parameter ? node as any : null, parameter };
+    }),
+  }));
+}
+
+/**
+ * What applying a preset writes: the values it names, by published id, for
+ * parameters this graph still has. A preset naming an unknown id changes
+ * nothing rather than failing.
+ */
+export function presetChanges(
+  graph: ParameterSource,
+  editor: EditorDeclaration | undefined,
+  preset: EditorPreset,
+): { node: string; prop: string; value: unknown }[] {
+  return (editor?.parameters ?? [])
+    .filter(parameter => Object.prototype.hasOwnProperty.call(preset.values, parameter.id))
+    .filter(parameter => graph.getNode(parameter.node)?.parameters.some(candidate => candidate.name === parameter.prop))
+    .map(parameter => ({ node: parameter.node, prop: parameter.prop, value: preset.values[parameter.id] }));
 }
 
 /** Range a published parameter narrows its prop to; unset fields keep the prop's. */

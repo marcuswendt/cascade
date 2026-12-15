@@ -85,6 +85,7 @@ const BUILT_IN_PANEL_TYPES: { type: PanelType; label: string; icon: string }[] =
   { type: 'log', label: 'Log', icon: '📋' },
   { type: 'timeline', label: 'Timeline', icon: '⏱' },
   { type: 'agent', label: 'Agent', icon: '✦' },
+  { type: 'editor', label: 'Editor', icon: '◧' },
 ];
 export const panelTypes = writable([...BUILT_IN_PANEL_TYPES]);
 

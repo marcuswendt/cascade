@@ -199,6 +199,7 @@
     registerLazyPanelComponent('code', () => import('../panels/CodePanel.svelte'), 'Code');
     registerLazyPanelComponent('info', () => import('../panels/CookInfoPanel.svelte'), 'Node Info');
     registerLazyPanelComponent('timeline', () => import('../panels/TimelinePanel.svelte'), 'Timeline');
+    registerLazyPanelComponent('editor', () => import('../panels/EditorParamsPanel.svelte'), 'Editor');
 
     try {
       const panels = await discoverProjectPanels();
