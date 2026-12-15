@@ -98,6 +98,14 @@
   let projectSettingsOpen = false;
   let graph: Graph | undefined = undefined;
   const studioGraph = new StudioGraphController(() => graph);
+  // Editor mode has no graph canvas to click, so the viewer shows the node the
+  // editor declares as its view output (or its first output) until one is picked.
+  $: if (mode === 'editor' && graph && !selectedNode && !selectedAnnotation) {
+    const outputs = graph.editor?.outputs ?? [];
+    const target = outputs.find((o: { view?: boolean }) => o.view) ?? outputs[0];
+    const viewNode = target ? graph.getNode(target.node) : null;
+    if (viewNode) selectedNode = viewNode;
+  }
   let isGraphLoading = true;
   let subscribedGraph: Graph | undefined;
   let unsubscribeCookStatus: (() => void) | undefined;
