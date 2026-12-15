@@ -11,11 +11,24 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProjectModule } from '../../server/src/compile.js';
-import type { FrozenStudioManifest } from '../editor/frozenStudio.js';
 import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
 
-export const FROZEN_MANIFEST = 'frozen-studio.json';
+/** What src/editor/frozenStudio.ts answers Studio's server calls from. */
+export interface FrozenStudioManifest {
+  readonly format: 'cascade.frozen-studio';
+  readonly version: 1;
+  readonly graph: { readonly file: string; readonly document: unknown };
+  /** What `GET /api/nodes` answers. */
+  readonly nodes: { readonly modules: readonly string[]; readonly runsOn: Record<string, string>; readonly icons: Record<string, string> };
+  /** Module folder name -> the browser ESM the server's compile pass produced for it. */
+  readonly compiled: Record<string, string>;
+  /** Embedded source -> its compiled ESM. */
+  readonly embedded: Record<string, string>;
+  readonly project: { readonly name: string };
+}
+
+const FROZEN_MANIFEST = 'frozen-studio.json';
 const STUDIO_BUILD = fileURLToPath(new URL('../../dist/', import.meta.url));
 
 /** Build the frozen Studio site into `outOption` from the Studio build in `studio` (index.html, assets/). */
@@ -42,7 +55,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
   const manifest: FrozenStudioManifest = {
     format: 'cascade.frozen-studio', version: 1,
     // The shipped document drops `source`, and Studio's Graph.fromJSON loads a module as project code only when it is there.
-    graph: { file: plan.graph, document: { ...document, nodes: document.nodes.map((node) => (node.module && Object.hasOwn(compiled, node.module.replace(/^project\./, '')) ? { ...node, source: 'project' } : node)) } },
+    graph: { file: plan.graph, document: { ...document, nodes: document.nodes.map((node) => (node.module && Object.prototype.hasOwnProperty.call(compiled, node.module.replace(/^project\./, '')) ? { ...node, source: 'project' } : node)) } },
     nodes, compiled, embedded: {},
     project: { name: path.basename(project.root) },
   };

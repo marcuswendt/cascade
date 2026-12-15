@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { frozenAnswer, frozenStudio, installFrozenStudio, type FrozenStudioManifest } from '@/editor/frozenStudio';
+import type { FrozenStudioManifest } from '@/cli/studioExport';
+import { frozenAnswer, frozenStudio, installFrozenStudio } from '@/editor/frozenStudio';
 import { loadProjectModule, setEmbeddedCompiler, setProjectModuleCompiler } from '@/engine/nodeModuleLoader';
 import { studioImageBytes } from '@/nodes/definition/studioImages';
 

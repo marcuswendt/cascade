@@ -9,26 +9,14 @@
  */
 import { setEmbeddedCompiler, setProjectModuleCompiler } from '../engine/nodeModuleLoader';
 import { keepStudioFile } from '../nodes/definition/studioImages';
-
-export interface FrozenStudioManifest {
-  readonly format: 'cascade.frozen-studio';
-  readonly version: 1;
-  readonly graph: { readonly file: string; readonly document: unknown };
-  /** What `GET /api/nodes` answers. */
-  readonly nodes: { readonly modules: readonly string[]; readonly runsOn: Record<string, string>; readonly icons: Record<string, string> };
-  /** Module folder name -> the browser ESM the server's compile pass produced for it. */
-  readonly compiled: Record<string, string>;
-  /** Embedded source -> its compiled ESM. */
-  readonly embedded: Record<string, string>;
-  readonly project: { readonly name: string };
-}
+import type { FrozenStudioManifest } from '../cli/studioExport';
 
 let active: FrozenStudioManifest | null = null;
 
 /** The manifest this page runs on, or null in a served Studio. */
 export const frozenStudio = (): FrozenStudioManifest | null => active;
 
-const own = (map: Record<string, string>, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined);
+const own =(map: Record<string, string>, key: string) => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined);
 const READ_ONLY = { status: 403, body: { error: 'This is a frozen export: there is no server to save to.' } };
 
 /** What the server would answer, from the manifest. Every other `/api/` path is a 404, not a request. */
@@ -89,8 +77,8 @@ export function installFrozenStudio(manifest: FrozenStudioManifest | Promise<Fro
       status: answer.status, headers: { 'Content-Type': text ? 'text/javascript' : 'application/json' },
     });
   }) as typeof fetch;
-  const Original = scope.EventSource;
-  if (!Original) return ready;
+  if (!scope.EventSource) return ready;
+  const Original: typeof EventSource = scope.EventSource;
   // The graph and node-change streams have no server to come from: a source that never opens and never errors.
   scope.EventSource = class extends EventTarget {
     readyState = 2; withCredentials = false; onopen = null; onmessage = null; onerror = null;

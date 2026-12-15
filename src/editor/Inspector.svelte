@@ -1146,6 +1146,141 @@
           <span class="error-badge">Error</span>
         </div>
       {/if}
+      {#snippet propRow(item: (typeof propControls)[number], folder: string)}
+          {@const { key, prop, controlType, displayName } = item}
+          {@const inputId = `prop-${node?.id}-${key}-${folder}`}
+          {@const isVector = controlType === 'vec2' || controlType === 'vec3' || controlType === 'vec2i' || controlType === 'vec3i' || controlType === 'vector'}
+          <div class="prop-group" class:prop-group-row={isVector}>
+            {#if displayName !== null}
+              <label class="prop-label" for={inputId} bind:this={scrubLabels[inputId]} use:parameterGestures={key} use:parameterDragSource={key}>
+                {displayName}
+              </label>
+              {#if isKeyable(prop.value)}
+                {#key `${key}-${keyTick}`}
+                  <button
+                    class="key-toggle {node ? keyState(node, key) : 'none'}"
+                    on:click|stopPropagation={() => keyParameter(key)}
+                    title="Key at the current frame (or alt-click the label)"
+                  >
+                    <Diamond size={9} />
+                  </button>
+                {/key}
+              {/if}
+            {/if}
+            
+            {#if controlType === 'number' || controlType === 'slider' || controlType === 'int'}
+              {#key folder === 'General' ? key : `${key}-${prop.value}-${prop.expression}-${JSON.stringify(prop.params)}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  <NumberInput
+                    {prop}
+                    id={inputId}
+                    scrubHandle={scrubLabels[inputId] ?? null}
+                    onValueChange={(value) => handlePropChange([key, prop], value)}
+                  />
+                </ExpressionInput>
+              {/key}
+            {:else if isVector}
+              {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}-${propsValueKey}-${propsUpdateCounter}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  <VectorInput
+                    {prop}
+                    id={inputId}
+                    onValueChange={(value) => handlePropChange([key, prop], value)}
+                  />
+                </ExpressionInput>
+              {/key}
+            {:else if controlType === 'color'}
+              {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  <ColorPicker
+                    {prop}
+                    id={inputId}
+                    onValueChange={(value) => handlePropChange([key, prop], value)}
+                  />
+                </ExpressionInput>
+              {/key}
+            {:else if controlType === 'colorramp'}
+              <ColorRampEditor
+                {prop}
+                id={inputId}
+                onValueChange={(value) => handlePropChange([key, prop], value)}
+              />
+            {:else if controlType === 'image' || (controlType === 'text' && prop.params?.accept)}
+              <FileInput
+                {prop}
+                id={inputId}
+                onValueChange={(value) => handlePropChange([key, prop], value)}
+              />
+            {:else if controlType === 'text' || controlType === 'textarea'}
+              {#key `${key}-${prop.expression}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  {#if controlType === 'textarea'}
+                    <textarea
+                      id={inputId}
+                      class="param-textarea"
+                      value={prop.value || ''}
+                      on:input={(e) => handlePropTextareaInput([key, prop], e)}
+                    ></textarea>
+                  {:else}
+                    <input
+                      id={inputId}
+                      type="text"
+                      class="param-input"
+                      value={prop.value || ''}
+                      on:input={(e) => handlePropTextInput([key, prop], e)}
+                    />
+                  {/if}
+                </ExpressionInput>
+              {/key}
+            {:else if controlType === 'boolean'}
+              {#key `${key}-${prop.value}-${prop.expression}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  <CheckboxInput
+                    {prop}
+                    id={inputId}
+                    onValueChange={(value) => handlePropChange([key, prop], value)}
+                  />
+                </ExpressionInput>
+              {/key}
+            {:else if controlType === 'select' && prop.params?.options}
+              {#key `${key}-${prop.value}-${prop.expression}`}
+                <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
+                  <SelectInput
+                    {prop}
+                    id={inputId}
+                    onValueChange={(value) => handlePropChange([key, prop], value)}
+                  />
+                </ExpressionInput>
+              {/key}
+            {:else if controlType === 'button'}
+              <ButtonInput
+                {prop}
+                id={inputId}
+                onValueChange={() => {
+                  if (typeof prop.value === 'function') {
+                    prop.value();
+                  }
+                  // Also call onChange if defined
+                  if (typeof prop.onChange === 'function') {
+                    // onChange's declared signature is (prop, context) — pass
+                    // the prop itself plus `true` as the click-activation
+                    // context, rather than passing `true` where a Prop was
+                    // expected.
+                    prop.onChange(prop, true);
+                  }
+                }}
+              />
+            {:else}
+              <input
+                id={inputId}
+                type="text"
+                class="param-input"
+                value={String(prop.value || '')}
+                on:input={(e) => handlePropTextInput([key, prop], e)}
+              />
+            {/if}
+          </div>
+      {/snippet}
       <!-- Props -->
       {#if propControls.length > 0}
         {#each Object.entries(groupedProps) as entry}
@@ -1157,272 +1292,12 @@
               on:toggle={() => toggleFolder(folder)}
             >
               {#each folderProps as item}
-                {@const { key, prop, controlType, displayName } = item}
-                {@const inputId = `prop-${node?.id}-${key}-${folder}`}
-                {@const isVector = controlType === 'vec2' || controlType === 'vec3' || controlType === 'vec2i' || controlType === 'vec3i' || controlType === 'vector'}
-                <div class="prop-group" class:prop-group-row={isVector}>
-                  {#if displayName !== null}
-                    <label class="prop-label" for={inputId} bind:this={scrubLabels[inputId]} use:parameterGestures={key} use:parameterDragSource={key}>
-                      {displayName}
-                    </label>
-                    {#if isKeyable(prop.value)}
-                      {#key `${key}-${keyTick}`}
-                        <button
-                          class="key-toggle {node ? keyState(node, key) : 'none'}"
-                          on:click|stopPropagation={() => keyParameter(key)}
-                          title="Key at the current frame (or alt-click the label)"
-                        >
-                          <Diamond size={9} />
-                        </button>
-                      {/key}
-                    {/if}
-                  {/if}
-                  
-                  {#if controlType === 'number' || controlType === 'slider' || controlType === 'int'}
-                    {#key `${key}-${prop.value}-${prop.expression}-${JSON.stringify(prop.params)}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        <NumberInput
-                          {prop}
-                          id={inputId}
-                          scrubHandle={scrubLabels[inputId] ?? null}
-                          onValueChange={(value) => handlePropChange([key, prop], value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else if isVector}
-                    {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}-${propsValueKey}-${propsUpdateCounter}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        <VectorInput
-                          {prop}
-                          id={inputId}
-                          onValueChange={(value) => handlePropChange([key, prop], value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else if controlType === 'color'}
-                    {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        <ColorPicker
-                          {prop}
-                          id={inputId}
-                          onValueChange={(value) => handlePropChange([key, prop], value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else if controlType === 'colorramp'}
-                    <ColorRampEditor
-                      {prop}
-                      id={inputId}
-                      onValueChange={(value) => handlePropChange([key, prop], value)}
-                    />
-                  {:else if controlType === 'image' || (controlType === 'text' && prop.params?.accept)}
-                    <FileInput
-                      {prop}
-                      id={inputId}
-                      onValueChange={(value) => handlePropChange([key, prop], value)}
-                    />
-                  {:else if controlType === 'text' || controlType === 'textarea'}
-                    {#key `${key}-${prop.expression}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        {#if controlType === 'textarea'}
-                          <textarea
-                            id={inputId}
-                            class="param-textarea"
-                            value={prop.value || ''}
-                            on:input={(e) => handlePropTextareaInput([key, prop], e)}
-                          ></textarea>
-                        {:else}
-                          <input
-                            id={inputId}
-                            type="text"
-                            class="param-input"
-                            value={prop.value || ''}
-                            on:input={(e) => handlePropTextInput([key, prop], e)}
-                          />
-                        {/if}
-                      </ExpressionInput>
-                    {/key}
-                  {:else if controlType === 'boolean'}
-                    {#key `${key}-${prop.value}-${prop.expression}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        <CheckboxInput
-                          {prop}
-                          id={inputId}
-                          onValueChange={(value) => handlePropChange([key, prop], value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else if controlType === 'select' && prop.params?.options}
-                    {#key `${key}-${prop.value}-${prop.expression}`}
-                      <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                        <SelectInput
-                          {prop}
-                          id={inputId}
-                          onValueChange={(value) => handlePropChange([key, prop], value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else if controlType === 'button'}
-                    <ButtonInput
-                      {prop}
-                      id={inputId}
-                      onValueChange={() => {
-                        if (typeof prop.value === 'function') {
-                          prop.value();
-                        }
-                        // Also call onChange if defined
-                        if (typeof prop.onChange === 'function') {
-                          // onChange's declared signature is (prop, context) — pass
-                          // the prop itself plus `true` as the click-activation
-                          // context, rather than passing `true` where a Prop was
-                          // expected.
-                          prop.onChange(prop, true);
-                        }
-                      }}
-                    />
-                  {:else}
-                    <input
-                      id={inputId}
-                      type="text"
-                      class="param-input"
-                      value={String(prop.value || '')}
-                      on:input={(e) => handlePropTextInput([key, prop], e)}
-                    />
-                  {/if}
-                </div>
+                {@render propRow(item, folder)}
               {/each}
             </FolderGroup>
           {:else}
             {#each folderProps as item}
-              {@const { key, prop, controlType, displayName } = item}
-              {@const inputId = `prop-${node?.id}-${key}-${folder}`}
-              {@const isVector = controlType === 'vec2' || controlType === 'vec3' || controlType === 'vec2i' || controlType === 'vec3i' || controlType === 'vector'}
-              <div class="prop-group" class:prop-group-row={isVector}>
-                {#if displayName !== null}
-                  <label class="prop-label" for={inputId} bind:this={scrubLabels[inputId]} use:parameterGestures={key} use:parameterDragSource={key}>
-                    {displayName}
-                  </label>
-                  {#if isKeyable(prop.value)}
-                    {#key `${key}-${keyTick}`}
-                      <button
-                        class="key-toggle {node ? keyState(node, key) : 'none'}"
-                        on:click|stopPropagation={() => keyParameter(key)}
-                        title="Key at the current frame (or alt-click the label)"
-                      >
-                        <Diamond size={9} />
-                      </button>
-                    {/key}
-                  {/if}
-                {/if}
-                
-                {#if controlType === 'number' || controlType === 'slider' || controlType === 'int'}
-                  <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                    <NumberInput
-                      {prop}
-                      id={inputId}
-                      scrubHandle={scrubLabels[inputId] ?? null}
-                      onValueChange={(value) => handlePropChange([key, prop], value)}
-                    />
-                  </ExpressionInput>
-                {:else if isVector}
-                  {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}-${propsValueKey}-${propsUpdateCounter}`}
-                    <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                      <VectorInput
-                        {prop}
-                        id={inputId}
-                        onValueChange={(value) => handlePropChange([key, prop], value)}
-                      />
-                    </ExpressionInput>
-                  {/key}
-                {:else if controlType === 'color'}
-                  {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}`}
-                    <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                      <ColorPicker
-                        {prop}
-                        id={inputId}
-                        onValueChange={(value) => handlePropChange([key, prop], value)}
-                      />
-                    </ExpressionInput>
-                  {/key}
-                {:else if controlType === 'colorramp'}
-                  <ColorRampEditor
-                    {prop}
-                    id={inputId}
-                    onValueChange={(value) => handlePropChange([key, prop], value)}
-                  />
-                {:else if controlType === 'image' || (controlType === 'text' && prop.params?.accept)}
-                  <FileInput
-                    {prop}
-                    id={inputId}
-                    onValueChange={(value) => handlePropChange([key, prop], value)}
-                  />
-                {:else if controlType === 'text' || controlType === 'textarea'}
-                  {#key `${key}-${prop.expression}`}
-                    <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                      {#if controlType === 'textarea'}
-                        <textarea
-                          id={inputId}
-                          class="param-textarea"
-                          value={prop.value || ''}
-                          on:input={(e) => handlePropTextareaInput([key, prop], e)}
-                        ></textarea>
-                      {:else}
-                        <input
-                          id={inputId}
-                          type="text"
-                          class="param-input"
-                          value={prop.value || ''}
-                          on:input={(e) => handlePropTextInput([key, prop], e)}
-                        />
-                      {/if}
-                    </ExpressionInput>
-                  {/key}
-                {:else if controlType === 'boolean'}
-                  {#key `${key}-${prop.value}-${prop.expression}`}
-                    <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                      <CheckboxInput
-                        {prop}
-                        id={inputId}
-                        onValueChange={(value) => handlePropChange([key, prop], value)}
-                      />
-                    </ExpressionInput>
-                  {/key}
-                {:else if controlType === 'select' && prop.params?.options}
-                  {#key `${key}-${prop.value}-${prop.expression}`}
-                    <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                      <SelectInput
-                        {prop}
-                        id={inputId}
-                        onValueChange={(value) => handlePropChange([key, prop], value)}
-                      />
-                    </ExpressionInput>
-                  {/key}
-                {:else if controlType === 'button'}
-                  <ButtonInput
-                    {prop}
-                    id={inputId}
-                    onValueChange={() => {
-                      if (typeof prop.value === 'function') {
-                        prop.value();
-                      }
-                      // Also call onChange if defined
-                      if (typeof prop.onChange === 'function') {
-                        // see the other two call sites' comment — onChange's
-                        // declared signature is (prop, context)
-                        prop.onChange(prop, true);
-                      }
-                    }}
-                  />
-                {:else}
-                  <input
-                    id={inputId}
-                    type="text"
-                    class="param-input"
-                    value={String(prop.value || '')}
-                    on:input={(e) => handlePropTextInput([key, prop], e)}
-                  />
-                {/if}
-              </div>
+              {@render propRow(item, folder)}
             {/each}
           {/if}
         {/each}
