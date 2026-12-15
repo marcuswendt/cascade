@@ -16,14 +16,13 @@
   import FolderGroup from './components/FolderGroup.svelte';
   import ColorRampEditor from './components/ColorRampEditor.svelte';
   import ExpressionInput from './components/ExpressionInput.svelte';
-  import { deleteKeyAtPlayhead, isKeyable, keyState, setKeyAtPlayhead, toggleKeyAtPlayhead } from './keyframeGesture';
-  import { requestTimelineFocus } from './stores/timelineFocus';
-  import { dockviewStore } from './dockview/dockview-store.svelte';
+  import { isKeyable, keyState } from './keyframeGesture';
+  import { keyParameterAt, parameterDragSourceFor, parameterGesturesFor } from './parameterRowActions';
+  import ParameterRow from './ParameterRow.svelte';
   import Diamond from '@lucide/svelte/icons/diamond';
   import { propUpdateCounters } from './stores/propUpdateStore';
   import { normalizeColor, colorToHex } from '@/utils/colorUtils';
   import { setStudioParameter } from './StudioParameterController';
-  import { normalizeType } from '@/types/coreTypes';
   import { findPublished, publishedGroups, togglePublished, updatePublished, type PublishedPatch } from './publishedParameters';
 
   export let node: Node | null = null;
@@ -281,10 +280,6 @@
     // outside the panel changes it.
   }
 
-  function handleParameterAction(parameter: any) {
-    if (node && parameter.options?.action) onAction?.(parameter.options.action, node.id);
-  }
-
   /** Promote a parameter to an input pin, or demote it back. */
   function togglePromoted(parameter: any) {
     if (!node) return;
@@ -386,137 +381,18 @@
     portsVersion += 1;
   }
 
-  /** Alt-click a parameter, or click its diamond, to key it at the playhead.
+  /** Alt-click a prop, or click its diamond, to key it at the playhead.
    *  Houdini's gesture. `keyTick` exists only to make Svelte re-render the
-   *  marker: keying mutates node.props in place, which it cannot observe —
-   *  the same trap that made expressions look broken earlier today. */
+   *  marker: keying mutates node.props in place, which it cannot observe.
+   *  Parameter rows (ParameterRow.svelte) keep their own; the gestures are
+   *  shared (parameterRowActions.ts). */
   let keyTick = 0;
+  const rowContext = { node: () => node, keyed: () => { keyTick += 1; propsUpdateCounter += 1; } };
+  const parameterGestures = parameterGesturesFor(rowContext);
+  const parameterDragSource = parameterDragSourceFor(rowContext);
 
-  /** Right-click a parameter: open the Timeline on that parameter's channel.
-   *  Houdini's second gesture, and the reason the marker alone is not enough —
-   *  once something is keyed you need somewhere to look at the keys. */
-  function openChannelEditor(key: string) {
-    if (!node) return;
-    requestTimelineFocus(node.id, key);
-    dockviewStore.focusOrOpenPanel('timeline-main', 'timeline', 'Timeline', 'graph-main', 'below');
-  }
-
-  /** A Svelte action rather than an `on:click` in the markup: a `<label>` with
-   *  a mouse handler trips two a11y lints, and the accessible path here is the
-   *  diamond button beside it. Alt-click and right-click are shortcuts on top,
-   *  not the only way in.
-   *
-   *  It also makes the label a drag source. The payload is the parameter's
-   *  expression address — `NODE/parm`, the same string `ch()` takes — so
-   *  dragging a label into the agent console or another parameter field
-   *  carries the exact path rather than a name you then have to spell
-   *  correctly. Dragging and clicking do not collide: a drag needs movement,
-   *  and a click without it still reaches `onClick`. */
-  function parameterGestures(element: HTMLElement, key: string) {
-    /**
-     * The macOS collision, resolved rather than sidestepped.
-     *
-     * Ctrl-click raises a `contextmenu` event as well as (sometimes) a
-     * `click`, and this element already binds `contextmenu` to the channel
-     * editor. So the branch is on the modifier, not on the event: ctrl means
-     * delete in either handler, and a genuine right-click — right button, or
-     * two-finger trackpad, neither of which sets ctrlKey — opens the editor.
-     *
-     * `stamp` is what keeps one physical gesture to one action. Whichever
-     * event arrives first owns it; the other sees its own timestamp inside the
-     * window and stands down. Both timestamps share one time origin, so this
-     * is a comparison rather than a guess.
-     */
-    let stamp = -1;
-    const ctrlDelete = (event: MouseEvent) => {
-      if (event.timeStamp - stamp < 500) return;
-      stamp = event.timeStamp;
-      deleteKeyframe(key);
-    };
-    const onClick = (event: MouseEvent) => {
-      if (event.ctrlKey) {
-        event.preventDefault();
-        ctrlDelete(event);
-        return;
-      }
-      if (!event.altKey) return;
-      event.preventDefault();
-      // Set, never toggle. While scrubbing you cannot see whether a key sits
-      // exactly on this frame, so a toggle would sometimes delete for a reason
-      // invisible to you; the diamond stays the affordance that does both.
-      keyParameter(key, 'set');
-    };
-    const onContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.ctrlKey) {
-        ctrlDelete(event);
-        return;
-      }
-      openChannelEditor(key);
-    };
-    element.addEventListener('click', onClick);
-    element.addEventListener('contextmenu', onContextMenu);
-    return {
-      destroy() {
-        element.removeEventListener('click', onClick);
-        element.removeEventListener('contextmenu', onContextMenu);
-      },
-    };
-  }
-
-  /**
-   * The parameter's name as a drag source, carrying its expression address —
-   * `NODE/parm`, the same string `ch()` takes — so a path can be dragged into
-   * the agent console or another parameter instead of typed out correctly.
-   *
-   * Separate from `parameterGestures` on purpose. That action sits on the whole
-   * row at one of its three render sites, and a draggable row would swallow the
-   * press-and-move that drags a slider. The name is the only part of the row
-   * that is not itself a control.
-   *
-   * On a numeric row the name also scrubs the value (scrub.ts), which takes the
-   * plain left-drag; Option/Alt-drag the name to carry its path instead.
-   */
-  function parameterDragSource(element: HTMLElement, key: string) {
-    const onDragStart = (event: DragEvent) => {
-      if (!event.dataTransfer || !node) return;
-      // Stop the graph canvas reading this as the start of a node move.
-      event.stopPropagation();
-      // The node's live id rather than one captured when the action ran:
-      // renaming a node with the Inspector open would otherwise hand out a
-      // path that resolves to nothing.
-      event.dataTransfer.setData('text/plain', `${node.id}/${key}`);
-      event.dataTransfer.effectAllowed = 'copy';
-    };
-    // The attribute rather than the property: jsdom does not implement the
-    // `draggable` setter, so the property form cannot be tested while the
-    // attribute behaves identically in a browser.
-    element.setAttribute('draggable', 'true');
-    element.addEventListener('dragstart', onDragStart);
-    return {
-      destroy() {
-        element.removeEventListener('dragstart', onDragStart);
-      },
-    };
-  }
-
-  function keyParameter(key: string, mode: 'set' | 'toggle' = 'toggle') {
-    if (!node) return;
-    const result = mode === 'set' ? setKeyAtPlayhead(node, key) : toggleKeyAtPlayhead(node, key);
-    if (result === 'unavailable') return;
-    keyTick += 1;
-    propsUpdateCounter += 1;
-    node.markDirty();
-  }
-
-  /** Ctrl-click. Deleting nothing is not an error, and not a re-render either. */
-  function deleteKeyframe(key: string) {
-    if (!node) return;
-    if (deleteKeyAtPlayhead(node, key) !== 'removed') return;
-    keyTick += 1;
-    propsUpdateCounter += 1;
-    node.markDirty();
+  function keyParameter(key: string) {
+    if (keyParameterAt(node, key)) rowContext.keyed();
   }
 
   /**
@@ -527,18 +403,6 @@
   function backingProp(name: string): Prop | null {
     const prop = node?.props?.[name];
     return prop ? (prop as Prop) : null;
-  }
-
-  /** Typing something unparseable into a parameter's value field. Houdini's
-   *  primary gesture, and the one that worked nowhere before today. */
-  function setParameterExpression(key: string, expression: string) {
-    const parm = node?.parm(key);
-    if (!parm) return;
-    maybeRecordHistory();
-    parm.setExpression(expression);
-    node?.markDirty();
-    keyTick += 1;
-    propsUpdateCounter += 1;
   }
 
   function handlePropChange([key, prop]: [string, Prop], value: any) {
@@ -1725,104 +1589,14 @@
               {#each parameters as parameter (parameter.name)}
                 {@const bound = backingProp(parameter.name)}
                 {@const numeric = !!bound && (bound.type === 'number' || bound.type === 'int')}
-                <div class="parameter" use:parameterGestures={parameter.name}>
-                  {#if parameter.options?.action}
-                    <div class="parameter-action-value">
-                      <button class="parameter-action" on:click={() => handleParameterAction(parameter)}>
-                        {parameter.options?.label ?? parameter.name}
-                      </button>
-                      <PortEditor
-                        port={{
-                          name: 'Selected',
-                          dataType: parameter.dataType,
-                          value: parameter.value,
-                          connections: [],
-                          options: {},
-                        }}
-                        {node}
-                        direction="output"
-                      />
-                    </div>
-                  {:else if numeric && bound}
-                    <!-- A numeric parameter gets the same row a prop does:
-                         a keyed marker, the sigma, and a value field you can
-                         type an expression into. It is deliberately NOT the
-                         PortEditor path — that renders through CoreValue,
-                         whose number field cannot hold `$T * 0.25`. -->
-                    <div class="parameter-bound">
-                      <div class="parameter-head">
-                        <!-- Same `name · type` title PortEditor gives the
-                             rows that still go through it, so a parameter
-                             reads the same wherever it is rendered. -->
-                        <span
-                          class="parameter-name"
-                          bind:this={scrubLabels[`param-${node?.id}-${parameter.name}`]}
-                          use:parameterDragSource={parameter.name}
-                          title={`${parameter.options?.label ?? parameter.name} · ${normalizeType(parameter.dataType)}`}
-                        >{parameter.options?.label ?? parameter.name}</span>
-                        {#key `${parameter.name}-${keyTick}`}
-                          <button
-                            class="key-toggle {node ? keyState(node, parameter.name) : 'none'}"
-                            on:click|stopPropagation={() => keyParameter(parameter.name)}
-                            title="Key at the current frame (alt-click the row to set, ctrl-click to delete, right-click for the channel)"
-                          >
-                            <Diamond size={9} />
-                          </button>
-                        {/key}
-                      </div>
-                      {#key `${parameter.name}-${bound.expression ?? ''}-${keyTick}`}
-                        <ExpressionInput
-                          prop={bound}
-                          propKey={parameter.name}
-                          {node}
-                          onValueChange={(value) => handleParamChange(parameter, value)}
-                        >
-                          <NumberInput
-                            prop={bound}
-                            id={`param-${node?.id}-${parameter.name}`}
-                            scrubHandle={scrubLabels[`param-${node?.id}-${parameter.name}`] ?? null}
-                            onValueChange={(value) => handleParamChange(parameter, value)}
-                            onExpressionChange={(expression) => setParameterExpression(parameter.name, expression)}
-                          />
-                        </ExpressionInput>
-                      {/key}
-                    </div>
-                  {:else if bound}
-                    {#key `${parameter.name}-${bound.expression ?? ''}-${keyTick}`}
-                      <ExpressionInput
-                        prop={bound}
-                        propKey={parameter.name}
-                        {node}
-                        onValueChange={(value) => handleParamChange(parameter, value)}
-                      >
-                        <PortEditor
-                          port={{
-                            name: parameter.options?.label ?? parameter.name,
-                            dataType: parameter.dataType,
-                            value: parameter.value,
-                            connections: [],
-                            options: parameter.options ?? {},
-                          }}
-                          {node}
-                          direction="input"
-                          onChange={(value) => handleParamChange(parameter, value)}
-                        />
-                      </ExpressionInput>
-                    {/key}
-                  {:else}
-                    <PortEditor
-                      port={{
-                        name: parameter.options?.label ?? parameter.name,
-                        dataType: parameter.dataType,
-                        value: parameter.value,
-                        connections: [],
-                        options: parameter.options ?? {},
-                      }}
-                      {node}
-                      direction="input"
-                      onChange={(value) => handleParamChange(parameter, value)}
-                    />
-                  {/if}
+                <ParameterRow
+                  {node}
+                  {parameter}
+                  onChange={(value) => handleParamChange(parameter, value)}
+                  onRecordHistory={maybeRecordHistory}
+                  {onAction}
+                  onKeyed={() => (propsUpdateCounter += 1)}
+                >
                   {#if node.parent && !parameter.options?.action}
                     <button
                       class="promote"
@@ -1873,7 +1647,7 @@
                       on:click={() => togglePromoted(parameter)}
                     >{parameter.promoted ? 'pin ✓' : 'pin'}</button>
                   {/if}
-                </div>
+                </ParameterRow>
               {/each}
             {/key}
           {/if}
@@ -1948,41 +1722,6 @@
   .port-heading .twisty {
     font-size: 8px;
     width: 8px;
-  }
-
-  .parameter {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 6px;
-    align-items: start;
-  }
-
-  .parameter-action-value {
-    min-width: 0;
-  }
-
-  .parameter-bound {
-    min-width: 0;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--border-faint);
-  }
-
-  .parameter-head {
-    display: flex;
-    align-items: center;
-    margin-bottom: 5px;
-  }
-
-  .parameter-name {
-    overflow: hidden;
-    color: var(--text-primary);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    /* The only affordance the drag gets. The title stays `name · type` to
-       match PortEditor, which a test pins, so the cursor is what tells you the
-       name is draggable. */
-    cursor: grab;
   }
 
   .prop-label {
@@ -2501,45 +2240,6 @@
     gap: 6px;
   }
   
-  /* The keyed marker. Faint when a parameter has no channel so the row is not
-     cluttered by an affordance you rarely want, solid when a key sits on the
-     playhead — the state you need at a glance while scrubbing. Houdini colours
-     the parameter itself; a marker beside the label is the same information
-     without fighting the value for attention. */
-  .key-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 14px;
-    height: 14px;
-    margin-left: 4px;
-    padding: 0;
-    border: none;
-    border-radius: 2px;
-    background: transparent;
-    color: var(--text-faintest);
-    opacity: 0.35;
-    cursor: pointer;
-    vertical-align: middle;
-    transition: opacity 0.15s ease, color 0.15s ease;
-  }
-
-  .key-toggle:hover {
-    opacity: 1;
-    color: var(--text-secondary);
-  }
-
-  .key-toggle.keyed {
-    opacity: 1;
-    color: var(--accent-primary, var(--text-secondary));
-  }
-
-  .key-toggle.keyed-here {
-    opacity: 1;
-    color: var(--accent-primary, var(--text-bright));
-    background: color-mix(in oklab, var(--accent-primary, var(--text-bright)) 22%, transparent);
-  }
-
   .prop-label {
     display: block;
     font-size: 11px;
