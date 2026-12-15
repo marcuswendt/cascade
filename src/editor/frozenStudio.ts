@@ -60,11 +60,11 @@ export function frozenAnswer(manifest: FrozenStudioManifest, method: string, url
 type Scope = { fetch: typeof fetch; EventSource?: typeof EventSource; location?: { href: string } };
 
 /** Answer `/api/` from the manifest, feed modules through the compiler seam, and make the server's event streams inert. */
-export function installFrozenStudio(manifest: FrozenStudioManifest, scope: Scope = globalThis as unknown as Scope): void {
-  active = manifest;
+export function installFrozenStudio(manifest: FrozenStudioManifest | Promise<FrozenStudioManifest>, scope: Scope = globalThis as unknown as Scope): Promise<FrozenStudioManifest> {
+  const ready = Promise.resolve(manifest).then((loaded) => (active = loaded));
   const missing = (what: string) => Promise.reject(new Error(`${what} is not in this export`));
-  setProjectModuleCompiler(async (name) => own(manifest.compiled, name) ?? missing(name));
-  setEmbeddedCompiler(async (code) => own(manifest.embedded, code) ?? missing('This embedded module'));
+  setProjectModuleCompiler(async (name) => own((await ready).compiled, name) ?? missing(name));
+  setEmbeddedCompiler(async (code) => own((await ready).embedded, code) ?? missing('This embedded module'));
   const base = scope.location?.href ?? 'http://frozen.invalid/';
   const local = (input: string) => {
     const url = new URL(input, base);
@@ -75,14 +75,14 @@ export function installFrozenStudio(manifest: FrozenStudioManifest, scope: Scope
     const url = local(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     if (!url) return network(input, init);
     const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
-    const answer = frozenAnswer(manifest, method, url, typeof init?.body === 'string' ? init.body : undefined);
+    const answer = frozenAnswer(await ready, method, url, typeof init?.body === 'string' ? init.body : undefined);
     const text = typeof answer.body === 'string';
     return new Response(text ? (answer.body as string) : JSON.stringify(answer.body), {
       status: answer.status, headers: { 'Content-Type': text ? 'text/javascript' : 'application/json' },
     });
   }) as typeof fetch;
   const Original = scope.EventSource;
-  if (!Original) return;
+  if (!Original) return ready;
   // The graph and node-change streams have no server to come from: a source that never opens and never errors.
   scope.EventSource = class extends EventTarget {
     readyState = 2; withCredentials = false; onopen = null; onmessage = null; onerror = null;
@@ -92,15 +92,19 @@ export function installFrozenStudio(manifest: FrozenStudioManifest, scope: Scope
     }
     close(): void {}
   } as unknown as typeof EventSource;
+  return ready;
 }
 
-/** Install from the page's `<meta name="cascade-frozen">`, if it has one. */
-export async function startFrozenStudio(page: Document = document): Promise<FrozenStudioManifest | null> {
-  const href = page.querySelector('meta[name="cascade-frozen"]')?.getAttribute('content');
-  if (!href) return null;
-  const response = await fetch(href);
-  if (!response.ok) throw new Error(`The frozen Studio manifest ${href} did not load (HTTP ${response.status})`);
-  const manifest = await response.json() as FrozenStudioManifest;
-  installFrozenStudio(manifest);
-  return manifest;
-}
+/**
+ * Installed while this module is first evaluated, which main.ts makes the first
+ * thing that happens: some modules ask the server for things as they load
+ * (projectDefinition.ts probes the shell route), before any startup code runs.
+ * Resolves to the manifest once it has loaded; null in a served Studio.
+ */
+const tag = typeof document === 'undefined' ? null : document.querySelector('meta[name="cascade-frozen"]')?.getAttribute('content');
+export const frozenStudioReady: Promise<FrozenStudioManifest | null> = tag
+  ? installFrozenStudio(fetch(tag).then(async (response) => {
+    if (!response.ok) throw new Error(`The frozen Studio manifest ${tag} did not load (HTTP ${response.status})`);
+    return await response.json() as FrozenStudioManifest;
+  }))
+  : Promise.resolve(null);

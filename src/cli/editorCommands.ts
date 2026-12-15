@@ -45,7 +45,7 @@ interface Flags {
   readonly switches: Set<string>;
 }
 
-const SWITCHES = new Set(['--plan', '--remove', '--json', '--public']);
+const SWITCHES = new Set(['--plan', '--remove', '--json', '--public', '--studio']);
 
 function parseFlags(args: readonly string[]): Flags {
   const positional: string[] = [];
@@ -68,6 +68,12 @@ const one = (flags: Flags, name: string) => { const list = flags.values.get(name
 async function exportCommand(graph: string, flags: Flags): Promise<void> {
   const deploy = one(flags, '--deploy');
   if (deploy && deploy !== 'vercel') throw new Error('--deploy supports vercel only');
+  if (flags.switches.has('--studio')) {
+    const out = one(flags, '--out');
+    if (!out) throw new Error('cascade export --studio requires --out <directory>');
+    const { directory } = await (await import('./studioExport.js')).exportStudio(graph, out);
+    return console.log(`Studio exported, frozen to Editor mode: ${directory}`);
+  }
   const result = await exportEditor(graph, {
     plan: flags.switches.has('--plan'),
     out: one(flags, '--out'),

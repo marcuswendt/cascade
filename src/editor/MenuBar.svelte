@@ -6,6 +6,8 @@
   export let canRedo: boolean = false;
   /** In Editor mode the View menu offers the way back to Studio. */
   export let editorMode: boolean = false;
+  /** False in a frozen export: there is no Studio to open, so the switch and Reset Layout are not offered. */
+  export let studioReachable: boolean = true;
 
   const dispatch = createEventDispatcher();
 
@@ -104,11 +106,10 @@
   ];
 
   $: viewMenuItems = [
-    { label: editorMode ? 'Open Studio' : 'Editor mode', action: 'toggleEditorMode' },
-    { type: 'separator' },
+    ...(studioReachable ? [{ label: editorMode ? 'Open Studio' : 'Editor mode', action: 'toggleEditorMode' }, { type: 'separator' }] : []),
     { label: 'Clean Up Layout', action: 'cleanUpLayout', shortcut: '⇧L' },
     { label: 'Center on Nodes', action: 'centerOnNodes', shortcut: 'H' },
-    { label: 'Reset Layout', action: 'resetLayout', shortcut: '⇧⌘P' },
+    ...(studioReachable ? [{ label: 'Reset Layout', action: 'resetLayout', shortcut: '⇧⌘P' }] : []),
     { type: 'separator' },
     { label: 'Maximize Tab', action: 'maximizeTab', shortcut: '⌘B' },
     { label: 'Presentation Mode', action: 'presentationMode', shortcut: '⌘.' },

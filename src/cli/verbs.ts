@@ -240,7 +240,7 @@ export const VERBS: readonly Verb[] = [
   // Sharing
   { name: 'build', usage: '<graph-file> --out <new-directory> [--asset <file>]...', summary: 'Export a standalone browser player for static hosting or embedding', section: 'share', handler: 'build', json: 'envelope', help: 'main', version: 'handler' },
   {
-    ...editorVerb, name: 'export', usage: '<graph-file> (--plan | --out <dir>) [--deploy vercel]', summary: 'Export the graph\'s published editor as a static site (doc/EDITOR_EXPORT.md)',
+    ...editorVerb, name: 'export', usage: '<graph-file> (--plan | --out <dir>) [--studio] [--deploy vercel]', summary: 'Export the graph\'s published editor as a static site (doc/EDITOR_EXPORT.md)',
     mcp: [{
       name: 'export',
       description: 'Export the graph\'s shareable editor (cascade export): `plan` lists what would ship, `out` writes it.',

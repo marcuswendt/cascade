@@ -1,16 +1,16 @@
+// First import: a frozen export must answer server calls before any other module loads (see frozenStudio.ts).
+import { frozenStudioReady } from './editor/frozenStudio';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './editor/theme.css';
 import { startThemeController } from './editor/themeController';
-import { startFrozenStudio } from './editor/frozenStudio';
 import { initializeNodeLibraries } from './nodes/initializeLibraries';
 
 // Initialize application
 async function init() {
   // Resolve the theme before the first paint so a dark Studio never flashes light
   startThemeController();
-  // A frozen export answers the server calls from its manifest; it must be in place before anything fetches.
-  await startFrozenStudio();
+  await frozenStudioReady;
 
   // Initialize node libraries (async - enables code splitting)
   await initializeNodeLibraries();

@@ -5,6 +5,7 @@
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
   import { modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
+  import { frozenStudio } from './editor/frozenStudio';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
   import { setCurrentFrame } from './editor/stores/frameStore';
@@ -72,11 +73,11 @@
 
   let presentationMode = false;
   /** Studio or Editor mode (`?mode=editor`): one dock, groups hidden or shown. */
-  let mode: StudioMode = modeFromSearch(window.location.search);
+  let mode: StudioMode = frozenStudio() ? 'editor' : modeFromSearch(window.location.search); // a frozen export is locked to Editor mode
   studioMode.set(mode);
 
   function setMode(next: StudioMode): void {
-    if (next === mode) return;
+    if (next === mode || frozenStudio()) return;
     mode = next;
     studioMode.set(next);
     history.replaceState(history.state, '', urlWithMode(window.location.href, next));
@@ -364,6 +365,7 @@
         }
         break;
       case 'resetLayout':
+        if (frozenStudio()) break;
         // A reset rebuilds the dock, so leave Editor mode's hidden groups first.
         setMode('studio');
         dockviewStore.exitEditorMode();
@@ -1609,6 +1611,7 @@
       canUndo={$canUndo}
       canRedo={$canRedo}
       editorMode={mode === 'editor'}
+      studioReachable={!frozenStudio()}
       on:action={(e) => handleMenuAction(e.detail)}
       on:openNodePanel={(e) => {
         activeLibrary = 'core';
