@@ -26,6 +26,8 @@
   import 'dockview/dist/styles/dockview.css';
   import { ensureProjectStudioPreferences } from '../stores/nodePreview';
   import { prepareWorkspace } from './workspacePersistence';
+  import { editorProjectPanel, type StudioMode } from '../editorMode';
+  import { collectTracks } from '../panels/timeline/channels';
 
   const dispatch = createEventDispatcher();
 
@@ -45,6 +47,32 @@
   export let documentName: string = 'Untitled';
   export let presentationMode: boolean = false;
   export let onRecordHistory: (() => void) | undefined = undefined;
+  /** Studio or Editor mode. Switching hides and shows dock groups, never rebuilds them. */
+  export let mode: StudioMode = 'studio';
+
+  let dockReady = false;
+  let appliedGraph: Graph | undefined;
+
+  /**
+   * Bring the dock in line with `mode`. A different graph in Editor mode
+   * (a document opened) re-plans, since its project panel and keys differ.
+   */
+  function applyMode(next: StudioMode, current: Graph | undefined, ready: boolean): void {
+    if (!ready) return;
+    if (next === 'studio') {
+      dockviewStore.exitEditorMode();
+      return;
+    }
+    if (dockviewStore.inEditorMode && appliedGraph === current) return;
+    dockviewStore.exitEditorMode();
+    appliedGraph = current;
+    dockviewStore.enterEditorMode({
+      hasKeyframes: collectTracks(current as Parameters<typeof collectTracks>[0]).length > 0,
+      projectPanel: editorProjectPanel(current?.editor?.panel),
+    });
+  }
+
+  $: applyMode(mode, graph, dockReady);
 
   let containerEl: HTMLElement;
 
@@ -222,6 +250,7 @@
 
     // Initialize Dockview
     dockviewStore.initialize(containerEl, workspace);
+    dockReady = true;
 
     // The layout saves itself on every change (dockviewStore.initialize).
   });

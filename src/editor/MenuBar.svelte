@@ -4,6 +4,8 @@
   export let documentName: string = 'Untitled';
   export let canUndo: boolean = false;
   export let canRedo: boolean = false;
+  /** In Editor mode the View menu offers the way back to Studio. */
+  export let editorMode: boolean = false;
 
   const dispatch = createEventDispatcher();
 
@@ -101,7 +103,9 @@
     { label: 'Delete Selected', action: 'delete', shortcut: '⌫' }
   ];
 
-  const viewMenuItems = [
+  $: viewMenuItems = [
+    { label: editorMode ? 'Open Studio' : 'Editor mode', action: 'toggleEditorMode' },
+    { type: 'separator' },
     { label: 'Clean Up Layout', action: 'cleanUpLayout', shortcut: '⇧L' },
     { label: 'Center on Nodes', action: 'centerOnNodes', shortcut: 'H' },
     { label: 'Reset Layout', action: 'resetLayout', shortcut: '⇧⌘P' },

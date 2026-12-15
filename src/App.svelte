@@ -4,6 +4,7 @@
   import MenuBar from './editor/MenuBar.svelte';
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
+  import { modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
   import { setCurrentFrame } from './editor/stores/frameStore';
@@ -70,6 +71,16 @@
   } from './editor/stores/historyStore';
 
   let presentationMode = false;
+  /** Studio or Editor mode (`?mode=editor`): one dock, groups hidden or shown. */
+  let mode: StudioMode = modeFromSearch(window.location.search);
+  studioMode.set(mode);
+
+  function setMode(next: StudioMode): void {
+    if (next === mode) return;
+    mode = next;
+    studioMode.set(next);
+    history.replaceState(history.state, '', urlWithMode(window.location.href, next));
+  }
   let activeLibrary: string | null = null;
   let activeCategory: string | null = null;
   let selectedNode: Node | null = null;
@@ -345,7 +356,13 @@
         }
         break;
       case 'resetLayout':
+        // A reset rebuilds the dock, so leave Editor mode's hidden groups first.
+        setMode('studio');
+        dockviewStore.exitEditorMode();
         dockviewStore.resetLayout();
+        break;
+      case 'toggleEditorMode':
+        setMode(mode === 'editor' ? 'studio' : 'editor');
         break;
       case 'presentationMode':
         togglePresentationMode();
@@ -1583,6 +1600,7 @@
       documentName={displayName}
       canUndo={$canUndo}
       canRedo={$canRedo}
+      editorMode={mode === 'editor'}
       on:action={(e) => handleMenuAction(e.detail)}
       on:openNodePanel={(e) => {
         activeLibrary = 'core';
@@ -1605,6 +1623,7 @@
     {activeLibrary}
     documentName={displayName}
     {presentationMode}
+    {mode}
     onRecordHistory={recordHistory}
     on:nodeSelect={(e) => handleNodeSelect(e.detail.node)}
     on:annotationSelect={(e) => handleAnnotationSelect(e)}
