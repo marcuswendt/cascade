@@ -61,7 +61,7 @@ export const TOP: Pick<ViewState, 'yaw' | 'pitch'> = { yaw: 0, pitch: -90 };
 /** Houdini's Side: down -X at the ZY plane. */
 const SIDE: Pick<ViewState, 'yaw' | 'pitch'> = { yaw: 90, pitch: 0 };
 
-const STANDARD_VIEWS = {
+export const STANDARD_VIEWS = {
   perspective: THREE_QUARTER,
   front: FRONT,
   top: TOP,

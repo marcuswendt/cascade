@@ -73,7 +73,9 @@ const LIMIT = 750;
 // Raised 107,500 → 108,000 on 2026-11-28 for merging round 8 (subnet cache + CLI preflight and run outputs; measured 107,559).
 // Raised 108,500 → 108,750 on 2026-12-15 for Editor mode in Studio (editorMode.ts, the Editor
 // panel, ParameterRow, dock group hiding; measured 108,710).
-const SOURCE_LINES_CEILING = 108750;
+// Raised 108,750 → 109,200 on 2026-12-15 for the Viewer's param camera (orbit/pan/dolly through
+// setStudioParameter, view presets, bookmarks 1-9 and lock: paramCamera.ts, CameraRig.svelte; measured 109,197).
+const SOURCE_LINES_CEILING = 109200;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
