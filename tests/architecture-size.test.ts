@@ -71,7 +71,9 @@ const LIMIT = 750;
 // Raised 106,250 → 107,000 on 2026-11-28 for GPU run fusion (runtime planner and image runner,
 // Dawn pixel backend, --gpu-runs; measured 106,898).
 // Raised 107,500 → 108,000 on 2026-11-28 for merging round 8 (subnet cache + CLI preflight and run outputs; measured 107,559).
-const SOURCE_LINES_CEILING = 108500;
+// Raised 108,500 → 108,750 on 2026-12-15 for Editor mode in Studio (editorMode.ts, the Editor
+// panel, ParameterRow, dock group hiding; measured 108,710).
+const SOURCE_LINES_CEILING = 108750;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
