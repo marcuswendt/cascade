@@ -33,6 +33,11 @@ import { resolveGraphAliases } from './nodeAliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
 import { explainMissingPackage } from './missingPackage.js';
 import { assertPreflight } from './preflight.js';
+import { readSharedEnv } from './keyResolution.js';
+import { setSharedEnvReader } from '../../packages/runtime/src/builtins/gen/platform.js';
+
+// Headless runs read the shared key store; the runtime, which also ships in browser bundles, cannot name it.
+setSharedEnvReader(() => readSharedEnv());
 
 /**
  * How a headless run executes: values trusted rather than walked (see

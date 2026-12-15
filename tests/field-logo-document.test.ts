@@ -31,6 +31,8 @@ import type { Node } from '@/nodes/Node';
 
 const DOCUMENT = path.join(os.homedir(), 'Documents/Cascade/field-logo/index.cascade');
 const present = fs.existsSync(DOCUMENT);
+// The node's source sits beside the document, but a copy of the project can carry the document without nodes/.
+const NODE_SOURCE = path.join(path.dirname(DOCUMENT), 'nodes/field-io-gradient-logo/index.ts');
 
 /** The declarations from the sketch, copied as they are written there. */
 function declareGradientLogo(node: Node) {
@@ -60,7 +62,7 @@ describe.skipIf(!present)('field-logo/index.cascade', () => {
     expect(declareGradientLogo(node).scale).toBe(1.0);
   });
 
-  it('keeps logo-1024\'s angle driven by another node', () => {
+  it.skipIf(!fs.existsSync(NODE_SOURCE))('keeps logo-1024\'s angle driven by another node', () => {
     // This asserted `promoted === true` until the sketch converted to
     // definition-v1, and it went red without anything being lost. "A prop
     // promoted to a pin" and "a declared input" are two spellings of one
@@ -75,7 +77,7 @@ describe.skipIf(!present)('field-logo/index.cascade', () => {
     const document = JSON.parse(fs.readFileSync(DOCUMENT, 'utf8'));
     expect(document.connections).toContainEqual([['sine-1', 0, 'value'], ['logo-1024', 0, 'angle']]);
 
-    const source = fs.readFileSync(path.join(path.dirname(DOCUMENT), 'nodes/field-io-gradient-logo/index.ts'), 'utf8');
+    const source = fs.readFileSync(NODE_SOURCE, 'utf8');
     const extracted = extractNodeDefinition(source, 'index.ts', ts);
     expect(extracted.ok).toBe(true);
     if (!extracted.ok) return;

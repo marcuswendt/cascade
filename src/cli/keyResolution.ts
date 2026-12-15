@@ -17,6 +17,11 @@ export function sharedEnvFile(env: NodeJS.ProcessEnv = process.env): string {
   return env.CASCADE_SHARED_ENV?.trim() || path.join(os.homedir(), 'Documents', 'Cascade', 'commons', '.env');
 }
 
+/** The shared store's text for gen.Model's key lookup; undefined when missing or unreadable. */
+export function readSharedEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  try { return fs.readFileSync(sharedEnvFile(env), 'utf8'); } catch { return undefined; }
+}
+
 /** Names with a non-empty value in a dotenv file; empty when it is missing or unreadable. */
 export function envNames(file: string): string[] {
   try {

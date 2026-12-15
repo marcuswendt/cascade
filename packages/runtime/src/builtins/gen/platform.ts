@@ -25,7 +25,7 @@ interface Globals {
   crypto: { subtle: { digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer> } };
   setTimeout(callback: () => void, ms: number): unknown;
   AbortController: new () => { signal: unknown; abort(reason?: unknown): void };
-  process?: { env?: Record<string, string | undefined>; getBuiltinModule?(id: string): unknown };
+  process?: { env?: Record<string, string | undefined> };
   console?: { info(text: string): void };
 }
 const g = (): Globals => globalThis as unknown as Globals;
@@ -45,15 +45,11 @@ export const httpFetch = (url: string, init?: HttpInit) => {
   return g().fetch(url, { ...init, signal: realSignal(init.signal) });
 };
 
-/** The shared key store (host only): `$CASCADE_SHARED_ENV`, else `~/Documents/Cascade/commons/.env`, the same default as the kit's keys. Undefined when unreadable or not on a Node-like host. */
+/** The shared key store's text, from a reader the Node host installs (src/cli/keyResolution.ts). The runtime ships in browser bundles, so it names no file itself. */
+let sharedEnvReader: (() => string | undefined) | undefined;
+export const setSharedEnvReader = (reader: (() => string | undefined) | undefined): void => { sharedEnvReader = reader; };
 export function readSharedEnvFile(): string | undefined {
-  try {
-    const env = processEnv();
-    const home = env.HOME ?? env.USERPROFILE;
-    const path = env.CASCADE_SHARED_ENV?.trim() || (home ? `${home}/Documents/Cascade/commons/.env` : undefined);
-    const fs = g().process?.getBuiltinModule?.("node:fs") as { readFileSync(path: string, encoding: string): string } | undefined;
-    return path && fs ? fs.readFileSync(path, "utf8") : undefined;
-  } catch { return undefined; }
+  try { return sharedEnvReader?.(); } catch { return undefined; }
 }
 export const newForm = (): HttpForm => new (g().FormData)();
 export const newBlob = (bytes: Uint8Array, type: string): unknown => new (g().Blob)([bytes], { type });

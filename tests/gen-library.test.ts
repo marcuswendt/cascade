@@ -13,7 +13,8 @@ import {
   blenderArgs, checkBlenderPlan, combinedScript, framePaths, isMissingBlender, missingBlender, type BlenderPlan,
 } from '../packages/runtime/src/builtins/gen/blender.js';
 import { approvalCode, cacheKey, estimate, runModel, stableJson, type ModelIO, type ModelMode, type ModelRequest } from '../packages/runtime/src/builtins/gen/model.js';
-import { httpFetch, readSharedEnvFile } from '../packages/runtime/src/builtins/gen/platform.js';
+import { httpFetch, readSharedEnvFile, setSharedEnvReader } from '../packages/runtime/src/builtins/gen/platform.js';
+import { readSharedEnv } from '../src/cli/keyResolution.js';
 import { builtinNodeRegistration } from '../packages/runtime/src/builtins/index.js';
 import { undeclaredLibraryErrors } from '../packages/runtime/src/libraries.js';
 
@@ -268,8 +269,17 @@ describe('gen platform: key store and abort signal', () => {
     fs.writeFileSync(file, 'GOOGLE_API_KEY=abc\n');
     const before = process.env.CASCADE_SHARED_ENV;
     process.env.CASCADE_SHARED_ENV = file;
+    // The runtime has no reader of its own (it ships in browser bundles); the headless host installs one.
+    setSharedEnvReader(undefined);
+    expect(readSharedEnvFile()).toBeUndefined();
+    setSharedEnvReader(() => readSharedEnv());
     try { expect(readSharedEnvFile()).toContain('GOOGLE_API_KEY=abc'); } finally { if (before === undefined) delete process.env.CASCADE_SHARED_ENV; else process.env.CASCADE_SHARED_ENV = before; }
     process.env.CASCADE_SHARED_ENV = path.join(dir, 'missing.env');
     try { expect(readSharedEnvFile()).toBeUndefined(); } finally { if (before === undefined) delete process.env.CASCADE_SHARED_ENV; else process.env.CASCADE_SHARED_ENV = before; }
+  });
+
+  it('keeps the shared key store path out of the runtime, which ships in browser bundles', () => {
+    const source = fs.readFileSync(new URL('../packages/runtime/src/builtins/gen/platform.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/commons\/\.env|getBuiltinModule/);
   });
 });
