@@ -5,6 +5,8 @@
   import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import type { Annotation } from '@/nodes/annotations/Annotation';
+  import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import { viewportHookOf, viewportHooksRevision } from '@/nodes/viewportHooks';
   import Viewer from '../Viewer.svelte';
   import CameraRig from '../viewport/CameraRig.svelte';
   import {
@@ -29,6 +31,11 @@
   export let selectedNode: Node | null = null;
   export let selectedAnnotationId: string | null = null;
   let panelEl: HTMLDivElement | undefined;
+  /** The point orbits hold still (Centre pivot), set by ViewportTools and read by CameraRig. */
+  let pivot: Vec3Tuple | null = null;
+  // Undo rebuilds nodes, so the hook is looked up on the live one by id.
+  $: hasViewportHook = $viewportHooksRevision >= 0 && !!displayNode
+    && !!(viewportHookOf(graph?.getNode(displayNode.id)) ?? viewportHookOf(displayNode));
 
   // A lock saved with the layout comes back as an id; the node binds once
   // the graph holding it has loaded.
@@ -114,7 +121,12 @@
 
 <div class="panel-wrapper" data-viewer-drop={panelId} bind:this={panelEl}>
   <Viewer {graph} selectedNode={displayNode} selectedAnnotation={resolvedAnnotation} />
-  {#if panelEl && !resolvedAnnotation}<CameraRig host={panelEl} node={displayNode} />{/if}
+  {#if panelEl && !resolvedAnnotation}<CameraRig host={panelEl} node={displayNode} bind:pivot />{/if}
+  {#if panelEl && !resolvedAnnotation && hasViewportHook}
+    {#await import('../viewport/ViewportTools.svelte') then tools}
+      <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot />
+    {/await}
+  {/if}
   {#if missingNodeId}
     <div class="missing-node" role="status">
       <span>Pinned to <code>{missingNodeId}</code>, which is not in this graph.</span>

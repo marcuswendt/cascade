@@ -29,6 +29,7 @@ import type { LoadedModule } from '../../engine/nodeModuleLoader.js';
 import type { NodeFunction } from '../../utils/nodeTypeUtils.js';
 import type { GraphHost } from '../graphHost.js';
 import type { Node } from '../Node.js';
+import { setViewportHook } from '../viewportHooks.js';
 import { attachDefinition } from './DefinitionNode.js';
 import { browserAssetCapability } from './browserCapabilities.js';
 import { browserShellCapability, shellRouteAvailable } from './browserShellCapability.js';
@@ -146,7 +147,10 @@ export function moduleNodeFunction(
   // Started eagerly, not on the first cook: a v1 module's ports come from its
   // definition, and the graph restores connections shortly after wiring. The
   // earlier the ports exist, the fewer of them have to be reconciled later.
-  const prepared = modulePromise.then((module) => adaptModule(node, moduleId, module, capabilities));
+  const prepared = modulePromise.then((module) => {
+    setViewportHook(node, module.viewport);
+    return adaptModule(node, moduleId, module, capabilities);
+  });
   // The caller keeps its own .catch on modulePromise for the compile failure;
   // this one only stops an unhandled rejection from the adapt step.
   prepared.catch(() => {});

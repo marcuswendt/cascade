@@ -55,7 +55,9 @@
 
 <style>
   section { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-faint); }
-  button { font-size: 10px; cursor: pointer; }
+  button { padding: 2px 8px; font-size: 10px; color: var(--text-tertiary); background: none; border: 1px solid var(--border-subtle); border-radius: 3px; cursor: pointer; }
+  button:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-strong); }
+  button:disabled { opacity: 0.4; cursor: default; }
   textarea { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; font: 10px monospace; }
   p { margin: 2px 0; font-size: 10px; color: var(--text-tertiary); }
   p[role='alert'] { color: var(--text-primary); }

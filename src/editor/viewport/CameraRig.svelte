@@ -12,7 +12,10 @@
   import { onMount } from 'svelte';
   import type { Node } from '@/nodes/Node';
   import { sharedContextStore } from '../dockview/renderer';
+  import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
   import { setStudioParameter } from '../StudioParameterController';
+  import { holdPivot } from './frameCamera';
+  import { pictureRect } from './pictureRect';
   import {
     bookmarkSlot, detectCameraRig, dollyChanges, orbitChanges, panChanges, readCamera,
     snapshotCamera, snapshotChanges, viewPresetChanges, VIEW_PRESETS,
@@ -22,6 +25,8 @@
 
   export let node: Node | null;
   export let host: HTMLElement | undefined;
+  /** A point to hold still while orbiting (Centre pivot), or null to turn about the origin. */
+  export let pivot: Vec3Tuple | null = null;
 
   const PRESET_LABELS: Record<ViewPreset, string> = {
     home: 'Home', front: 'Front', perspective: '3/4', top: 'Top', side: 'Side',
@@ -76,7 +81,8 @@
     const found = currentRig();
     if (!found || bookmarks.locked) return;
     const vals = readCamera(found.rig, found.node.parameters);
-    apply(viewPresetChanges(found.rig, found.node.parameters, vals, which), false);
+    if (which === 'home') pivot = null;
+    apply(holdPivot(found.rig, vals, viewPresetChanges(found.rig, found.node.parameters, vals, which), pivot), false);
   }
 
   function store(next: ViewBookmarks) {
@@ -103,7 +109,7 @@
     store({ ...bookmarks, locked: !bookmarks.locked });
   }
 
-  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar';
+  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar, .viewport-tools-bar';
 
   onMount(() => {
     let mode: 'orbit' | 'pan' | 'dolly' | null = null;
@@ -130,9 +136,8 @@
       last = { x: e.clientX, y: e.clientY };
       if (dx === 0 && dy === 0) return;
       const vals = readCamera(found.rig, found.node.parameters);
-      apply(mode === 'orbit' ? orbitChanges(found.rig, vals, dx, dy)
-        : mode === 'pan' ? panChanges(found.rig, vals, dx, dy, host.clientHeight)
-        : dollyChanges(found.rig, vals, -dy / 20));
+      apply(mode === 'pan' ? panChanges(found.rig, vals, dx, dy, pictureRect(host)?.height ?? host.clientHeight)
+        : holdPivot(found.rig, vals, mode === 'orbit' ? orbitChanges(found.rig, vals, dx, dy) : dollyChanges(found.rig, vals, -dy / 20), pivot));
     };
     const up = (e: PointerEvent) => {
       if (!mode || !host) return;
@@ -149,7 +154,8 @@
       // A burst of wheel ticks is one gesture, so one undo.
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => { recorded = false; }, 350);
-      apply(dollyChanges(found.rig, readCamera(found.rig, found.node.parameters), -e.deltaY / 100));
+      const vals = readCamera(found.rig, found.node.parameters);
+      apply(holdPivot(found.rig, vals, dollyChanges(found.rig, vals, -e.deltaY / 100), pivot));
     };
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;

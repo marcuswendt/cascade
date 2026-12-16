@@ -11,6 +11,7 @@ import type { DataType, ParamOptions } from '../../types/node.types.js';
 import { packagePathToType, registerNodeClasses, registerNodeMetadata, type NodeClass, type NodeFunction } from '../../utils/nodeTypeUtils.js';
 import type { GraphHost } from '../graphHost.js';
 import { Node } from '../Node.js';
+import { cookedProps } from '../cookOverrides.js';
 import { gpuLimitShortfall, isGpuHost } from '../../../packages/runtime/src/gpu.js';
 import { graphSeed, nodeSeed, seededRandom } from '../../../packages/runtime/src/seed.js';
 import { bundleValueProblem, selectBundleFields, type BundleFieldDefinitions } from '../../../packages/contracts/src/bundle.js';
@@ -209,7 +210,7 @@ export function attachDefinition(
       nodeId: node.id,
       inputs: inputValues,
       outputs,
-      props: Object.fromEntries(node.parameters.map(parameter => [parameter.name, parameter.value])),
+      props: cookedProps(node),
       capabilities: nodeCapabilities,
       // The node's own cook signal, not a fresh one that nobody aborts. See
       // `Node.cookSignal` for what that cost.

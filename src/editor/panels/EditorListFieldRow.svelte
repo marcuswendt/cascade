@@ -32,6 +32,6 @@
 <style>
   .field { position: relative; padding: 5px 0; border-bottom: 1px solid var(--border-faint); }
   .label { display: inline-block; margin-bottom: 5px; font-size: 11px; color: var(--text-primary); cursor: ew-resize; }
-  .reset { position: absolute; top: 5px; right: 0; padding: 0 4px; font-size: 9px; color: var(--text-tertiary); background: none; border: none; cursor: pointer; }
+  .reset { display: flex; align-items: flex-start; position: absolute; top: 5px; right: 0; padding: 0 4px; font-size: 9px; color: var(--text-tertiary); background: none; border: none; cursor: pointer; }
   p { margin: 2px 0; font-size: 10px; color: var(--text-primary); }
 </style>

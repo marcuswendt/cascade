@@ -188,7 +188,8 @@
   .name { flex: 1; min-width: 0; padding: 3px 4px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-primary); background: none; border: none; }
   input.name { background: var(--bg-panel); outline: 1px solid var(--border-strong); }
   .actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-  .actions button { font-size: 10px; cursor: pointer; }
+  .actions button { padding: 2px 8px; font-size: 10px; color: var(--text-tertiary); background: none; border: 1px solid var(--border-subtle); border-radius: 3px; cursor: pointer; }
+  .actions button:hover:not(:disabled) { color: var(--text-primary); border-color: var(--editor-accent, var(--border-strong)); }
   .actions button:disabled { opacity: 0.4; cursor: default; }
   p { margin: 2px 0; font-size: 10px; color: var(--text-disabled); }
   .status:empty { display: none; }
