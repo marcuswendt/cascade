@@ -388,9 +388,7 @@
     </div>
   {:else if effectiveType === 'texture'}
     <div class="texture">
-      <div class="meta">{summarizeValue(value, effectiveType)}</div>
-      <div class="notice">Live browser resource · convert to image to cross runtimes</div>
-    </div>
+      <div class="meta">{summarizeValue(value, effectiveType)}</div>    </div>
   {:else if GEOMETRY_TYPES.has(effectiveType)}
     <GeometryPreview {value} type={effectiveType} />
     {#if !readOnly}<div class="structured"><StructuredValue {value} type={effectiveType} {onChange} /></div>{/if}

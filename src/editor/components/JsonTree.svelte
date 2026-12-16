@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTexture, summarizeValue } from './typePresentation';
   /**
    * Tree viewer for structured values — the renderer for `object` and `array`.
    *
@@ -21,7 +22,7 @@
   let shown = PAGE;
 
   $: isArray = Array.isArray(value);
-  $: isObject = value !== null && typeof value === 'object' && !isArray;
+  $: isObject = value !== null && typeof value === 'object' && !isArray && !isTexture(value);
   $: branch = isArray || isObject;
   $: entries = isArray
     ? (value as any[]).map((v, i) => [String(i), v] as [string, any])
@@ -33,6 +34,7 @@
   function preview(v: any): string {
     if (v === null) return 'null';
     if (v === undefined) return 'undefined';
+    if (isTexture(v)) return summarizeValue(v, 'texture');
     if (Array.isArray(v)) {
       // A numeric tuple is more useful shown than counted — a vec2 or a bbox is
       // the common case and fits.
