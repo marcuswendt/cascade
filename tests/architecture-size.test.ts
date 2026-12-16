@@ -80,7 +80,10 @@ const LIMIT = 750;
 // legacy shell binding factory deleted; measured 109,349 on ec6a304 + lane E).
 // 2026-12-16 r11 lane D, expires 2027-01-31: raised 109,349 → 109,363 (+14) for the stage cache
 // output arguments (stageCache.ts +12) and the --no-cache help lines (+2); measured 109,363.
-const SOURCE_LINES_CEILING = 109363;
+// 2026-12-16 r11 lane C vignette kernel + bounded masks, expires 2027-01-31: raised 109,363 →
+// 109,613 for the Vignette band kernel, box-bounded shape Masks and --gpu-runs Mask absorption
+// (lane net +215 over main e95f6a8's measured 109,372, rounded up to 250); measured 109,587.
+const SOURCE_LINES_CEILING = 109613;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
