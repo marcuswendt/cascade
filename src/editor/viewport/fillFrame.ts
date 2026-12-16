@@ -89,9 +89,3 @@ export function applyOverrides(node: Node, previous: Record<string, number>, nex
   if (changed) node.markDirty();
   return changed;
 }
-
-/** The largest centred rectangle of `aspect` in `rect`. */
-export function centredFrame<R extends { x: number; y: number; width: number; height: number }>(rect: R, aspect: number) {
-  const width = Math.min(rect.width, rect.height * aspect), height = width / aspect;
-  return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
-}

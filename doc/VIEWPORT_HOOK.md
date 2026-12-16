@@ -119,6 +119,24 @@ is one undo step for the camera; undo leaves the gate alone. A locked camera
 refuses it. It needs `yaw` and `pitch` props. A graph can declare crops with
 [`editor.crops`](EDITOR_EXPORT.md); those cannot be renamed or deleted.
 
+## Fill
+
+A node with number `width` and `height` props and a camera in its own props
+(`yaw` and `pitch`) gets **Fill** and **Original** at the Viewer's top left.
+Original shows the frame as it renders, letterboxed. Fill cooks the same camera
+at the panel's shape as overscan and draws the output frame over it, the
+outside dimmed; with a Gate, the Gate's frame inside it. Fill assumes the camera
+props frame the picture's height (a vertical fov, a view span over the height):
+a wider panel only adds width, a taller one divides `zoom` or widens an orbit's
+`fov` by the same factor, and a node with neither letterboxes above and below.
+The cook is at the panel's device pixels, never more than the frame's own
+density, half that while the camera or panel moves, refined after 250 ms at
+rest. The size and camera values are cook substitutes, like refine's: never
+stored, put back for a save, refused during an export, so renders and exports
+stay at `width` x `height`. Fill is the default in Editor mode, Original in
+Studio; a click keeps the choice in the browser. A camera on another node (a
+hook's `rig.node`) is not Fill's.
+
 ## Progressive refine
 
 A slow node can name one number prop to cook at a cheaper value while the camera

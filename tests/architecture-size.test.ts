@@ -107,7 +107,10 @@ const LIMIT = 750;
 // frame cache, the Realtime and Sequential playback modes and the cached bar on the ruler; measured
 // 117,949 (Marcus's standing yes above).
 // 2026-12-16 both merged: raised to the measured 118,201 (the two raises, plus 11 where they meet and for loading layout on use).
-const SOURCE_LINES_CEILING = 118201;
+// 2026-12-16 Viewer Fill, expires 2027-01-31: raised 118,201 → 118,493 (+292) for Fill and Original
+// (fillFrame.ts, FillView.svelte, the frame inside the picture in pictureRect, the cook key on the
+// frame cache); measured 118,493 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 118493;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

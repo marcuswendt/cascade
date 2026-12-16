@@ -1,3 +1,14 @@
+<script context="module" lang="ts">
+  import type { Node as CookedNode } from '@/nodes/Node';
+
+  /**
+   * The panel whose shape a node cooks at. Two Viewers on one node would
+   * otherwise take turns sizing it and recook every frame; the others draw the
+   * frame over the same picture, which holds it in the middle whatever its shape.
+   */
+  const owners = new WeakMap<CookedNode, symbol>();
+</script>
+
 <script lang="ts">
   /**
    * Fill and Original for a node that renders its own picture through a camera
@@ -35,20 +46,34 @@
 
   onMount(() => {
     const ctx = canvas.getContext('2d')!;
-    let request = 0, resting = false, drawn = '', camera = '', panel = '', movingUntil = 0;
+    let request = 0, resting = false, drawn = '', camera = '', panel = '', movingUntil = 0, showing = false;
     let held: { node: Node; values: Record<string, number> } | null = null;
     let watched: Graph | undefined, unwatch: (() => void) | undefined;
+    const me = Symbol('fill');
 
+    // Cleared before the substitutes go: marking the node dirty can run sense() again from the scheduler.
     const release = () => {
-      if (held) applyOverrides(held.node, held.values, {});
+      const last = held;
       held = null;
+      if (last) {
+        if (owners.get(last.node) === me) owners.delete(last.node);
+        applyOverrides(last.node, last.values, {});
+      }
+      showing = false;
       cook = null;
       delete host.dataset.fillAspect;
     };
     const forget = onNeedStoredProps(release);
 
     /** Runs each frame, and as an edit marks the node stale: before the Viewer cooks it, so a turn never starts with a full-size cook. */
+    let sensing = false;
     function sense() {
+      if (sensing) return; // a substitute marking the node dirty calls back in through the scheduler
+      sensing = true;
+      try { resize(); } finally { sensing = false; }
+    }
+
+    function resize() {
       const now = performance.now(), current = live(), target = fillTarget(current);
       eligible = !!target;
       if (!target || !fill) return release();
@@ -59,28 +84,36 @@
       if ((camera && nextCamera !== camera) || (panel && nextPanel !== panel)) movingUntil = now + IDLE;
       camera = nextCamera;
       panel = nextPanel;
+      // A hidden panel (a background tab) gives the node up to one that shows it.
+      if (!width || !height) return release();
       const frame = { width: Number(target.node.parameters.find(p => p.name === target.width)!.value), height: Number(target.node.parameters.find(p => p.name === target.height)!.value) };
-      if (!width || !height) return;
+      host.dataset.fillAspect = String(frame.width / frame.height);
+      showing = true;
+      const owner = owners.get(target.node);
+      if (owner && owner !== me) { cook = null; return; } // another Viewer sizes this cook: only draw the frame
+      owners.set(target.node, me);
       const sized = fillCook({ width, height }, frame, now < movingUntil, canGrowTall(target.rig, values));
       if (sized.width !== cook?.width || sized.height !== cook?.height || sized.grow !== cook?.grow) cook = sized;
       const next = fillOverrides(target, sized);
       applyOverrides(target.node, held?.node === target.node ? held.values : {}, next);
       held = { node: target.node, values: next };
-      host.dataset.fillAspect = String(frame.width / frame.height);
     }
 
     /** Every frame only while Fill is on a node: a frame always requested keeps an idle Studio's compositor awake (Viewer.svelte). */
     function paint() {
-      const graph = $sharedContextStore?.graph;
-      if (graph !== watched) {
-        unwatch?.();
-        watched = graph;
-        unwatch = watched?.scheduler.subscribe(() => { if (live()?.cookState === 'stale') sense(); });
+      try {
+        const graph = $sharedContextStore?.graph;
+        if (graph !== watched) {
+          unwatch?.();
+          watched = graph;
+          unwatch = watched?.scheduler.subscribe(() => { if (live()?.cookState === 'stale') sense(); });
+        }
+        sense();
+      } finally { // scheduled whatever happens, so one throw never leaves the panel without Fill
+        resting = !showing;
+        request = showing ? requestAnimationFrame(paint) : window.setTimeout(paint, 300);
       }
-      sense();
-      request = held ? requestAnimationFrame(paint) : window.setTimeout(paint, 300);
-      resting = !held;
-      const rect = held ? pictureRect(host) : null, gate = $viewportSettings.gate;
+      const rect = showing ? pictureRect(host) : null, gate = $viewportSettings.gate;
       const ratio = window.devicePixelRatio || 1, width = host.clientWidth, height = host.clientHeight;
       const key = JSON.stringify([rect, gate, ratio, width, height]);
       if (key === drawn) return;
