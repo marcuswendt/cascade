@@ -1,7 +1,7 @@
 export interface PictureRect { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly aspect: number }
 
 /** The picture on screen, relative to the panel: the largest image or canvas the Viewer shows. */
-export function pictureElement(host: HTMLElement): HTMLImageElement | HTMLCanvasElement | null {
+function pictureElement(host: HTMLElement): HTMLImageElement | HTMLCanvasElement | null {
   let best = null, area = 0;
   for (const el of host.querySelectorAll<HTMLImageElement | HTMLCanvasElement>('.viewer img, .viewer canvas')) {
     const r = el.getBoundingClientRect();

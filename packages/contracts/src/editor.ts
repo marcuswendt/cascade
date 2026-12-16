@@ -1,6 +1,6 @@
 import type { SelectOption } from "./definition.js";
 import type { JsonValue } from "./values.js";
-import { gateRatio } from "./viewport.js";
+import { gateRatio } from "./gate.js";
 
 /**
  * The shareable editor a graph declares: which parameters someone else may
