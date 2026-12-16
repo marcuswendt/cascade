@@ -218,7 +218,7 @@ export function attachDefinition(
       nodeCapabilities = { ...capabilities, gpu };
       // A texture is only for the page: a legacy, Python or shell reader gets the file it always got.
       const { keepTexture, ...files } = capabilities.assets ?? {};
-      if (keepTexture && !readInPage(node, graph)) nodeCapabilities.assets = files as typeof capabilities.assets;
+      if (keepTexture && !readInPage(node, graph)) nodeCapabilities = { ...nodeCapabilities, assets: files as typeof capabilities.assets };
       else if (keepTexture && watched !== gpu.device) {
         // Its picture went with the device, so it is cooked again on the next one.
         const device = watched = gpu.device;
