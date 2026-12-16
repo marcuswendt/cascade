@@ -1,4 +1,4 @@
-import type { SelectOption } from "./definition.js";
+import { validateRows, type InheritDeclaration, type PublishedOption, type VisibleRule } from "./editorRows.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -24,6 +24,8 @@ export interface EditorDeclaration {
   readonly description?: string;
   /** Group names in display order. Groups not listed follow, in first-use order. */
   readonly groups?: readonly string[];
+  /** Groups that start closed until someone opens them: `Light`, or `Light/Fog` for a subgroup. */
+  readonly collapsed?: readonly string[];
   readonly parameters?: readonly PublishedParameter[];
   readonly outputs?: readonly PublishedOutput[];
   readonly presets?: readonly EditorPreset[];
@@ -263,6 +265,13 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
     && (storage.namespace === undefined || typeof storage.namespace === "string")
     && (storage.options === undefined || isObject(storage.options))))
     error("storage", 'editor.storage must be { "adapter": name, "namespace"?: string, "options"?: object }');
+  out.push(...validateRows(editor.parameters ?? []));
+  const collapsed: unknown = editor.collapsed;
+  if (collapsed !== undefined) {
+    const groups = new Set((editor.parameters ?? []).flatMap((p) => [p.group ?? "", `${p.group ?? ""}/${p.subgroup ?? ""}`]));
+    if (!Array.isArray(collapsed)) error("collapsed", "editor.collapsed must be a list of group names");
+    else for (const name of collapsed) if (!groups.has(name)) warn("collapsed", `editor.collapsed names unknown group ${JSON.stringify(name)}`);
+  }
   if (help !== undefined && typeof help !== "string") error("help", "editor.help must be text");
   const studio = (editor as unknown as Record<string, unknown>).studio;
   if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
@@ -349,7 +358,8 @@ export interface PublishedParameter {
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;
-  readonly options?: readonly SelectOption<"string">[] | readonly SelectOption<"float">[];
+  /** Select choices. An option with a `group` is drawn under that heading. */
+  readonly options?: readonly PublishedOption<"string">[] | readonly PublishedOption<"float">[];
   /** File parameters: accepted extensions or media types (`.otf`, `image/*`). */
   readonly accept?: readonly string[];
   /**
@@ -358,11 +368,13 @@ export interface PublishedParameter {
    * up to 2 MB. Dropped files never leave the viewer's browser otherwise.
    */
   readonly embed?: "never" | "auto";
-  /** Shown only when other parameters have these values; a list must all hold. */
-  readonly visibleWhen?: VisibleWhen | readonly VisibleWhen[];
+  /** Shown only when other parameters have these values; a list must all hold, `{ any: [...] }` needs one. */
+  readonly visibleWhen?: VisibleRule;
+  /** A collapsible heading inside `group`. */
+  readonly subgroup?: string;
+  /** Blank means "as that parameter": drawn dimmed until edited, one click to revert. */
+  readonly inherits?: InheritDeclaration;
 }
-
-export type VisibleWhen = Readonly<{ param: string; equals?: JsonValue; in?: readonly JsonValue[]; not?: readonly JsonValue[] }>;
 
 export type PublishedOutputFormat = "png" | "svg" | "json" | "text";
 

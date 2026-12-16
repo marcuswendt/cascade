@@ -15,7 +15,7 @@ import {
   type JsonValue,
   type PublishedParameter,
   type SceneFile,
-  type VisibleWhen,
+  ruleHolds,
   validateEditorKeys,
 } from "@cascade/contracts";
 
@@ -82,10 +82,6 @@ export function validateEditor(document: CascadeDocument): EditorDiagnostic[] {
     if (!nodes.has(parameter.node))
       error("editor/parameter-node", `Parameter ${parameter.id} targets missing node ${parameter.node}`);
   }
-  for (const parameter of editor.parameters ?? [])
-    for (const condition of conditionsOf(parameter))
-      if (!ids.has(condition.param))
-        warn("editor/visible-when", `Parameter ${parameter.id} is shown when unknown parameter ${condition.param} matches`);
   const outputIds = new Set<string>();
   let views = 0;
   for (const output of editor.outputs ?? []) {
@@ -368,22 +364,9 @@ export function setPublishedValues(
   return { ...document, nodes };
 }
 
-/** A parameter's visibility conditions as a list. */
-export function conditionsOf(parameter: PublishedParameter): readonly VisibleWhen[] {
-  const condition = parameter.visibleWhen;
-  if (!condition) return [];
-  return Array.isArray(condition) ? condition : [condition as VisibleWhen];
-}
-
 /** Whether a parameter is shown, given every parameter's current value. */
 export function isVisible(parameter: PublishedParameter, values: Readonly<Record<string, unknown>>): boolean {
-  return conditionsOf(parameter).every((condition) => {
-    const value = values[condition.param];
-    if (condition.in && !condition.in.some((item) => Object.is(item, value))) return false;
-    if (condition.not && condition.not.some((item) => Object.is(item, value))) return false;
-    if ("equals" in condition && !Object.is(condition.equals, value)) return false;
-    return true;
-  });
+  return ruleHolds(parameter.visibleWhen, values);
 }
 
 /** Coerce a scene value to what the parameter's control accepts. */

@@ -109,6 +109,9 @@ const PERSONAL = /(note|transcript|calendar|diary|journal|whoop|weight|sleep|hrv
 const COORDINATE = /^(lat|lon|lng|latitude|longitude)$/i;
 const LIVE_CAPABILITIES = new Set(['files', 'python', 'shell']);
 
+/** Declaration keys only Editor mode reads, shipped as written: a frozen Studio export shows what local Editor mode shows. */
+const EDITOR_MODE_KEYS = ["viewport", "objects", "shortcuts", "theme", "storage", "help", "collapsed"] as const;
+
 /** Plan, and unless `plan` is set, build (and deploy) the editor site. */
 export async function exportEditor(file: string, options: EditorExportOptions = {}): Promise<{ plan: ExportPlan; directory?: string; url?: string }> {
   const log = options.log ?? ((line: string) => console.log(line));
@@ -228,6 +231,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     ...(editor.playback ? { playback: { fps: editor.playback.fps, frames: editor.playback.frames } } : {}),
     ...(editor.fonts?.length ? { fonts: editor.fonts } : {}),
     ...(editor.studio ? { studio: { url: editor.studio.url } } : {}),
+    ...Object.fromEntries(EDITOR_MODE_KEYS.flatMap((key) => (editor[key] === undefined ? [] : [[key, editor[key]]]))),
   };
   const document: CascadeDocument = {
     version: source.version,
