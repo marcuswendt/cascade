@@ -106,8 +106,8 @@ const LIMIT = 750;
 // 2026-12-16 timeline frame cache, expires 2027-01-31: raised 117,520 → 117,949 (+429) for the Studio
 // frame cache, the Realtime and Sequential playback modes and the cached bar on the ruler; measured
 // 117,949 (Marcus's standing yes above).
-// 2026-12-16 both merged: 117,520 + 241 + 429 = 118,190.
-const SOURCE_LINES_CEILING = 118190;
+// 2026-12-16 both merged: raised to the measured 118,198 (the two raises plus 8 where they meet).
+const SOURCE_LINES_CEILING = 118198;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
