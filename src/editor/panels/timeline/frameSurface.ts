@@ -56,19 +56,25 @@ export function pictureBytes(picture: ImageBitmap): number {
 
 /**
  * A canvas laid exactly over the live picture, so pan and zoom still line up.
- * `root` must be positioned; the overlay never takes the pointer.
+ * `root` must be positioned; the overlay never takes the pointer. It is made
+ * the first time a picture is shown, so a Viewer that never replays a cached
+ * frame holds nothing extra.
  */
 export function createOverlay(root: HTMLElement) {
-  const canvas = document.createElement('canvas');
-  canvas.dataset.frameOverlay = '';
-  canvas.style.cssText = 'position:absolute;pointer-events:none;display:none;z-index:5';
-  root.appendChild(canvas);
+  let overlay: HTMLCanvasElement | null = null;
   return {
     show(picture: ImageBitmap | null, under: Element | null): void {
       if (!picture || !under) {
-        canvas.style.display = 'none';
+        if (overlay) overlay.style.display = 'none';
         return;
       }
+      if (!overlay) {
+        overlay = document.createElement('canvas');
+        overlay.dataset.frameOverlay = '';
+        overlay.style.cssText = 'position:absolute;pointer-events:none;display:none;z-index:5';
+        root.appendChild(overlay);
+      }
+      const canvas = overlay;
       const box = under.getBoundingClientRect();
       const base = root.getBoundingClientRect();
       Object.assign(canvas.style, {
@@ -85,7 +91,8 @@ export function createOverlay(root: HTMLElement) {
       context?.drawImage(picture, 0, 0);
     },
     remove(): void {
-      canvas.remove();
+      overlay?.remove();
+      overlay = null;
     },
   };
 }
