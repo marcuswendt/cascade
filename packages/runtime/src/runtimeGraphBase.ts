@@ -420,7 +420,7 @@ export abstract class RuntimeGraphBase {
     for (const node of this.nodes) {
       yield* this.wiredTextures(node);
       for (const [name, value] of Object.entries(node.inputs))
-        if (carriesTextures(node.definition.inputs?.[name]?.type ?? "any")) yield value;
+        if (carriesTextures(portType(node.definition.inputs?.[name]))) yield value;
     }
     for (const state of this.feedbackState.values()) {
       yield state.value;
@@ -431,7 +431,7 @@ export abstract class RuntimeGraphBase {
   /** The outputs of `node` that may hold a texture. */
   protected *wiredTextures(node: RuntimeNode): Iterable<unknown> {
     for (const [name, value] of node.outputs)
-      if (carriesTextures(node.definition.outputs?.[name]?.type ?? "any")) yield value;
+      if (carriesTextures(portType(node.definition.outputs?.[name]))) yield value;
   }
 
   protected requireNode(id: string): RuntimeNode {
