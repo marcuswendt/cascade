@@ -5,6 +5,8 @@ parameters you chose to publish, presets, scene files and export buttons. Send
 the link to someone and they can change your scene, make new ones and send them
 back, without Studio, an account or a server.
 
+Overlays, selection and transform handles in the viewer: [Viewport hook](VIEWPORT_HOOK.md).
+
 ## The boundary: what leaves the project
 
 An export is an allowlist. Read this before sharing anything.

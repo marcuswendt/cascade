@@ -146,7 +146,7 @@
       const drawing = drawOverlay(overlay, { wires: shown, grid: shown && settings.grid, axes: shown && settings.axes, selected: selectedId });
       const at = pivot && overlay.view.project(pivot);
       if (at) drawing.marks.push({ at, color: '#ffffff', size: 5 });
-      paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(canvas).backgroundColor : null);
+      paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null);
       const object = overlay.objects.find(candidate => candidate.id === selectedId);
       if (!object || !target) return;
       parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, target.parameters);
@@ -249,8 +249,7 @@
 {/if}
 
 <style>
-  /* The background colour is read by Wire only, then kept from painting by the clip. */
-  .viewport-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; background-color: var(--surface-void); background-clip: text; }
+  .viewport-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
   .viewport-tools-bar {
     position: absolute; bottom: 8px; left: 8px; max-width: calc(100% - 16px); z-index: 15;
     display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 6px; border-radius: 4px;

@@ -1,0 +1,78 @@
+# Viewport hook
+
+A node that draws its own picture (a ray-marcher, a shader, a 2D canvas) can
+tell the Viewer what is in it. Export `viewport` from the node's module, beside
+`definition` and `execute`:
+
+```ts
+import type { ViewportHook } from '@cascade/contracts';
+
+export const viewport: ViewportHook = ({ props }) => ({
+  objects: props.objects.map((o) => ({
+    id: o.id, prop: 'objects', label: o.name, pivot: o.position,
+    bounds: { center: o.position, radius: o.size },
+    primitives: [{ kind: 'sphere', center: o.position, radius: o.size }],
+    handles: {
+      move: { list: 'objects', item: o.id, target: 'position' },
+      scale: { list: 'objects', item: o.id, target: 'size', min: 0.01 },
+    },
+  })),
+  grid: { size: 6, step: 0.5 }, axes: { length: 1.5 },
+});
+```
+
+The Viewer calls it in the browser with the node's current props, so it must be
+quick, synchronous and free of side effects. It works for project and embedded
+nodes, in Studio and in `cascade export --studio`. The types, with every field,
+are in `packages/contracts/src/viewport.ts`.
+
+## Space and camera
+
+World units, right-handed, y up. When the node has `yaw` and `pitch` props the
+Viewer derives the camera from them (and `camDist`, `fov`, `zoom`, `offsetX`,
+`offsetY`, `camera`): a turntable about the origin, with the offset as a shift of
+the frame. Without them the picture is 2 units tall, centred, seen along -z. A
+node with other conventions returns `camera`, and `frame(bounds, aspect)` for
+the Frame key. Centre pivot needs the derived camera.
+
+## Objects
+
+- `primitives`: `line`, `circle`, `sphere`, `point`, `label`. The far half of a
+  circle or sphere draws fainter. `guides` takes the same for things that
+  belong to no object.
+- `bounds` (a sphere or a box) is what a click tests and Frame fits. Without it
+  the primitives' extent is used. `hitTest(ray)` replaces the click test.
+- Use the list item's own `id` as the object id and name the list in `prop`:
+  the selection is then shared with the object list editor.
+
+## Handles
+
+`target` is one prop name per axis (`['x', 'y', null]`; null has no handle), or a
+single name: an `[x, y, z]` value, or for scale one number. With `list` and
+`item`, names are dotted paths inside that item of a JSON list
+(`'transform.position'`, `'position.0'`), held as a list or as JSON text.
+
+- Move runs along world axes; the centre square moves in the view plane.
+- Rotate reads Euler degrees applied x, then y, then z. Each ring writes one angle.
+- Scale runs along the object's own axes; the centre square scales evenly.
+- `unit` converts: world units or degrees per unit of the value (`57.29578` for
+  radians, `[1, -1, 1]` for a y that points down). `min` and `max` clamp.
+
+A drag is one undo step. Esc during a drag puts the values back.
+
+## Keys
+
+| Key | Does |
+| --- | --- |
+| Click | Select the object; on nothing, deselect |
+| Esc | Deselect |
+| W | Overlay: off, while moving, always |
+| T / R / E / Q | Move, rotate, scale handles, or none |
+| F | Frame the selected object, or everything |
+| G | Centre it and orbit about it, until Home |
+
+Keys work when the Viewer has focus, and anywhere in Editor mode. They do
+nothing in a text field, and a shortcut declared in `editor.shortcuts` wins.
+Wire only, Grid and Axes are buttons in the bar; Grid and Axes show when the hook
+declares them. These choices are kept in the browser, not in the graph. A locked
+camera ignores F and G.
