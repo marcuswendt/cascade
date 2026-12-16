@@ -21,7 +21,11 @@ describe('TypeScript configurations', () => {
       expect(options.baseUrl, relativePath).toBeUndefined();
     }
 
-    expect(config('tsconfig.json').compilerOptions?.paths).toEqual({ '@/*': ['./src/*'] });
+    expect(config('tsconfig.json').compilerOptions?.paths).toEqual({
+      '@/*': ['./src/*'],
+      '@cascade/canvas': ['./packages/canvas/src/index.ts'],
+      '@cascade/canvas/*': ['./packages/canvas/src/*'],
+    });
   });
 
   it('uses NodeNext module semantics for the Node server build', () => {

@@ -68,19 +68,3 @@ export function getPortColor(port: InputPort | OutputPort): string {
   if (port.value !== null && typeof port.value === 'object') return DATA_TYPE_COLORS.object;
   return DATA_TYPE_COLORS.any;
 }
-
-/**
- * Get color for a connection/wire based on the source port
- * @param port - The source output port
- * @param isActive - Whether the connection is active (used for switch nodes etc.)
- * @returns Hex color string
- */
-export function getConnectionColor(port: OutputPort | null, isActive: boolean = true): string {
-  if (!isActive) {
-    return DATA_TYPE_COLORS.inactive;
-  }
-  if (!port) {
-    return DATA_TYPE_COLORS.any;
-  }
-  return getPortColor(port);
-}
