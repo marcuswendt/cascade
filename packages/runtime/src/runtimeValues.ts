@@ -11,6 +11,7 @@ import {
   type BundleFieldDefinitions,
 } from "@cascade/contracts";
 import { CascadeRuntimeError } from "./error.js";
+import { isTextureHandle } from "./textures.js";
 import type { RuntimeValuePolicy } from "./types.js";
 
 export function runtimeError(code: string, message: string): CascadeRuntimeError {
@@ -216,13 +217,15 @@ export function runtimeValue(
           : typeof item === "number" && Number.isFinite(item),
       )) ||
     (type === "bundle" && isBundleValue(value)) ||
+    (type === "texture" && isTextureHandle(value)) ||
     (!tupleLength &&
       type !== "bundle" &&
+      type !== "texture" &&
       type !== "float" &&
       type !== "int" &&
       type !== "bool" &&
       type !== "string");
-  if (!valid) misuse("runtime/value-type", `${path} is not a valid ${type}: expected ${type}, got ${describeReceived(value)}`);
+  if (!valid) misuse("runtime/value-type", `${path} is not a valid ${type}: expected ${type}, got ${describeReceived(value)}${type === "texture" ? "; make it with outputTexture, or pass an input texture on unchanged" : ""}`);
   return keep(value);
 }
 

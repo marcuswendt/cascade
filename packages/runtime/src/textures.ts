@@ -90,6 +90,14 @@ export function texturesIn(value: unknown): readonly TextureHandle[] {
   return found;
 }
 
+/**
+ * Whether a port of this type may hold a texture, alone or inside a container.
+ * Asked before `texturesIn`, so a graph with a million points is not walked.
+ */
+export function carriesTextures(type: string): boolean {
+  return ["texture", "any", "bundle", "object", "array"].includes(type) || type.includes(".");
+}
+
 export function hasTexturePorts(definition: Pick<NodeDefinition, "inputs" | "outputs">): boolean {
   return [...Object.values(definition.inputs ?? {}), ...Object.values(definition.outputs ?? {})]
     .some((port) => port.kind === "data" && port.type === "texture");

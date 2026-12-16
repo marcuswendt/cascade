@@ -40,6 +40,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
       // API/preflight failures are already exposed to the run caller.
     }
     this.graphState = "disposed";
+    this.textures?.dispose();
     this.listeners.clear();
     this.onDispose();
   }
