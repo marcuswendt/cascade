@@ -10,6 +10,7 @@ export * from "./editor.js";
 export * from "./editorRows.js";
 export * from "./editorLists.js";
 export * from "./editorLayout.js";
+export * from "./editorScripts.js";
 export * from "./editorSession.js";
 export * from "./editorShared.js";
 export * from "./geometry.js";

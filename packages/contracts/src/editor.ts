@@ -2,6 +2,7 @@ import { entryRuleIssues, validateRows, type InheritDeclaration, type PublishedO
 import { validateEditorLists, type EditorList } from "./editorLists.js";
 import type { EditorKeyIssue } from "./editorShared.js";
 import { validateEditorLayout, type EditorFolder } from "./editorLayout.js";
+import { validateEditorScripts, type EditorButton, type EditorLink } from "./editorScripts.js";
 import type { JsonValue } from "./values.js";
 import { gateRatio } from "./gate.js";
 
@@ -35,6 +36,10 @@ export interface EditorDeclaration {
   /** Per-heading layout: a group's tab, an on/off switch in its header, and when it is greyed out. */
   readonly folders?: readonly EditorFolder[];
   readonly parameters?: readonly PublishedParameter[];
+  /** Rows that are buttons: each runs declared actions on this editor's published parameters (editorScripts.ts). */
+  readonly buttons?: readonly EditorButton[];
+  /** One published parameter driving others (mirror, offset, scale, expression); a cycle is a declaration error. */
+  readonly links?: readonly EditorLink[];
   readonly outputs?: readonly PublishedOutput[];
   readonly presets?: readonly EditorPreset[];
   /**
@@ -332,7 +337,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
   const studio = (editor as unknown as Record<string, unknown>).studio;
   if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
     error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
-  out.push(...validateEditorLists(editor), ...validateEditorLayout(editor));
+  out.push(...validateEditorLists(editor), ...validateEditorLayout(editor), ...validateEditorScripts(editor));
   return out;
 }
 
