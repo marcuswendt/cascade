@@ -64,14 +64,19 @@ const COMPARE: Record<string, (a: number, b: number) => boolean> = {
 };
 const CONDITION_KEYS = new Set(["param", "equals", "ne", "in", "not", ...Object.keys(COMPARE)]);
 
-/** Whether a `visibleWhen` holds at these values (by published id). No rule always holds. */
+/**
+ * Whether a `visibleWhen` holds at these values (by published id). No rule
+ * always holds. Studio draws graphs nobody validated, so a malformed entry
+ * tests nothing and leaves the row in view; it never throws.
+ */
 export function ruleHolds(rule: VisibleRule | undefined, values: Readonly<Record<string, unknown>>): boolean {
   return asList(rule).every((entry) => {
-    const when = entry as VisibleWhen;
-    if ("any" in when) return when.any.some((item) => ruleHolds(item, values));
+    if (!isObject(entry)) return true;
+    if ("any" in entry) return !Array.isArray(entry.any) || entry.any.some((item) => ruleHolds(item as VisibleRule, values));
+    const when = entry as VisibleCondition;
     const value = values[when.param];
-    if (when.in && !when.in.some((item) => same(item, value))) return false;
-    if (when.not && when.not.some((item) => same(item, value))) return false;
+    if (Array.isArray(when.in) && !when.in.some((item) => same(item, value))) return false;
+    if (Array.isArray(when.not) && when.not.some((item) => same(item, value))) return false;
     if ("equals" in when && !same(when.equals, value)) return false;
     if ("ne" in when && same(when.ne, value)) return false;
     return Object.entries(COMPARE).every(([name, holds]) => {
@@ -94,7 +99,7 @@ function ruleProblems(rule: unknown): string[] {
     if ("any" in entry) {
       if (Object.keys(entry).length > 1) return ["has an any group with other keys beside it; put them in a list"];
       if (!Array.isArray(entry.any) || !entry.any.length) return ["has an any group that is not a list of conditions"];
-      return entry.any.flatMap(ruleProblems);
+      return entry.any.flatMap((item) => (asList(item).length ? ruleProblems(item) : ["has an empty entry in an any group"]));
     }
     if (typeof entry.param !== "string" || !entry.param) return ["has a condition without a param"];
     const out: string[] = [];
@@ -117,7 +122,10 @@ export function isBlank(inheritance: Inheritance, value: unknown): boolean {
   return value === undefined || value === null || value === "" || same(value, inheritance.blank);
 }
 
-type Row = Readonly<{ id: string; inherits?: InheritDeclaration; visibleWhen?: VisibleRule; options?: readonly unknown[] }>;
+/** Controls whose props refuse null and empty text when they cook. */
+const NO_NULL = new Set(["number", "slider", "int", "seed", "bool", "vec2", "color"]);
+
+type Row = Readonly<{ id: string; control?: string; min?: number; max?: number; group?: string; subgroup?: string; inherits?: InheritDeclaration; visibleWhen?: VisibleRule; options?: readonly unknown[] }>;
 
 /**
  * Values with every blank replaced by what it inherits, following a chain of
@@ -130,10 +138,11 @@ export function effectiveValues(parameters: readonly Row[], values: Readonly<Rec
     if (!inheritance || seen.includes(id) || !isBlank(inheritance, values[id])) return values[id];
     return resolve(inheritance.param, [...seen, id]);
   };
-  return Object.fromEntries(Object.keys(values).map((id) => [id, resolve(id, [])]));
+  const ids = new Set([...Object.keys(values), ...byId.keys()]);
+  return Object.fromEntries([...ids].map((id) => [id, resolve(id, [])]));
 }
 
-/** Checks `visibleWhen`, `inherits` and option groups. Codes are `editor/<code>`. */
+/** Checks `visibleWhen`, `subgroup`, `inherits` and option groups. Codes are `editor/<code>`. */
 export function validateRows(parameters: readonly Row[]): { severity: "error" | "warning"; code: string; message: string }[] {
   const out: { severity: "error" | "warning"; code: string; message: string }[] = [];
   const byId = new Map(parameters.map((parameter) => [parameter.id, parameter]));
@@ -143,15 +152,20 @@ export function validateRows(parameters: readonly Row[]): { severity: "error" | 
     for (const problem of problems) error("visible-when", `visibleWhen ${problem}`);
     if (!problems.length) for (const { param } of ruleConditions(parameter.visibleWhen))
       if (!byId.has(param)) out.push({ severity: "warning", code: "editor/visible-when", message: `Parameter ${parameter.id} is shown when unknown parameter ${param} matches` });
-    for (const option of parameter.options ?? [])
+    if (parameter.subgroup !== undefined && (typeof parameter.subgroup !== "string" || !parameter.subgroup)) error("subgroup", "has a subgroup that is not text");
+    else if (parameter.subgroup && !parameter.group) out.push({ severity: "warning", code: "editor/subgroup", message: `Parameter ${parameter.id} has a subgroup but no group, so it is drawn without a heading` });
+    for (const option of Array.isArray(parameter.options) ? parameter.options : [])
       if (isObject(option) && option.group !== undefined && typeof option.group !== "string") error("option-group", "has an option whose group is not text");
     if (parameter.inherits === undefined) continue;
     const inheritance = inheritanceOf(parameter);
     if (!inheritance || typeof inheritance.param !== "string") { error("inherits", 'inherits must be a parameter id or { "param": id, "blank"?: value }'); continue; }
     if (!byId.has(inheritance.param)) { error("inherits", `inherits from unknown parameter ${inheritance.param}`); continue; }
+    if ((inheritance.blank === null || inheritance.blank === "") && (NO_NULL.has(parameter.control ?? "") || (!parameter.control && (parameter.min ?? parameter.max) !== undefined)))
+      out.push({ severity: "warning", code: "editor/inherits-blank", message: `Parameter ${parameter.id} inherits without a blank its prop can hold; declare one, such as { "param": "${inheritance.param}", "blank": -1 }` });
     const seen = new Set([parameter.id]);
     for (let next: string | undefined = inheritance.param; next !== undefined;) {
-      if (seen.has(next)) { error("inherits-cycle", `inherits from itself through ${[...seen].join(", ")}`); break; }
+      if (next === parameter.id) error("inherits-cycle", `inherits from itself through ${[...seen].join(", ")}`);
+      if (seen.has(next)) break;
       seen.add(next);
       const parent = byId.get(next);
       next = parent && inheritanceOf(parent)?.param;

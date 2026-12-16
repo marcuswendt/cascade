@@ -268,8 +268,8 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
   out.push(...validateRows(editor.parameters ?? []));
   const collapsed: unknown = editor.collapsed;
   if (collapsed !== undefined) {
-    const groups = new Set((editor.parameters ?? []).flatMap((p) => [p.group ?? "", `${p.group ?? ""}/${p.subgroup ?? ""}`]));
-    if (!Array.isArray(collapsed)) error("collapsed", "editor.collapsed must be a list of group names");
+    const groups = new Set((editor.parameters ?? []).flatMap((p) => (!p.group ? [] : p.subgroup ? [p.group, `${p.group}/${p.subgroup}`] : [p.group])));
+    if (!Array.isArray(collapsed) || collapsed.some((name) => typeof name !== "string")) error("collapsed", "editor.collapsed must be a list of group names");
     else for (const name of collapsed) if (!groups.has(name)) warn("collapsed", `editor.collapsed names unknown group ${JSON.stringify(name)}`);
   }
   if (help !== undefined && typeof help !== "string") error("help", "editor.help must be text");
