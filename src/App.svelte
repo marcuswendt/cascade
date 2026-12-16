@@ -7,11 +7,6 @@
   import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
-  import {
-    buildSession, cameraRows, planSession, probeStudio, sendSession, studioTarget, studioUrlFor, takeSession,
-    undoDocuments, withCameras, withSession, withoutSession,
-  } from './editor/sessionHandover';
-  import { bookmarkScope, bookmarksRevision, loadBookmarks, saveBookmarks, viewKey } from './editor/viewport/viewMemory';
   import { editorActive } from './editor/editorMode';
   import { pastDocuments, seedHistory } from './editor/stores/historyStore';
   import { get } from 'svelte/store';
@@ -906,24 +901,22 @@
   }
 
   /**
-   * `?node=<id>` and `?frame=<n>` (from `cascade open --node --frame`): after
-   * the graph has loaded and cooked, seek the timeline, then select the node,
-   * centre on it and let the viewer show it. Either one that does not resolve
-   * is ignored with a console warning. `lock=` is resolved by `cascade open --lock`
-   * into `node=` before the URL is built, so Studio only carries it.
-   */
-  /**
    * Cross-origin switch (plan v3 step 6, src/editor/sessionHandover.ts). A frozen
    * export shows "Open Studio" only once its configured Studio answers the probe;
    * a Studio opened from one offers "Back to Editor" to the page it came from.
+   * Loaded on demand: a served Studio that hands nothing over never fetches it.
    */
+  const handover = () => import('./editor/sessionHandover');
+  const viewMemory = () => import('./editor/viewport/viewMemory');
   let studioLink: string | null = null;
   let studioReachable = !frozenStudio();
   let returnTo: string | null = sessionStorage.getItem('cascade.session.returnTo');
-  frozenStudioReady.then(async (manifest) => {
-    studioLink = manifest ? studioUrlFor(manifest, manifest.graph.document as never) : null;
-    if (studioLink) studioReachable = await probeStudio(studioLink);
-  }, () => {});
+  const studioLinkReady = frozenStudioReady.then(async (manifest) => {
+    if (manifest) studioLink = (await handover()).studioUrlFor(manifest, manifest.graph.document as never);
+  }).catch(() => {});
+  void studioLinkReady.then(async () => {
+    if (studioLink) studioReachable = await (await handover()).probeStudio(studioLink);
+  });
 
   async function handOverSession(): Promise<void> {
     if (!graph) return;
@@ -932,6 +925,7 @@
     const file = manifest ? manifest.graph.file : projectGraphFile;
     if ((manifest && !studioLink) || (!manifest && !back) || !file) return;
     try {
+      const [{ buildSession, cameraRows, sendSession, studioTarget, withSession }, { bookmarkScope, loadBookmarks, viewKey }] = await Promise.all([handover(), viewMemory()]);
       const document = JSON.parse(serializeGraph(graph));
       const active = get(editorActive);
       const snapshot = buildSession({
@@ -949,9 +943,10 @@
   async function applyIncomingSession(): Promise<void> {
     const id = new URLSearchParams(window.location.search).get('session');
     if (!id || !graph) return;
-    history.replaceState(history.state, '', withoutSession(window.location.href));
     try {
-      await frozenStudioReady;
+      const [{ planSession, takeSession, undoDocuments, withCameras, withoutSession }, { bookmarkScope, bookmarksRevision, saveBookmarks, viewKey }] = await Promise.all([handover(), viewMemory()]);
+      history.replaceState(history.state, '', withoutSession(window.location.href));
+      await studioLinkReady;
       if (frozenStudio() && !studioLink) throw new Error('this export names no Studio to take it from');
       const snapshot = await takeSession(frozenStudio() ? studioLink! : '', id);
       const document = JSON.parse(serializeGraph(graph));
@@ -980,6 +975,13 @@
     }
   }
 
+  /**
+   * `?node=<id>` and `?frame=<n>` (from `cascade open --node --frame`): after
+   * the graph has loaded and cooked, seek the timeline, then select the node,
+   * centre on it and let the viewer show it. Either one that does not resolve
+   * is ignored with a console warning. `lock=` is resolved by `cascade open --lock`
+   * into `node=` before the URL is built, so Studio only carries it.
+   */
   async function applyDeepLink(): Promise<void> {
     const link = parseDeepLink(window.location.search);
     if (!graph || (link.node === undefined && link.frame === undefined && link.lock === undefined)) return;
