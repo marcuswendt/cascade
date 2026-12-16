@@ -1,5 +1,6 @@
 import type { SelectOption } from "./definition.js";
 import { validateEditorLists, type EditorList } from "./editorLists.js";
+import type { EditorKeyIssue, VisibleWhen } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -184,12 +185,6 @@ export interface EditorStorageAdapter {
   label(id: string, label: string | null): Promise<EditorVersionInfo>;
 }
 
-export interface EditorKeyIssue {
-  readonly severity: "error" | "warning";
-  readonly code: string;
-  readonly message: string;
-}
-
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/+-]+\)|[a-z]+)$/i;
 const FONT = /^[\w\s"',.-]+$/;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -372,8 +367,6 @@ export interface PublishedParameter {
   /** Shown only when other parameters have these values; a list must all hold. */
   readonly visibleWhen?: VisibleWhen | readonly VisibleWhen[];
 }
-
-export type VisibleWhen = Readonly<{ param: string; equals?: JsonValue; in?: readonly JsonValue[]; not?: readonly JsonValue[] }>;
 
 export type PublishedOutputFormat = "png" | "svg" | "json" | "text";
 

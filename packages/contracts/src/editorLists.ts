@@ -1,5 +1,5 @@
 import type { SelectOption } from "./definition.js";
-import type { EditorDeclaration, EditorKeyIssue, VisibleWhen } from "./editor.js";
+import type { EditorKeyIssue, VisibleWhen } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -55,6 +55,9 @@ export interface EditorListFixed {
   readonly parameters: readonly string[];
 }
 
+/** The parts of an EditorDeclaration these checks read. */
+type ListedEditor = Readonly<{ parameters?: readonly Readonly<{ id: string }>[]; lists?: unknown; shortcuts?: unknown }>;
+
 const CONTROLS: readonly unknown[] = ["number", "int", "select", "color", "toggle", "text", "vector"];
 const ITEM_COLOR = /^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]+)$/i;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -85,12 +88,12 @@ export function listFieldProblem(field: EditorListField, value: unknown): string
 }
 
 /** Checks `editor.lists`, and the shortcuts that name a list field, against the declaration's own ids. */
-export function validateEditorLists(editor: EditorDeclaration): EditorKeyIssue[] {
+export function validateEditorLists(editor: ListedEditor): EditorKeyIssue[] {
   return [...listIssues(editor), ...fieldShortcutIssues(editor)];
 }
 
-function fieldShortcutIssues(editor: EditorDeclaration): EditorKeyIssue[] {
-  const { lists, shortcuts } = editor as { lists?: unknown; shortcuts?: unknown };
+function fieldShortcutIssues(editor: ListedEditor): EditorKeyIssue[] {
+  const { lists, shortcuts } = editor;
   const out: EditorKeyIssue[] = [];
   for (const shortcut of (Array.isArray(shortcuts) ? shortcuts : []) as unknown[]) {
     if (!isObject(shortcut) || shortcut.field === undefined) continue;
@@ -105,11 +108,11 @@ function fieldShortcutIssues(editor: EditorDeclaration): EditorKeyIssue[] {
   return out;
 }
 
-function listIssues(editor: EditorDeclaration): EditorKeyIssue[] {
+function listIssues(editor: ListedEditor): EditorKeyIssue[] {
   const out: EditorKeyIssue[] = [];
   const error = (code: string, message: string) => out.push({ severity: "error", code: `lists/${code}`, message });
   const warn = (code: string, message: string) => out.push({ severity: "warning", code: `lists/${code}`, message });
-  const lists = (editor as { lists?: unknown }).lists;
+  const { lists } = editor;
   if (lists === undefined) return out;
   if (!Array.isArray(lists)) {
     error("shape", "editor.lists must be a list");

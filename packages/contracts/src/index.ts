@@ -9,6 +9,7 @@ export * from "./documentFormat.js";
 export * from "./editor.js";
 export * from "./editorLists.js";
 export * from "./editorSession.js";
+export * from "./editorShared.js";
 export * from "./geometry.js";
 export * from "./particles.js";
 export * from "./scene.js";
