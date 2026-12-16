@@ -19,6 +19,7 @@
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
+  import EditorLists from './EditorLists.svelte';
 
   export let panelId: string;
   export let panelApi: any = undefined;
@@ -146,6 +147,7 @@
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>
     <button class="chip" title="Save the published values as a scene" on:click={() => onAction?.('saveScene')}>Save scene</button>
   </div>
+  {#if graph && editor?.lists?.length}<EditorLists {graph} {editor} {version} {recordHistory} />{/if}
   {#if groups.length === 0}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
