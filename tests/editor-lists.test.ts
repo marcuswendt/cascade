@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { validateEditorKeys, type EditorDeclaration, type EditorList } from '../packages/contracts/src/index.js';
+import { cycleFieldValue, visibleFields } from '@/editor/lists/listFields';
+import {
+  addItem, duplicateItem, itemIdOf, listText, moveItem, newItem, nextItemId, parseListValue, removeItem, renameItem,
+  serializeListValue, setItemField, setItemShown,
+} from '@/editor/lists/listItems';
 
 const list: EditorList = {
   id: 'objects',
@@ -73,5 +78,106 @@ describe('Editor lists: validation', () => {
     expect(fixed({ id: '', label: 'A', parameters: [] })).toEqual(['lists/fixed']);
     expect(fixed({ id: 'a', label: 'A', parameters: [] }, { id: 'a', label: 'B', parameters: [] })).toEqual(['lists/duplicate-fixed']);
     expect(fixed({ id: 'a', label: 'A', parameters: ['nope'] })).toEqual(['lists/fixed-parameter']);
+  });
+});
+
+const two = [{ id: 'a', name: 'A', shape: 'sphere' }, { id: 'b', name: 'B', shape: 'box' }];
+const ids = (items: readonly Record<string, unknown>[]) => items.map(item => item.id);
+
+describe('Editor lists: values', () => {
+  it('parses, reports malformed text and writes back the same text', () => {
+    const text = serializeListValue(two);
+    expect(parseListValue(text, list)).toEqual({ ok: true, items: two });
+    expect(parseListValue('  ', list)).toEqual({ ok: true, items: [] });
+    for (const bad of ['[{', '{}', 'null', '[1]', '[[]]', '[null]']) expect(parseListValue(bad, list).ok, bad).toBe(false);
+    expect(listText(undefined)).toBe('');
+    expect(listText(two)).toBe(text);
+  });
+
+  it('identifies items and finds unused ids', () => {
+    expect(itemIdOf(list, { id: 7 }, 0)).toBe('7');
+    expect(itemIdOf(list, {}, 2)).toBe('#2');
+    expect(itemIdOf({ ...list, idField: 'name' }, two[0], 0)).toBe('A');
+    expect(nextItemId([{ id: 2 }, { id: 9 }], list)).toBe(10);
+    expect(nextItemId([{ id: 'item-2' }], list)).toBe('item-3');
+    expect(nextItemId([], list)).toBe('item-1');
+    expect(nextItemId([], { ...list, fields: [{ key: 'id', control: 'int' }] })).toBe(1);
+  });
+
+  it('starts a new item from control, field and list defaults, in range', () => {
+    expect(newItem(list)).toEqual({
+      id: 'item-1', name: 'Object', on: true, shape: 'sphere', radius: 0.5, sides: 3, tint: '#000000', at: [0, 0, 0],
+    });
+  });
+});
+
+describe('Editor lists: edits', () => {
+  it('adds and duplicates up to max, with new ids, without touching the original', () => {
+    const before = structuredClone(two);
+    const three = duplicateItem(two, 0, list);
+    expect(ids(three)).toEqual(['a', 'item-3', 'b']);
+    expect(three[1]).toMatchObject({ name: 'A', shape: 'sphere' });
+    expect(addItem(three, list)).toBe(three);
+    expect(duplicateItem(three, 0, list)).toBe(three);
+    expect(ids(addItem(two, list))).toEqual(['a', 'b', 'item-3']);
+    const many = duplicateItem(duplicateItem(two, 0, { ...list, max: 9 }), 0, { ...list, max: 9 });
+    expect(new Set(ids(many)).size).toBe(4);
+    expect(two).toEqual(before);
+  });
+
+  it('removes down to min and moves within the list', () => {
+    expect(ids(removeItem(two, 0, list))).toEqual(['b']);
+    expect(removeItem(two, 0, { ...list, min: 2 })).toBe(two);
+    expect(removeItem(two, 5, list)).toBe(two);
+    const three = addItem(two, list);
+    expect(ids(moveItem(three, 0, 99))).toEqual(['b', 'item-3', 'a']);
+    expect(ids(moveItem(three, 2, -4))).toEqual(['item-3', 'a', 'b']);
+    expect(moveItem(three, 1, 1)).toBe(three);
+  });
+
+  it('renames the label, or a free id when the list has no label field', () => {
+    expect(renameItem(two, 0, 'Core', list)[0]).toMatchObject({ id: 'a', name: 'Core' });
+    const plain = { ...list, labelField: undefined };
+    expect(ids(renameItem(two, 0, 'core', plain))).toEqual(['core', 'b']);
+    expect(renameItem(two, 0, 'b', plain)).toBe(two);
+    expect(renameItem(two, 0, ' ', plain)).toBe(two);
+  });
+
+  it('sets fields rounded and clamped, and refuses what does not fit', () => {
+    const set = (key: string, value: unknown) => {
+      const result = setItemField(two, 0, key, value, list);
+      return result.ok ? result.items[0][key] : result.error;
+    };
+    expect(set('radius', 9)).toBe(2);
+    expect(set('sides', 4.6)).toBe(5);
+    expect(set('sides', 99)).toBe(12);
+    expect(set('at', [5, 0, -5])).toEqual([1, 0, -1]);
+    expect(set('shape', 'box')).toBe('box');
+    expect(set('shape', 'cone')).toMatch(/one of its options/);
+    expect(set('radius', NaN)).toMatch(/expected a number/);
+    expect(set('nope', 1)).toMatch(/no field nope/);
+    expect(setItemField(two, 4, 'radius', 1, list).ok).toBe(false);
+  });
+
+  it('shows and hides only when the list declares showField', () => {
+    expect(setItemShown(two, 1, false, list)[1]).toMatchObject({ on: false });
+    expect(setItemShown(two, 1, false, { ...list, showField: undefined })).toBe(two);
+  });
+});
+
+describe('Editor lists: fields', () => {
+  it('shows fields by the item values, unset ones counting as their default', () => {
+    const keys = (item: Record<string, unknown>) => visibleFields(list, item).map(field => field.key);
+    expect(keys({ shape: 'sphere' })).toEqual(['name', 'on', 'shape', 'radius', 'tint', 'at']);
+    expect(keys({ shape: 'box' })).toContain('sides');
+    expect(keys({ shape: 'box', on: false })).not.toContain('sides');
+    expect(keys({})).toContain('radius');
+  });
+
+  it('cycles a select, wrapping and skipping disabled options', () => {
+    expect(cycleFieldValue(list, { shape: 'sphere' }, 'shape', 1)).toBe('box');
+    expect(cycleFieldValue(list, { shape: 'box' }, 'shape', 1)).toBe('sphere');
+    expect(cycleFieldValue(list, { shape: 'sphere' }, 'shape', -1)).toBe('box');
+    expect(cycleFieldValue(list, {}, 'radius', 1)).toBeUndefined();
   });
 });
