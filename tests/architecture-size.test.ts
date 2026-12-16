@@ -94,7 +94,10 @@ const LIMIT = 750;
 // 2026-12-16 Pulse Volume in the editor, expires 2027-01-31: raised 114,043 → 114,220 (+177) for
 // camera rigs, handle writes, number-or-blank rows, list counts, exact previews and playback; measured
 // 114,220 (same instruction).
-const SOURCE_LINES_CEILING = 114220;
+// 2026-12-16 panel builder and studio --base, expires 2027-01-31: raised 114,220 → 117,100 (+2,880)
+// for the drag-and-drop Build panel and the frozen Studio under a subpath; measured 117,051
+// (Marcus's pick; standing yes to lift it for any build that passes everything else).
+const SOURCE_LINES_CEILING = 117100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
