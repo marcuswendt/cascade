@@ -39,9 +39,10 @@
   };
   const scope = bookmarkScope();
 
-  /** Undo can rebuild nodes, so a gesture resolves the live one by id. */
+  /** The node with the camera: the one the hook's rig names, or the viewed one. Undo can rebuild nodes, so a gesture resolves it by id. */
   function live(): Node | null {
-    return (node && $sharedContextStore?.graph?.getNode?.(node.id)) || node;
+    const graph = $sharedContextStore?.graph;
+    return (node && ((measures?.node && graph?.getNode?.(measures.node)) || graph?.getNode?.(node.id))) || node;
   }
 
   // Props arrive when a project node compiles and change under undo, outside

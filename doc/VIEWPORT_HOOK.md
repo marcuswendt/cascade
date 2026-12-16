@@ -70,6 +70,31 @@ single name: an `[x, y, z]` value, or for scale one number. With `list` and
 
 A drag is one undo step. Esc during a drag puts the values back.
 
+## Other nodes
+
+The last node of a chain can describe, and edit, what the nodes before it own.
+`inputs` holds one entry per connected input port: `nodeId`, `module`, `props`
+and that node's own `inputs`. Subnets are seen through, a bypassed node has
+`bypassed: true`, and a wire that closes a loop is left out. The hook runs again
+when any node upstream changes, but only if it reads `inputs`.
+
+`node` on an object, a handle, `rig` or `refine` names the node it is about:
+
+```ts
+export const viewport: ViewportHook = ({ inputs: { form, camera } }) => form && camera ? {
+  rig: { node: camera.nodeId },
+  objects: [{ id: 'form', node: form.nodeId, pivot: form.props.position, handles: { move: { target: 'position' } } }],
+} : null;
+```
+
+- Left out, it is the viewed node; a handle first takes its object's node.
+- `write` and `frame` may return a list of `{ node, name, value }` to set props
+  on several nodes. The drag is still one undo step, and Esc restores them all.
+- With `rig.node`, `camera` comes from that node and orbits, Frame, bookmarks,
+  the lock and crops belong to it. The hook may be called twice in a row, the
+  first time with the viewed node's camera.
+- Object ids must be unique in the scene, whichever nodes they are on.
+
 ## Keys
 
 | Key | Does |

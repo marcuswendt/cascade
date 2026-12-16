@@ -1,5 +1,5 @@
 import type {
-  Vec3Tuple, ViewportBounds, ViewportCamera, ViewportHook, ViewportObject, ViewportPrimitive, ViewportRay, ViewportScene,
+  Vec3Tuple, ViewportBounds, ViewportCamera, ViewportHook, ViewportInputs, ViewportObject, ViewportPrimitive, ViewportRay, ViewportScene,
 } from '../../../packages/contracts/src/index.js';
 import { detectCameraRig, readCamera, type CameraParam } from './paramCamera';
 import { add, cameraFromRig, cross, dot, FLAT_CAMERA, normalize, projector, scale, sub, type Projector } from './projection';
@@ -13,18 +13,37 @@ export interface OverlayView {
   readonly objects: readonly ViewportObject[];
 }
 
-/** Call the hook with a node's parameters. Null when it returns nothing; a hook that throws is the caller's to report. */
+/** What is upstream of the viewed node, asked for only when the hook or its rig needs it. */
+export interface HookGraph {
+  readonly inputs: () => ViewportInputs;
+  readonly params: (nodeId: string) => readonly CameraParam[] | undefined;
+  /** The node `rig` named last time, which saves the second call below. */
+  readonly cameraNode?: string;
+}
+
+/** Call the hook with a node's parameters. Null when it returns nothing; a hook that throws is the caller's to report. Without `graph` it sees no inputs. */
 export function evaluateHook(
-  hook: ViewportHook, nodeId: string, params: readonly CameraParam[], aspect: number, selected: string | null,
+  hook: ViewportHook, nodeId: string, params: readonly CameraParam[], aspect: number, selected: string | null, graph?: HookGraph,
 ): OverlayView | null {
-  const rig = detectCameraRig(params);
-  const derived = rig ? cameraFromRig(rig, readCamera(rig, params)) : FLAT_CAMERA;
   const props = Object.fromEntries(params.map(param => [param.name, param.value]));
-  const scene = hook({ nodeId, props, camera: derived, aspect, selected });
+  const run = (cameraNode: string | undefined) => {
+    const held = (cameraNode !== undefined && cameraNode !== nodeId && graph?.params(cameraNode)) || params;
+    const rig = detectCameraRig(held), derived = rig ? cameraFromRig(rig, readCamera(rig, held)) : FLAT_CAMERA;
+    const scene = hook({ nodeId, props, camera: derived, aspect, selected, get inputs() { return graph?.inputs() ?? {}; } });
+    return { scene, camera: scene?.camera ?? (rig && scene?.rig ? cameraFromRig({ ...rig, ...scene.rig }, readCamera(rig, held)) : derived) };
+  };
+  let result = run(graph?.cameraNode);
+  // The camera is on a node only the hook could name: once more, with that camera.
+  if (result.scene && result.scene.rig?.node !== graph?.cameraNode) result = run(result.scene.rig?.node);
+  const { scene, camera } = result;
   if (!scene) return null;
-  const camera = scene.camera ?? (rig && scene.rig ? cameraFromRig({ ...rig, ...scene.rig }, readCamera(rig, params)) : derived);
   return { scene, camera, view: projector(camera, aspect), aspect, objects: Array.isArray(scene.objects) ? scene.objects : [] };
 }
+
+/** The selected object, when the selection is on the node that owns it. */
+export const selectedObject = (
+  overlay: OverlayView | null, nodeId: string | undefined, selection: { readonly nodeId: string; readonly itemId: string } | null,
+): ViewportObject | null => (selection && overlay?.objects.find(object => object.id === selection.itemId && (object.node ?? nodeId) === selection.nodeId)) || null;
 
 export interface Ball { readonly center: Vec3Tuple; readonly radius: number }
 

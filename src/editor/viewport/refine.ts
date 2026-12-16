@@ -9,6 +9,18 @@ export function refineSteps(rule: ViewportRefine, stored: unknown): number[] {
   return [rule.moving, ...(rule.levels ?? []).filter(between)];
 }
 
+type NodeOf = (id: string) => Node | null | undefined;
+
+/** Whether a node or one that feeds it has failed. Everything after a failure stays dirty and never cooks, so nothing may wait for it. */
+function failed(node: Node, nodeOf: NodeOf, seen = new Set<Node>()): boolean {
+  if (seen.has(node)) return false;
+  seen.add(node);
+  return node.hasSettledFailure || node.inputs.some(input => input.connections.some(({ from }) => {
+    const source = nodeOf(from.nodeId);
+    return !!source && failed(source, nodeOf, seen);
+  }));
+}
+
 /**
  * Cooks a node at cheaper values while it moves, and at its own once it rests.
  *
@@ -31,7 +43,8 @@ export function createRefiner() {
   return {
     stop,
     destroy() { stop(); forget(); },
-    step(node: Node | null, rule: unknown, moved: boolean, now: number): void {
+    /** `node` holds the prop; `viewed` is the picture, which must have cooked too before the next level. */
+    step(node: Node | null, rule: unknown, moved: boolean, now: number, viewed: Node | null = node, nodeOf: NodeOf = () => null): void {
       const valid = isViewportRefine(rule) ? rule : null;
       if (held && (held.node !== node || held.prop !== valid?.prop)) stop();
       if (!node || !valid || (!held && !moved)) return;
@@ -43,7 +56,8 @@ export function createRefiner() {
         return;
       }
       if (!held || now - held.stillSince < (valid.idle ?? 250)) return;
-      if (held.step > 0 && node.isDirty && !node.hasSettledFailure) return;
+      const cooking = (each: Node | null) => !!each && each.isDirty && !failed(each, nodeOf);
+      if (held.step > 0 && (cooking(node) || cooking(viewed))) return;
       held.step += 1;
       if (held.step < steps.length) put(node, valid.prop, steps[held.step]);
       else stop();
