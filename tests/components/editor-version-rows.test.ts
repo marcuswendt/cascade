@@ -72,7 +72,9 @@ describe('saved version rows', () => {
     await type('Ay', ' New ', 'Enter');
     await view.findByRole('button', { name: 'New' });
     await type('New', '', 'Enter');
-    await waitFor(() => expect(adapter.label.mock.calls).toEqual([['Ay', 'New'], ['Ay', null]]));
+    await waitFor(() => expect(adapter.label).toHaveBeenCalledTimes(2));
+    expect(adapter.label).toHaveBeenNthCalledWith(1, 'Ay', 'New');
+    expect(adapter.label).toHaveBeenNthCalledWith(2, 'Ay', null);
   });
 
   it('deletes on the second click only', async () => {
