@@ -236,8 +236,6 @@ function configureNode(
 export function registerDefinitionNodes(
   registrations: readonly DefinitionNodeRegistration[],
   capabilities: RuntimeCapabilities = {},
-  /** Called whenever one of these nodes is created (a graph load creates them before it cooks). */
-  onCreate?: () => void,
 ): void {
   const libraries = new Map<string, Record<string, NodeClass>>();
   for (const registration of registrations) {
@@ -255,7 +253,6 @@ export function registerDefinitionNodes(
 
       protected setup(): void {
         configureNode(this, registration, capabilities);
-        onCreate?.();
       }
     };
     libraries.set(libraryId, classes);

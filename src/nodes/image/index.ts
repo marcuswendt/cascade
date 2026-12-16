@@ -9,9 +9,7 @@
 import { imageNodeRegistrations } from '../../../packages/runtime/src/builtins/image/index.js';
 import { studioImageAssetCapability } from '../definition/browserCapabilities.js';
 import { registerDefinitionNodes } from '../definition/DefinitionNode.js';
-import { preloadWasmKernels } from '../definition/wasmVipsBrowser.js';
 
-// An image node in the graph means wasm-vips will be wanted: start it while the graph loads.
-registerDefinitionNodes(imageNodeRegistrations, { assets: studioImageAssetCapability }, preloadWasmKernels);
+registerDefinitionNodes(imageNodeRegistrations, { assets: studioImageAssetCapability });
 
 export { imageLibrary } from './library.js';
