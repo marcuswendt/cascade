@@ -438,7 +438,7 @@
       <span>Loop</span>
     </label>
     <label class="field" title="Realtime holds the fps and skips frames not cooked yet; Sequential shows every frame, slower if it must. Both fill the cache, and a full cache plays in real time.">
-      <span>Play</span>
+      <span>Mode</span>
       <select class="mode" bind:value={mode} aria-label="Playback mode">
         <option value="realtime">Realtime</option>
         <option value="sequential">Sequential</option>

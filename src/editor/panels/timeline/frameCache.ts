@@ -26,7 +26,7 @@ export interface FrameSpan {
 }
 
 /** A gigabyte of pictures: about 120 frames at 1920x1080, RGBA. */
-export const DEFAULT_CACHE_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_CACHE_BYTES = 1024 * 1024 * 1024;
 
 export class FrameCache<T> {
   private frames = new Map<number, CachedFrame<T>>();
