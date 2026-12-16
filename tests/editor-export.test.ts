@@ -306,6 +306,8 @@ describe('cascade export boundary', () => {
       crops: [{ name: 'Cover', camera: { yaw: 1 }, gate: '4:5' }],
       lists: [{ id: 'items', label: 'Items', node: 'shape', prop: 'items', fields: [{ key: 'name', label: 'Name', control: 'text' }] }],
       objects: [{ id: 'o', node: 'shape', parameters: ['radius'] }], shortcuts: [{ key: 'Mod+ArrowUp', param: 'radius', step: 1 }],
+      buttons: [{ id: 'flat', label: 'Flat', group: 'Light', order: -1, actions: [{ do: 'reset', params: ['radius'] }] }],
+      links: [{ from: 'radius', to: 'edge', mode: 'scale', by: 0.5 }],
       parameters: [
         { id: 'radius', node: 'shape', prop: 'radius', group: 'Light', options: [{ value: 1, label: 'One', group: 'Small' }, { value: 2, label: 'Two' }] },
         { id: 'edge', node: 'shape', prop: 'edge', group: 'Light', subgroup: 'Fog', inherits: { param: 'radius', blank: -1 },

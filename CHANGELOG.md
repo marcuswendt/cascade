@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- `cascade export` and `cascade export --studio` keep `editor.buttons` and `editor.links`; 0.26.0 dropped both, so an exported editor had no scripted buttons or linked controls.
+
 ## 0.26.0 — 2026-12-16
 
 ### Added
