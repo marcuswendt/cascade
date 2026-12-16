@@ -80,7 +80,9 @@ const LIMIT = 750;
 // legacy shell binding factory deleted; measured 109,349 on ec6a304 + lane E).
 // 2026-12-16 r11 lane D, expires 2027-01-31: raised 109,349 → 109,363 (+14) for the stage cache
 // output arguments (stageCache.ts +12) and the --no-cache help lines (+2); measured 109,363.
-const SOURCE_LINES_CEILING = 109363;
+// 2026-12-16 r11 lane B, expires 2027-01-31: raised 109,363 → 109,372 (+9) for hashing small
+// working images on the thread pool (headlessIo.ts); measured 109,372 with lanes B, D and E merged.
+const SOURCE_LINES_CEILING = 109372;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
