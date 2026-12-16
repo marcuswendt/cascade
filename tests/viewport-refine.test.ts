@@ -7,6 +7,7 @@ import { Node } from '@/nodes/Node';
 import { cookedProps, withStoredProps } from '@/nodes/cookOverrides';
 import { historyState } from '@/editor/stores/historyStore';
 import { createRefiner, refineSteps } from '@/editor/viewport/refine';
+import { readSettings, wheelMove } from '@/editor/viewport/viewportControls';
 import { serializeGraph } from '@/utils/fileSystem';
 
 const rule = { prop: 'steps', moving: 16, levels: [48], idle: 100 };
@@ -44,6 +45,16 @@ it('ends on the stored value, with the document and history untouched, and does 
   for (let now = 200; now < 2000; now += 100) refiner.step(node, rule, false, now);
   expect(node.isDirty).toBe(false);
   expect(get(historyState)).toBe(history);
+});
+
+it('reads a wheel as a trackpad only when told to, and remembers the choice', () => {
+  const swipe = { deltaX: 8, deltaY: -20, ctrlKey: false, shiftKey: false };
+  for (const mode of ['auto', 'off'] as const) expect(wheelMove(mode, swipe)).toEqual({ kind: 'dolly', notches: 0.2 });
+  expect(wheelMove('on', swipe)).toEqual({ kind: 'orbit', dx: -8, dy: 20 });
+  expect(wheelMove('on', { ...swipe, shiftKey: true }).kind).toBe('pan');
+  expect(wheelMove('on', { ...swipe, ctrlKey: true })).toEqual({ kind: 'dolly', notches: 2 });
+  expect(readSettings('{"trackpad":"on"}').trackpad).toBe('on');
+  expect(readSettings('{"trackpad":"maybe"}').trackpad).toBe('auto');
 });
 
 it('waits for a level to cook before the next', () => {

@@ -21,6 +21,7 @@
     snapshotCamera, snapshotChanges, viewPresetChanges, VIEW_PRESETS,
     type CameraChange, type CameraRig, type ViewPreset,
   } from './paramCamera';
+  import { TRACKPAD_MODES, updateSettings, viewportSettings, wheelMove } from './viewportControls';
   import { bookmarkScope, bookmarksRevision, loadBookmarks, saveBookmarks, viewKey, type ViewBookmarks } from './viewMemory';
 
   export let node: Node | null;
@@ -154,8 +155,9 @@
       // A burst of wheel ticks is one gesture, so one undo.
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => { recorded = false; }, 350);
-      const vals = readCamera(found.rig, found.node.parameters);
-      apply(holdPivot(found.rig, vals, dollyChanges(found.rig, vals, -e.deltaY / 100), pivot));
+      const vals = readCamera(found.rig, found.node.parameters), by = wheelMove($viewportSettings.trackpad, e);
+      apply(by.kind === 'pan' ? panChanges(found.rig, vals, by.dx, by.dy, pictureRect(host!)?.height ?? host!.clientHeight)
+        : holdPivot(found.rig, vals, by.kind === 'orbit' ? orbitChanges(found.rig, vals, by.dx, by.dy) : dollyChanges(found.rig, vals, by.notches), pivot));
     };
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -212,6 +214,8 @@
     <button class:on={bookmarks.locked} on:click={toggleLock} title="Lock the camera: drag, wheel, views and bookmarks leave it alone">
       {bookmarks.locked ? 'Locked' : 'Lock'}
     </button>
+    <button class:on={$viewportSettings.trackpad !== 'auto'} on:click={() => updateSettings({ trackpad: TRACKPAD_MODES[(TRACKPAD_MODES.indexOf($viewportSettings.trackpad) + 1) % TRACKPAD_MODES.length]! })}
+      title="Trackpad. On: swipe orbits, shift-swipe pans, pinch dollies. Auto and Off: the wheel dollies">Trackpad: {{ auto: 'Auto', on: 'On', off: 'Off' }[$viewportSettings.trackpad]}</button>
     <span class="readout">yaw {fmt(values.yaw)} pitch {fmt(values.pitch)}{values.distance !== undefined ? ` dist ${fmt(values.distance)}` : ''}</span>
   </div>
 {/if}

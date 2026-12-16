@@ -20,10 +20,22 @@ export interface ViewportSettings {
   readonly gate: string | null;
   /** Camera values and navigation hints over the picture. */
   readonly hud: boolean;
+  readonly trackpad: TrackpadMode;
+}
+
+/** Whether wheel events are a trackpad's. `auto` and `off` both dolly: the rig has never told the two apart. */
+export type TrackpadMode = 'auto' | 'on' | 'off';
+export const TRACKPAD_MODES: readonly TrackpadMode[] = ['auto', 'on', 'off'];
+
+/** What a wheel event does to the camera: a turn or pan in pixels, or a dolly in notches. A browser sends a pinch as ctrl+wheel. */
+export function wheelMove(mode: TrackpadMode, e: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'ctrlKey' | 'shiftKey'>): { kind: 'orbit' | 'pan'; dx: number; dy: number } | { kind: 'dolly'; notches: number } {
+  if (mode !== 'on') return { kind: 'dolly', notches: -e.deltaY / 100 };
+  if (e.ctrlKey) return { kind: 'dolly', notches: -e.deltaY / 10 };
+  return { kind: e.shiftKey ? 'pan' : 'orbit', dx: -e.deltaX, dy: -e.deltaY };
 }
 
 const SETTINGS_KEY = 'cascade.viewport.tools.v1';
-const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false };
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false, trackpad: 'auto' };
 
 export function readSettings(text: string | null): ViewportSettings {
   let stored: Partial<ViewportSettings> = {};
@@ -34,6 +46,7 @@ export function readSettings(text: string | null): ViewportSettings {
     wireOnly: flag('wireOnly'), grid: flag('grid'), axes: flag('axes'),
     tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
     gate: readGate(stored.gate), hud: stored.hud === true,
+    trackpad: TRACKPAD_MODES.includes(stored.trackpad!) ? stored.trackpad! : DEFAULTS.trackpad,
   };
 }
 
