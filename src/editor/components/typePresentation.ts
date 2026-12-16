@@ -36,7 +36,7 @@ export function inferCascadeType(value: unknown): string {
   return 'any';
 }
 
-export function mediaUrl(path: string, options: { width?: number; raw?: boolean; version?: number } = {}): string {
+export function mediaUrl(path: string, options: { width?: number; raw?: boolean; version?: number; exact?: boolean } = {}): string {
   if (/^(https?:|data:|blob:)/.test(path)) return path;
   // An image the image library kept in the page has no file behind it.
   const kept = studioImageUrl(path);
@@ -46,6 +46,12 @@ export function mediaUrl(path: string, options: { width?: number; raw?: boolean;
   const params = new URLSearchParams();
   if (options.raw || /\.svg$/i.test(clean)) params.set('raw', '1');
   else if (options.width) params.set('w', String(options.width));
+  // The default preview is small and lossy, which blocks up a soft gradient. A picture
+  // somebody judges is exact on this machine, and the best lossy copy over a network.
+  if (options.exact && !params.has('raw')) {
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(globalThis.location?.hostname ?? '')) params.set('fmt', 'png');
+    else params.set('q', '100');
+  }
   if (options.version) params.set('v', String(options.version));
   const query = params.toString();
   return `/api/media/${encoded}${query ? `?${query}` : ''}`;

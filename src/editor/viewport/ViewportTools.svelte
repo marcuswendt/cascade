@@ -10,7 +10,7 @@
    * never reaches CameraRig, and a press that barely moves is a click.
    */
   import { onMount } from 'svelte';
-  import type { EditorDeclaration, Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import type { EditorDeclaration, Vec3Tuple, ViewportRig } from '../../../packages/contracts/src/index.js';
   import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import { viewportHookOf } from '@/nodes/viewportHooks';
@@ -33,6 +33,9 @@
   export let host: HTMLElement;
   /** The point orbits hold still, shared with CameraRig. */
   export let pivot: Vec3Tuple | null = null;
+  /** What the hook says the camera props measure, for CameraRig's drags. */
+  export let measures: ViewportRig | undefined = undefined;
+  $: measures = overlay?.scene.rig;
 
   const MODE_LABELS: Record<OverlayMode, string> = { off: 'Off', moving: 'While moving', always: 'Always' };
   const TOOLS: ReadonlyArray<{ tool: HandleTool; label: string; title: string }> = [
@@ -90,7 +93,7 @@
       gesture()(Object.entries(overlay.scene.frame(ball, overlay.aspect)).map(([name, value]) => ({ name, value })));
       return;
     }
-    const rig = overlay.scene.camera ? null : detectCameraRig(target.parameters);
+    const rig = overlay.scene.camera ? null : detectCameraRig(target.parameters, overlay.scene.rig);
     if (!rig) return;
     const values = readCamera(rig, target.parameters);
     gesture()(action === 'frame' ? frameChanges(rig, values, ball, overlay.aspect) : centerChanges(rig, values, ball.center));

@@ -85,6 +85,31 @@ describe('handles', () => {
     expect(drag('scale', null, null, [500, 0]).moved[0]!.size).toBe(3);
   });
 
+  it('lets the node turn a position into props of its own', () => {
+    const overlay = at(), frame = { view: overlay.view, width: 800, height: 500 };
+    const polar = ([x, y, z]: readonly [number, number, number]) => ({ angle: Math.atan2(y, x) / Math.PI * 180, distance: Math.hypot(x, y, z) });
+    const object: ViewportObject = { id: 'b', pivot: [1, 0, 0], handles: { move: { unit: 2, write: polar } } };
+    const parts = handleParts(object, 'move', frame, []), part = parts.find(candidate => candidate.axis === 0)!, [x, y] = part.points[1]!;
+    const update = beginHandleDrag({ object, tool: 'move', part, frame, params: [], x, y })!;
+    expect(update(x, y)).toEqual([{ name: 'angle', value: 0 }, { name: 'distance', value: 0.5 }]);
+    expect(update(x + 40, y)[1]!.value).toBeGreaterThan(0.5);
+    expect(update(x + 40, y)[0]!.value).toBe(0);
+  });
+
+  it('points along a handle\'s own axes where it gives them', () => {
+    const overlay = at(), frame = { view: overlay.view, width: 800, height: 500 };
+    const tip = (own?: [number, number, number]) => {
+      const object = { ...overlay.objects[0]!, rotation: [0, 0, 90] as [number, number, number] };
+      const scale = { target: ['sx', 'sy', 'sz'] as [string, string, string], rotation: own };
+      const points = handleParts({ ...object, handles: { scale } }, 'scale', frame, [...params(), ...['sx', 'sy', 'sz'].map(name => ({ name, value: 1 }))]).find(part => part.axis === 0)!.points;
+      const from = points[0]!, to = points[points.length - 1]!;
+      return [Math.round(to[0] - from[0]), Math.round(to[1] - from[1])] as const;
+    };
+    const turned = tip(), own = tip([0, 0, 0]);
+    expect([Math.abs(turned[0]), Math.sign(turned[1])]).toEqual([0, -1]);
+    expect([Math.sign(own[0]), Math.abs(own[1])]).toEqual([1, 0]);
+  });
+
   it('is one undo entry for a drag, written to the live node, and none for a press', () => {
     const order: string[] = [];
     const make = () => { const node = { id: 'n', parameters: params(), setParameter: (name: string, value: unknown) => { order.push(name); node.parameters.find(p => p.name === name)!.value = value; } }; return node; };

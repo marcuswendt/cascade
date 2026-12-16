@@ -16,6 +16,7 @@ import {
   type PublishedParameter,
   type SceneFile,
   inheritanceOf,
+  isNumberControl,
   ruleHolds,
   validateEditorKeys,
 } from "@cascade/contracts";
@@ -398,6 +399,12 @@ export function coerceValue(
   // A declared blank passes whatever the control; null, which no typed prop can cook, does not.
   const blank = inheritanceOf(parameter)?.blank ?? null;
   if (blank !== null && JSON.stringify(value) === JSON.stringify(blank)) return { value: blank };
+  // A number or a blank, held as text: checked as a number, kept as text.
+  if (typeof current === "string" && isNumberControl(control)) {
+    if (value === "" && inheritanceOf(parameter)) return { value };
+    const number = typeof value === "string" && value.trim() ? Number(value) : value;
+    return typeof number === "number" && Number.isFinite(number) ? { value: String(number) } : reject("expected a number");
+  }
   switch (control) {
     case "number":
     case "slider":

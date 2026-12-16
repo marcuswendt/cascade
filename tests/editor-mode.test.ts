@@ -54,6 +54,13 @@ describe('Editor mode: layout selection', () => {
     expect(plan.add.find(panel => panel.id === EDITOR_TIMELINE_ID)).toMatchObject({ type: 'timeline', position: 'below', referencePanel: 'viewer-main' });
   });
 
+  it('gives a graph that declares playback a transport, without the key sheet', () => {
+    const timeline = (options: { hasKeyframes: boolean; playback?: boolean }) => editorLayoutPlan(studioGroups, options).add.find(panel => panel.id === EDITOR_TIMELINE_ID);
+    expect(timeline({ hasKeyframes: false, playback: true })).toMatchObject({ type: 'timeline', position: 'below', height: 55 });
+    expect(timeline({ hasKeyframes: true, playback: true })?.height).toBeUndefined();
+    expect(timeline({ hasKeyframes: false })).toBeUndefined();
+  });
+
   it("adds the graph's project panel under the parameters", () => {
     const plan = editorLayoutPlan(studioGroups, { hasKeyframes: false, projectPanel: 'PulseLook' });
     expect(plan.add[1]).toMatchObject({ type: 'project:PulseLook', referencePanel: EDITOR_PANEL_ID, params: { projectPanelName: 'PulseLook' } });

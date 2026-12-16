@@ -35,6 +35,10 @@ the frame. Without them the picture is 2 units tall, centred, seen along -z. A
 node with other conventions returns `camera`, and `frame(bounds, aspect)` for
 the Frame key. Centre pivot needs the derived camera.
 
+A node whose camera props measure something else says so in `rig`:
+`orthoHeight` is the world units across the picture's height at zoom 1 in a
+parallel view (default 2), and `panHeight` the pan units across it in every view.
+
 ## Objects
 
 - `primitives`: `line`, `circle`, `sphere`, `point`, `label`. The far half of a
@@ -57,6 +61,12 @@ single name: an `[x, y, z]` value, or for scale one number. With `list` and
 - Scale runs along the object's own axes; the centre square scales evenly.
 - `unit` converts: world units or degrees per unit of the value (`57.29578` for
   radians, `[1, -1, 1]` for a y that points down). `min` and `max` clamp.
+- `rotation` gives one handle its own axes, in Euler degrees, where they are not
+  the object's: a scale along the world axes, say.
+- `write` takes the place of `target` when the props hold the value another way.
+  It gets the new position, rotation or scale and returns the props to set. For a
+  node that stores a direction and a distance:
+  `write: ([x, y]) => ({ angle: (Math.atan2(y, x) * 180) / Math.PI, distance: Math.hypot(x, y) })`.
 
 A drag is one undo step. Esc during a drag puts the values back.
 

@@ -32,6 +32,11 @@ describe('Editor mode chrome', () => {
     expect(editorMenu(file, true).map(item => ('action' in item ? item.action : '-'))).toEqual(['openScene', '-', 'about']);
   });
 
+  it('keeps the way back to the editor this Studio was opened from', () => {
+    const view = [{ action: 'toggleEditorMode' }, { type: 'separator' }, { action: 'backToEditor' }, { type: 'separator' }, { action: 'focusGraph' }];
+    expect(editorMenu(view, false)).toEqual([{ action: 'backToEditor' }]);
+  });
+
   it('does not offer Presentation Mode on a touch screen, which has no key to leave it', () => {
     const view = [{ action: 'presentationMode' }];
     expect(editorMenu(view, false)).toEqual(view);

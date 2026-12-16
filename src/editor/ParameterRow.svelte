@@ -14,7 +14,8 @@
   import Diamond from '@lucide/svelte/icons/diamond';
   import { keyState } from './keyframeGesture';
   import { normalizeType } from '@/types/coreTypes';
-  import { isDriven, withValue, type RowInheritance } from './inheritedRows';
+  import { isNumberControl, numberAs } from '../../packages/contracts/src/index.js';
+  import { isDriven, numberView, withValue, type RowInheritance } from './inheritedRows';
   import { keyParameterAt, parameterDragSourceFor, parameterGesturesFor } from './parameterRowActions';
 
   export let node: Node;
@@ -33,6 +34,9 @@
   /** Draws a non-numeric row as a select of these (published options), whatever the prop declares. */
   export let choices: { value: unknown; label: string }[] | undefined = undefined;
 
+  /** The published control: a number one draws a text prop (a number or a blank) as a number, and writes it back as text. */
+  export let control: string | undefined = undefined;
+
   /** A published `inherits` row: what it shows while blank and what a revert writes. */
   export let inherited: RowInheritance | undefined = undefined;
   export let onRevert: (blank: any) => void = () => {};
@@ -42,7 +46,7 @@
   const context = {
     node: () => node,
     keyed: () => { keyTick += 1; onKeyed(); },
-    keying: () => { if (inheriting && numeric) onChange(inherited?.value); },
+    keying: () => { if (inheriting && numeric) changeNumber(inherited?.value); },
   };
   const gestures = parameterGesturesFor(context);
   const dragSource = parameterDragSourceFor(context);
@@ -50,10 +54,12 @@
   /** The backing prop: the same store since the two parameter systems were
    *  unified, which is what lets the row offer a key or an expression. */
   $: bound = (node?.props?.[parameter.name] as Prop | undefined) ?? null;
-  $: numeric = !!bound && (bound.type === 'number' || bound.type === 'int');
+  $: asText = bound?.type === 'text' && isNumberControl(control);
+  $: numeric = !!bound && (asText || bound.type === 'number' || bound.type === 'int');
+  const changeNumber = (next: any) => onChange(asText ? numberAs('', next) : next);
   $: inheriting = !!inherited?.blank && !isDriven(bound);
   $: ranged = bound && range ? withRange(bound, range) : bound;
-  $: shown = ranged && inheriting ? withValue(ranged, inherited?.value) : ranged;
+  $: shown = ranged && asText ? numberView(ranged, inherited?.value) : ranged && inheriting ? withValue(ranged, inherited?.value) : ranged;
   $: value = inheriting ? inherited?.value : parameter.value;
   $: title = label ?? parameter.options?.label ?? parameter.name;
   $: fieldId = `param-${node?.id}-${parameter.name}`;
@@ -122,12 +128,12 @@
         {/key}
       </div>
       {#key `${parameter.name}-${shown.expression ?? ''}-${keyTick}`}
-        <ExpressionInput prop={shown} propKey={parameter.name} {node} onValueChange={onChange}>
+        <ExpressionInput prop={shown} propKey={parameter.name} {node} onValueChange={changeNumber}>
           <NumberInput
             prop={shown}
             id={fieldId}
             scrubHandle={scrubLabel}
-            onValueChange={onChange}
+            onValueChange={changeNumber}
             onExpressionChange={setExpression}
           />
         </ExpressionInput>

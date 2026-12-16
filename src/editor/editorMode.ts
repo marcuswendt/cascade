@@ -47,6 +47,8 @@ export interface PanelToAdd {
   readonly params?: Record<string, unknown>;
   /** Width its group opens at, in px; the dock sash still resizes it. */
   readonly width?: number;
+  /** Height its group opens at, in px, below the dock's usual minimum. */
+  readonly height?: number;
 }
 
 export interface EditorLayoutPlan {
@@ -62,11 +64,12 @@ export interface EditorLayoutPlan {
  * Which groups Editor mode hides and which panels it adds. Only the group
  * holding the viewer stays; the published parameters go to its right, the
  * graph's project panel (if any) shares that column, and a timeline goes
- * under the viewer only when something is keyed.
+ * under the viewer only when something is keyed, or the graph declares
+ * `playback`: then just its transport and ruler.
  */
 export function editorLayoutPlan(
   groups: readonly DockGroupSummary[],
-  options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; viewerId?: string; narrow?: boolean }>,
+  options: Readonly<{ hasKeyframes: boolean; playback?: boolean; projectPanel?: string; viewerId?: string; narrow?: boolean }>,
 ): EditorLayoutPlan {
   const viewer = options.viewerId
     ?? groups.flatMap(group => group.panelIds).find(id => id === VIEWER_PANEL_ID || id.startsWith('viewer'))
@@ -79,8 +82,8 @@ export function editorLayoutPlan(
       position: 'below', referencePanel: EDITOR_PANEL_ID, params: { projectPanelName: options.projectPanel },
     });
   }
-  if (options.hasKeyframes) {
-    add.push({ id: EDITOR_TIMELINE_ID, type: 'timeline', title: 'Timeline', position: 'below', referencePanel: viewer });
+  if (options.hasKeyframes || options.playback) {
+    add.push({ id: EDITOR_TIMELINE_ID, type: 'timeline', title: 'Timeline', position: 'below', referencePanel: viewer, ...(options.hasKeyframes ? {} : { height: 55 }) });
   }
   return { hide, add, viewer };
 }

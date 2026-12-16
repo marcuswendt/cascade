@@ -31,4 +31,11 @@ describe('blanks', () => {
     for (const type of ['float', 'int', 'string', 'bool']) expect(() => runtimeValue(null, type, false, 'n.b')).toThrow(/got null/);
     expect(runtimeValue(-1, 'float', false, 'n.b')).toBe(-1);
   });
+  it('checks a number held as text as a number and keeps it text; empty text is its blank', () => {
+    const row = { id: 'b', node: 'n', prop: 'b', control: 'slider', inherits: { param: 'a', blank: '' } } as const;
+    expect([2, '2', ''].map(value => coerceValue(row, value, '1').value)).toEqual(['2', '2', '']);
+    expect(coerceValue(row, 'wide', '1').warning).toMatch(/expected a number/);
+    expect(coerceValue({ ...row, inherits: undefined }, '', '1').warning).toMatch(/expected a number/);
+    expect(coerceValue(row, 2, 1)).toEqual({ value: 2 });
+  });
 });

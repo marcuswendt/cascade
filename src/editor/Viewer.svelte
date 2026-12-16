@@ -8,6 +8,7 @@
   import { coerceImageRef, normalizeType, typeColor } from '@/types/coreTypes';
   import CoreValue from './components/CoreValue.svelte';
   import { inferCascadeType, mediaUrl } from './components/typePresentation';
+  import { isStudioPath } from '@/nodes/definition/studioImages';
   import { rasterizeGeometry, type GeometryKind } from '@/utils/geometryRaster';
   import { geometryRasterKey, valueFingerprint } from './viewerKeys';
   import SceneViewport from './viewport/SceneViewport.svelte';
@@ -482,13 +483,14 @@
       return b;
     }
 
-    // The true pixel size is only known from the first load; later loads are
-    // higher-resolution copies of the same image and must not redefine it.
+    // The pixel size of the largest copy loaded. A copy is never wider than was
+    // asked for, so only one that came back narrower is known to be all there is.
     let natural = { width: 0, height: 0 };
     let fitScale = 1;
     let scale = 1;
     let offset = { x: 0, y: 0 };
     let loadedWidth = 0;
+    let whole = false;
 
     // Zoom and pan survive a re-render of the same image. The viewer rebuilds
     // whenever the node re-cooks, and losing your position mid-inspection —
@@ -523,10 +525,10 @@
       zoomText.textContent = Math.round(scale * 100) + '%';
       // Ask for more pixels once the zoom has outgrown what is loaded. Stepped
       // rather than exact, so a wheel gesture doesn't refetch on every tick.
-      const needed = Math.min(natural.width, Math.ceil(natural.width * scale * 1.2));
+      const needed = Math.min(whole ? natural.width : 8192, Math.ceil(natural.width * scale * 1.2));
       if (natural.width && needed > loadedWidth * 1.25) {
         loadedWidth = needed;
-        img.src = mediaUrl(source, { width: needed, version: currentVersion });
+        if (!isStudioPath(source)) img.src = mediaUrl(source, { width: needed, version: currentVersion, exact: true });
       }
     }
 
@@ -706,13 +708,27 @@
     (img as unknown as Record<string, unknown>)[REFRESH_KEY] = (next: number) => {
       currentVersion = next;
       img.dataset.cascadeVersion = String(next);
-      img.src = mediaUrl(source, { width: loadedWidth || displayWidth(), version: next });
+      // An image kept in the page never changes under its path, and may already be dropped.
+      if (isStudioPath(source)) return;
+      img.src = mediaUrl(source, { width: loadedWidth || displayWidth(), version: next, exact: true });
       original.href = mediaUrl(source, { raw: true, version: next });
     };
 
     img.addEventListener('load', () => {
-      if (natural.width) return;
-      natural = { width: img.naturalWidth, height: img.naturalHeight };
+      const size = { width: img.naturalWidth, height: img.naturalHeight };
+      whole = size.width < loadedWidth || isStudioPath(source) || /^(data|blob):/.test(source);
+      if (natural.width) {
+        // Another copy, or a cook at another size: the picture stays where it is on screen.
+        const grew = size.width / natural.width, reshaped = Math.abs(size.height / size.width - natural.height / natural.width) > 0.01;
+        if (!size.width || (grew === 1 && !reshaped)) return;
+        natural = size;
+        scale /= grew;
+        fitScale /= grew;
+        if (reshaped) return fit();
+        apply();
+        return remember();
+      }
+      natural = size;
       if (saved && saved.userAdjusted) {
         // Come back to exactly where they were rather than snapping to fit.
         scale = saved.scale;
@@ -740,7 +756,7 @@
     observer.observe(wrapper);
 
     loadedWidth = displayWidth();
-    img.src = mediaUrl(source, { width: loadedWidth, version });
+    img.src = mediaUrl(source, { width: loadedWidth, version, exact: true });
   }
 
   // Render image viewer

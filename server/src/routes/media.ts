@@ -309,7 +309,8 @@ export function createMediaRouter(project: ProjectRoot): Router {
       }
       switch (format) {
         case 'png':
-          pipeline = pipeline.png({ compressionLevel: 9 });
+          // Asked for by the viewer on every cook: exact pixels, quickly, rather than the smallest file.
+          pipeline = pipeline.png({ compressionLevel: 3 });
           res.type('image/png');
           break;
         case 'jpeg':

@@ -39,7 +39,7 @@ const UNIT: readonly Vec3Tuple[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
 /** Directions the three handles of a tool point in. */
 function directions(object: ViewportObject, tool: HandleTool): readonly Vec3Tuple[] {
-  const [rx, ry, rz] = object.rotation ?? [0, 0, 0];
+  const [rx, ry, rz] = handleOf(object, tool)?.rotation ?? object.rotation ?? [0, 0, 0];
   // Rotation is x then y then z, so each angle turns about an axis the later ones have carried: one ring, one value.
   if (tool === 'rotate') return [turn(turn(UNIT[0]!, 1, ry), 2, rz), turn(UNIT[1]!, 2, rz), UNIT[2]!];
   if (tool === 'scale') return UNIT.map(axis => turn(turn(turn(axis, 0, rx), 1, ry), 2, rz));
@@ -61,9 +61,9 @@ const px = (frame: HandleView, at: Vec3Tuple): readonly [number, number] | null 
 export function handleParts(object: ViewportObject, tool: HandleTool, frame: HandleView, params: readonly HandleParam[]): HandlePart[] {
   const handle = handleOf(object, tool), center = px(frame, object.pivot), unit = worldPerPixel(frame, object.pivot);
   if (!handle || !center || unit === 0) return [];
-  const slots = readTarget(params, handle);
-  if (!slots) return [];
-  const writable = (axis: Axis) => typeof handle.target === 'string' ? !(typeof slots.whole === 'number' || (tool === 'scale' && slots.whole === undefined)) : handle.target[axis] !== null;
+  const slots = handle.write ? null : readTarget(params, handle);
+  if (!slots && !handle.write) return [];
+  const writable = (axis: Axis) => !slots || !handle.target ? true : typeof handle.target === 'string' ? !(typeof slots.whole === 'number' || (tool === 'scale' && slots.whole === undefined)) : handle.target[axis] !== null;
   const parts: HandlePart[] = [];
   directions(object, tool).forEach((direction, i) => {
     const axis = i as Axis;
@@ -121,9 +121,10 @@ interface TargetValues {
 }
 
 /** Read and write a handle's target: plain props, or paths in one item of a JSON list. Null when that is not there. */
-function readTarget(params: readonly HandleParam[], handle: ViewportHandle): TargetValues | null {
+function readTarget(params: readonly HandleParam[], { target, ...handle }: ViewportHandle): TargetValues | null {
+  if (target === undefined) return null;
   const param = (name: string) => params.find(candidate => candidate.name === name);
-  const names = typeof handle.target === 'string' ? [handle.target] : handle.target;
+  const names = typeof target === 'string' ? [target] : target;
   let read = (name: string): unknown => param(name)?.value;
   let write: TargetValues['write'] = entries => entries.map(([name, value]) => ({ name, value }));
   if (handle.list !== undefined) {
@@ -142,8 +143,8 @@ function readTarget(params: readonly HandleParam[], handle: ViewportHandle): Tar
     };
   } else if (names.some(name => name !== null && !param(name))) return null;
   return {
-    whole: typeof handle.target === 'string' ? read(handle.target) : undefined,
-    axis: axis => { const name = typeof handle.target === 'string' ? null : handle.target[axis]; return name === null ? undefined : read(name); },
+    whole: typeof target === 'string' ? read(target) : undefined,
+    axis: axis => { const name = typeof target === 'string' ? null : target[axis]; return name === null ? undefined : read(name); },
     write,
   };
 }
@@ -198,7 +199,7 @@ export interface HandleDragStart {
 /** Start a drag. The result maps a pointer position to what the parameters should now be. */
 export function beginHandleDrag({ object, tool, part, frame, params, x: x0, y: y0 }: HandleDragStart): ((x: number, y: number) => HandleWrite[]) | null {
   const handle = handleOf(object, tool), target = handle && readTarget(params, handle);
-  if (!handle || !target || !frame.width || !frame.height) return null;
+  if (!handle || (!target && !handle.write) || !frame.width || !frame.height) return null;
   const { view, width, height } = frame, pivot = object.pivot, axis = part.axis;
   const direction = axis === null ? null : directions(object, tool)[axis]!;
   const unit = (i: Axis) => (typeof handle.unit === 'number' ? handle.unit : handle.unit?.[i]) || 1;
@@ -229,6 +230,11 @@ export function beginHandleDrag({ object, tool, part, frame, params, x: x0, y: y
 
   return (x, y) => {
     const next = change(x, y), drives = (i: Axis) => axis === null || axis === i;
+    if (handle.write) {
+      const [a, b, c] = AXES.map(i => (drives(i) ? tidy(next(fallback(i), i), handle) : fallback(i)));
+      return Object.entries(handle.write([a!, b!, c!])).map(([name, value]) => ({ name, value }));
+    }
+    if (!target || !handle.target) return [];
     if (typeof handle.target !== 'string') {
       const names = handle.target;
       return target.write(AXES.flatMap(i => (names[i] !== null && drives(i) ? [[names[i], tidy(next(number(target.axis(i), i), i), handle)] as const] : [])));

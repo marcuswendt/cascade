@@ -131,6 +131,24 @@ describe('inherit rows in the Editor panel', () => {
     expect(shortcutChanges({ getNode: id => ({ id, parameters }) }, editor, { key: 'x', param: 'sub', toggle: true })[0].value).toBe(false);
   });
 
+  it('draws a number held as text with a number field, and writes it back as text', async () => {
+    const { graph, node, view } = setup();
+    node.param('own', '', { type: 'string' });
+    (graph.editor as any).parameters.push({ id: 'own', node: 'n', prop: 'own', label: 'Own', control: 'number', min: 0, max: 10, inherits: { param: 'radius', blank: '' } });
+    view.unmount();
+    const next = render(EditorParamsPanel, { props: { panelId: 'editor-main' } });
+    const input = () => next.getByText('Own').closest('.parameter')!.querySelector('input[type="text"]') as HTMLInputElement;
+    expect(input().value).toBe('5');
+    await fireEvent.focus(input());
+    await fireEvent.input(input(), { target: { value: '7' } });
+    expect(node.rawParameterValue('own')).toBe('7');
+    expect(input().value).toBe('7');
+    await fireEvent.blur(input());
+    await fireEvent.click(next.getByRole('button', { name: 'Revert Own to inherit Radius' }));
+    expect(node.rawParameterValue('own')).toBe('');
+    expect(input().value).toBe('5');
+  });
+
   it('warns about a missing blank only when the declaration says it is a number', () => {
     const warned = (control?: string) => validateEditorKeys({
       id: 'e', parameters: [{ id: 'a', node: 'n', prop: 'a' }, { id: 'b', node: 'n', prop: 'b', inherits: 'a', control }],

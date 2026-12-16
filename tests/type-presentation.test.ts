@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   colorCss,
   geometryPresentation,
@@ -21,6 +21,16 @@ describe('core type presentation', () => {
   it('creates safe media URLs for Python-authored project files', () => {
     expect(mediaUrl('./renders/my image.png', { width: 320 })).toBe('/api/media/renders/my%20image.png?w=320');
     expect(mediaUrl('https://example.test/image.png', { width: 320 })).toBe('https://example.test/image.png');
+  });
+
+  it('asks for exact pixels on this machine, and the best lossy copy over a network', () => {
+    const at = (hostname: string, path = 'a.png', raw?: boolean) => {
+      vi.stubGlobal('location', { hostname });
+      try { return mediaUrl(path, { width: 320, exact: true, raw }); } finally { vi.unstubAllGlobals(); }
+    };
+    expect(at('127.0.0.1')).toBe('/api/media/a.png?w=320&fmt=png');
+    expect(at('mac.example.ts.net')).toBe('/api/media/a.png?w=320&q=100');
+    expect([at('localhost', 'a.svg'), at('localhost', 'a.png', true)]).toEqual(['/api/media/a.svg?raw=1', '/api/media/a.png?raw=1']);
   });
 
   it('normalizes color tuples from JS objects and hex strings', () => {

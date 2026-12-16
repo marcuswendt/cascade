@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cookedProps, setCookOverride } from '../src/nodes/cookOverrides';
 import type { Node } from '../src/nodes/Node';
+import { frameChanges } from '../src/editor/viewport/frameCamera';
 import { detectCameraRig, panChanges, readCamera, type CameraParam } from '../src/editor/viewport/paramCamera';
 import { cameraFromRig, projector } from '../src/editor/viewport/projection';
 
@@ -44,6 +45,22 @@ describe('projection', () => {
     const [x, y] = projector(cameraFromRig(rig, readCamera(rig, moved)), 2).project([0, 0, 0])!;
     expect((x - 0.5) * 1000).toBeCloseTo(40, 0);
     expect((y - 0.5) * 500).toBeCloseTo(-25, 0);
+  });
+
+  it('reads the camera props in the units a hook declares: pan, parallel height and Frame', () => {
+    const measures = { orthoHeight: 2.2, panHeight: 2.2 };
+    const flat = [...params({ camDist: 9, zoom: 1.3 }), { name: 'camera', value: 'front', options: { choices: [{ value: 'front' }, { value: 'orbit' }] } }];
+    for (const list of [params({ camDist: 9, zoom: 1.3 }), flat]) {
+      const rig = detectCameraRig(list, measures)!, values = readCamera(rig, list);
+      const changes = panChanges(rig, values, 40, -25, 500);
+      expect(changes[0]!.value).toBeCloseTo(-40 * 2.2 / 1.3 / 500, 3);
+      const moved = { ...values, panX: changes[0]!.value, panY: changes[1]!.value };
+      expect((projector(cameraFromRig(rig, moved), 2).project([0, 0, 0])![0] - 0.5) * 1000).toBeCloseTo(40, 0);
+    }
+    const rig = detectCameraRig(flat, measures)!, values = readCamera(rig, flat);
+    expect(projector(cameraFromRig(rig, { ...values, zoom: 1 }), 1).project([0, 1.1, 0])![1]).toBeCloseTo(0);
+    const zoom = frameChanges(rig, values, { center: [0, 0, 0], radius: 1 }, 1).find(change => change.name === 'zoom')!.value as number;
+    expect(projector(cameraFromRig(rig, { ...values, zoom }), 1).project([0, 1, 0])![1]).toBeCloseTo(0.075);
   });
 });
 

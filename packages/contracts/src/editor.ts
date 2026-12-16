@@ -155,6 +155,8 @@ export interface EditorShortcut {
    * published parameter id as usual, and does nothing if there is none.
    */
   readonly field?: string;
+  /** The list `field` belongs to, when it is not `param`: `param` is then the parameter that cycles with no item selected. */
+  readonly list?: string;
 }
 
 /** CSS colours and a font family for the editor panel. */
@@ -287,7 +289,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
           else if (!presets.has(shortcut.preset)) error("shortcut-preset", `Shortcut ${shortcut.key} applies unknown preset ${shortcut.preset}`);
         } else if (typeof shortcut.param === "string") {
           // With `field`, param names a list: validateEditorLists checks it.
-          if (shortcut.field === undefined && !params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
+          if ((shortcut.field === undefined || shortcut.list !== undefined) && !params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
           if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step, toggle or cycle`);
           if (shortcut.step !== undefined && !(typeof shortcut.step === "number" && Number.isFinite(shortcut.step)))
             error("shortcut-action", `Shortcut ${shortcut.key} steps by a number`);
@@ -309,7 +311,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
     && (storage.namespace === undefined || typeof storage.namespace === "string")
     && (storage.options === undefined || isObject(storage.options))))
     error("storage", 'editor.storage must be { "adapter": name, "namespace"?: string, "options"?: object }');
-  out.push(...validateRows(editor.parameters ?? []));
+  out.push(...validateRows(editor.parameters ?? [], Array.isArray(editor.lists) ? editor.lists.map((list) => list?.id) : []));
   const collapsed: unknown = editor.collapsed;
   if (collapsed !== undefined) {
     const groups = new Set((editor.parameters ?? []).flatMap((p) => (!p.group ? [] : p.subgroup ? [p.group, `${p.group}/${p.subgroup}`] : [p.group])));
@@ -322,6 +324,12 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
     error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
   out.push(...validateEditorLists(editor));
   return out;
+}
+
+/** The preset a write to an `appliesPresets` parameter stands for, or undefined: the write is an ordinary one. */
+export function presetForChoice(editor: EditorDeclaration | undefined, change: Readonly<{ node: string; prop: string; value: unknown }>): EditorPreset | undefined {
+  const parameter = editor?.parameters?.find((p) => p.appliesPresets && p.node === change.node && p.prop === change.prop);
+  return parameter && editor?.presets?.find((preset) => preset.values[parameter.id] !== undefined && preset.values[parameter.id] === change.value);
 }
 
 /** A Studio link's origin (`https://host:port`), or null when it is not a bare http(s) origin. */
@@ -419,6 +427,12 @@ export interface PublishedParameter {
   readonly subgroup?: string;
   /** Blank means "as that parameter": drawn dimmed until edited, one click to revert. */
   readonly inherits?: InheritDeclaration;
+  /**
+   * Its choices stand for presets: picking one, or cycling to it, applies the
+   * first preset whose `values` hold it under this id. The panel then leaves
+   * out the preset buttons. A choice no preset holds is written as usual.
+   */
+  readonly appliesPresets?: boolean;
 }
 
 export type PublishedOutputFormat = "png" | "svg" | "json" | "text";

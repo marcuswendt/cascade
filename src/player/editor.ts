@@ -12,6 +12,9 @@
 import {
   effectiveValues,
   isScene,
+  listCounts,
+  numberAs,
+  presetForChoice,
   sceneFromGeometry,
   type CascadeDocument,
   type CascadeScene,
@@ -554,7 +557,12 @@ class EditorController {
     label.append(name, readout);
     wrap.append(label);
     const control = this.control(parameter);
-    const commit = (value: unknown) => void this.set(parameter.id, value).catch((error) => this.report(asError(error).message, 'bad'));
+    const apply = (input: unknown) => {
+      const value = numberAs(this.defaults[parameter.id], input);
+      const preset = presetForChoice(this.editor, { node: parameter.node, prop: parameter.prop, value });
+      return preset ? this.applyPreset(preset.id) : this.set(parameter.id, value);
+    };
+    const commit = (value: unknown) => void apply(value).catch((error) => this.report(asError(error).message, 'bad'));
     let refresh = () => {};
     const unit = parameter.unit ? ` ${parameter.unit}` : '';
     if (control === 'number' || control === 'slider' || control === 'int' || control === 'seed') {
@@ -751,7 +759,7 @@ class EditorController {
   }
 
   private refreshVisibility(): void {
-    const values = effectiveValues(this.parameters, this.values);
+    const values = { ...listCounts(this.editor.lists, (list) => this.values[`list:${list.id}`]), ...effectiveValues(this.parameters, this.values) };
     for (const parameter of this.parameters) {
       const row = this.rows.get(parameter.id);
       if (row) row.element.hidden = !isVisible(parameter, values);
@@ -841,6 +849,13 @@ class EditorController {
     for (const parameter of this.parameters)
       if (this.control(parameter) !== 'file' && !keep.has(parameter.id)) values[parameter.id] = this.defaults[parameter.id];
     Object.assign(values, preset?.values ?? {});
+    // A preset sets a list by the list's id, as items or text; here its prop is the scene parameter `list:<id>`.
+    for (const { id: list } of this.editor.lists ?? []) {
+      if (!(list in values) || !this.byId.has(`list:${list}`)) continue;
+      const items = values[list];
+      values[`list:${list}`] = typeof items === 'string' ? items : JSON.stringify(items);
+      if (!this.byId.has(list)) delete values[list];
+    }
     await this.assign(values);
     this.changed([...this.rows.keys()]);
     this.report(preset ? `Preset: ${preset.label}` : 'Graph defaults', 'ok');

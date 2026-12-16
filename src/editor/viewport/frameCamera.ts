@@ -81,7 +81,7 @@ export function frameChanges(rig: CameraRig, values: CameraValues, ball: Ball, a
       }
       fit.push({ name: rig.roles.distance, value: round(far) });
     } else if (rig.roles.zoom) {
-      fit.push({ name: rig.roles.zoom, value: round(MARGIN * Math.min(1, aspect) / ball.radius) });
+      fit.push({ name: rig.roles.zoom, value: round(MARGIN * Math.min(1, aspect) * (rig.orthoHeight ?? 2) / 2 / ball.radius) });
     }
   }
   return [...fit, ...centerChanges(rig, withChanges(rig, values, fit), ball.center)];

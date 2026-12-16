@@ -1,3 +1,4 @@
+import type { ViewportRig } from '../../../packages/contracts/src/index.js';
 import { STANDARD_VIEWS, type StandardView } from './viewCamera';
 
 /**
@@ -35,7 +36,7 @@ export interface CameraParam {
   readonly options?: { readonly choices?: ReadonlyArray<{ readonly value: unknown }> };
 }
 
-export interface CameraRig {
+export interface CameraRig extends ViewportRig {
   readonly roles: Partial<Record<CameraRole, string>>;
   /** The `mode` choice that means a free perspective orbit, when there is a mode. */
   readonly orbitValue?: string;
@@ -48,8 +49,8 @@ export interface CameraChange {
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-/** A rig needs numeric yaw and pitch together; one alone (audio pitch) is not a camera. */
-export function detectCameraRig(params: readonly CameraParam[]): CameraRig | null {
+/** A rig needs numeric yaw and pitch together; one alone (audio pitch) is not a camera. `measures` is what the node's viewport hook says its props measure. */
+export function detectCameraRig(params: readonly CameraParam[], measures?: ViewportRig): CameraRig | null {
   const roles: Partial<Record<CameraRole, string>> = {};
   let orbitValue: string | undefined;
   for (const role of Object.keys(ROLE_NAMES) as CameraRole[]) {
@@ -64,7 +65,7 @@ export function detectCameraRig(params: readonly CameraParam[]): CameraRig | nul
     roles[role] = found.name;
   }
   if (!roles.yaw || !roles.pitch) return null;
-  return orbitValue ? { roles, orbitValue } : { roles };
+  return { ...measures, roles, ...(orbitValue ? { orbitValue } : {}) };
 }
 
 export type CameraValues = Partial<Record<CameraRole, number | string>>;
@@ -105,14 +106,15 @@ export function orbitChanges(rig: CameraRig, values: CameraValues, dx: number, d
   ];
 }
 
-/** World units across the picture's height, so a pan keeps the content under the cursor. */
-function viewSpan(rig: CameraRig, values: CameraValues): number {
+/** Pan units across the picture's height, so a pan keeps the content under the cursor. */
+export function viewSpan(rig: CameraRig, values: CameraValues): number {
   const zoom = Math.max(1e-4, num(values, 'zoom', 1));
+  if (rig.panHeight) return rig.panHeight / zoom;
   if (isOrbiting(rig, values) && rig.roles.distance) {
     const fov = num(values, 'fov', 40) * Math.PI / 180;
     return (2 * num(values, 'distance', 4) * Math.tan(fov / 2)) / zoom;
   }
-  return 2 / zoom;
+  return (rig.orthoHeight ?? 2) / zoom;
 }
 
 /** Drag right moves the picture right: the frame offset goes the other way. */

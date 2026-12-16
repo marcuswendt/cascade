@@ -47,6 +47,8 @@ export interface EditorListField {
   readonly default?: JsonValue;
   /** As on a published parameter, with `param` naming another field of the same item. */
   readonly visibleWhen?: VisibleRule;
+  /** Published parameter that applies while the item holds null here or no value: drawn dimmed until edited, one click to revert. */
+  readonly inherits?: string;
 }
 
 /** An entry such as "Scene": picking it (item id `fixed:<id>`) shows these published parameters. */
@@ -74,6 +76,7 @@ export function listOptionValues(field: Pick<EditorListField, "options">, pickab
 
 /** What is wrong with `value` for this field's control, or null. Ranges are not checked: editing clamps to them. */
 export function listFieldProblem(field: EditorListField, value: unknown): string | null {
+  if (value === null && field.inherits) return null;
   switch (field.control) {
     case "number": return isNumber(value) ? null : "expected a number";
     case "int": return Number.isInteger(value) ? null : "expected a whole number";
@@ -88,6 +91,15 @@ export function listFieldProblem(field: EditorListField, value: unknown): string
   }
 }
 
+/** How many items each list holds, by list id: what a `visibleWhen` that names a list reads. Text that is no list counts as none. */
+export function listCounts(lists: readonly EditorList[] | undefined, read: (list: EditorList) => unknown): Record<string, number> {
+  return Object.fromEntries((lists ?? []).map((list) => {
+    let value = read(list);
+    if (typeof value === "string") { try { value = JSON.parse(value) as unknown; } catch { value = null; } }
+    return [list.id, Array.isArray(value) ? value.length : 0];
+  }));
+}
+
 /** Checks `editor.lists`, and the shortcuts that name a list field, against the declaration's own ids. */
 export function validateEditorLists(editor: ListedEditor): EditorKeyIssue[] {
   return [...listIssues(editor), ...fieldShortcutIssues(editor)];
@@ -98,10 +110,11 @@ function fieldShortcutIssues(editor: ListedEditor): EditorKeyIssue[] {
   const out: EditorKeyIssue[] = [];
   for (const shortcut of (Array.isArray(shortcuts) ? shortcuts : []) as unknown[]) {
     if (!isObject(shortcut) || shortcut.field === undefined) continue;
-    const list = (Array.isArray(lists) ? lists as unknown[] : []).filter(isObject).find((candidate) => candidate.id === shortcut.param);
+    const listId = shortcut.list ?? shortcut.param;
+    const list = (Array.isArray(lists) ? lists as unknown[] : []).filter(isObject).find((candidate) => candidate.id === listId);
     const field = (Array.isArray(list?.fields) ? list.fields as unknown[] : []).filter(isObject).find((candidate) => candidate.key === shortcut.field);
     const problem = shortcut.cycle === undefined ? "has a field but no cycle"
-      : !list ? `has a field, so param must name a list, got ${JSON.stringify(shortcut.param)}`
+      : !list ? `has a field, so ${shortcut.list === undefined ? "param" : "list"} must name a list, got ${JSON.stringify(listId)}`
       : field?.control !== "select" ? `cycles ${JSON.stringify(shortcut.field)}, which is not a select field of list ${list.id}`
       : null;
     if (problem) out.push({ severity: "error", code: "lists/shortcut-field", message: `Shortcut ${shortcut.key} ${problem}` });
@@ -138,6 +151,8 @@ function listIssues(editor: ListedEditor): EditorKeyIssue[] {
       if (fields.has(field.key)) error("duplicate-field", `${name} has field ${field.key} twice`);
       const checked = checkField(field, `${name} field ${field.key}`, error);
       fields.set(field.key, checked);
+      if (field.inherits !== undefined && !(typeof field.inherits === "string" && params.has(field.inherits)))
+        error("inherits", `${name} field ${field.key} inherits from unknown parameter ${JSON.stringify(field.inherits)}`);
     }
     for (const [key, field] of fields) {
       const problems = ruleProblems(field.visibleWhen);

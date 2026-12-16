@@ -19,7 +19,7 @@ export function fieldShortcutChange(
 ): PropChange | null {
   const { field, cycle } = shortcut;
   if (field === undefined || cycle === undefined) return null;
-  const list = editor?.lists?.find(candidate => candidate.id === shortcut.param);
+  const list = editor?.lists?.find(candidate => candidate.id === (shortcut.list ?? shortcut.param));
   if (list && selection?.nodeId === list.node && selection.prop === list.prop) {
     const parsed = parseListValue(listText(graphReader(graph)(list.node, list.prop)), list);
     const items = parsed.ok ? parsed.items : [];

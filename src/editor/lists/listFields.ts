@@ -24,14 +24,15 @@ export function checkFieldValue(field: EditorListField, value: unknown): FieldVa
   }
   const problem = listFieldProblem(field, value);
   if (problem) return { ok: false, error: `${field.label ?? field.key}: ${problem}, got ${JSON.stringify(value)}` };
+  if (value === null) return { ok: true, value };
   if (field.control === 'number') return { ok: true, value: clampTo(value as number, min, max) };
   if (field.control === 'vector') return { ok: true, value: (value as number[]).map(part => clampTo(part, min, max)) };
   return { ok: true, value };
 }
 
-/** What the field holds before anyone edits it: the list's default, else the field's, else the control's zero. */
+/** What the field holds before anyone edits it: the list's default, else the field's, else null where it inherits or the control's zero. */
 export function fieldDefault(list: EditorList, field: EditorListField): unknown {
-  const blank = {
+  const blank = field.inherits ? null : {
     number: 0, int: 0, toggle: false, color: '#000000', text: '',
     select: listOptionValues(field, true)[0] ?? listOptionValues(field)[0] ?? '',
     vector: Array.from({ length: field.length ?? 3 }, () => 0),

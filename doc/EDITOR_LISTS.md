@@ -58,6 +58,13 @@ with Alt+Up and Alt+Down. Each action is one undo step.
 - `default` is the value before anyone edits the field.
 - `visibleWhen` works as on a published parameter, with `param` naming another
   field of the same item.
+- `inherits` names a published parameter that applies while the item holds null
+  or nothing here. The field is drawn dimmed with that value until someone edits
+  it, and its reset writes the default back. The node must read null as unset.
+
+A published parameter can depend on how many items a list holds: its
+`visibleWhen` names the list's id as `param`, as in
+`{ "param": "objects", "equals": 0 }`.
 
 ### Fixed entries
 
@@ -92,7 +99,9 @@ does not mention stay as they are, and unknown ids are skipped with a warning.
 A shortcut with `field` and `cycle` moves a `select` field of the selected item
 that many options along, wrapping and skipping disabled options. `param` names
 the list. With no item of that list selected, `param` is read as a published
-parameter id, and nothing happens if there is none.
+parameter id, and nothing happens if there is none. To cycle a parameter with
+another id in that case, name the list in `list` and the parameter in `param`:
+`{ "key": "Mod+ArrowDown", "list": "objects", "field": "palette", "param": "palette", "cycle": 1 }`.
 
 ## Saved versions: reorder, rename, delete
 

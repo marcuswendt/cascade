@@ -1,7 +1,7 @@
 /** What Editor mode's rows show and write: published parameters, presets and shortcuts. Apart from editorMode.ts, which every Studio page loads first. */
 import { isVisible } from '@cascade/runtime/editor';
 import { liveEffectiveValues } from './inheritedRows';
-import { normalizeShortcutKey } from '../../packages/contracts/src/index.js';
+import { listCounts, normalizeShortcutKey } from '../../packages/contracts/src/index.js';
 import type {
   EditorDeclaration, EditorObject, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
 } from '../../packages/contracts/src/index.js';
@@ -52,7 +52,7 @@ type Choice = { value: unknown; label: string; group?: string };
 type LiveParameter = { name: string; value?: unknown; options?: { choices?: Choice[] } };
 
 /** The live parameter a published one sets, or null when the graph lacks it. */
-function liveParameter(graph: ParameterSource | null | undefined, published: PublishedParameter): LiveParameter | null {
+function liveParameter(graph: ParameterSource | null | undefined, published: Readonly<{ node: string; prop: string }>): LiveParameter | null {
   return graph?.getNode(published.node)?.parameters.find(candidate => candidate.name === published.prop) ?? null;
 }
 
@@ -70,9 +70,12 @@ export function publishedRows<S extends ParameterSource>(
   }));
 }
 
-/** Each published parameter's current value by published id, blanks as they are (see inheritedRows.ts). */
+/** Each published parameter's current value by published id, blanks as they are (see inheritedRows.ts), and each list's item count by list id. */
 export function publishedValues(graph: ParameterSource | null | undefined, editor: EditorDeclaration | undefined): Record<string, unknown> {
-  return Object.fromEntries((editor?.parameters ?? []).map(published => [published.id, liveParameter(graph, published)?.value]));
+  return {
+    ...listCounts(editor?.lists, list => liveParameter(graph, list)?.value),
+    ...Object.fromEntries((editor?.parameters ?? []).map(published => [published.id, liveParameter(graph, published)?.value])),
+  };
 }
 
 /** A published `options` list as select choices (a bare value is its own label); undefined when it lists none. */

@@ -11,7 +11,7 @@
   import type {
     EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
   } from '../../../packages/contracts/src/index.js';
-  import { editorProjectPanel } from '../../../packages/contracts/src/index.js';
+  import { editorProjectPanel, presetForChoice } from '../../../packages/contracts/src/index.js';
   import ParameterRow from '../ParameterRow.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
@@ -99,7 +99,10 @@
     const preset = presets.find(candidate => candidate.id === shortcut.preset);
     if (preset) return applyPreset(preset);
     const change = fieldShortcutChange(editor, shortcut, $listSelection, graph);
-    applyChanges(change ? [change] : shortcutChanges(graph, editor, shortcut));
+    const changes = change ? [change] : shortcutChanges(graph, editor, shortcut);
+    const stands = changes.length === 1 && presetForChoice(editor, changes[0]!);
+    if (stands) applyPreset(stands);
+    else applyChanges(changes);
   }
 
   let versions: EditorVersionInfo[] = [];
@@ -138,6 +141,8 @@
   }
 
   function write(published: PublishedParameter, value: unknown) {
+    const preset = presetForChoice(editor, { node: published.node, prop: published.prop, value });
+    if (preset) return applyPreset(preset);
     const node = graph?.getNode(published.node);
     setStudioParameter(node, published.prop, value, recordOnce);
     syncValues();
@@ -184,7 +189,7 @@
     </div>
   {/if}
   <div class="strip">
-    {#each presets as preset (preset.id)}
+    {#each editor?.parameters?.some(parameter => parameter.appliesPresets) ? [] : presets as preset (preset.id)}
       <button class="chip" class:on={preset.id === $editorActive.preset} on:click={() => applyPreset(preset)}>{preset.label}</button>
     {/each}
     <span class="spacer"></span>
@@ -197,7 +202,7 @@
       <span class="help">{preset.label} does not set {names}. Keep the items, or replace them with an empty list?</span>
       <button class="chip" on:click={() => applyPreset(preset, 'keep')}>Keep</button>
       <button class="chip" on:click={() => applyPreset(preset, 'replace')}>Replace</button>
-      <button class="chip" on:click={() => { asking = null; }}>Cancel</button>
+      <button class="chip" on:click={() => { asking = null; version += 1; }}>Cancel</button>
     </div>
   {/if}
   {#if graph && editor?.lists?.length && !replaced}<EditorLists {graph} {editor} {version} {recordHistory} />{/if}
@@ -217,6 +222,7 @@
               node={row.node}
               parameter={row.parameter}
               label={row.published.label}
+              control={row.published.control}
               range={publishedRange(row.published, row.parameter.options ?? {})}
               choices={publishedChoices(row.published)}
               onChange={(value) => write(row.published, value)}

@@ -1,5 +1,5 @@
 import type { Vec3Tuple, ViewportCamera, ViewportRay } from '../../../packages/contracts/src/index.js';
-import { isOrbiting, type CameraRig, type CameraValues } from './paramCamera';
+import { isOrbiting, viewSpan, type CameraRig, type CameraValues } from './paramCamera';
 
 /**
  * World to picture and back, for the camera a node's parameters describe.
@@ -26,18 +26,18 @@ export const FLAT_CAMERA: ViewportCamera = { position: [0, 0, 10], target: [0, 0
 export function cameraFromRig(rig: CameraRig, values: CameraValues): ViewportCamera {
   const read = (role: keyof CameraValues, fallback: number) => (typeof values[role] === 'number' ? values[role] as number : fallback);
   const zoom = Math.max(1e-4, read('zoom', 1));
-  const pan = [read('panX', 0), read('panY', 0)] as const;
-  if (!isOrbiting(rig, values)) return { ...FLAT_CAMERA, zoom, shift: [pan[0] * zoom, pan[1] * zoom] };
+  // The same span panChanges moves by, so a pan keeps the point under the cursor.
+  const perUnit = 2 / viewSpan(rig, values), shift = [read('panX', 0) * perUnit, read('panY', 0) * perUnit] as const;
+  const orthoHeight = rig.orthoHeight ?? 2;
+  if (!isOrbiting(rig, values)) return { ...FLAT_CAMERA, orthoHeight, zoom, shift };
   const yaw = read('yaw', 0) * RAD, pitch = read('pitch', 0) * RAD;
   const distance = read('distance', 4), fov = read('fov', 40);
-  // The same half span panChanges moves by, so a pan keeps the point under the cursor.
-  const perUnit = zoom / (rig.roles.distance ? distance * Math.tan(fov * RAD / 2) : 1);
   return {
     position: [distance * Math.sin(yaw) * Math.cos(pitch), distance * Math.sin(pitch), distance * Math.cos(yaw) * Math.cos(pitch)],
     target: [0, 0, 0],
-    ...(rig.roles.distance ? { fov } : { orthoHeight: 2 }),
+    ...(rig.roles.distance ? { fov } : { orthoHeight }),
     zoom,
-    shift: [pan[0] * perUnit, pan[1] * perUnit],
+    shift,
   };
 }
 

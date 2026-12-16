@@ -18,7 +18,7 @@ type Values = Readonly<Record<string, unknown>>;
 
 /** How one `inherits` row is drawn. */
 export interface RowInheritance {
-  /** Label of the parameter it inherits from. */
+  /** The parameter it inherits from, as `sourceLabel` names it. */
   readonly from: string;
   readonly blank: boolean;
   /** What applies now: the inherited value while blank, else its own. */
@@ -49,6 +49,11 @@ function blankFor(declared: JsonValue, dataType: string | undefined): JsonValue 
   return type === 'any' ? null : undefined;
 }
 
+/** How a row names the parameter it inherits from: its label, and its group where that is not the row's own. */
+export function sourceLabel(source: PublishedParameter, group?: string, fallback = source.prop): string {
+  return `${source.label ?? fallback}${source.group && source.group !== group ? ` (${source.group})` : ''}`;
+}
+
 /** Each `inherits` row by published id. A row whose source this graph lacks is left as an ordinary one. */
 export function inheritedRows(graph: Source, editor: EditorDeclaration | undefined, values: Values): Record<string, RowInheritance> {
   const parameters = editor?.parameters ?? [];
@@ -62,7 +67,7 @@ export function inheritedRows(graph: Source, editor: EditorDeclaration | undefin
     const isDrivenRow = driven(graph, published);
     const blank = !isDrivenRow && isBlank(inheritance, values[published.id]);
     rows[published.id] = {
-      from: source.label ?? live(source)?.options?.label ?? source.prop,
+      from: sourceLabel(source, published.group, live(source)?.options?.label),
       blank,
       value: effective[published.id],
       revert: blank || isDrivenRow ? undefined : blankFor(inheritance.blank, live(published)?.dataType),
@@ -74,4 +79,12 @@ export function inheritedRows(graph: Source, editor: EditorDeclaration | undefin
 /** A live view of a prop holding `value` instead of its own, until an expression or a key drives it. */
 export function withValue<T extends object>(prop: T, value: unknown): T {
   return new Proxy(prop, { get: (target, key) => (key === 'value' && !isDriven(target as DrivenProp) ? value : Reflect.get(target, key)) });
+}
+
+/** A live view of a text prop holding a number: its number, or `blank` while it is empty. */
+export function numberView<T extends object>(prop: T, blank: unknown): T {
+  return new Proxy(prop, { get: (target, key) => {
+    const value = Reflect.get(target, key);
+    return key === 'value' && typeof value === 'string' ? Number(value.trim() === '' ? blank ?? 0 : value) : value;
+  } });
 }

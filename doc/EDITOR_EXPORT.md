@@ -242,6 +242,9 @@ anything else, or a file under `licensed/`, is refused.
   Pausing keeps the current frame, and parameter edits and exports cook at
   that frame. `fps` must be a positive number and `frames` a positive whole
   number. Without `playback`, the editor shows one frame and has no transport.
+  Editor mode in Studio, and a `--studio` export, show the timeline's transport and
+  ruler under the viewer with this range and rate, unless the graph saves its own
+  `timeline`.
 
 ### Rows: conditions, groups and inheritance
 
@@ -263,6 +266,12 @@ anything else, or a file under `licensed/`, is refused.
   by an expression or keys is never blank in Editor mode. `visibleWhen` reads
   the inherited value there and on the exported page, which shows the row's own
   stored value.
+- **A number in a text prop**: a `number`, `slider` or `int` control over a text
+  prop edits a number and stores it as text. With `"blank": ""` that gives a
+  number row a blank of its own, with no sentinel such as -1.
+- **`appliesPresets`** on a `select` makes it the preset picker: picking an option
+  that a preset holds for this parameter applies that whole preset, as one undo
+  step. The row of preset buttons is then not drawn.
 
 ### Optional keys read by Editor mode in Studio
 

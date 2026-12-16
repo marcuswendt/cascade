@@ -12,7 +12,7 @@
   import { onMount } from 'svelte';
   import type { Node } from '@/nodes/Node';
   import { sharedContextStore } from '../dockview/renderer';
-  import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import type { Vec3Tuple, ViewportRig } from '../../../packages/contracts/src/index.js';
   import { setStudioParameter } from '../StudioParameterController';
   import { holdPivot } from './frameCamera';
   import { pictureRect } from './pictureRect';
@@ -31,6 +31,8 @@
   export let host: HTMLElement | undefined;
   /** A point to hold still while orbiting (Centre pivot), or null to turn about the origin. */
   export let pivot: Vec3Tuple | null = null;
+  /** What the node's viewport hook says its camera props measure. */
+  export let measures: ViewportRig | undefined = undefined;
 
   const PRESET_LABELS: Record<ViewPreset, string> = {
     home: 'Home', front: 'Front', perspective: '3/4', top: 'Top', side: 'Side',
@@ -77,7 +79,7 @@
 
   function currentRig(): { rig: CameraRig; node: Node } | null {
     const current = live();
-    const found = current ? detectCameraRig(current.parameters) : null;
+    const found = current ? detectCameraRig(current.parameters, measures) : null;
     return current && found ? { rig: found, node: current } : null;
   }
 

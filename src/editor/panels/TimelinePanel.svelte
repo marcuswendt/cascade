@@ -146,12 +146,14 @@
 
   // The range is the graph's, saved with it (`timeline` in the document), so a
   // piece made for 24 fps over 594 frames opens that way instead of at 30/250.
+  // Without one, the range `editor.playback` declares for shared editors.
   let appliedTimelineOf: Graph | undefined;
   $: if (graph && graph !== appliedTimelineOf) applyGraphTimeline(graph);
 
   function applyGraphTimeline(target: Graph): void {
     appliedTimelineOf = target;
-    const saved = target.timeline ?? {};
+    const playback = target.editor?.playback;
+    const saved = target.timeline ?? (playback ? { fps: playback.fps, start: 1, end: playback.frames } : {});
     if (typeof saved.fps === 'number' && saved.fps > 0) fps = saved.fps;
     if (Number.isFinite(saved.start)) rangeStart = saved.start!;
     if (Number.isFinite(saved.end)) rangeEnd = saved.end!;

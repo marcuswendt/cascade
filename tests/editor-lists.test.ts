@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEditorKeys, type EditorDeclaration, type EditorList } from '../packages/contracts/src/index.js';
+import { presetForChoice, validateEditorKeys, type EditorDeclaration, type EditorList } from '../packages/contracts/src/index.js';
 import { applyParametersJson, copyParametersJson } from '@/editor/lists/listExchange';
 import { cycleFieldValue, visibleFields } from '@/editor/lists/listFields';
 import {
@@ -215,6 +215,43 @@ describe('Editor lists: field shortcut', () => {
       expect(fieldShortcutChange(same, shortcut, selection, graph)).toEqual({ node: 'pulse', prop: 'look', value: 'b' });
       expect(fieldShortcutChange(editor, shortcut, selection, graph)).toBeNull();
     }
+  });
+
+  it('takes the list by `list`, so `param` can be another parameter', () => {
+    const named = { key: 'Mod+ArrowRight', list: 'objects', field: 'shape', param: 'look', cycle: 1 };
+    const check = (change: object) => validateEditorKeys({ ...editor, shortcuts: [{ ...named, ...change }] } as never).map(issue => issue.code);
+    expect(check({})).toEqual([]);
+    expect(check({ list: 'nope' })).toEqual(['lists/shortcut-field']);
+    expect(check({ param: 'nope' })).toEqual(['editor/shortcut-parameter']);
+    expect(fieldShortcutChange(editor, named, pick('b'), graph)!.prop).toBe('objects');
+    expect(fieldShortcutChange(editor, named, null, graph)).toEqual({ node: 'pulse', prop: 'look', value: 'b' });
+  });
+});
+
+describe('Editor lists: fields that inherit', () => {
+  const inheriting: EditorList = { ...list, defaults: {}, fields: [...list.fields, { key: 'fog', control: 'number', min: 0, max: 1, inherits: 'density' }] };
+
+  it('starts null, takes a value in range and goes back to null', () => {
+    expect(codes([inheriting])).toEqual([]);
+    expect(withField({ key: 'x', control: 'number', inherits: 'nope' })).toEqual(['lists/inherits']);
+    expect(newItem(inheriting)).toMatchObject({ fog: null });
+    const set = (value: unknown) => setItemField(two, 0, 'fog', value, inheriting);
+    expect(set(4)).toMatchObject({ ok: true, items: [{ fog: 1 }, {}] });
+    expect(set(null)).toMatchObject({ ok: true, items: [{ fog: null }, {}] });
+    expect(setItemField(two, 0, 'radius', null, inheriting).ok).toBe(false);
+  });
+});
+
+describe('Parameters that apply presets', () => {
+  const presets: EditorDeclaration['presets'] = [{ id: 'one', label: 'One', values: { look: 'a', density: 1 } }, { id: 'two', label: 'Two', values: { look: 'b' } }];
+  const choosing: EditorDeclaration = { ...editor, presets, parameters: editor.parameters!.map(p => (p.id === 'look' ? { ...p, appliesPresets: true } : p)) };
+  const look = (value: unknown) => ({ node: 'pulse', prop: 'look', value });
+
+  it('stands for the preset that holds the choice, and only on that parameter', () => {
+    expect(presetForChoice(choosing, look('b'))?.id).toBe('two');
+    expect(presetForChoice(choosing, look('c'))).toBeUndefined();
+    expect(presetForChoice(choosing, { node: 'pulse', prop: 'density', value: 1 })).toBeUndefined();
+    expect(presetForChoice(editor, look('b'))).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveValues, inheritanceOf, isBlank, ruleHolds, validateEditorKeys, type VisibleRule } from '../packages/contracts/src/index';
+import { effectiveValues, inheritanceOf, isBlank, listCounts, ruleHolds, validateEditorKeys, type VisibleRule } from '../packages/contracts/src/index';
 
 const holds = (rule: unknown, values: Record<string, unknown>) => ruleHolds(rule as VisibleRule, values);
 const issues = (parameters: object[], extra: object = {}) =>
@@ -45,6 +45,16 @@ describe('visibleWhen', () => {
     }
     expect(codes([{ id: 'b', visibleWhen: { any: [[{ param: 'gone', gt: 1 }]] } }])).toEqual([['warning', 'editor/visible-when']]);
     expect(codes([{ id: 'a' }, { id: 'b', visibleWhen: { any: [{ param: 'a', gt: 1 }] } }])).toEqual([]);
+  });
+
+  it('can ask how many items a list holds', () => {
+    const list = { id: 'objects', node: 'n', prop: 'objects', label: 'Objects', fields: [{ key: 'x', control: 'number' }] };
+    const counts = (value: unknown) => listCounts([list] as never, () => value);
+    expect(['[1,2]', [1], '', 'nonsense', undefined, '{}'].map(value => counts(value).objects)).toEqual([2, 1, 0, 0, 0, 0]);
+    expect(holds({ param: 'objects', equals: 0 }, counts('[]'))).toBe(true);
+    const row = [{ id: 'b', visibleWhen: { param: 'objects', gt: 0 } }];
+    expect(codes(row, { lists: [list] })).toEqual([]);
+    expect(codes(row)).toEqual([['warning', 'editor/visible-when']]);
   });
 });
 

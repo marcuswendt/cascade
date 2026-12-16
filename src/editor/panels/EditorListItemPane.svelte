@@ -8,6 +8,7 @@
   import type { Graph } from '@/nodes/Graph';
   import type { EditorDeclaration, EditorListField, PublishedParameter } from '../../../packages/contracts/src/index.js';
   import { groupsForObject, publishedChoices, publishedParameterGroups, publishedRange, publishedRows, publishedValues, visibleGroups } from '../publishedRows';
+  import { inheritedRows, liveEffectiveValues, sourceLabel } from '../inheritedRows';
   import { fieldDefault, visibleFields, type ListItem } from '../lists/listFields';
   import { setItemField } from '../lists/listItems';
   import { editList, itemIndex, itemLabel, readList, selectionAfterEdit, type ListView } from '../lists/listSession';
@@ -32,9 +33,17 @@
   $: index = itemIndex(list, items, itemId);
   $: item = items[index] as ListItem | undefined;
   // `view` is a new object after every write and undo, which re-reads the rows.
-  $: groups = entry?.parameters.length && view
-    ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), entry as { id: string }), publishedValues(graph, editor)))
+  $: own = view ? publishedValues(graph, editor) : {};
+  $: values = liveEffectiveValues(graph, editor, own);
+  $: inherited = inheritedRows(graph, editor, own);
+  $: groups = entry?.parameters.length
+    ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), entry as { id: string }), values))
     : [];
+  /** A field the item leaves to a published parameter: that one's label, and its value while the item holds none. */
+  const sourceOf = (field: EditorListField) => editor.parameters?.find(parameter => parameter.id === field.inherits);
+  const inheritance = (source: PublishedParameter | undefined, value: unknown) => source && { from: sourceLabel(source), blank: value == null };
+  const shownValue = (field: EditorListField, current: ListItem, published: Record<string, unknown>) =>
+    current[field.key] ?? (sourceOf(field) ? published[field.inherits!] : fieldDefault(list, field));
 
   let errors: Record<string, string> = {};
   $: if (itemId) errors = {};
@@ -91,9 +100,10 @@
       {#each group.rows as row (row.published.id)}
         {#if row.node && row.parameter}
           <ParameterRow
-            node={row.node} parameter={row.parameter} label={row.published.label}
+            node={row.node} parameter={row.parameter} label={row.published.label} control={row.published.control}
             range={publishedRange(row.published, row.parameter.options ?? {})} choices={publishedChoices(row.published)}
             onChange={(value) => writePublished(row.published, value)} onRecordHistory={recordOnce}
+            inherited={inherited[row.published.id]} onRevert={(blank) => { release(); writePublished(row.published, blank); release(); }}
           />
         {/if}
       {/each}
@@ -107,7 +117,8 @@
     {#key itemId}
       {#each visibleFields(list, item) as field (field.key)}
         <EditorListFieldRow
-          {field} value={item[field.key] ?? fieldDefault(list, field)} error={errors[field.key]}
+          {field} value={shownValue(field, item, values)} error={errors[field.key]}
+          inherited={inheritance(sourceOf(field), item[field.key])}
           onReset={resetter(field, item)} onChange={(value) => write(field, value)}
         />
       {/each}

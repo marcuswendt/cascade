@@ -837,12 +837,12 @@ class DockviewStore {
 
   /**
    * Editor mode: hide every group but the viewer's and add the Editor panel
-   * (and the project panel, and a timeline when something is keyed) beside it.
+   * (and the project panel, and a timeline when something is keyed or plays) beside it.
    * Groups are hidden with dockview's own visibility, never removed, so the
    * graph, its camera and every mounted panel are exactly as they were on the
    * way back (editorMode.ts).
    */
-  enterEditorMode(options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; narrow?: boolean }>): void {
+  enterEditorMode(options: Readonly<{ hasKeyframes: boolean; playback?: boolean; projectPanel?: string; narrow?: boolean }>): void {
     const api = this._api;
     if (!api || this._editorMode) return;
     if (!api.panels.some(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')) {
@@ -874,6 +874,11 @@ class DockviewStore {
       record.hidden.push(id);
     }
     for (const panel of plan.add) if (panel.width) api.getPanel(panel.id)?.group.api.setSize(options.narrow ? { height: api.height * 0.55 } : { width: panel.width });
+    for (const panel of plan.add) {
+      const group = panel.height ? api.getPanel(panel.id)?.group : undefined;
+      group?.api.setConstraints({ minimumHeight: panel.height });
+      group?.api.setSize({ height: panel.height });
+    }
     // No tab strip: its tabs, add, fold, lock and close controls all lead back into Studio.
     for (const id of [plan.viewer, ...record.added]) {
       const group = api.getPanel(id)?.group;

@@ -22,7 +22,7 @@ export function evaluateHook(
   const props = Object.fromEntries(params.map(param => [param.name, param.value]));
   const scene = hook({ nodeId, props, camera: derived, aspect, selected });
   if (!scene) return null;
-  const camera = scene.camera ?? derived;
+  const camera = scene.camera ?? (rig && scene.rig ? cameraFromRig({ ...rig, ...scene.rig }, readCamera(rig, params)) : derived);
   return { scene, camera, view: projector(camera, aspect), aspect, objects: Array.isArray(scene.objects) ? scene.objects : [] };
 }
 

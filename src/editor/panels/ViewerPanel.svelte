@@ -5,7 +5,7 @@
   import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import type { Annotation } from '@/nodes/annotations/Annotation';
-  import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import type { Vec3Tuple, ViewportRig } from '../../../packages/contracts/src/index.js';
   import { viewportHookOf, viewportHooksRevision } from '@/nodes/viewportHooks';
   import Viewer from '../Viewer.svelte';
   import {
@@ -32,6 +32,9 @@
   let panelEl: HTMLDivElement | undefined;
   /** The point orbits hold still (Centre pivot), set by ViewportTools and read by CameraRig. */
   let pivot: Vec3Tuple | null = null;
+  /** What the camera props measure, from the node's hook: set and read the same way. */
+  let measures: ViewportRig | undefined;
+  $: if (!hasViewportHook) measures = undefined;
   // Undo rebuilds nodes, so the hook is looked up on the live one by id.
   $: hasViewportHook = $viewportHooksRevision >= 0 && !!displayNode
     && !!(viewportHookOf(graph?.getNode(displayNode.id)) ?? viewportHookOf(displayNode));
@@ -122,12 +125,12 @@
   <Viewer {graph} selectedNode={displayNode} selectedAnnotation={resolvedAnnotation} />
   {#if panelEl && !resolvedAnnotation}
     {#await import('../viewport/CameraRig.svelte') then rig}
-      <svelte:component this={rig.default} host={panelEl} node={displayNode} bind:pivot />
+      <svelte:component this={rig.default} host={panelEl} node={displayNode} bind:pivot {measures} />
     {/await}
   {/if}
   {#if panelEl && !resolvedAnnotation && hasViewportHook}
     {#await import('../viewport/ViewportTools.svelte') then tools}
-      <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot />
+      <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot bind:measures />
     {/await}
   {/if}
   {#if missingNodeId}

@@ -9,7 +9,8 @@ import type { JsonValue } from "./values.js";
  */
 
 /**
- * One test of another published parameter. Every key given must hold.
+ * One test of another published parameter, or of how many items an
+ * `editor.lists` list holds (`param` is then its id). Every key given must hold.
  * `gt`, `gte`, `lt` and `lte` compare numbers and fail on anything else.
  */
 export type VisibleCondition = Readonly<{
@@ -123,6 +124,12 @@ export function isBlank(inheritance: Inheritance, value: unknown): boolean {
   return value === undefined || value === null || value === "" || same(value, inheritance.blank);
 }
 
+/** Whether a control edits one number. */
+export const isNumberControl = (control: unknown): boolean => control === "number" || control === "slider" || control === "int";
+
+/** A number as its prop stores it: text stays text, for a prop that is a number or blank (`""`). */
+export const numberAs = (stored: unknown, value: unknown): unknown => (typeof stored === "string" && typeof value === "number" ? String(value) : value);
+
 /** Controls whose props refuse null and empty text when they cook. */
 const NO_NULL = new Set(["number", "slider", "int", "seed", "bool", "vec2", "color"]);
 
@@ -130,13 +137,17 @@ type Row = Readonly<{ id: string; control?: string; min?: number; max?: number; 
 
 /**
  * Values with every blank replaced by what it inherits, following a chain of
- * blanks. What the rows show and what `visibleWhen` reads.
+ * blanks, and a number held as text read as its number. What the rows show and
+ * what `visibleWhen` reads.
  */
 export function effectiveValues(parameters: readonly Row[], values: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const byId = new Map(parameters.map((parameter) => [parameter.id, parameter]));
   const resolve = (id: string, seen: readonly string[]): unknown => {
     const parameter = byId.get(id), inheritance = parameter && inheritanceOf(parameter);
-    if (!inheritance || seen.includes(id) || !isBlank(inheritance, values[id])) return values[id];
+    if (!inheritance || seen.includes(id) || !isBlank(inheritance, values[id])) {
+      const value = values[id];
+      return typeof value === "string" && value.trim() !== "" && isNumberControl(parameter?.control) && Number.isFinite(Number(value)) ? Number(value) : value;
+    }
     return resolve(inheritance.param, [...seen, id]);
   };
   const ids = new Set([...Object.keys(values), ...byId.keys()]);
@@ -144,7 +155,7 @@ export function effectiveValues(parameters: readonly Row[], values: Readonly<Rec
 }
 
 /** Checks `visibleWhen`, `subgroup`, `inherits` and option groups. Codes are `editor/<code>`. */
-export function validateRows(parameters: readonly Row[]): { severity: "error" | "warning"; code: string; message: string }[] {
+export function validateRows(parameters: readonly Row[], listIds: readonly unknown[] = []): { severity: "error" | "warning"; code: string; message: string }[] {
   const out: { severity: "error" | "warning"; code: string; message: string }[] = [];
   const byId = new Map(parameters.map((parameter) => [parameter.id, parameter]));
   for (const parameter of parameters) {
@@ -152,7 +163,7 @@ export function validateRows(parameters: readonly Row[]): { severity: "error" | 
     const problems = ruleProblems(parameter.visibleWhen);
     for (const problem of problems) error("visible-when", `visibleWhen ${problem}`);
     if (!problems.length) for (const { param } of ruleConditions(parameter.visibleWhen))
-      if (!byId.has(param)) out.push({ severity: "warning", code: "editor/visible-when", message: `Parameter ${parameter.id} is shown when unknown parameter ${param} matches` });
+      if (!byId.has(param) && !listIds.includes(param)) out.push({ severity: "warning", code: "editor/visible-when", message: `Parameter ${parameter.id} is shown when unknown parameter ${param} matches` });
     if (parameter.subgroup !== undefined && (typeof parameter.subgroup !== "string" || !parameter.subgroup)) error("subgroup", "has a subgroup that is not text");
     else if (parameter.subgroup && !parameter.group) out.push({ severity: "warning", code: "editor/subgroup", message: `Parameter ${parameter.id} has a subgroup but no group, so it is drawn without a heading` });
     for (const option of Array.isArray(parameter.options) ? parameter.options : [])
@@ -161,7 +172,7 @@ export function validateRows(parameters: readonly Row[]): { severity: "error" | 
     const inheritance = inheritanceOf(parameter);
     if (!inheritance || typeof inheritance.param !== "string") { error("inherits", 'inherits must be a parameter id or { "param": id, "blank"?: value }'); continue; }
     if (!byId.has(inheritance.param)) { error("inherits", `inherits from unknown parameter ${inheritance.param}`); continue; }
-    if ((inheritance.blank === null || inheritance.blank === "") && (NO_NULL.has(parameter.control ?? "") || (!parameter.control && (parameter.min ?? parameter.max) !== undefined)))
+    if (inheritance.blank === null && (NO_NULL.has(parameter.control ?? "") || (!parameter.control && (parameter.min ?? parameter.max) !== undefined)))
       out.push({ severity: "warning", code: "editor/inherits-blank", message: `Parameter ${parameter.id} inherits without a blank its prop can hold; declare one, such as { "param": "${inheritance.param}", "blank": -1 }` });
     const seen = new Set([parameter.id]);
     for (let next: string | undefined = inheritance.param; next !== undefined;) {

@@ -37,9 +37,18 @@ export interface ViewportCamera {
   readonly shift?: readonly [number, number];
 }
 
+/** What the node's camera props measure, where that is not the Viewer's default. */
+export interface ViewportRig {
+  /** World units across the picture's height at zoom 1, in a parallel view. Defaults to 2. */
+  readonly orthoHeight?: number;
+  /** Pan units across the picture's height at zoom 1, in every view. Defaults to what is in view at the origin. */
+  readonly panHeight?: number;
+}
+
 export interface ViewportScene {
   /** Replaces the camera the Viewer derived, for a node with its own conventions. */
   readonly camera?: ViewportCamera;
+  readonly rig?: ViewportRig;
   readonly objects?: readonly ViewportObject[];
   /** Drawing that belongs to no object. */
   readonly guides?: readonly ViewportPrimitive[];
@@ -100,16 +109,21 @@ export type ViewportPrimitive =
  * does not move), or a single entry: a scale written once for all axes, or an
  * `[x, y, z]` value written whole. Entries are prop names, or with `item`,
  * dotted paths inside the item of the JSON list in prop `list`, whether the
- * prop holds the list itself or its JSON text.
+ * prop holds the list itself or its JSON text. A node that stores the value
+ * another way (a direction and a distance) gives `write` instead.
  */
 export interface ViewportHandle {
-  readonly target: string | readonly [string | null, string | null, string | null];
+  readonly target?: string | readonly [string | null, string | null, string | null];
+  /** Prop writes for a new position, rotation or scale, in `unit`s. Pure. Takes the place of `target`. */
+  readonly write?: (value: Vec3Tuple) => Readonly<Record<string, number | string>>;
   readonly list?: string;
   readonly item?: string;
   /** The item field that holds its id. Defaults to `id`. */
   readonly idKey?: string;
   /** World units (move) or degrees (rotate) per unit of the value: 57.29578 for radians, `[1, -1, 1]` for a y that points down. Defaults to 1. */
   readonly unit?: number | Vec3Tuple;
+  /** Turns this handle's axes (Euler degrees, x then y then z) where they are not the object's own: a scale along the world axes of an object whose rotation aims its colour. */
+  readonly rotation?: Vec3Tuple;
   readonly min?: number;
   readonly max?: number;
 }

@@ -91,7 +91,10 @@ const LIMIT = 750;
 // 2026-12-16 full editor, expires 2027-01-31: raised 110,230 → 114,043 (+3,813) for object lists,
 // handles, crops, progressive refine, the project panel and parameter exchange; measured 114,043
 // (Marcus: "ignore the code ceiling for now - implement this fully").
-const SOURCE_LINES_CEILING = 114043;
+// 2026-12-16 Pulse Volume in the editor, expires 2027-01-31: raised 114,043 → 114,220 (+177) for
+// camera rigs, handle writes, number-or-blank rows, list counts, exact previews and playback; measured
+// 114,220 (same instruction).
+const SOURCE_LINES_CEILING = 114220;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

@@ -84,6 +84,7 @@
     dockviewStore.enterEditorMode({
       narrow,
       hasKeyframes: collectTracks(current as Parameters<typeof collectTracks>[0]).length > 0,
+      playback: Boolean(current?.editor?.playback),
       projectPanel: editorProjectPanel(current?.editor?.panel),
     });
   }

@@ -77,6 +77,11 @@ function keep(entry: Kept): string {
   return path;
 }
 
+/** Whether a path names an in-page image, kept still or not: its path names its exact bytes, for good. */
+export function isStudioPath(path: string): boolean {
+  return clean(path).startsWith(STUDIO_IMAGE_ROOT);
+}
+
 export function isStudioImage(path: string): boolean {
   return kept.has(clean(path));
 }
