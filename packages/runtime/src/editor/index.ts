@@ -66,6 +66,18 @@ export function requireEditor(document: CascadeDocument): EditorDeclaration {
   return editor;
 }
 
+/**
+ * Everything a scene carries: the published parameters, then each list's prop
+ * (`editor.lists`) as text under `list:<id>`, unless a parameter already
+ * publishes that prop.
+ */
+export function sceneParameters(editor: EditorDeclaration): readonly PublishedParameter[] {
+  const parameters = editor.parameters ?? [];
+  return [...parameters, ...(editor.lists ?? [])
+    .filter((list) => !parameters.some((parameter) => parameter.node === list.node && parameter.prop === list.prop))
+    .map((list): PublishedParameter => ({ id: `list:${list.id}`, node: list.node, prop: list.prop, label: list.label ?? list.id, control: "textarea" }))];
+}
+
 /** Static checks of the declaration against the document's own nodes. */
 export function validateEditor(document: CascadeDocument): EditorDiagnostic[] {
   const out: EditorDiagnostic[] = [];
@@ -83,6 +95,9 @@ export function validateEditor(document: CascadeDocument): EditorDiagnostic[] {
     if (!nodes.has(parameter.node))
       error("editor/parameter-node", `Parameter ${parameter.id} targets missing node ${parameter.node}`);
   }
+  const lists = Array.isArray(editor.lists) ? editor.lists.filter((list) => typeof list?.id === "string") : [];
+  for (const list of lists) if (list.node && !nodes.has(list.node)) error("editor/list-node", `List ${list.id} edits missing node ${list.node}`);
+  const listIds = new Set(lists.map((list) => list.id));
   const outputIds = new Set<string>();
   let views = 0;
   for (const output of editor.outputs ?? []) {
@@ -97,7 +112,7 @@ export function validateEditor(document: CascadeDocument): EditorDiagnostic[] {
   if (views > 1) warn("editor/views", "More than one output sets view; the first is shown");
   for (const preset of editor.presets ?? [])
     for (const key of Object.keys(preset.values ?? {}))
-      if (!ids.has(key)) warn("editor/preset-parameter", `Preset ${preset.id} sets unknown parameter ${key}`);
+      if (!ids.has(key) && !listIds.has(key)) warn("editor/preset-parameter", `Preset ${preset.id} sets unknown parameter ${key}`);
   for (const id of editor.peek ?? [])
     if (!ids.has(id)) warn("editor/peek-parameter", `peek names unknown parameter ${id}`);
   for (const id of Object.keys(editor.draft ?? {}))
@@ -153,7 +168,7 @@ export function selectEditorSubgraph(document: CascadeDocument): Set<string> {
   const selected = new Set<string>();
   const queue = [
     ...(editor.outputs ?? []).map((output) => output.node),
-    ...(editor.parameters ?? []).map((parameter) => parameter.node),
+    ...sceneParameters(editor).map((parameter) => parameter.node),
   ].filter((id) => known.has(id));
   while (queue.length) {
     const id = queue.pop()!;
@@ -187,7 +202,7 @@ export function editorGraphVersion(document: CascadeDocument): string {
     // A frozen source's port is renamed when it is replaced, so it does not count.
     .map((end) => `${end.source}.${frozen.has(end.source) ? "" : end.sourcePort ?? ""}>${end.target}.${end.targetPort ?? ""}`)
     .sort();
-  const parameters = (editor.parameters ?? [])
+  const parameters = sceneParameters(editor)
     .map((parameter) => [parameter.id, parameter.node, parameter.prop, controlOf(parameter)])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return `h${hash(JSON.stringify([editor.id, parameters, nodes, connections]))}`;
@@ -198,7 +213,7 @@ export function publishedValues(document: CascadeDocument): Record<string, JsonV
   const editor = requireEditor(document);
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const values: Record<string, JsonValue | undefined> = {};
-  for (const parameter of editor.parameters ?? []) {
+  for (const parameter of sceneParameters(editor)) {
     const stored = propsOf(nodes.get(parameter.node))[parameter.prop];
     values[parameter.id] = (isBinding(stored) ? stored.value : stored) as JsonValue | undefined;
   }
@@ -219,7 +234,7 @@ export function createScene(document: CascadeDocument, options: CreateSceneOptio
   const current = publishedValues(document);
   const values: Record<string, JsonValue> = {};
   const files: Record<string, SceneFile> = {};
-  for (const parameter of editor.parameters ?? []) {
+  for (const parameter of sceneParameters(editor)) {
     if (controlOf(parameter) === "file") {
       const file = options.files?.[parameter.id];
       if (file) files[parameter.id] = parameter.embed === "never" ? withoutData(file) : file;
@@ -296,7 +311,7 @@ export function resolveScene(document: CascadeDocument, sceneInput: CascadeScene
     warnings.push(`Scene was made for "${scene.graph.id}", not "${editor.id}"; matching parameters are applied`);
   else if (scene.graph.version && scene.graph.version !== editorGraphVersion(document))
     warnings.push("Scene was saved against another version of this graph; matching parameters are applied");
-  const parameters = new Map((editor.parameters ?? []).map((parameter) => [parameter.id, parameter]));
+  const parameters = new Map(sceneParameters(editor).map((parameter) => [parameter.id, parameter]));
   for (const id of Object.keys(scene.values))
     if (!parameters.has(id)) warnings.push(`Unknown parameter "${id}" ignored`);
   for (const id of Object.keys(scene.files ?? {}))
@@ -346,7 +361,7 @@ export function setPublishedValues(
 ): CascadeDocument {
   const editor = requireEditor(document);
   const writes = new Map<string, Record<string, unknown>>();
-  for (const parameter of editor.parameters ?? []) {
+  for (const parameter of sceneParameters(editor)) {
     if (!(parameter.id in updates) || updates[parameter.id] === undefined) continue;
     const props = writes.get(parameter.node) ?? {};
     props[parameter.prop] = updates[parameter.id];

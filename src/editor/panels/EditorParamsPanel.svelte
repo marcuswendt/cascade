@@ -22,6 +22,14 @@
   import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
   import { inheritedRows, liveEffectiveValues, type RowInheritance } from '../inheritedRows';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
+  import { graphReader } from '../lists/listItems';
+  import { applyListChoice, presetListChanges, presetListsNeedingChoice } from '../lists/listPresets';
+  import { writableChanges } from '../lists/listSession';
+  import { fieldShortcutChange } from '../lists/listShortcut';
+  import { editorSelection as listSelection } from '../stores/editorSelection';
+  import EditorLists from './EditorLists.svelte';
+  import EditorParamsExchange from './EditorParamsExchange.svelte';
+  import EditorVersionRows from './EditorVersionRows.svelte';
 
   export let panelId: string;
   export let panelApi: any = undefined;
@@ -87,7 +95,10 @@
     const shortcut = findShortcut(editor, eventShortcutKey(event));
     if (!shortcut) return;
     event.preventDefault();
-    applyChanges(shortcutChanges(graph, editor, shortcut));
+    const preset = presets.find(candidate => candidate.id === shortcut.preset);
+    if (preset) return applyPreset(preset);
+    const change = fieldShortcutChange(editor, shortcut, $listSelection, graph);
+    applyChanges(change ? [change] : shortcutChanges(graph, editor, shortcut));
   }
 
   let versions: EditorVersionInfo[] = [];
@@ -98,9 +109,12 @@
   let current: string | undefined = $editorActive.version;
   $: editorActive.update(active => (active.version === current ? active : { ...active, version: current }));
   async function versionAction(run: (adapter: EditorStorageAdapter) => Promise<unknown>) {
-    if (!storage) return;
-    try { await run(storage); } catch (error) { versionError = (error as Error).message; }
+    if (!storage) return false;
+    let failure = '';
+    try { await run(storage); } catch (error) { failure = (error as Error).message; }
     await refreshVersions(storage);
+    if (failure) versionError = failure;
+    return !failure;
   }
   const host = () => { const h = editorSceneHost(); if (!h) throw new Error('Versions need Studio'); return h; };
   const saveVersion = () => versionAction(async adapter => {
@@ -111,10 +125,8 @@
     if (version) { await host().apply(version.scene); current = id; }
   });
   const forkVersion = (id: string) => versionAction(async adapter => { current = (await adapter.fork(id)).id; });
-  const labelVersion = (version: EditorVersionInfo) => versionAction(async adapter => {
-    const label = prompt('Label', version.label ?? '');
-    if (label !== null) await adapter.label(version.id, label.trim() || null);
-  });
+  /** The next save continues from the deleted version's parent, as its children do. */
+  const versionRemoved = (version: EditorVersionInfo) => { if (current === version.id) current = version.parent; };
 
   /** One history entry per gesture, as in the Inspector: a scrub is one undo. */
   let recorded = false;
@@ -137,8 +149,16 @@
     recorded = false;
   }
 
-  function applyPreset(preset: EditorPreset) {
-    if (graph) applyChanges(presetChanges(graph, graph.editor, preset));
+  /** A preset waiting for Keep or Replace, because lists it does not set hold items. */
+  let asking: { preset: EditorPreset; names: string } | null = null;
+  function applyPreset(preset: EditorPreset, choice?: 'keep' | 'replace') {
+    const lists = graph ? presetListsNeedingChoice(graph.editor, preset, graphReader(graph)) : [];
+    asking = lists.length && !choice ? { preset, names: lists.map(list => list.label ?? list.id).join(', ') } : null;
+    if (asking) return;
+    if (graph) {
+      const listChanges = [...presetListChanges(graph.editor, preset), ...applyListChoice(lists, choice ?? 'keep')];
+      applyChanges([...presetChanges(graph, graph.editor, preset), ...writableChanges(graph, listChanges).writes]);
+    }
     editorActive.update(active => ({ ...active, preset: preset.id }));
   }
 
@@ -170,7 +190,17 @@
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>
     <button class="chip" title="Save the published values as a scene" on:click={() => onAction?.('saveScene')}>Save scene</button>
   </div>
-  {#if groups.length === 0 && !replaced}
+  {#if asking}
+    {@const { preset, names } = asking}
+    <div class="strip" role="group" aria-label="Apply {preset.label}">
+      <span class="help">{preset.label} does not set {names}. Keep the items, or replace them with an empty list?</span>
+      <button class="chip" on:click={() => applyPreset(preset, 'keep')}>Keep</button>
+      <button class="chip" on:click={() => applyPreset(preset, 'replace')}>Replace</button>
+      <button class="chip" on:click={() => { asking = null; }}>Cancel</button>
+    </div>
+  {/if}
+  {#if graph && editor?.lists?.length && !replaced}<EditorLists {graph} {editor} {version} {recordHistory} />{/if}
+  {#if groups.length === 0 && !editor?.lists?.length && !replaced}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
   {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}
@@ -206,17 +236,11 @@
   {#if storage}
     <section>
       <h3>Versions <button class="chip" on:click={saveVersion}>Save version</button></h3>
-      {#if versionError}<p class="missing">{versionError}</p>{/if}
-      {#each versions as version (version.id)}
-        <div class="version" class:on={version.id === current}>
-          <button class="link" on:click={() => openVersion(version.id)}>{version.label ?? new Date(version.savedAt).toLocaleString()}</button>
-          <span class="help">{version.line}</span>
-          <button class="chip" on:click={() => labelVersion(version)}>Label</button>
-          <button class="chip" on:click={() => forkVersion(version.id)}>Fork</button>
-        </div>
-      {/each}
+      <EditorVersionRows adapter={storage} {versions} {current} error={versionError} run={versionAction}
+        onOpen={openVersion} onFork={forkVersion} onRemoved={versionRemoved} />
     </section>
   {/if}
+  {#if graph && (editor?.parameters?.length || editor?.lists?.length)}<EditorParamsExchange {graph} {editor} {applyChanges} />{/if}
 </div>
 
 <style>
@@ -262,26 +286,6 @@
     margin: 0 0 8px;
     font-size: 11px;
     white-space: pre-line;
-  }
-
-  .version {
-    display: flex;
-    gap: 4px;
-    align-items: baseline;
-  }
-
-  .version.on .link {
-    color: var(--editor-accent, var(--text-primary));
-  }
-
-  .link {
-    flex: 1;
-    text-align: left;
-    background: none;
-    border: none;
-    padding: 2px 0;
-    color: inherit;
-    cursor: pointer;
   }
 
   .group {

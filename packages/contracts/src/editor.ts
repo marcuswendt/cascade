@@ -1,4 +1,6 @@
 import { validateRows, type InheritDeclaration, type PublishedOption, type VisibleRule } from "./editorRows.js";
+import { validateEditorLists, type EditorList } from "./editorLists.js";
+import type { EditorKeyIssue } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -74,6 +76,8 @@ export interface EditorDeclaration {
   readonly viewport?: EditorViewport;
   /** Named things someone can pick in the editor; picking one narrows the panel to its parameters. */
   readonly objects?: readonly EditorObject[];
+  /** JSON-array props edited item by item (add, duplicate, reorder, one form per item). */
+  readonly lists?: readonly EditorList[];
   /** Keys bound to published-parameter changes or presets while the editor has focus. */
   readonly shortcuts?: readonly EditorShortcut[];
   /** Restyles the editor panel only, never the rest of Studio or the viewer. */
@@ -125,6 +129,12 @@ export interface EditorShortcut {
   readonly step?: number;
   readonly toggle?: boolean;
   readonly cycle?: number;
+  /**
+   * With `cycle` and `param` naming an `editor.lists` id: cycles this select
+   * field of the selected item. With no item selected, `param` is read as a
+   * published parameter id as usual, and does nothing if there is none.
+   */
+  readonly field?: string;
 }
 
 /** CSS colours and a font family for the editor panel. */
@@ -166,7 +176,7 @@ export interface EditorVersion extends EditorVersionInfo {
  * database by registering another one under the name `storage.adapter` gives.
  */
 export interface EditorStorageAdapter {
-  /** Newest first. */
+  /** The order `move` set, then every version it does not cover, newest first. Without a `move`: newest first.*/
   list(): Promise<EditorVersionInfo[]>;
   load(id: string): Promise<EditorVersion | null>;
   /** A new version after `parent` on its line (or a new line when there is none). */
@@ -175,12 +185,19 @@ export interface EditorStorageAdapter {
   fork(id: string, label?: string): Promise<EditorVersionInfo>;
   /** Names a version; `null` removes the name. */
   label(id: string, label: string | null): Promise<EditorVersionInfo>;
-}
-
-export interface EditorKeyIssue {
-  readonly severity: "error" | "warning";
-  readonly code: string;
-  readonly message: string;
+  /**
+   * Puts a version at `index` of `list()` (held inside it), keeps that order for
+   * later sessions and returns the new list. A version saved afterwards has no
+   * place in the order yet, so it lists after the ordered ones. Optional: a host
+   * without it shows reordering disabled.
+   */
+  move?(id: string, index: number): Promise<EditorVersionInfo[]>;
+  /**
+   * Deletes a version. Its children take its `parent`, or become roots when it
+   * had none, and keep their own line; a line with no versions left is gone.
+   * Optional: a host without it shows Delete disabled.
+   */
+  remove?(id: string): Promise<void>;
 }
 
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/+-]+\)|[a-z]+)$/i;
@@ -243,7 +260,8 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
           if (shortcut.param !== undefined || actions) error("shortcut-action", `Shortcut ${shortcut.key} names a preset and a parameter change`);
           else if (!presets.has(shortcut.preset)) error("shortcut-preset", `Shortcut ${shortcut.key} applies unknown preset ${shortcut.preset}`);
         } else if (typeof shortcut.param === "string") {
-          if (!params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
+          // With `field`, param names a list: validateEditorLists checks it.
+          if (shortcut.field === undefined && !params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
           if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step, toggle or cycle`);
           if (shortcut.step !== undefined && !(typeof shortcut.step === "number" && Number.isFinite(shortcut.step)))
             error("shortcut-action", `Shortcut ${shortcut.key} steps by a number`);
@@ -276,6 +294,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
   const studio = (editor as unknown as Record<string, unknown>).studio;
   if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
     error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
+  out.push(...validateEditorLists(editor));
   return out;
 }
 

@@ -30,6 +30,7 @@ import {
   publishedValues,
   resolveScene,
   sceneFile,
+  sceneParameters,
 } from '../../packages/runtime/src/editor/index.js';
 import type { DefinitionNodeRegistration } from '../../packages/runtime/src/types.js';
 import {
@@ -264,7 +265,8 @@ class EditorController {
     private readonly root: HTMLElement,
   ) {
     this.parameters = [...(editor.parameters ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    this.byId = new Map(this.parameters.map((parameter) => [parameter.id, parameter]));
+    // Lists have no rows on this page, but a scene opened here keeps their items.
+    this.byId = new Map(sceneParameters(editor).map((parameter) => [parameter.id, parameter]));
     this.defaults = publishedValues(document);
     this.values = { ...this.defaults };
     this.view = (editor.outputs ?? []).find((output) => output.view) ?? editor.outputs?.[0];
@@ -281,7 +283,7 @@ class EditorController {
         inspected.set(`${node.id}\u0000${name}`, prop.value);
       }
     // Props the document does not store take their definition defaults.
-    for (const parameter of this.parameters)
+    for (const parameter of this.byId.values())
       if (this.defaults[parameter.id] === undefined) {
         const value = inspected.get(`${parameter.node}\u0000${parameter.prop}`);
         if (value !== undefined) this.defaults[parameter.id] = JSON.parse(JSON.stringify(value)) as JsonValue;
@@ -909,7 +911,7 @@ class EditorController {
   private async openScene(file: Blob): Promise<void> {
     const resolved = resolveScene(this.document, JSON.parse(await file.text()));
     const values: Record<string, unknown> = {};
-    for (const parameter of this.parameters)
+    for (const parameter of this.byId.values())
       if (this.control(parameter) !== 'file') values[parameter.id] = this.defaults[parameter.id];
     Object.assign(values, resolved.values);
     await this.assign(values);
@@ -922,7 +924,7 @@ class EditorController {
   private currentScene(name?: string): CascadeScene {
     const values: Record<string, JsonValue> = {};
     const files: Record<string, SceneFile> = {};
-    for (const parameter of this.parameters) {
+    for (const parameter of this.byId.values()) {
       const dropped = this.files.get(parameter.id);
       if (dropped?.scene) files[parameter.id] = dropped.scene;
       else if (this.control(parameter) !== 'file' && this.values[parameter.id] !== undefined)
