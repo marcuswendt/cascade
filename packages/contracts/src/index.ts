@@ -7,6 +7,7 @@ export * from "./definition.js";
 export * from "./document.js";
 export * from "./documentFormat.js";
 export * from "./editor.js";
+export * from "./editorLists.js";
 export * from "./editorSession.js";
 export * from "./geometry.js";
 export * from "./particles.js";

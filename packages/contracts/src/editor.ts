@@ -1,4 +1,5 @@
 import type { SelectOption } from "./definition.js";
+import { validateEditorLists, type EditorList } from "./editorLists.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -72,6 +73,8 @@ export interface EditorDeclaration {
   readonly viewport?: EditorViewport;
   /** Named things someone can pick in the editor; picking one narrows the panel to its parameters. */
   readonly objects?: readonly EditorObject[];
+  /** JSON-array props edited item by item (add, duplicate, reorder, one form per item). */
+  readonly lists?: readonly EditorList[];
   /** Keys bound to published-parameter changes or presets while the editor has focus. */
   readonly shortcuts?: readonly EditorShortcut[];
   /** Restyles the editor panel only, never the rest of Studio or the viewer. */
@@ -267,6 +270,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
   const studio = (editor as unknown as Record<string, unknown>).studio;
   if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
     error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
+  out.push(...validateEditorLists(editor));
   return out;
 }
 
