@@ -9,7 +9,7 @@
   import CoreValue from './components/CoreValue.svelte';
   import { inferCascadeType, mediaUrl } from './components/typePresentation';
   import { isStudioPath, isStudioSurface, presentStudioImage, studioImageBytes } from '@/nodes/definition/studioImages';
-  import { rasterizeGeometry, type GeometryKind } from '@/utils/geometryRaster';
+  import type { GeometryKind } from '@/utils/geometryRaster';
   import { geometryRasterKey, valueFingerprint } from './viewerKeys';
   import SceneViewport from './viewport/SceneViewport.svelte';
 
@@ -407,6 +407,7 @@
     if (key === geometryKey) return;
     geometryKey = key;
     try {
+      const { rasterizeGeometry } = await import('@/utils/geometryRaster'); // only when there is geometry to draw
       const raster = await rasterizeGeometry(port.value, kind);
       geometryUrl = raster?.url ?? null;
       geometrySummary = raster?.summary ?? '';
