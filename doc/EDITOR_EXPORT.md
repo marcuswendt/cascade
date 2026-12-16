@@ -293,6 +293,42 @@ anything else, or a file under `licensed/`, is refused.
   that a preset holds for this parameter applies that whole preset, as one undo
   step. The row of preset buttons is then not drawn.
 
+### Arrange the panel by dragging (Build panel)
+
+The keys above can be set by hand in Studio. In Editor mode, the Editor panel's
+**Build panel** button (off by default) puts a drag handle (⠿) on every row and
+heading. The panel stays live while you arrange it, so it is its own preview.
+Building also shows rows that `visibleWhen` hides right now ("hidden now") and
+the bool switch rows a heading stands for, so you can arrange them too.
+
+- **Drop a row before another row** to put it there, in that row's group and subgroup.
+- **Drop a row on a heading** to move it to the end of that group or subgroup.
+  Use the slot under the rows to take it out of its group.
+- **Drop a heading on another heading** to reorder the groups (`editor.groups`),
+  or the subgroups of one group. A subgroup dropped on another group moves there.
+- **Drop a row or a heading on a tab** to put it under that tab: a row gets
+  `tab`, and a heading gets its folder's `tab`, with its rows' own `tab` cleared
+  so they follow it. Build mode always shows the tab bar, with a field to add a tab.
+- **Drop a number on another row's X/Y/Z slot** to put both on one line. They
+  share a `row` name: the target's, else the shared start of their labels
+  (`Scale X` and `Scale Y` give `Scale`).
+- **Drop a parameter on a heading's switch slot** to make it the folder's `toggle`.
+
+Each row's and heading's ⋯ menu does the same from the keyboard: Move up and
+Move down (or ↑ and ↓ on a focused handle), the group (or a new `Group/Sub`), the
+tab, the X/Y/Z row and the switch. It also sets a row's `visibleWhen` and
+`disabledWhen` as one condition: a parameter, a test (`equals`, `ne`, `gt`,
+`gte`, `lt`, `lte`) and a value read as JSON, else as text. A combined rule
+(a list, `any`, `in`) can only be cleared there; edit it in the JSON.
+
+Every drop or menu change is one undo step and marks the graph unsaved, like
+any other edit in Studio. It writes only the keys above, so the file says what
+`cascade export` ships, and every other key, known or not, is kept. A move
+renumbers `order` within the group it lands in. A row that leaves its group
+loses its `row`. A drop that would change nothing writes nothing. A graph with
+no `editor` section has no Build panel button; publish a parameter first. A
+`--studio` export has no button either, because it cannot save.
+
 ### Optional keys read by Editor mode in Studio
 
 ```json
@@ -424,5 +460,6 @@ The same scene gives byte-identical output in the editor and under `cascade run`
   page stays responsive while they do. Values cross to the page by structured
   clone; a value that cannot be cloned is shown as a description.
 - In Studio, a parameter's `share` toggle in the Inspector publishes it, with
-  label, group and range fields. Presets, outputs, `visibleWhen` and help text
-  are still edited with `cascade publish` or in the JSON.
+  label, group and range fields, and Build panel arranges the rows (above).
+  Presets, outputs and help text are still edited with `cascade publish` or in
+  the JSON.

@@ -5,6 +5,8 @@
    * by the Inspector's own row and bound to its (node, prop). Writes go through
    * setStudioParameter with the shared history, so undo is Studio's undo.
    * Above them, the presets the graph declares and the scene open/save.
+   * "Build panel" arranges the rows by dragging (panelBuilder.ts): each drop rewrites the
+   * document's `editor` section as one undo step, and the panel itself is the preview.
    */
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -12,8 +14,12 @@
     EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
   } from '../../../packages/contracts/src/index.js';
   import {
-    editorProjectPanel, folderFor, headingState, presetForChoice, rowDisabled, switchOff, switchOnValue,
+    editorProjectPanel, editorTabs, folderFor, headingState, presetForChoice, rowDisabled, switchOff, switchOnValue,
   } from '../../../packages/contracts/src/index.js';
+  import { frozenStudio } from '../frozenStudio';
+  import { addTab, dropEdit, headingKeys, type BuildDrag, type BuildTarget } from '../panelBuilder';
+  import BuildHeadingBar from './BuildHeadingBar.svelte';
+  import BuildParamBar from './BuildParamBar.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
   import { editorActive, editorSelection } from '../editorMode';
@@ -22,7 +28,7 @@
     publishedRows, publishedValues, sharesLine, shortcutChanges, tabsWithRows, themeStyle, visibleGroups, withoutSwitchRows,
     type PublishedRow,
   } from '../publishedRows';
-  import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
+  import { panelEntries, readGroupState, writeGroupState, type GroupState, type PanelEntry } from '../editorGroups';
   import { inheritedRows, liveEffectiveValues, type RowInheritance } from '../inheritedRows';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
   import { graphReader } from '../lists/listItems';
@@ -53,7 +59,8 @@
   let fingerprint = '';
   onMount(() => {
     const timer = setInterval(() => {
-      const next = `${JSON.stringify(graph?.editor?.parameters ?? [])}|${graph?.nodes.length ?? 0}|${graph?.nodes.map(n => n.id).join(',') ?? ''}`;
+      const layout = graph?.editor;
+      const next = `${JSON.stringify([layout?.parameters ?? [], layout?.groups, layout?.tabs, layout?.folders])}|${graph?.nodes.length ?? 0}|${graph?.nodes.map(n => n.id).join(',') ?? ''}`;
       if (next !== fingerprint) { fingerprint = next; version += 1; }
       syncValues();
     }, 400);
@@ -67,7 +74,7 @@
     return () => { clearInterval(timer); window.removeEventListener('mouseup', release); window.removeEventListener('focusout', release); window.removeEventListener('change', chosen); window.removeEventListener('keydown', onKey); };
   });
 
-  $: editor = graph?.editor as EditorDeclaration | undefined;
+  $: editor = (version >= 0 ? graph?.editor : undefined) as EditorDeclaration | undefined;
   $: objects = visibleEntries(editor?.objects, values);
   $: picked = objects.find(object => object.id === $editorSelection);
   /** Effective published values by id for `visibleWhen`, and the `inherits` rows: re-read on every write and on the
@@ -92,11 +99,57 @@
   $: replaced = editor?.panel?.placement === 'replace' && editorProjectPanel(editor.panel) !== undefined;
   $: narrowed = groupsForObject(publishedParameterGroups(editor), picked);
   /** `editor.tabs`: the bar lists the tabs holding rows (a picked object's), before `visibleWhen`, so it does not jump. */
-  $: tabs = tabsWithRows(narrowed, editor);
+  $: tabs = building ? editorTabs(editor) : tabsWithRows(narrowed, editor);
   let tab: string | undefined;
   $: shownTab = tab !== undefined && tabs.includes(tab) ? tab : tabs[0];
+  $: tabGroups = groupsForTab(narrowed, editor, shownTab);
+  /** Building draws every row, those hidden right now and bool switches too, so each can be arranged. */
   $: groups = version >= 0 && !replaced && !listPicked
-    ? publishedRows(graph, withoutSwitchRows(visibleGroups(groupsForTab(narrowed, editor, shownTab), values), editor, values)) : [];
+    ? publishedRows(graph, building ? tabGroups : withoutSwitchRows(visibleGroups(tabGroups, values), editor, values)) : [];
+
+  /** "Build panel": off by default, and never in a frozen export, which cannot save. */
+  let building = false;
+  const canBuild = frozenStudio() === null;
+  $: shownIds = new Set(visibleGroups(tabGroups, values).flatMap(group => group.parameters.map(parameter => parameter.id)));
+  $: headings = headingKeys(editor);
+  let dragged: BuildDrag | null = null;
+  let hovered = '';
+  let newTab = '';
+  const targetKey = (target: BuildTarget) => JSON.stringify(target);
+  /** One edit of the `editor` section, as Studio's other document edits: one history entry, then the new section. */
+  function arrange(edit: (editor: EditorDeclaration) => EditorDeclaration) {
+    const before = graph?.editor;
+    if (!graph || !before) return;
+    const next = edit(before);
+    if (next === before) return;
+    recordHistory?.();
+    graph.editor = next;
+    graph.elements = [...graph.elements];
+    recorded = false;
+    version += 1;
+  }
+  function start(drag: BuildDrag, event: DragEvent) {
+    dragged = drag;
+    if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', drag.kind === 'param' ? drag.id : drag.key); }
+  }
+  function end() { dragged = null; hovered = ''; }
+  /** A target takes the drag only when dropping there changes something; otherwise the slot around it may. */
+  function over(target: BuildTarget, event: DragEvent) {
+    if (!building || !dragged || !editor || dropEdit(editor, dragged, target) === editor) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hovered = targetKey(target);
+  }
+  function drop(target: BuildTarget, event: DragEvent) {
+    const drag = dragged;
+    if (!building || !drag || !editor || dropEdit(editor, drag, target) === editor) return;
+    event.preventDefault();
+    event.stopPropagation();
+    end();
+    arrange(next => dropEdit(next, drag, target));
+  }
+  const slotOf = (entry: PanelEntry<PublishedRow<any, any>>): BuildTarget => (entry.kind === 'heading' ? { kind: 'heading', key: entry.key }
+    : { kind: 'row', id: (entry.kind === 'line' ? entry.rows[0]! : entry.row).published.id });
   /** A line of `row` parameters: null when they cannot share one (fall back to rows), else whether it is greyed out. */
   function lineOff(rows: readonly PublishedRow<any, any>[], within: readonly string[]): boolean | null {
     const off = rows.map(row => rowDisabled(editor, row.published, within, values));
@@ -239,6 +292,10 @@
       <button class="chip" class:on={preset.id === $editorActive.preset} on:click={() => applyPreset(preset)}>{preset.label}</button>
     {/each}
     <span class="spacer"></span>
+    {#if canBuild && editor?.parameters?.length && !replaced}
+      <button class="chip" class:on={building} aria-pressed={building} title="Arrange the rows by dragging: groups, order, tabs, switches, X/Y/Z rows"
+        on:click={() => { building = !building; end(); }}>Build panel</button>
+    {/if}
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>
     <button class="chip" title="Save the published values as a scene" on:click={() => onAction?.('saveScene')}>Save scene</button>
   </div>
@@ -255,14 +312,44 @@
   {#if groups.length === 0 && !editor?.lists?.length && !replaced}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
-  {#if tabs.length}
+  {#if tabs.length || building}
     <div class="tabs" role="tablist" aria-label="Tabs">
       {#each tabs as name (name)}
-        <button role="tab" class:on={name === shownTab} aria-selected={name === shownTab} on:click={() => { tab = name; }}>{name}</button>
+        <button role="tab" class:on={name === shownTab} class:target={hovered === targetKey({ kind: 'tab', tab: name })} aria-selected={name === shownTab}
+          on:click={() => { tab = name; }} on:dragover={(event) => over({ kind: 'tab', tab: name }, event)}
+          on:dragleave={() => { hovered = ''; }} on:drop={(event) => drop({ kind: 'tab', tab: name }, event)}>{name}</button>
       {/each}
+      {#if building}
+        <form class="add-tab" on:submit|preventDefault={() => { const name = newTab; arrange(next => addTab(next, name)); newTab = ''; }}>
+          <input aria-label="New tab" placeholder="New tab" bind:value={newTab} /><button type="submit">Add</button>
+        </form>
+      {/if}
     </div>
   {/if}
   {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}
+    {#if building && editor}
+      <div class="build-slot" role="group" aria-label="Drop before {entry.kind === 'heading' ? entry.key : 'this row'}" class:target={hovered === targetKey(slotOf(entry))}
+        on:dragover={(event) => over(slotOf(entry), event)} on:dragleave={() => { hovered = ''; }} on:drop={(event) => drop(slotOf(entry), event)}>
+        {#if entry.kind === 'heading'}
+          <BuildHeadingBar key={entry.key} {editor} {tabs} apply={arrange} {start} {end} {over} {drop} />
+        {:else}
+          {#each entry.kind === 'line' ? entry.rows : [entry.row] as row (row.published.id)}
+            <BuildParamBar parameter={row.published} all={editor.parameters ?? []} {headings} {tabs} joinable={typeof row.parameter?.value === 'number'}
+              hidden={!shownIds.has(row.published.id)} apply={arrange} {start} {end} {over} {drop} />
+          {/each}
+        {/if}
+        {@render drawn(entry)}
+      </div>
+    {:else}
+      {@render drawn(entry)}
+    {/if}
+  {/each}
+  {#if building && editor}
+    <p class="build-slot ungrouped" class:target={hovered === targetKey({ kind: 'ungrouped' })}
+      on:dragover={(event) => over({ kind: 'ungrouped' }, event)} on:dragleave={() => { hovered = ''; }} on:drop={(event) => drop({ kind: 'ungrouped' }, event)}>
+      Drop a row here to take it out of its group. Drop it on a heading, a tab or a row's X/Y/Z slot to move it there.</p>
+  {/if}
+  {#snippet drawn(entry: PanelEntry<PublishedRow<any, any>>)}
     {#if entry.kind === 'heading'}
       {@const state = headingState(editor, entry.key, values)}
       <EditorGroupHeading name={entry.name} sub={entry.sub} count={entry.count} open={entry.open} onToggle={() => toggleGroup(entry.key, !entry.open)}
@@ -275,7 +362,7 @@
           disabled={rowDisabled(editor, row.published, entry.within, values)} {write} {revert} {recordOnce} onKeyed={syncValues} />
       {/each}
     {/if}
-  {/each}
+  {/snippet}
   {#if storage}
     <section>
       <h3>Versions <button class="chip" on:click={saveVersion}>Save version</button></h3>
@@ -366,6 +453,35 @@
 
   .tabs button.on {
     border-bottom-color: var(--editor-accent, var(--border-strong));
+  }
+
+  .build-slot {
+    border-top: 2px solid transparent;
+  }
+
+  .build-slot.target,
+  .tabs button.target {
+    border-top-color: var(--editor-accent, var(--accent));
+  }
+
+  .ungrouped {
+    margin: 8px 0;
+    padding: 6px;
+    border: 1px dashed var(--border-subtle);
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .add-tab {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  .add-tab input,
+  .add-tab button {
+    width: auto;
+    font-size: 10px;
   }
 
   .help,
