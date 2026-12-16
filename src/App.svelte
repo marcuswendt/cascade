@@ -7,9 +7,6 @@
   import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
-  import { editorActive } from './editor/editorMode';
-  import { pastDocuments, seedHistory } from './editor/stores/historyStore';
-  import { get } from 'svelte/store';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
   import { setCurrentFrame } from './editor/stores/frameStore';
@@ -906,73 +903,34 @@
    * a Studio opened from one offers "Back to Editor" to the page it came from.
    * Loaded on demand: a served Studio that hands nothing over never fetches it.
    */
-  const handover = () => import('./editor/sessionHandover');
-  const viewMemory = () => import('./editor/viewport/viewMemory');
+  const handover = () => import('./editor/sessionSwitch');
   let studioLink: string | null = null;
   let studioReachable = !frozenStudio();
   let returnTo: string | null = sessionStorage.getItem('cascade.session.returnTo');
   const studioLinkReady = frozenStudioReady.then(async (manifest) => {
-    if (manifest) studioLink = (await handover()).studioUrlFor(manifest, manifest.graph.document as never);
+    if (manifest) studioLink = (await handover()).exportStudioUrl(manifest);
   }).catch(() => {});
   void studioLinkReady.then(async () => {
     if (studioLink) studioReachable = await (await handover()).probeStudio(studioLink);
   });
 
   async function handOverSession(): Promise<void> {
-    if (!graph) return;
     const manifest = frozenStudio();
-    const back = manifest ? null : returnTo;
     const file = manifest ? manifest.graph.file : projectGraphFile;
-    if ((manifest && !studioLink) || (!manifest && !back) || !file) return;
-    try {
-      const [{ buildSession, cameraRows, sendSession, studioTarget, withSession }, { bookmarkScope, loadBookmarks, viewKey }] = await Promise.all([handover(), viewMemory()]);
-      const document = JSON.parse(serializeGraph(graph));
-      const active = get(editorActive);
-      const snapshot = buildSession({
-        document, file, history: pastDocuments(), preset: active.preset, storedVersion: active.version,
-        cameras: cameraRows(document, node => loadBookmarks(viewKey(bookmarkScope(), node, 'camera'))),
-        ...(manifest ? { returnTo: window.location.href } : {}),
-      });
-      const id = await sendSession(manifest ? studioLink! : '', snapshot);
-      window.location.assign(manifest ? studioTarget(studioLink!, file, id) : withSession(back!, id));
-    } catch (error) {
-      alert(`Could not hand the session over: ${(error as Error).message}`);
-    }
+    const to = manifest ? studioLink && { studio: studioLink } : returnTo && { back: returnTo };
+    if (graph && file && to) await (await handover()).leaveWithSession(JSON.parse(serializeGraph(graph)), file, to);
   }
 
   async function applyIncomingSession(): Promise<void> {
     const id = new URLSearchParams(window.location.search).get('session');
     if (!id || !graph) return;
-    try {
-      const [{ planSession, takeSession, undoDocuments, withCameras, withoutSession }, { bookmarkScope, bookmarksRevision, saveBookmarks, viewKey }] = await Promise.all([handover(), viewMemory()]);
-      history.replaceState(history.state, '', withoutSession(window.location.href));
-      await studioLinkReady;
-      if (frozenStudio() && !studioLink) throw new Error('this export names no Studio to take it from');
-      const snapshot = await takeSession(frozenStudio() ? studioLink! : '', id);
-      const document = JSON.parse(serializeGraph(graph));
-      const plan = planSession(document, snapshot);
-      if (plan.refused) { alert(plan.refused); return; }
-      const { applySceneInStudio } = await import('./editor/studioScenes');
-      const applied = await applySceneInStudio(document, snapshot.scene);
-      const next = withCameras(applied.document, snapshot.cameras ?? []);
+    await studioLinkReady;
+    returnTo = await (await handover()).arriveWithSession(id, frozenStudio() ? studioLink : '', JSON.parse(serializeGraph(graph)), async (next) => {
       await replaceGraph(await prepareGraphCandidate(next), true);
-      if (plan.keepUndo) seedHistory(undoDocuments(next, snapshot.undo));
-      for (const camera of snapshot.cameras ?? [])
-        if (camera.bookmarks) saveBookmarks(viewKey(bookmarkScope(), camera.node, 'camera'), { slots: [...camera.bookmarks.slots], locked: camera.bookmarks.locked });
-      bookmarksRevision.update(n => n + 1);
-      editorActive.set({ preset: snapshot.preset, version: snapshot.storedVersion });
-      if (snapshot.returnTo && !frozenStudio()) {
-        returnTo = snapshot.returnTo;
-        sessionStorage.setItem('cascade.session.returnTo', returnTo);
-      }
       hasUnsavedChanges = true;
       updateWindowTitle();
       await cookGraph().catch(err => console.warn('Graph execution failed:', err));
-      const notes = [...plan.warnings, ...applied.warnings];
-      if (notes.length) alert(`Session opened with notes:\n\n${notes.join('\n')}`);
-    } catch (error) {
-      alert(`The session could not be opened: ${(error as Error).message}`);
-    }
+    });
   }
 
   /**
