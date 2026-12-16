@@ -255,7 +255,7 @@ export function shortcutChanges(
 /** `editor.theme` as CSS custom properties on the Editor panel; validation keeps the values plain. */
 export function themeStyle(theme: EditorTheme | undefined): string {
   const vars: Record<string, string | undefined> = {
-    '--editor-accent': theme?.accent, '--bg-panel': theme?.background, '--text-secondary': theme?.text,
+    '--editor-accent': theme?.accent, '--accent': theme?.accent, '--accent-hover': theme?.accent, '--bg-panel': theme?.background, '--text-secondary': theme?.text,
     '--text-tertiary': theme?.muted, '--text-muted': theme?.muted, '--text-disabled': theme?.muted,
     '--border-subtle': theme?.border, '--border-faint': theme?.border, 'font-family': theme?.font,
   };

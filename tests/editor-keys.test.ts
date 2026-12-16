@@ -109,6 +109,9 @@ describe('Editor keys: objects and theme', () => {
   it('turns the theme into panel-scoped custom properties', () => {
     const style = themeStyle(editor.theme);
     expect(style).toContain('--editor-accent: #f50');
+    // Sliders, checkboxes and focus rings read Studio's own accent.
+    expect(style).toMatch(/(^|; )--accent: #f50/);
+    expect(themeStyle({ background: '#000' })).not.toContain('accent');
     expect(style).toContain('--bg-panel: #000');
     expect(style).toContain('font-family: DM Mono');
     expect(themeStyle(undefined)).toBe('');
