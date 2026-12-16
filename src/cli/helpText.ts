@@ -58,6 +58,8 @@ Options:
   --out <dir>        Save image outputs here, project-relative or absolute: the
                      sequence with --frames (default: renders), else the still
   --out-node <id>    Also save this (mid-graph) node's image outputs. Repeatable.
+  --live             With --out on a one-frame cook, also keep <out>/live.png and live.json for a
+                     watcher (a Cairn job registered with --live <out>); on whenever CAIRN_JOB is set
   --env NAME=value   Set a variable for the run and its Python stages. Repeatable.
   --json             Print one { ok, data, warnings } envelope (any command)
   --seed <n>         Cook with this graph seed instead of the document's

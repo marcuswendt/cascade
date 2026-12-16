@@ -51,6 +51,8 @@ export interface RunOptions {
   nodes?: readonly string[];
   /** `--out-node <id>`, repeatable: also save these (usually mid-graph) nodes' image outputs. */
   outNodes?: readonly string[];
+  /** `--live`: a one-frame cook with `--out` also keeps `<out>/live.png` and `live.json` for a watcher (also on with `CAIRN_JOB`). */
+  live?: boolean;
   /** `--env NAME=value`, repeatable: set for the run, so Python stages and workers see it. */
   env?: Readonly<Record<string, string>>;
   validateOnly?: boolean;
@@ -358,11 +360,13 @@ export async function runGraph(options: RunOptions): Promise<void> {
       if (cook !== undefined) trace.recordSaved(cook + performance.now() - saving);
     };
     const keep = [...(nodes?.length ? nodes : entryNode ? [entryNode] : []), ...(options.outNodes ?? [])];
-    // A one-frame cook has no frame loop; with `--out` its node events feed
-    // `<out>/live.png` and `live.json` (the files `cascade render` writes).
+    // A one-frame cook has no frame loop; with `--out` and a watcher (`--live`
+    // or CAIRN_JOB) its node events feed `<out>/live.png` and `live.json`
+    // (the files `cascade render` writes). Without one, `--out` gets only the outputs.
+    const watched = Boolean(options.live || process.env.CAIRN_JOB);
     if (out && project && !options.worker) {
       const dir = outDirectory(out, (relative) => project!.resolve(relative)).directory;
-      live = liveStill(dir, (relative) => project!.resolveMedia(relative), process.env.CAIRN_JOB || undefined, (line) => console.error(line));
+      live = liveStill(dir, (relative) => project!.resolveMedia(relative), process.env.CAIRN_JOB || undefined, (line) => console.error(line), watched);
     }
     const watch = live;
     if (await runDeterministicProjectGraph(file, graphData, target, watch ? (graph) => { const stop = observe(graph); const off = watch.attach(graph); return () => { stop?.(); off(); }; } : observe, saveImages, keep)) {

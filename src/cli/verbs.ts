@@ -106,7 +106,7 @@ const edit = (operation: (args: Record<string, any>) => GraphEditOperation): Mcp
 
 /** What `run`, `validate`, `check` and `inspect` accept (runFlags.ts refuses the rest). `--scene` and `--write` go to the editor handler first. */
 const cookFlags = { node: 'list', 'entry-node': 'value', env: 'list', seed: 'value', strict: 'flag', verbose: 'flag', json: 'flag', fresh: 'flag', 'no-cache': 'flag' } as const;
-const runOptions = { ...cookFlags, 'out-node': 'list', frames: 'value', fps: 'value', out: 'value', mp4: 'value', crf: 'value', timeout: 'value', 'gpu-runs': 'flag', scene: 'value', write: 'flag' } as const;
+const runOptions = { ...cookFlags, 'out-node': 'list', frames: 'value', fps: 'value', out: 'value', mp4: 'value', crf: 'value', timeout: 'value', 'gpu-runs': 'flag', live: 'flag', scene: 'value', write: 'flag' } as const;
 
 // ---------------------------------------------------------------------------
 // The table

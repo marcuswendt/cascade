@@ -10,6 +10,11 @@
  * 3 s and only once a cook has run that long (a fast one leaves no files), the
  * final state then always writes; never throws, a preview that cannot be
  * written warns once and the cook carries on.
+ *
+ * Only for a watcher (`watched`: `cascade run --live`, or `CAIRN_JOB` set):
+ * otherwise nothing is decoded or written, so `--out` holds only the outputs
+ * asked for. Cairn's job card reads `live.png`/`live.json` from the folder a
+ * job registered with `cairn jobs open --live <out>`, which is `--out` itself.
  */
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -49,7 +54,9 @@ export function liveStill(
   resolveMedia: (relative: string) => string,
   job: string | undefined,
   warn: (line: string) => void,
+  watched: boolean,
 ): LiveStill {
+  if (!watched) return { attach: () => () => {}, finish: async () => {} };
   const started = performance.now();
   let total = 0;
   let done = 0;

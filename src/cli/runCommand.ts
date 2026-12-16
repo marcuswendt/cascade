@@ -128,6 +128,7 @@ export async function runCommand(args: string[]): Promise<void> {
 
   if (args.includes('--json') && command === 'run') options.json = true;
   if (args.includes('--fresh')) options.fresh = true;
+  if (args.includes('--live')) options.live = true;
   // Workers and child processes inherit it: see autoCacheEnabled.
   if (args.includes('--no-cache')) process.env.CASCADE_NO_CACHE = '1';
   // Opt-in GPU run fusion (see projectRuntime's gpuRunsOption); render workers inherit it the same way.

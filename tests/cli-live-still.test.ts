@@ -27,7 +27,7 @@ describe('single-frame live view', () => {
     const png = path.join(root, 'a.png');
     await fs.writeFile(png, await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#336699' } }).png().toBuffer());
     const warnings: string[] = [];
-    const live = liveStill(path.join(root, 'out'), (relative) => path.join(root, relative), 'job_x', (line) => warnings.push(line));
+    const live = liveStill(path.join(root, 'out'), (relative) => path.join(root, relative), 'job_x', (line) => warnings.push(line), true);
     const { graph, emit } = fakeGraph({ a: png });
     live.attach(graph);
 
@@ -46,12 +46,32 @@ describe('single-frame live view', () => {
 
   it('leaves no files when the cook ends inside the first interval', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cascade-live-still-'));
-    const live = liveStill(path.join(root, 'out'), (relative) => path.join(root, relative), undefined, () => {});
+    const live = liveStill(path.join(root, 'out'), (relative) => path.join(root, relative), undefined, () => {}, true);
     const { graph, emit } = fakeGraph({});
     live.attach(graph);
     emit({ type: 'run:start', runId: 'r' });
     emit({ type: 'node:complete', runId: 'r', nodeId: 'a' });
     await live.finish('done');
     await expect(fs.readdir(path.join(root, 'out'))).rejects.toThrow();
+  });
+
+  // r11 lane E: `--out` is the user's folder; without a watcher (`--live`, CAIRN_JOB) a long cook adds nothing to it.
+  it('leaves only the requested outputs in --out after a 4 s cook with no watcher', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cascade-live-still-'));
+    const out = path.join(root, 'out');
+    await fs.mkdir(out);
+    const png = path.join(out, 'a.png');
+    await fs.writeFile(png, await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#336699' } }).png().toBuffer());
+    const live = liveStill(out, (relative) => path.join(root, relative), undefined, () => {}, false);
+    const { graph, emit } = fakeGraph({ a: png, b: png });
+    live.attach(graph);
+    emit({ type: 'run:start', runId: 'r' });
+    const real = performance.now.bind(performance);
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => real() + 4000);
+    emit({ type: 'node:complete', runId: 'r', nodeId: 'a' });
+    emit({ type: 'node:complete', runId: 'r', nodeId: 'b' });
+    spy.mockRestore();
+    await live.finish('done');
+    expect(await fs.readdir(out)).toEqual(['a.png']);
   });
 });

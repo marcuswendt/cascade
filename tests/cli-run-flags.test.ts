@@ -11,7 +11,7 @@ const check = (verb: string, ...rest: string[]) => checkRunFlags(verb, options(v
 
 describe('checkRunFlags', () => {
   it('accepts every flag the run command reads', () => {
-    expect(() => check('run', '--frames', '1-3', '--fps', '12', '--out', 'o', '--json', '--no-cache', '--fresh', '--gpu-runs',
+    expect(() => check('run', '--frames', '1-3', '--fps', '12', '--out', 'o', '--json', '--no-cache', '--fresh', '--gpu-runs', '--live',
       '--node', 'a', '--node', 'b', '--out-node', 'c', '--env', 'A=1', '--seed', '4', '--timeout', '1000', '--mp4', 'x.mp4', '--crf', '20', '-v')).not.toThrow();
     expect(() => check('check', '--strict', '--fix', '--json')).not.toThrow();
     expect(() => check('inspect', '--help')).not.toThrow();
