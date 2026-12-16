@@ -14,8 +14,10 @@
     EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
   } from '../../../packages/contracts/src/index.js';
   import {
-    editorProjectPanel, editorTabs, folderFor, headingState, presetForChoice, rowDisabled, switchOff, switchOnValue,
+    buttonChanges, editorProjectPanel, editorTabs, folderFor, headingState, presetForChoice, rowDisabled, switchOff, switchOnValue,
   } from '../../../packages/contracts/src/index.js';
+  import { idChanges, linkWrites, withButtonRows, withoutButtonRows } from '../editorButtons';
+  import { loadedValues } from '../loadedValues';
   import { frozenStudio } from '../frozenStudio';
   import { addTab, dropEdit, headingKeys, type BuildDrag, type BuildTarget } from '../panelBuilder';
   import BuildHeadingBar from './BuildHeadingBar.svelte';
@@ -60,7 +62,7 @@
   onMount(() => {
     const timer = setInterval(() => {
       const layout = graph?.editor;
-      const next = `${JSON.stringify([layout?.parameters ?? [], layout?.groups, layout?.tabs, layout?.folders])}|${graph?.nodes.length ?? 0}|${graph?.nodes.map(n => n.id).join(',') ?? ''}`;
+      const next = `${JSON.stringify([layout?.parameters ?? [], layout?.groups, layout?.tabs, layout?.folders, layout?.buttons, layout?.links])}|${graph?.nodes.length ?? 0}|${graph?.nodes.map(n => n.id).join(',') ?? ''}`;
       if (next !== fingerprint) { fingerprint = next; version += 1; }
       syncValues();
     }, 400);
@@ -97,12 +99,15 @@
   }
   /** A project panel Studio can show stands in for the generated rows (`placement: "replace"`). */
   $: replaced = editor?.panel?.placement === 'replace' && editorProjectPanel(editor.panel) !== undefined;
-  $: narrowed = groupsForObject(publishedParameterGroups(editor), picked);
+  /** `editor.buttons` stand in as rows without a node, so groups, tabs and the Build panel place them as any row. */
+  $: layout = withButtonRows(editor);
+  $: buttonIds = new Set((editor?.buttons ?? []).map(button => button.id));
+  $: narrowed = groupsForObject(publishedParameterGroups(layout), picked);
   /** `editor.tabs`: the bar lists the tabs holding rows (a picked object's), before `visibleWhen`, so it does not jump. */
-  $: tabs = building ? editorTabs(editor) : tabsWithRows(narrowed, editor);
+  $: tabs = building ? editorTabs(layout) : tabsWithRows(narrowed, layout);
   let tab: string | undefined;
   $: shownTab = tab !== undefined && tabs.includes(tab) ? tab : tabs[0];
-  $: tabGroups = groupsForTab(narrowed, editor, shownTab);
+  $: tabGroups = groupsForTab(narrowed, layout, shownTab);
   /** Building draws every row, those hidden right now and bool switches too, so each can be arranged. */
   $: groups = version >= 0 && !replaced && !listPicked
     ? publishedRows(graph, building ? tabGroups : withoutSwitchRows(visibleGroups(tabGroups, values), editor, values)) : [];
@@ -111,19 +116,20 @@
   let building = false;
   const canBuild = frozenStudio() === null;
   $: shownIds = new Set(visibleGroups(tabGroups, values).flatMap(group => group.parameters.map(parameter => parameter.id)));
-  $: headings = headingKeys(editor);
+  $: headings = headingKeys(layout);
   let dragged: BuildDrag | null = null;
   let hovered = '';
   let newTab = '';
   const targetKey = (target: BuildTarget) => JSON.stringify(target);
-  /** One edit of the `editor` section, as Studio's other document edits: one history entry, then the new section. */
+  /** One edit of the `editor` section, as Studio's other document edits: one history entry, then the new section.
+   *  The edit sees the buttons as rows; they go back into `buttons` after it. */
   function arrange(edit: (editor: EditorDeclaration) => EditorDeclaration) {
-    const before = graph?.editor;
-    if (!graph || !before) return;
-    const next = edit(before);
-    if (next === before) return;
+    const before = graph?.editor, view = withButtonRows(before);
+    if (!graph || !before || !view) return;
+    const next = edit(view);
+    if (next === view) return;
     recordHistory?.();
-    graph.editor = next;
+    graph.editor = withoutButtonRows(next, new Set((before.buttons ?? []).map(button => button.id)));
     graph.elements = [...graph.elements];
     recorded = false;
     version += 1;
@@ -135,14 +141,14 @@
   function end() { dragged = null; hovered = ''; }
   /** A target takes the drag only when dropping there changes something; otherwise the slot around it may. */
   function over(target: BuildTarget, event: DragEvent) {
-    if (!building || !dragged || !editor || dropEdit(editor, dragged, target) === editor) return;
+    if (!building || !dragged || !layout || dropEdit(layout, dragged, target) === layout) return;
     event.preventDefault();
     event.stopPropagation();
     hovered = targetKey(target);
   }
   function drop(target: BuildTarget, event: DragEvent) {
     const drag = dragged;
-    if (!building || !drag || !editor || dropEdit(editor, drag, target) === editor) return;
+    if (!building || !drag || !layout || dropEdit(layout, drag, target) === layout) return;
     event.preventDefault();
     event.stopPropagation();
     end();
@@ -241,8 +247,21 @@
     const preset = presetForChoice(editor, { node: published.node, prop: published.prop, value });
     if (preset) return applyPreset(preset);
     const node = graph?.getNode(published.node);
+    const linked = linkWrites(editor, [{ node: published.node, prop: published.prop, value }], values);
     setStudioParameter(node, published.prop, value, recordOnce);
+    // What its links drive goes into the same history step.
+    for (const change of live(linked)) setStudioParameter(graph?.getNode(change.node), change.prop, change.value, recordOnce);
     syncValues();
+  }
+
+  /** The writes whose parameter this graph has: a published row whose node went writes nothing. */
+  const live = (changes: { node: string; prop: string; value: unknown }[]) =>
+    changes.filter(change => graph?.getNode(change.node)?.parameters.some(parameter => parameter.name === change.prop));
+
+  /** A scripted button: everything it and the links write, as one undo step. `reset` returns to the values the graph was loaded with. */
+  function press(id: string) {
+    const button = editor?.buttons?.find(candidate => candidate.id === id);
+    if (graph && button) applyChanges(live(idChanges(editor, buttonChanges(editor, button, values, loadedValues(graph)))));
   }
 
   /** Its own undo step, whatever edit came just before or after. */
@@ -267,8 +286,9 @@
 
   function applyChanges(changes: { node: string; prop: string; value: unknown }[]) {
     if (!graph || changes.length === 0) return;
+    const linked = live(linkWrites(editor, changes, values));
     recordHistory?.();
-    for (const change of changes) setStudioParameter(graph.getNode(change.node), change.prop, change.value);
+    for (const change of [...changes, ...linked]) setStudioParameter(graph.getNode(change.node), change.prop, change.value);
     recorded = false;
     version += 1;
     syncValues();
@@ -358,8 +378,13 @@
       <EditorVectorRow name={entry.name} rows={entry.rows} disabled={lineOff(entry.rows, entry.within) === true} {write} />
     {:else}
       {#each entry.kind === 'line' ? entry.rows : [entry.row] as row (row.published.id)}
-        <EditorPublishedRow {row} {version} unloaded={graph?.getNode(row.published.node)?.parameters.length === 0} inherited={inherited[row.published.id]}
-          disabled={rowDisabled(editor, row.published, entry.within, values)} {write} {revert} {recordOnce} onKeyed={syncValues} />
+        {#if buttonIds.has(row.published.id)}
+          <button class="chip scripted" title={row.published.help ?? ''} disabled={rowDisabled(editor, row.published, entry.within, values)}
+            on:click={() => press(row.published.id)}>{row.published.label ?? row.published.id}</button>
+        {:else}
+          <EditorPublishedRow {row} {version} unloaded={graph?.getNode(row.published.node)?.parameters.length === 0} inherited={inherited[row.published.id]}
+            disabled={rowDisabled(editor, row.published, entry.within, values)} {write} {revert} {recordOnce} onKeyed={syncValues} />
+        {/if}
       {/each}
     {/if}
   {/snippet}
@@ -407,7 +432,19 @@
     cursor: pointer;
   }
 
-  .chip:hover,
+  .chip.scripted {
+    display: block;
+    margin: 4px 0;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .chip:hover:not(:disabled),
   .chip.on {
     color: var(--text-primary);
     border-color: var(--editor-accent, var(--border-strong));

@@ -330,8 +330,11 @@ anything else, or a file under `licensed/`, is refused.
   `visibleWhen`, `disabledWhen`, `label`, `help`). Each action is
   `{ "do": "set" | "reset" | "randomise" | "step" | "copy" }` with targets in
   `params` and/or `group` (`Light`, or `Light/Fog`). `set` takes `value`,
-  `values` (`{ id: value }`) or an `expression`. `reset` writes the graph's
-  value. `randomise` picks within `min` and `max`, a select option, or a bool.
+  `values` (`{ id: value }`) or an `expression`. `reset` writes the value the
+  graph was loaded with: in Studio, the value when the document was opened
+  (undo and redo keep it; a parameter published later counts from when the
+  Editor panel first reads it); in an exported page, the value the page
+  loaded with, before any remembered scene. `randomise` picks within `min` and `max`, a select option, or a bool.
   `step` adds `by` (default 1) to a number, or moves a select `by` options and
   wraps. `copy` writes the value of `from`. Numbers are clamped to the target's
   range, and `int` rounds.
@@ -349,7 +352,15 @@ anything else, or a file under `licensed/`, is refused.
   declaration error (`editor/button-target`, `editor/button-action`,
   `editor/expression`, `editor/link-param`, `editor/link-target`,
   `editor/link-cycle`, `editor/link-mode`).
-- A press, with everything its links write, is one undo step, as is a linked edit.
+- **Where they run.** Studio's Editor panel (and so `--studio` exports) and
+  the plain exported page both draw the buttons and apply the links. In
+  Studio a press, with everything its links write, is one undo step, and a
+  linked edit shares its source's step. Links apply when a value is set by a
+  row, a press, a preset or a shortcut; a scene or preset that sets the
+  target itself keeps its own value.
+- **Build panel.** A button is placed like any row: drag it onto a heading,
+  tab or slot, or give it a rule. Its `actions` and the `links` are edited in
+  the JSON.
 
 ### Arrange the panel by dragging (Build panel)
 

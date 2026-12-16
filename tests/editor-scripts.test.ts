@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buttonChanges, linkedChanges, validateEditorKeys, type EditorButton, type EditorDeclaration } from '../packages/contracts/src/index.js';
+import { idChanges, linkWrites, withButtonRows, withoutButtonRows } from '../src/editor/editorButtons';
+import { graphReplaced, loadedValues } from '../src/editor/loadedValues';
 
 const p = (id: string, extra: Record<string, unknown> = {}) => ({ id, node: 'n', prop: id, ...extra });
 const editor = (extra: Partial<EditorDeclaration> = {}): EditorDeclaration => ({
@@ -65,5 +67,33 @@ describe('linked controls', () => {
     expect(codes(editor({ links: [{ from: 'size', to: 'depth', mode: 'expression', expression: 'value + secret' }] }))).toContain('editor/expression');
     expect(codes(editor({ links: [{ from: 'size', to: 'depth', mode: 'scale' }] }))).toContain('editor/link-mode');
     expect(codes(editor({ links: [{ from: 'size', to: 'depth', mode: 'expression', expression: 'clamp(value * 3, 0, 50)' }] }))).toEqual([]);
+  });
+});
+
+describe('Studio wiring', () => {
+  const button = { id: 'go', group: 'Shape', actions: [{ do: 'reset' as const, params: ['size'] }] };
+  it('places buttons as rows and splits an edit of that view back into buttons', () => {
+    const e = editor({ buttons: [button] });
+    const view = withButtonRows(e)!;
+    expect(view.parameters?.map(row => row.id)).toContain('go');
+    const moved = { ...view, parameters: view.parameters!.map(row => (row.id === 'go' ? { ...row, group: 'Other' } : row)) };
+    const back = withoutButtonRows(moved, new Set(['go']));
+    expect(back.parameters?.map(row => row.id)).not.toContain('go');
+    expect(back.buttons).toEqual([{ ...button, group: 'Other' }]);
+    expect(withButtonRows(editor())).toEqual(editor());
+  });
+  it('turns link results into node/prop writes', () => {
+    const e = editor({ links: [{ from: 'size', to: 'depth', mode: 'scale', by: 10 }] });
+    expect(linkWrites(e, [{ node: 'n', prop: 'size', value: 3 }], { size: 1, depth: 10 })).toEqual([{ node: 'n', prop: 'depth', value: 30 }]);
+    expect(idChanges(e, { mode: 'b' })).toEqual([{ node: 'n', prop: 'mode', value: 'b' }]);
+  });
+  it('keeps loaded values across a restore from history, and starts afresh on open', () => {
+    const make = (size: number) => ({ editor: editor(), getNode: () => ({ parameters: [{ name: 'size', value: size }] }) });
+    const opened = make(1), undone = make(7), reopened = make(9);
+    graphReplaced(undefined, opened, true);
+    graphReplaced(opened, undone, false);
+    expect(loadedValues(undone).size).toBe(1);
+    graphReplaced(undone, reopened, true);
+    expect(loadedValues(reopened).size).toBe(9);
   });
 });

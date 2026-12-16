@@ -60,6 +60,7 @@
   import { Graph } from '@/nodes/Graph';
   import { Node } from '@/nodes/Node';
   import { GraphEditorAdapter } from './editor/GraphEditorAdapter';
+  import { graphReplaced } from './editor/loadedValues';
   import { StudioGraphController } from './editor/StudioGraphController';
   import { incrementPropUpdateCounter } from './editor/stores/propUpdateStore';
   import { selectedNodeIds, selectedNodesOf } from './editor/stores/selectionStore';
@@ -460,6 +461,7 @@
   async function replaceGraph(candidate: Graph, resetHistory = false): Promise<void> {
     const previous = graph, picked = selectedNode;
     graph = candidate;
+    graphReplaced(previous, candidate, resetHistory || !previous);
     // The selection follows its id into the new graph; the old node is about to be destroyed.
     selectedNode = picked ? candidate.getNode(picked.id) ?? null : null;
 

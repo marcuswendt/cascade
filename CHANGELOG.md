@@ -6,8 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
-- Editor sections declare `buttons` (rows that set, reset, randomise, step or copy published parameters) and `links` (one parameter drives others: mirror, offset, scale or a small expression). A target outside the editor's own published parameters, a bad expression or a cycle of links is a declaration error. The declarations and their checks are in; drawing the buttons and applying links in the Editor panel and the exported page is still to come.
-
+- Editor sections declare `buttons` (rows that set, reset, randomise, step or copy published parameters) and `links` (one parameter drives others: mirror, offset, scale or a small expression). A target outside the editor's own published parameters, a bad expression or a cycle of links is a declaration error. Studio's Editor panel (and `--studio` exports) and the plain exported page draw the buttons and apply the links; in Studio a press, with what its links write, is one undo step, and the Build panel places buttons like any row. `reset` returns to the values the graph was loaded with. doc/EDITOR_EXPORT.md.
 - `cascade export --studio --base /volumes/` writes the frozen Studio for a subpath of its host: page, lazy chunks, workers and fonts all load from under the base. doc/EDITOR_EXPORT.md.
 - The Editor panel has a Build panel toggle (off by default). Drag rows onto headings, tabs, X/Y/Z lines and folder switches, or use the keyboard menu, and the panel writes the same `editor` keys by hand-editing would: one undo step per drop, other fields kept. No new contract keys. doc/EDITOR_EXPORT.md.
 

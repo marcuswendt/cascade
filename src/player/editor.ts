@@ -10,14 +10,18 @@
  * IndexedDB when allowed); nothing is fetched except the site's own files.
  */
 import {
+  buttonChanges,
   effectiveValues,
   isScene,
+  linkedChanges,
   listCounts,
   numberAs,
   presetForChoice,
+  ruleHolds,
   sceneFromGeometry,
   type CascadeDocument,
   type CascadeScene,
+  type EditorButton,
   type EditorDeclaration,
   type JsonValue,
   type PublishedOutput,
@@ -236,6 +240,8 @@ class EditorController {
   private readonly files = new Map<string, DroppedFile>();
   private readonly listeners = new Set<(values: Readonly<Record<string, unknown>>) => void>();
   private readonly rows = new Map<string, { element: HTMLElement; refresh: () => void }>();
+  /** `editor.buttons`, drawn among the rows of their group. */
+  private readonly buttons = new Map<EditorButton, { element: HTMLElement; action: HTMLButtonElement }>();
   private readonly view?: PublishedOutput;
   private readonly propTypes = new Map<string, string>();
   private ui!: ReturnType<EditorController['build']>;
@@ -343,7 +349,24 @@ class EditorController {
     if (!this.byId.has(id)) return Promise.reject(new Error(`Unknown parameter ${id}`));
     this.values[id] = value;
     this.pending.set(id, value);
-    return this.changed([id]);
+    return this.changed([id, ...this.link({ [id]: value })]);
+  }
+
+  /** Stage what `editor.links` drive after these changes; the ids they wrote. */
+  private link(changes: Readonly<Record<string, unknown>>): string[] {
+    const linked = Object.entries(linkedChanges(this.editor, changes, this.values)).filter(([id]) => this.byId.has(id));
+    for (const [id, value] of linked) {
+      this.values[id] = value;
+      this.pending.set(id, value);
+    }
+    return linked.map(([id]) => id);
+  }
+
+  /** A scripted button: its actions and the links they move, in one cook. `reset` returns to the values the page loaded with. */
+  private async press(spec: EditorButton): Promise<void> {
+    const changes = buttonChanges(this.editor, spec, this.values, this.defaults);
+    await this.assign(changes);
+    await this.changed(Object.keys(changes));
   }
 
   async dispose(): Promise<void> {
@@ -514,13 +537,16 @@ class EditorController {
     const d = this.root.ownerDocument;
     const outputParameters = new Set((this.editor.outputs ?? []).flatMap((output) => output.parameters ?? []));
     const order = [...(this.editor.groups ?? [])];
-    for (const parameter of this.parameters) {
-      const group = parameter.group ?? 'Parameters';
-      if (!outputParameters.has(parameter.id) && !order.includes(group)) order.push(group);
+    // Buttons sit among the rows by `order`, a parameter before a button where they tie.
+    const items = [...this.parameters, ...(this.editor.buttons ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    for (const item of items) {
+      const group = item.group ?? 'Parameters';
+      if (!outputParameters.has(item.id) && !order.includes(group)) order.push(group);
     }
     const exportGroup = 'Export';
     if (!order.includes(exportGroup)) order.push(exportGroup);
     this.ui.groups.replaceChildren();
+    this.buttons.clear();
     for (const group of order) {
       const details = d.createElement('details');
       details.className = 'ce-group';
@@ -529,8 +555,9 @@ class EditorController {
       summary.textContent = group;
       const body = el(d, 'div');
       details.append(summary, body);
-      for (const parameter of this.parameters)
-        if ((parameter.group ?? 'Parameters') === group && !outputParameters.has(parameter.id)) body.append(this.row(parameter));
+      for (const item of items)
+        if ((item.group ?? 'Parameters') === group && !outputParameters.has(item.id))
+          body.append('actions' in item ? this.buttonRow(item) : this.row(item));
       if (group === exportGroup) {
         for (const output of this.editor.outputs ?? []) {
           for (const id of output.parameters ?? []) {
@@ -764,6 +791,21 @@ class EditorController {
       const row = this.rows.get(parameter.id);
       if (row) row.element.hidden = !isVisible(parameter, values);
     }
+    for (const [spec, row] of this.buttons) {
+      row.element.hidden = !ruleHolds(spec.visibleWhen, values);
+      row.action.disabled = spec.disabledWhen !== undefined && ruleHolds(spec.disabledWhen, values);
+    }
+  }
+
+  private buttonRow(spec: EditorButton): HTMLElement {
+    const d = this.root.ownerDocument;
+    const wrap = el(d, 'div', 'ce-p');
+    const action = button(d, spec.label ?? spec.id);
+    if (spec.help) action.title = spec.help;
+    action.addEventListener('click', () => void this.press(spec).catch((error) => this.report(asError(error).message, 'bad')));
+    wrap.append(action);
+    this.buttons.set(spec, { element: wrap, action });
+    return wrap;
   }
 
   private async mountPanel(panel: EditorPanelModule): Promise<void> {
@@ -788,11 +830,13 @@ class EditorController {
 
   /** Stage several values; the next cook writes them. */
   private async assign(values: Readonly<Record<string, unknown>>): Promise<void> {
+    const staged: Record<string, unknown> = {};
     for (const [id, value] of Object.entries(values)) {
       if (!this.byId.has(id) || value === undefined) continue;
-      this.values[id] = value;
+      this.values[id] = staged[id] = value;
       this.pending.set(id, value);
     }
+    this.link(staged);
   }
 
   /** A phone starts dragging a slider: cook the declared draft values until it lets go. */
