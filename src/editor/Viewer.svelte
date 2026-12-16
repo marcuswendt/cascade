@@ -1,5 +1,6 @@
 <script lang="ts">
   import { editorViewOutput, studioMode } from './editorMode';
+  import { createOverlay, pictureIn, registerFrameSurface, snapshot } from './panels/timeline/frameSurface';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -1294,8 +1295,19 @@
 
     scheduleCheck(true);
 
+    // The Timeline's frame cache: pictures of cooked frames, and an overlay to replay them.
+    const overlay = wrapperEl ? createOverlay(wrapperEl) : null;
+    const pictured = () => ['texture', 'canvas', 'image'].includes(currentViewer);
+    const releaseSurface = registerFrameSurface({
+      source: () => (displayNode && activeOutput && pictured() ? `${displayNode.id}:${activeOutput.id}` : null),
+      capture: async () => { await checkAndEvaluate(); return pictured() ? snapshot(pictureIn(container)) : null; },
+      present: picture => overlay?.show(picture, pictureIn(container)),
+    });
+
     return () => {
       destroyed = true;
+      overlay?.remove();
+      releaseSurface();
       stopTimers();
       textureView?.dispose();
       unsubscribeScheduler?.();
