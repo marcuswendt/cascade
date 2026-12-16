@@ -108,7 +108,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.25.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.26.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
@@ -344,6 +344,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.26.0 <span>16 Dec 2026</span></dt>
+    <dd><ul><li>Editor panels declare buttons (set, reset, randomise, step, copy) and links (mirror, offset, scale, expression) over their own published parameters.</li><li>A Build panel arranges the Editor panel by dragging rows onto headings, tabs, X/Y/Z lines and folder switches.</li><li><code>cascade export --studio --base /path/</code> serves a frozen Studio under a subpath.</li></ul></dd>
     <dt>0.25.0 <span>16 Dec 2026</span></dt>
     <dd><ul><li><code>texture</code> ports carry a live GPU texture between nodes, and the Viewer draws a node's texture output; Studio shows about 60 pictures a second over Pulse Volume.</li><li>Viewport handles, objects and rig can write to other nodes; one drag over several nodes is one undo.</li><li>Bypass works on every definition node in Studio.</li><li>The Editor panel gets tabs, folder on/off switches, X/Y/Z on one row and <code>disabledWhen</code> (greyed out, not hidden).</li></ul></dd>
     <dt>0.24.0 <span>2 Dec 2026</span></dt>
