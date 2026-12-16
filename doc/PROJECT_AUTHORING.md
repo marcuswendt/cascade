@@ -716,6 +716,10 @@ export async function execute(context: NodeExecutionContext<typeof definition>) 
   output's name, else the first connected.
 - Every node cooks if the node asked for depends on it: there are no lazy inputs.
 - A texture is never written to a disk cache or a scene file. After a device loss its maker cooks again.
+- Studio's Viewer draws a texture output and follows every cook. Its bar picks the channel, the layer and the range:
+  Auto (smallest to largest value) or 0 to 1. Hovering shows the stored values. RGB ignores alpha, and values are
+  drawn as stored, with no colour conversion. An unset or 1 x 1 texture reads "This stage made nothing for the
+  current settings".
 - To save or send one to a node that reads images, end the chain in a node with an `image` output (`writeTexture`).
 
 Some portable operations have genuinely useful browser and server
