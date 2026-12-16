@@ -35,7 +35,8 @@ function cascadeRuntimePlugin(project: ProjectRoot): esbuild.Plugin {
   return {
     name: 'cascade-runtime',
     setup(build) {
-      build.onResolve({ filter: /^cascade\/(?:io|image|shell|net|config|stage)$/ }, (args) => ({
+      // `cascade/gpu` too: a project's older installed copy would read every picture back.
+      build.onResolve({ filter: /^cascade\/(?:io|image|gpu|shell|net|config|stage)$/ }, (args) => ({
         path: args.path,
         namespace: 'cascade-runtime',
       }));

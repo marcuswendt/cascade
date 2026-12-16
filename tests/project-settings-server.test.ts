@@ -141,4 +141,21 @@ describe('project manifest and credentials', () => {
     expect(result.code).toContain('Object.freeze');
     expect(result.code).toContain('/api/net');
   });
+
+  it('compiles cascade/gpu from the running Cascade, not an older copy the project installed', async () => {
+    const root = fixture();
+    const installed = path.join(root, 'node_modules', 'cascade');
+    fs.mkdirSync(installed, { recursive: true });
+    fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: 'cascade', exports: { './gpu': './gpu.js' } }));
+    fs.writeFileSync(path.join(installed, 'gpu.js'), 'export const writeTexture = () => "older copy";');
+    fs.mkdirSync(path.join(root, 'nodes', 'drawn'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'nodes', 'drawn', 'index.ts'), `
+      import { writeTexture } from 'cascade/gpu';
+      export const execute = (context: any) => writeTexture(context, context.texture);
+    `);
+    const result = await compileProjectModule(new ProjectRoot(root), 'drawn');
+    expect(result.errors).toEqual([]);
+    expect(result.code).not.toContain('older copy');
+    expect(result.code).toContain('keepTexture');
+  });
 });

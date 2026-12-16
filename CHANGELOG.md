@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- Studio and Editor mode draw a GPU node's picture straight from its texture. It is read back only when something asks for the pixels, so a drag over Pulse Volume shows about 60 pictures a second.
+- The Editor panel shows one-line rows, and picking an object shows only that object's rows, with Scene to go back. Objects and fixed list entries take `visibleWhen`. doc/EDITOR_LISTS.md.
+- Project nodes compile `cascade/gpu` from the running Cascade, as they already did `cascade/image` and the other helpers, whatever copy the project has installed.
+
 ## 0.24.0 — 2026-12-02
 
 ### Added
