@@ -48,12 +48,49 @@ async function declaredStudioPanel(project: ProjectRoot, declared: EditorPanelDe
   return { meta: await project.panelMeta(name), code: result.code };
 }
 
-/** Build the frozen Studio site into `outOption` from the Studio build in `studio` (index.html, assets/). */
-export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD, options: { studioUrl?: string } = {}): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
+/** `--base volumes` or `/volumes` -> `/volumes/`: a plain path on the host, no query, no `..`, no scheme. */
+export function normalizeBase(value: string): string {
+  const trimmed = value.trim().replace(/^\/+|\/+$/g, '');
+  const base = trimmed === '' ? '/' : `/${trimmed}/`;
+  if (/[\s?#\\:]|\/\.\.?\/|\/\//.test(base)) throw new Error(`--base ${value} must be a plain path on the host, like /volumes/`);
+  return base;
+}
+
+/** How the Studio build writes a root-absolute asset address: in markup, in strings and in CSS. */
+const ASSET_REF = /(["'`(])\/assets\//g;
+/** Vite's preload helper turns a dependency like `assets/x.js` into `/assets/x.js` with this one function. */
+const PRELOAD_ROOT = /function\((\w+)\)\{return`\/`\+\1\}/g;
+
+/** One built file with its root-absolute `/assets/` addresses moved under `base`. Throws when one is left. */
+export function rebase(text: string, base: string | undefined, name: string): string {
+  if (!base || base === '/') return text;
+  let helper = false;
+  const next = text
+    .replace(ASSET_REF, (_, quote: string) => `${quote}${base}assets/`)
+    .replace(PRELOAD_ROOT, (_, arg: string) => { helper = true; return `function(${arg}){return\`${base}\`+${arg}}`; });
+  // The helper is the file that resolves preload addresses; if it is there and its root form was not found, the build changed.
+  if (!helper && /import\.meta\.resolve\?import\.meta\.resolve\(/.test(next)) throw new Error(`--base: the preload helper in ${name} has a shape this export does not know`);
+  if (/["'`(]\/assets\//.test(next)) throw new Error(`--base: ${name} still holds a root-absolute /assets/ address`);
+  return next;
+}
+
+async function rebaseAssets(directory: string, base: string): Promise<void> {
+  for (const entry of await fs.readdir(directory, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !/\.(js|css)$/.test(entry.name)) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const text = await fs.readFile(file, 'utf8');
+    const next = rebase(text, base, entry.name);
+    if (next !== text) await fs.writeFile(file, next);
+  }
+}
+
+/** Build the frozen Studio site into `outOption` from the Studio build in `studio` (index.html, assets/). `base` serves it under a subpath. */
+export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD, options: { studioUrl?: string; base?: string } = {}): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
   const { plan: prepared, project, document, modules, declaredPanel } = await prepareExport(file);
   const requested = options.studioUrl ?? document.editor?.studio?.url;
   const studioUrl = requested === undefined ? undefined : studioOrigin(requested) ?? undefined;
   if (requested !== undefined && !studioUrl) throw new Error(`Studio URL ${requested} must be a bare http(s) origin, like https://studio.example.ts.net:8444`);
+  const base = options.base === undefined ? undefined : normalizeBase(options.base);
   const out = path.resolve(outOption);
   if (await exists(out) && !(await exists(path.join(out, FROZEN_MANIFEST))))
     throw new Error(`${out} exists and is not a previous Studio export. Choose a new directory.`);
@@ -88,7 +125,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
   await fs.mkdir(path.dirname(out), { recursive: true });
   const staging = await fs.mkdtemp(path.join(path.dirname(out), '.cascade-studio-export-'));
   try {
-    await fs.writeFile(path.join(staging, 'index.html'), html.replace('<head>', `<head>\n  <meta name="cascade-frozen" content="./${FROZEN_MANIFEST}">`));
+    await fs.writeFile(path.join(staging, 'index.html'), rebase(html.replace('<head>', `<head>\n  <meta name="cascade-frozen" content="./${FROZEN_MANIFEST}">`), base, 'index.html'));
     await fs.writeFile(path.join(staging, FROZEN_MANIFEST), JSON.stringify(manifest));
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     // Scanned before the Studio build goes in: that is Cascade's own code, the same for every export, and it
@@ -96,6 +133,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     await scanForLeaks(staging, project.root);
     // The precompressed copies are for Studio's own server; a static host compresses for itself.
     await fs.cp(path.join(studio, 'assets'), path.join(staging, 'assets'), { recursive: true, filter: (source) => !/\.(br|gz)$/.test(source) });
+    if (base) await rebaseAssets(path.join(staging, 'assets'), base);
     await fs.rm(out, { recursive: true, force: true });
     await fs.rename(staging, out);
     await fs.chmod(out, 0o755);

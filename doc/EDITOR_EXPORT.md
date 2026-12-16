@@ -138,6 +138,24 @@ column; with `"placement": "replace"` the generated rows go and it may take
 three quarters. Editor mode opens on the output marked `view`, whatever was
 selected or locked in Studio, and Studio's selection and lock return with it.
 
+To serve the `--studio` site under a subpath instead of the root of its host,
+add `--base`:
+
+```sh
+cascade export pulse-volume.cascade --studio --out site --base /volumes/
+```
+
+- `--base` takes a plain path (`volumes`, `/volumes` and `/volumes/` are the
+  same). It moves every root-absolute `/assets/` address in the page, the
+  scripts and the style sheet under that path: script and style tags, lazy
+  chunks, workers, fonts. The export stops, writing nothing, if one is left
+  over or the build's preload helper has a shape it does not know.
+- Serve the folder at `<base>` with a trailing slash (or redirect `/volumes`
+  to `/volumes/`): the page finds `frozen-studio.json` next to itself.
+- The `--studio` export writes no `vercel.json`, no `X-Robots-Tag` and no
+  robots meta: indexing is whatever the host sends. (The plain editor export
+  writes `noindex` both ways.)
+
 Such an export can hand its session to a running Studio and take it back:
 
 ```sh

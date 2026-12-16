@@ -14,7 +14,7 @@ import {
   selectEditorSubgraph,
   validateEditor,
 } from '../packages/runtime/src/editor/index';
-import { exportStudio } from '@/cli/studioExport';
+import { exportStudio, normalizeBase } from '@/cli/studioExport';
 import { exportEditor, prepareExport, publicVerdict, scanForLeaks } from '@/cli/editorExport';
 
 const roots: string[] = [];
@@ -359,6 +359,59 @@ describe('cascade export boundary', () => {
       const { file, out, studio } = panelProject('panels/Knobs/index.ts', "export function mount() { return '/Users/marcus/secret'; }");
       await expect(exportStudio(file, out, studio)).rejects.toThrow(/frozen-studio.json: local path/);
       expect(fs.existsSync(out)).toBe(false);
+    });
+  });
+
+  describe('--base in the --studio export', () => {
+    const built = {
+      'studio/index.html': '<html><head><script type="module" src="/assets/index-A.js"></script><link rel="stylesheet" href="/assets/index-A.css"></head></html>',
+      'studio/assets/index-A.js': 'var e=function(e){return`/`+e};new Worker(`/assets/w.js`);new URL(`/assets/c.js`,``+import.meta.url);import("./x.js")',
+      'studio/assets/index-A.css': '@font-face{src:url(/assets/f.ttf)}',
+      'studio/assets/f.ttf': '/assets/ in a font stays',
+    };
+    const site = (extra: Record<string, string> = {}) => {
+      const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), ...built, ...extra, 'g.cascade': exportGraph() });
+      return { file: path.join(root, 'g.cascade'), out: path.join(root, 'studio-site'), studio: path.join(root, 'studio') };
+    };
+
+    it('moves every root-absolute /assets/ address under the base', async () => {
+      const { file, out, studio } = site();
+      await exportStudio(file, out, studio, { base: 'volumes' });
+      const read = (name: string) => fs.readFileSync(path.join(out, name), 'utf8');
+      expect(read('index.html')).toContain('src="/volumes/assets/index-A.js"');
+      expect(read('index.html')).toContain('href="/volumes/assets/index-A.css"');
+      expect(read('index.html')).toContain('content="./frozen-studio.json"');
+      expect(read('assets/index-A.js')).toBe('var e=function(e){return`/volumes/`+e};new Worker(`/volumes/assets/w.js`);new URL(`/volumes/assets/c.js`,``+import.meta.url);import("./x.js")');
+      expect(read('assets/index-A.css')).toBe('@font-face{src:url(/volumes/assets/f.ttf)}');
+      expect(read('assets/f.ttf')).toBe('/assets/ in a font stays');
+    });
+
+    it('leaves the site alone without a base, or with the root', async () => {
+      for (const options of [{}, { base: '/' }]) {
+        const { file, out, studio } = site();
+        await exportStudio(file, out, studio, options);
+        expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain('src="/assets/index-A.js"');
+        expect(fs.readFileSync(path.join(out, 'assets/index-A.js'), 'utf8')).toContain('return`/`+e');
+      }
+    });
+
+    it('stops on a preload helper it does not know, and writes nothing', async () => {
+      const { file, out, studio } = site({ 'studio/assets/h.js': 'const r=t=>import.meta.resolve?import.meta.resolve(t):t,e=n=>`/`+n' });
+      await expect(exportStudio(file, out, studio, { base: '/volumes/' })).rejects.toThrow(/preload helper/);
+      expect(fs.existsSync(out)).toBe(false);
+    });
+
+    it('does not touch a node path that starts with a slash', async () => {
+      const { file, out, studio } = site({ 'studio/assets/n.js': 'path(){return`/`+e.join(`/`)}' });
+      await exportStudio(file, out, studio, { base: '/volumes/' });
+      expect(fs.readFileSync(path.join(out, 'assets/n.js'), 'utf8')).toBe('path(){return`/`+e.join(`/`)}');
+    });
+
+    it('takes a plain path only', () => {
+      expect(normalizeBase('volumes')).toBe('/volumes/');
+      expect(normalizeBase('/a/b/')).toBe('/a/b/');
+      expect(normalizeBase('/')).toBe('/');
+      for (const bad of ['https://x.io/v/', '/a/../b', '/a?x', '/a b', '/a//b']) expect(() => normalizeBase(bad), bad).toThrow(/plain path/);
     });
   });
 
