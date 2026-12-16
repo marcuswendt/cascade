@@ -191,7 +191,8 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     app.get('/{*splat}', (req, res, next) => {
       if (req.path.startsWith('/api') || req.path === '/health') return next();
       res.setHeader('Cache-Control', 'no-store');
-      res.sendFile(path.join(CASCADE_DIST, 'index.html'));
+      // By root: an install under a dot directory is otherwise refused as a dotfile.
+      res.sendFile('index.html', { root: CASCADE_DIST });
     });
   } else {
     console.warn(`[cascade-server] no build found at ${CASCADE_DIST} — run "npm run build" in the Cascade repo first. API-only for now.`);

@@ -15,6 +15,7 @@
   import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
   import { setStudioParameter } from '../StudioParameterController';
   import { holdPivot } from './frameCamera';
+  import { pictureRect } from './pictureRect';
   import {
     bookmarkSlot, detectCameraRig, dollyChanges, orbitChanges, panChanges, readCamera,
     snapshotCamera, snapshotChanges, viewPresetChanges, VIEW_PRESETS,
@@ -135,7 +136,7 @@
       last = { x: e.clientX, y: e.clientY };
       if (dx === 0 && dy === 0) return;
       const vals = readCamera(found.rig, found.node.parameters);
-      apply(mode === 'pan' ? panChanges(found.rig, vals, dx, dy, host.clientHeight)
+      apply(mode === 'pan' ? panChanges(found.rig, vals, dx, dy, pictureRect(host)?.height ?? host.clientHeight)
         : holdPivot(found.rig, vals, mode === 'orbit' ? orbitChanges(found.rig, vals, dx, dy) : dollyChanges(found.rig, vals, -dy / 20), pivot));
     };
     const up = (e: PointerEvent) => {

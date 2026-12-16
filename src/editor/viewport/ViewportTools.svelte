@@ -20,6 +20,7 @@
   import { paintHandles, paintOverlay } from './overlayPaint';
   import { drawOverlay, evaluateHook, focusBall, pickObject, type OverlayView } from './overlayScene';
   import { detectCameraRig, readCamera } from './paramCamera';
+  import { pictureRect, type PictureRect } from './pictureRect';
   import { beginHandleDrag, handleParts, hitHandle, toolsOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
   import { OVERLAY_MODES, parameterGesture, updateSettings, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
   import { bookmarkScope, loadBookmarks, viewKey } from './viewMemory';
@@ -52,21 +53,7 @@
   let pivotNode: string | undefined;
   $: if (node?.id !== pivotNode) { pivotNode = node?.id; pivot = null; }
 
-  /** The picture on screen, relative to the panel: the largest image or canvas the Viewer shows. */
-  function pictureRect(): { x: number; y: number; width: number; height: number; aspect: number } | null {
-    const frame = host.getBoundingClientRect();
-    let best = null, area = 0;
-    for (const el of host.querySelectorAll<HTMLImageElement | HTMLCanvasElement>('.viewer img, .viewer canvas')) {
-      const r = el.getBoundingClientRect();
-      if (r.width * r.height <= area) continue;
-      area = r.width * r.height;
-      const natural = el instanceof HTMLImageElement && el.naturalWidth ? el.naturalWidth / el.naturalHeight : r.width / r.height;
-      best = { x: r.x - frame.x, y: r.y - frame.y, width: r.width, height: r.height, aspect: natural };
-    }
-    return best;
-  }
-
-  let rect: ReturnType<typeof pictureRect> = null;
+  let rect: PictureRect | null = null;
   let parts: HandlePart[] = [];
   let hot: HandlePart['axis'] | undefined;
   let press: { id: number; x: number; y: number } | null = null;
@@ -126,7 +113,7 @@
 
     function frame(now: number) {
       request = requestAnimationFrame(frame);
-      rect = pictureRect();
+      rect = pictureRect(host);
       const target = live();
       const changed = refresh(rect ? target : null, rect?.aspect ?? 1);
       const settings = $viewportSettings;
