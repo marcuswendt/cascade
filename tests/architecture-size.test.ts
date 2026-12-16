@@ -78,7 +78,9 @@ const LIMIT = 750;
 // bookmarks, lock); measured 109,652 with both merged.
 // Lowered 109,750 → 109,349 on 2026-12-16 (r11 lane E: Canvas/ColorPicker duplicates merged,
 // legacy shell binding factory deleted; measured 109,349 on ec6a304 + lane E).
-const SOURCE_LINES_CEILING = 109349;
+// 2026-12-16 r11 lane D, expires 2027-01-31: raised 109,349 → 109,363 (+14) for the stage cache
+// output arguments (stageCache.ts +12) and the --no-cache help lines (+2); measured 109,363.
+const SOURCE_LINES_CEILING = 109363;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

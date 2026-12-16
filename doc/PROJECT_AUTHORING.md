@@ -1003,8 +1003,16 @@ How to opt out:
 | `{ "scope": "all", ... }` or `true` | every call, panel actions included, except `exclude` |
 | `false` or `{ "enabled": false }` | nothing |
 
+`outputs` names the arguments that are files a stage writes; they are kept out
+of the input hashes. A top-level `out` argument is always one, declared or not
+(since 2026-12-16: hashed as an input, the file a stage had just written made
+its second identical cook a miss). A hit still needs every output file to have
+the bytes it had when the result was stored.
+
 `CASCADE_STAGE_CACHE=off` in the environment still turns it off for one
-process (`cascade parity` sets it). Every call's trace says what happened and
+process (`cascade parity` sets it). `--no-cache` does not: it skips the
+per-node `<graph>.cache` only, so a "cold" run still serves stage hits; pass
+`CASCADE_STAGE_CACHE=off` as well to rerun the Python. Every call's trace says what happened and
 why: `hit`, `miss (no entry)`, `off (excluded)`, `off (not a cook call)`,
 `off (not enabled)`. A project that keeps its own Python-side cache can keep
 it; Cascade's sits in front, and on a hit the project's code is not called.

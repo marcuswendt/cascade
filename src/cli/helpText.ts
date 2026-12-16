@@ -66,7 +66,8 @@ Options:
   --fresh            With --frames, cook every node on every frame (default: only what the frame changed)
   --no-cache         Do not read or write the per-node cache beside the graph (<graph>.cache, 20 GB cap; cascade cache ls|clear). Not a node's own cache (upres: set its cacheMode=rebuild).
                      .cascade-cache/ is a different store and is still written: the run's working images and what
-                     gen/upres/video nodes download or encode (paid results are never dropped)
+                     gen/upres/video nodes download or encode (paid results are never dropped). Python stage
+                     calls keep their own cache (.cascade/cache/stages): set CASCADE_STAGE_CACHE=off to skip it
   --gpu-runs         Cook chains of image nodes (Levels, Invert, Curves, Blur, Composite) as one GPU run on Dawn:
                      one upload, one readback. Within 2 of libvips per byte (lookups exact); libvips stays the
                      default and the fallback (opt-in; see doc/HEADLESS_GPU.md)
