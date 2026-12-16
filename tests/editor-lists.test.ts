@@ -5,6 +5,7 @@ import {
   addItem, duplicateItem, itemIdOf, listText, moveItem, newItem, nextItemId, parseListValue, removeItem, renameItem,
   serializeListValue, setItemField, setItemShown,
 } from '@/editor/lists/listItems';
+import { applyListChoice, presetListChanges, presetListsNeedingChoice } from '@/editor/lists/listPresets';
 import { fieldShortcutChange } from '@/editor/lists/listShortcut';
 
 const list: EditorList = {
@@ -213,5 +214,28 @@ describe('Editor lists: field shortcut', () => {
       expect(fieldShortcutChange(same, shortcut, selection, graph)).toEqual({ node: 'pulse', prop: 'look', value: 'b' });
       expect(fieldShortcutChange(editor, shortcut, selection, graph)).toBeNull();
     }
+  });
+});
+
+describe('Editor lists: presets keep or replace', () => {
+  const preset = (values: object, keep?: string[]) => ({ id: 'p', label: 'P', values, keep }) as never;
+  const holding = (value: unknown) => () => value;
+
+  it('asks only about lists with items that the preset neither sets nor keeps', () => {
+    const asked = (p: never, value: unknown) => presetListsNeedingChoice(editor, p, holding(value)).map(entry => entry.id);
+    const text = serializeListValue(two);
+    expect(asked(preset({ glow: true }), text)).toEqual(['objects']);
+    expect(asked(preset({ objects: [] }), text)).toEqual([]);
+    expect(asked(preset({}, ['objects']), text)).toEqual([]);
+    for (const none of ['[]', '', undefined, '[{']) expect(asked(preset({}), none)).toEqual([]);
+  });
+
+  it('replaces with an empty list, keeps by writing nothing, and writes the lists a preset sets', () => {
+    expect(applyListChoice([list], 'replace')).toEqual([{ node: 'pulse', prop: 'objects', value: '[]' }]);
+    expect(applyListChoice([list], 'keep')).toEqual([]);
+    const written = [{ node: 'pulse', prop: 'objects', value: serializeListValue(two) }];
+    expect(presetListChanges(editor, preset({ objects: two, glow: true }))).toEqual(written);
+    expect(presetListChanges(editor, preset({ objects: serializeListValue(two) }))).toEqual(written);
+    expect(presetListChanges(editor, preset({ glow: true }))).toEqual([]);
   });
 });
