@@ -199,6 +199,9 @@ export function presetChanges(
     .map(parameter => ({ node: parameter.node, prop: parameter.prop, value: preset.values[parameter.id] }));
 }
 
+/** The preset last applied and the stored version last opened or saved: part of a handed-over session. */
+export const editorActive = writable<{ preset?: string; version?: string }>({});
+
 /** The `editor.objects` entry picked in Editor mode (a viewer may frame its node), or null. */
 export const editorSelection = writable<string | null>(null);
 

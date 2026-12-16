@@ -16,6 +16,7 @@ import { createProjectSettingsRouter } from './routes/projectSettings.js';
 import { createNetRouter } from './routes/net.js';
 import { createProjectRequestBoundary, isLoopbackHost, trustedAuthority, type ServerSecurityOptions } from './security.js';
 import { createMediaRouter } from './routes/media.js';
+import { createSessionRouter } from './routes/session.js';
 import { ProjectRoot } from './project.js';
 import { buildId } from './build.js';
 import { isolationFromEnv, isolationHeaders, precompressed, type StudioIsolation } from './studioStatic.js';
@@ -50,6 +51,8 @@ export interface StartServerOptions {
   readonly trustedOrigins?: readonly string[];
   /** @deprecated Use trustedOrigins. */
   readonly trustedShellOrigins?: readonly string[];
+  /** Exported editors that may hand a session to this Studio; they reach /api/session and nothing else. */
+  readonly editorOrigins?: readonly string[];
   /** Hosts to bind, in order, when `host` does not resolve or is not on this
    *  machine. Default `127.0.0.1`. */
   readonly fallbackHosts?: readonly string[];
@@ -121,6 +124,8 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
   // the project.
   app.use('/api/agent', createAgentRouter(project, security));
   app.use('/api/project', createProjectSettingsRouter(project, security));
+  // Session handover with exported editors: its own guard and CORS allow-list (routes/session.ts).
+  app.use('/api/session', createSessionRouter(security, { editorOrigins: opts.editorOrigins ?? [] }));
 
   const projectBoundary = createProjectRequestBoundary(security);
   app.use('/api', projectBoundary.guard);

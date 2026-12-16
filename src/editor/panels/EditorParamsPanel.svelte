@@ -15,7 +15,7 @@
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
   import {
-    editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
+    editorActive, editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
@@ -78,7 +78,8 @@
   async function refreshVersions(adapter: EditorStorageAdapter) {
     try { versions = await adapter.list(); versionError = ''; } catch (error) { versionError = (error as Error).message; }
   }
-  let current: string | undefined;
+  let current: string | undefined = $editorActive.version;
+  $: editorActive.update(active => (active.version === current ? active : { ...active, version: current }));
   async function versionAction(run: (adapter: EditorStorageAdapter) => Promise<unknown>) {
     if (!storage) return;
     try { await run(storage); } catch (error) { versionError = (error as Error).message; }
@@ -114,6 +115,7 @@
 
   function applyPreset(preset: EditorPreset) {
     if (graph) applyChanges(presetChanges(graph, graph.editor, preset));
+    editorActive.update(active => ({ ...active, preset: preset.id }));
   }
 
   function applyChanges(changes: { node: string; prop: string; value: unknown }[]) {
@@ -138,7 +140,7 @@
   {/if}
   <div class="strip">
     {#each presets as preset (preset.id)}
-      <button class="chip" on:click={() => applyPreset(preset)}>{preset.label}</button>
+      <button class="chip" class:on={preset.id === $editorActive.preset} on:click={() => applyPreset(preset)}>{preset.label}</button>
     {/each}
     <span class="spacer"></span>
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>

@@ -6,7 +6,15 @@
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
   import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
-  import { frozenStudio } from './editor/frozenStudio';
+  import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
+  import {
+    buildSession, cameraRows, planSession, probeStudio, sendSession, studioTarget, studioUrlFor, takeSession,
+    undoDocuments, withCameras, withSession, withoutSession,
+  } from './editor/sessionHandover';
+  import { bookmarkScope, bookmarksRevision, loadBookmarks, saveBookmarks, viewKey } from './editor/viewport/viewMemory';
+  import { editorActive } from './editor/editorMode';
+  import { pastDocuments, seedHistory } from './editor/stores/historyStore';
+  import { get } from 'svelte/store';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
   import { setCurrentFrame } from './editor/stores/frameStore';
@@ -374,7 +382,11 @@
         dockviewStore.resetLayout();
         break;
       case 'toggleEditorMode':
-        setMode(mode === 'editor' ? 'studio' : 'editor');
+        if (frozenStudio()) void handOverSession();
+        else setMode(mode === 'editor' ? 'studio' : 'editor');
+        break;
+      case 'backToEditor':
+        void handOverSession();
         break;
       case 'presentationMode':
         togglePresentationMode();
@@ -900,6 +912,74 @@
    * is ignored with a console warning. `lock=` is resolved by `cascade open --lock`
    * into `node=` before the URL is built, so Studio only carries it.
    */
+  /**
+   * Cross-origin switch (plan v3 step 6, src/editor/sessionHandover.ts). A frozen
+   * export shows "Open Studio" only once its configured Studio answers the probe;
+   * a Studio opened from one offers "Back to Editor" to the page it came from.
+   */
+  let studioLink: string | null = null;
+  let studioReachable = !frozenStudio();
+  let returnTo: string | null = sessionStorage.getItem('cascade.session.returnTo');
+  frozenStudioReady.then(async (manifest) => {
+    studioLink = manifest ? studioUrlFor(manifest, manifest.graph.document as never) : null;
+    if (studioLink) studioReachable = await probeStudio(studioLink);
+  }, () => {});
+
+  async function handOverSession(): Promise<void> {
+    if (!graph) return;
+    const manifest = frozenStudio();
+    const back = manifest ? null : returnTo;
+    const file = manifest ? manifest.graph.file : projectGraphFile;
+    if ((manifest && !studioLink) || (!manifest && !back) || !file) return;
+    try {
+      const document = JSON.parse(serializeGraph(graph));
+      const active = get(editorActive);
+      const snapshot = buildSession({
+        document, file, history: pastDocuments(), preset: active.preset, storedVersion: active.version,
+        cameras: cameraRows(document, node => loadBookmarks(viewKey(bookmarkScope(), node, 'camera'))),
+        ...(manifest ? { returnTo: window.location.href } : {}),
+      });
+      const id = await sendSession(manifest ? studioLink! : '', snapshot);
+      window.location.assign(manifest ? studioTarget(studioLink!, file, id) : withSession(back!, id));
+    } catch (error) {
+      alert(`Could not hand the session over: ${(error as Error).message}`);
+    }
+  }
+
+  async function applyIncomingSession(): Promise<void> {
+    const id = new URLSearchParams(window.location.search).get('session');
+    if (!id || !graph) return;
+    history.replaceState(history.state, '', withoutSession(window.location.href));
+    try {
+      await frozenStudioReady;
+      if (frozenStudio() && !studioLink) throw new Error('this export names no Studio to take it from');
+      const snapshot = await takeSession(frozenStudio() ? studioLink! : '', id);
+      const document = JSON.parse(serializeGraph(graph));
+      const plan = planSession(document, snapshot);
+      if (plan.refused) { alert(plan.refused); return; }
+      const { applySceneInStudio } = await import('./editor/studioScenes');
+      const applied = await applySceneInStudio(document, snapshot.scene);
+      const next = withCameras(applied.document, snapshot.cameras ?? []);
+      await replaceGraph(await prepareGraphCandidate(next), true);
+      if (plan.keepUndo) seedHistory(undoDocuments(next, snapshot.undo));
+      for (const camera of snapshot.cameras ?? [])
+        if (camera.bookmarks) saveBookmarks(viewKey(bookmarkScope(), camera.node, 'camera'), { slots: [...camera.bookmarks.slots], locked: camera.bookmarks.locked });
+      bookmarksRevision.update(n => n + 1);
+      editorActive.set({ preset: snapshot.preset, version: snapshot.storedVersion });
+      if (snapshot.returnTo && !frozenStudio()) {
+        returnTo = snapshot.returnTo;
+        sessionStorage.setItem('cascade.session.returnTo', returnTo);
+      }
+      hasUnsavedChanges = true;
+      updateWindowTitle();
+      await cookGraph().catch(err => console.warn('Graph execution failed:', err));
+      const notes = [...plan.warnings, ...applied.warnings];
+      if (notes.length) alert(`Session opened with notes:\n\n${notes.join('\n')}`);
+    } catch (error) {
+      alert(`The session could not be opened: ${(error as Error).message}`);
+    }
+  }
+
   async function applyDeepLink(): Promise<void> {
     const link = parseDeepLink(window.location.search);
     if (!graph || (link.node === undefined && link.frame === undefined && link.lock === undefined)) return;
@@ -1240,6 +1320,7 @@
           }
         }, 100);
         if (projectGraph) setTimeout(() => void applyDeepLink(), 300);
+        if (projectGraph) setTimeout(() => void applyIncomingSession(), 350);
       } catch (error) {
         console.error('Failed to load default graph:', error);
         // Fallback: create empty graph
@@ -1624,7 +1705,8 @@
       canUndo={$canUndo}
       canRedo={$canRedo}
       editorMode={mode === 'editor'}
-      studioReachable={!frozenStudio()}
+      {studioReachable}
+      backToEditor={!!returnTo && !frozenStudio()}
       on:action={(e) => handleMenuAction(e.detail)}
       on:openNodePanel={(e) => {
         activeLibrary = 'core';

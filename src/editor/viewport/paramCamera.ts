@@ -25,6 +25,9 @@ const ROLE_NAMES: Record<CameraRole, readonly string[]> = {
 
 const ORBIT_CHOICE = /orbit|persp|free/i;
 
+/** Whether a prop name is one a camera role reads: what a handed-over session may write. */
+export const isCameraPropName = (name: string): boolean => Object.values(ROLE_NAMES).some((names) => names.includes(name.toLowerCase()));
+
 export interface CameraParam {
   readonly name: string;
   readonly value: unknown;

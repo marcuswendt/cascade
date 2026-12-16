@@ -24,6 +24,14 @@ const historyState = writable<HistoryState>({
   future: []
 });
 
+/** The undo stack's documents, oldest first: what a handed-over session carries as values. */
+export const pastDocuments = (): unknown[] => get(historyState).past.map(snapshot => snapshot.json);
+
+/** Replace the undo stack with these documents (a session arriving from another page); redo is cleared. */
+export function seedHistory(documents: readonly unknown[]): void {
+  historyState.set({ past: documents.map(json => ({ json, selectedNodeId: null, selectedAnnotationId: null, timestamp: Date.now() })), future: [] });
+}
+
 // Derived stores for UI
 export const canUndo = derived(historyState, $state => $state.past.length > 0);
 export const canRedo = derived(historyState, $state => $state.future.length > 0);

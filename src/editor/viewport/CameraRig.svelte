@@ -18,7 +18,7 @@
     snapshotCamera, snapshotChanges, viewPresetChanges, VIEW_PRESETS,
     type CameraChange, type CameraRig, type ViewPreset,
   } from './paramCamera';
-  import { loadBookmarks, saveBookmarks, viewKey, type ViewBookmarks } from './viewMemory';
+  import { bookmarkScope, bookmarksRevision, loadBookmarks, saveBookmarks, viewKey, type ViewBookmarks } from './viewMemory';
 
   export let node: Node | null;
   export let host: HTMLElement | undefined;
@@ -26,7 +26,7 @@
   const PRESET_LABELS: Record<ViewPreset, string> = {
     home: 'Home', front: 'Front', perspective: '3/4', top: 'Top', side: 'Side',
   };
-  const scope = typeof location === 'undefined' ? 'studio' : `${location.host}${location.pathname}`;
+  const scope = bookmarkScope();
 
   /** Undo can rebuild nodes, so a gesture resolves the live one by id. */
   function live(): Node | null {
@@ -46,7 +46,8 @@
   $: key = rig && target ? viewKey(scope, target.id, 'camera') : null;
   let bookmarks: ViewBookmarks = loadBookmarks(null);
   let loadedKey: string | null = null;
-  $: if (key !== loadedKey) { loadedKey = key; bookmarks = loadBookmarks(key); }
+  let loadedRevision = 0;
+  $: if (key !== loadedKey || $bookmarksRevision !== loadedRevision) { loadedKey = key; loadedRevision = $bookmarksRevision; bookmarks = loadBookmarks(key); }
   $: values = rig && target ? readCamera(rig, target.parameters) : {};
 
   let recorded = false;

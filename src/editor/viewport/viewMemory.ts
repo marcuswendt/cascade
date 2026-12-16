@@ -1,3 +1,4 @@
+import { writable } from 'svelte/store';
 import type { ViewState } from './viewCamera';
 
 /**
@@ -133,6 +134,12 @@ export interface ViewBookmarks {
 }
 
 const BOOKMARKS_KEY = 'cascade.viewport.bookmarks.v1';
+
+/** The page part of a bookmark key: this origin and path, so two Studios never share slots. */
+export const bookmarkScope = (): string => (typeof location === 'undefined' ? 'studio' : `${location.host}${location.pathname}`);
+
+/** Bumped when bookmarks arrive from elsewhere (a handed-over session), so a mounted camera bar reloads them. */
+export const bookmarksRevision = writable(0);
 const EMPTY_BOOKMARKS: ViewBookmarks = { slots: Array(9).fill(null), locked: false };
 
 export function loadBookmarks(key: string | null): ViewBookmarks {

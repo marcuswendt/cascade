@@ -12,6 +12,7 @@ import { runServeCommand } from './serve/command.js';
 import { startStateReporter } from './serve/state.js';
 import { cascadeVersion } from './serve/files.js';
 import { loadStudioTls, resolveStudioTls } from './studioTls.js';
+import { editorOriginList } from './routes/session.js';
 
 export interface StudioCliArgs {
   readonly positional: string[];
@@ -25,12 +26,15 @@ export interface StudioCliArgs {
   readonly tlsKey?: string;
   /** Hosts to bind, in order, when --host is unavailable. Empty: the default (127.0.0.1). */
   readonly fallbackHosts?: string[];
+  /** `--editor-origin`: exported editors that may hand a session to this Studio. */
+  readonly editorOrigins?: string[];
 }
 
 export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
   const positional: string[] = [];
   const trustedHosts: string[] = [];
   const fallbackHosts: string[] = [];
+  const editorOrigins: string[] = [];
   let noOpen = false;
   let https = false;
   let tlsCert: string | undefined;
@@ -49,10 +53,11 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
       continue;
     }
     const [name, inlineValue] = argument.startsWith('--') ? argument.split('=', 2) : [argument, undefined];
-    if (name === '--host' || name === '--port' || name === '--trusted-host' || name === '--fallback-host' || name === '--tls-cert' || name === '--tls-key') {
+    if (name === '--host' || name === '--port' || name === '--trusted-host' || name === '--fallback-host' || name === '--tls-cert' || name === '--tls-key' || name === '--editor-origin') {
       const value = inlineValue ?? args[++index];
       if (!value || value.startsWith('--')) throw new Error(`${name} requires a value`);
       if (name === '--host') host = value;
+      else if (name === '--editor-origin') { editorOriginList([value]); editorOrigins.push(value); }
       else if (name === '--tls-cert') tlsCert = value;
       else if (name === '--tls-key') tlsKey = value;
       else if (name === '--fallback-host') {
@@ -102,6 +107,7 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
     ...(port === undefined ? {} : { port }),
     trustedHosts,
     ...(fallbackHosts.length ? { fallbackHosts } : {}),
+    ...(editorOrigins.length ? { editorOrigins } : {}),
     ...(https ? { https } : {}),
     ...(tlsCert === undefined ? {} : { tlsCert }),
     ...(tlsKey === undefined ? {} : { tlsKey }),
@@ -115,7 +121,7 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
     return;
   }
   const parsedArgs = parseStudioArgs(args);
-  const { noOpen, positional, host, port, trustedHosts, fallbackHosts } = parsedArgs;
+  const { noOpen, positional, host, port, trustedHosts, fallbackHosts, editorOrigins } = parsedArgs;
   const config = loadConfig();
 
   if (positional[0] === 'projects') {
@@ -150,6 +156,7 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
     host,
     port: studioPort,
     trustedHosts,
+    ...(editorOrigins ? { editorOrigins } : {}),
     ...(tls ? { tls } : {}),
     ...(fallbackHosts || envFallbacks.length ? { fallbackHosts: fallbackHosts ?? envFallbacks } : {}),
   });

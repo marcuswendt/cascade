@@ -8,6 +8,8 @@
   export let editorMode: boolean = false;
   /** False in a frozen export: there is no Studio to open, so the switch and Reset Layout are not offered. */
   export let studioReachable: boolean = true;
+  /** A Studio opened from an exported editor can hand the session back to it. */
+  export let backToEditor = false;
 
   const dispatch = createEventDispatcher();
 
@@ -107,6 +109,7 @@
 
   $: viewMenuItems = [
     ...(studioReachable ? [{ label: editorMode ? 'Open Studio' : 'Editor mode', action: 'toggleEditorMode' }, { type: 'separator' }] : []),
+    ...(backToEditor ? [{ label: 'Back to Editor', action: 'backToEditor' }, { type: 'separator' }] : []),
     { label: 'Clean Up Layout', action: 'cleanUpLayout', shortcut: '⇧L' },
     { label: 'Center on Nodes', action: 'centerOnNodes', shortcut: 'H' },
     ...(studioReachable ? [{ label: 'Reset Layout', action: 'resetLayout', shortcut: '⇧⌘P' }] : []),
