@@ -15,7 +15,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import express, { type Request, type Response, type NextFunction } from 'express';
-import { parseEditorSession, SESSION_TTL_MS, sessionUrl, type EditorSessionSnapshot } from '../../../packages/contracts/src/index.js';
+import { parseEditorSession, SESSION_TTL_MS, sessionUrl, type EditorSessionSnapshot } from '@cascade/contracts';
 import { allowedAuthorities, type ServerSecurityOptions } from '../security.js';
 
 export interface SessionStore {

@@ -17,7 +17,7 @@ import { detectCameraRig, isCameraPropName, readCamera, snapshotCamera } from '.
 import type { ViewBookmarks } from './viewport/viewMemory';
 
 /** A Studio that has not answered by then is treated as absent: the link stays hidden. */
-export const PROBE_TIMEOUT_MS = 1500;
+const PROBE_TIMEOUT_MS = 1500;
 type Fetch = typeof fetch;
 type Doc = CascadeDocument & { nodes: { id: string; props?: Record<string, unknown> }[] };
 

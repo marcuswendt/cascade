@@ -40,7 +40,7 @@ export interface SessionCamera {
   readonly bookmarks?: Readonly<{ slots: readonly (Readonly<Record<string, number | string>> | null)[]; locked: boolean }>;
 }
 
-export const SESSION_FORMAT = "cascade.session";
+const SESSION_FORMAT ="cascade.session";
 /** How long the Studio server keeps a handed-over session. One use, then it is gone either way. */
 export const SESSION_TTL_MS = 5 * 60_000;
 export const SESSION_UNDO_LIMIT = 50;

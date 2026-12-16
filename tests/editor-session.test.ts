@@ -52,7 +52,7 @@ describe('session snapshot', () => {
     const rewired = doc(2, { parameters: [{ id: 'size', node: 'march', prop: 'size' }, { id: 'label', node: 'march', prop: 'label' }] });
     expect(planSession(rewired, snapshot)).toMatchObject({ keepUndo: false, warnings: [expect.stringMatching(/graph changed/)] });
     expect(planSession(doc(2, { id: 'other' }), snapshot).refused).toMatch(/"demo".*"other"/);
-    expect(undoDocuments(doc(2), [{ size: 9 }]).map((d) => (d.nodes[0] as { props: { size: number } }).props.size)).toEqual([9]);
+    expect(undoDocuments(doc(2), [{ size: 9 }]).map((d) => (d.nodes[0] as unknown as { props: { size: number } }).props.size)).toEqual([9]);
   });
 
   it('writes only camera props the node has, of the same kind', () => {
