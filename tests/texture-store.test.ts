@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GpuCapability, TextureHandle } from '../packages/contracts/src/index';
+import type { GpuCapability, TextureHandle } from '@cascade/contracts';
 import { bypassTextures, holdTexture, isTextureHandle, textureAlive, TextureStore } from '../packages/runtime/src/textures';
 
 function fakeGpu() {
