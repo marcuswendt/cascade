@@ -27,6 +27,8 @@ export interface LoadedModule {
    * why Studio could not cook the very node `cascade node <Name>` scaffolds.
    */
   definition?: unknown;
+  /** The module's `export const viewport` hook (contracts/viewport.ts), unvalidated like the definition. */
+  viewport?: unknown;
 }
 
 const moduleCache = new Map<string, Promise<LoadedModule>>();
@@ -87,6 +89,7 @@ async function importCompiledCode(code: string, source: string): Promise<LoadedM
     return {
       execute: mod.execute,
       ...(mod.definition === undefined ? {} : { definition: mod.definition }),
+      ...(mod.viewport === undefined ? {} : { viewport: mod.viewport }),
     };
   } finally {
     if (url.startsWith('blob:')) URL.revokeObjectURL(url);

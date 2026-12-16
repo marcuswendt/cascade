@@ -14,3 +14,4 @@ export * from "./scene.js";
 export * from "./series.js";
 export * from "./validate.js";
 export * from "./values.js";
+export * from "./viewport.js";
