@@ -62,7 +62,7 @@ const ASSET_REF = /(["'`(])\/assets\//g;
 const PRELOAD_ROOT = /function\((\w+)\)\{return`\/`\+\1\}/g;
 
 /** One built file with its root-absolute `/assets/` addresses moved under `base`. Throws when one is left. */
-export function rebase(text: string, base: string | undefined, name: string): string {
+function rebase(text: string, base: string | undefined, name: string): string {
   if (!base || base === '/') return text;
   let helper = false;
   const next = text
