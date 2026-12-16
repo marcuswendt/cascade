@@ -16,6 +16,8 @@ export interface ParameterRowContext {
   readonly node: () => Node | null | undefined;
   /** A key was set or removed; the caller re-renders its marker. */
   readonly keyed: () => void;
+  /** Called before a key is set: a row showing an inherited value writes it, so the key holds what is shown. */
+  readonly keying?: () => void;
 }
 
 /** Key `key` at the playhead. Returns whether anything changed. */
@@ -67,6 +69,7 @@ export function parameterGesturesFor(context: ParameterRowContext) {
       event.preventDefault();
       // Set, never toggle: while scrubbing you cannot see whether a key sits on
       // this frame, so a toggle would sometimes delete for an invisible reason.
+      context.keying?.();
       if (keyParameterAt(context.node(), key, 'set')) context.keyed();
     };
     const onContextMenu = (event: MouseEvent) => {

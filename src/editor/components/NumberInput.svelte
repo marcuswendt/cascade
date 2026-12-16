@@ -85,6 +85,7 @@
    *  still updates as you type and `$T` does not fire a commit per character. */
   function handleTextInput(e: Event) {
     text = (e.target as HTMLInputElement).value;
+    edited = true;
     const trimmed = text.trim();
     if (NUMBER.test(trimmed)) {
       rejected = null;
@@ -104,6 +105,9 @@
    * cooked once, which is what pointed at the field rather than the scheduler.
    */
   let lastCommitted: string | null = null;
+  /** Whether anything was typed since focus. Passing through the field must not
+   *  write: on a row showing an inherited value that would be an override. */
+  let edited = false;
 
   /** Why the last commit was refused, shown on the field itself. Reverting
    *  silently is the other half of the trap: the value snaps back and nothing
@@ -113,6 +117,7 @@
   /** Enter or blur. The decision itself is in `numberFieldCommit`, which is
    *  where it can be tested; this only carries it out. */
   function commit(): void {
+    if (!edited) return;
     const outcome = numberFieldCommit(text, {
       lastCommitted,
       allowExpression: Boolean(onExpressionChange),
@@ -195,6 +200,8 @@
     } else if (e.key === 'Escape') {
       text = String(displayValue);
       rejected = null;
+      // Nothing was committed live, so leaving the field must not commit either.
+      if (lastCommitted === null) edited = false;
       (e.target as HTMLInputElement).blur();
     }
   }
@@ -231,6 +238,7 @@
 
   function handleFocus() {
     focused = true;
+    edited = false;
     // A fresh edit is not the previous one, so the guard must not suppress
     // retyping the same value after it has been changed elsewhere.
     lastCommitted = null;

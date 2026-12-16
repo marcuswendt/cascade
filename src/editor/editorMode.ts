@@ -11,6 +11,7 @@
  */
 import { writable } from 'svelte/store';
 import { isVisible } from '@cascade/runtime/editor';
+import { liveEffectiveValues } from './inheritedRows';
 import { normalizeShortcutKey } from '../../packages/contracts/src/index.js';
 import type {
   EditorDeclaration, EditorObject, EditorPanelDeclaration, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
@@ -162,7 +163,7 @@ export function publishedRows<S extends ParameterSource>(
   }));
 }
 
-/** Each published parameter's current value by published id: what `visibleWhen` reads. */
+/** Each published parameter's current value by published id, blanks as they are (see inheritedRows.ts). */
 export function publishedValues(graph: ParameterSource | null | undefined, editor: EditorDeclaration | undefined): Record<string, unknown> {
   return Object.fromEntries((editor?.parameters ?? []).map(published => [published.id, liveParameter(graph, published)?.value]));
 }
@@ -226,7 +227,8 @@ export function findShortcut(editor: EditorDeclaration | undefined, key: string)
  * What a shortcut writes. A preset shortcut writes the preset; a parameter
  * shortcut sets a value, steps a number (clamped to the published range),
  * flips a bool or cycles a select through its choices (published options,
- * else the prop's), wrapping. An unknown preset or parameter changes nothing.
+ * else the prop's), wrapping. A blank `inherits` parameter starts from the value
+ * it inherits. An unknown preset or parameter changes nothing.
  */
 export function shortcutChanges(
   graph: ParameterSource,

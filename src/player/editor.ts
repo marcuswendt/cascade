@@ -748,9 +748,10 @@ class EditorController {
   }
 
   private refreshVisibility(): void {
+    const values = effectiveValues(this.parameters, this.values);
     for (const parameter of this.parameters) {
       const row = this.rows.get(parameter.id);
-      if (row) row.element.hidden = !isVisible(parameter, this.values);
+      if (row) row.element.hidden = !isVisible(parameter, values);
     }
   }
 
