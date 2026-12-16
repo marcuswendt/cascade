@@ -5,8 +5,7 @@
  * (../portGeometry). `getPortPosition` is the slower route through the DOM,
  * used for a node that has never been measured and for click-to-connect.
  */
-import type { Graph } from '@/nodes/Graph';
-import type { Annotation } from '@/nodes/annotations/Annotation';
+import type { Graph, Annotation } from '../types';
 import { annotationPortOffset, type PortGeometry } from '../portGeometry';
 
 export type PortSide = 'input' | 'output';

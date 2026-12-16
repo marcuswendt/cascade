@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SubnetNode } from '@/nodes/core/nodes/SubnetNode';
 import { Graph } from '@/nodes/Graph';
-import { captureGroupDrag, moveGroupDrag, findDropGroup } from '@/editor/groupDrag';
+import { captureGroupDrag, moveGroupDrag, findDropGroup } from '@cascade/canvas/groupDrag';
 
 function fixture() {
   const graph = new Graph();

@@ -4,9 +4,7 @@
  * Graph edits only. Canvas supplies the graph, the current network and the
  * history/refresh hooks, then updates its own selection from the result.
  */
-import type { Graph } from '@/nodes/Graph';
-import type { Node } from '@/nodes/Node';
-import type { StudioGraphController } from '../StudioGraphController';
+import type { Graph, Node, CanvasController as StudioGraphController } from '../types';
 
 export interface SubnetContext {
   graph: Graph;

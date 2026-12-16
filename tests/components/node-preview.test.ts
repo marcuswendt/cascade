@@ -19,7 +19,8 @@ vi.mock('@/editor/stores/nodePreview', () => ({
   ensureNodePreviewSetting,
 }));
 
-import NodeUI from '@/editor/NodeUI.svelte';
+import '@/editor/canvasHost';
+import NodeUI from '@cascade/canvas/NodeUI.svelte';
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'OffscreenCanvas', {

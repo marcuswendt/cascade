@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { get } from 'svelte/store';
-import { PortGeometry, measurePorts, annotationPortOffset } from '../../src/editor/portGeometry';
+import { PortGeometry, measurePorts, annotationPortOffset } from '@cascade/canvas/portGeometry';
 
 /** Give an element a fixed screen rect. */
 function at(el: Element, left: number, top: number, width: number, height: number) {

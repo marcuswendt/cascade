@@ -3,7 +3,8 @@ import { render } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import CookStatusStrip from '@/editor/CookStatusStrip.svelte';
-import NodeUI from '@/editor/NodeUI.svelte';
+import '@/editor/canvasHost';
+import NodeUI from '@cascade/canvas/NodeUI.svelte';
 import { Graph } from '@/nodes/Graph';
 import { Node } from '@/nodes/Node';
 
@@ -16,7 +17,7 @@ function nodeWithState(state: Node['cookState']): Node {
 
 describe('cook feedback', () => {
   it('uses a dedicated event that cannot collide with bubbled native clicks', () => {
-    const source = readFileSync('src/editor/NodeUI.svelte', 'utf8');
+    const source = readFileSync('packages/canvas/src/NodeUI.svelte', 'utf8');
     expect(source).toContain("dispatch('nodeClick', { event: e })");
     expect(source).not.toContain("dispatch('click', { event: e })");
   });

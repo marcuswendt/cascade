@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFileDrag } from '@/editor/dragKind';
+import { isFileDrag } from '@cascade/canvas/dragKind';
 
 const drag = (types: string[]) => ({ dataTransfer: { types } as unknown as DataTransfer });
 

@@ -9,7 +9,9 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': path.resolve(__dirname, './src'),
+      // Consumed as source: the canvas package is Svelte, compiled by this build.
+      '@cascade/canvas': path.resolve(__dirname, './packages/canvas/src')
     }
   },
   optimizeDeps: {

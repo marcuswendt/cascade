@@ -1,0 +1,14 @@
+{
+  "name": "@cascade/canvas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Cascade node-graph canvas, behind a CanvasHost interface. Consumed as source (Svelte) by the Studio build.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  }
+}

@@ -2,8 +2,7 @@
  * Completing a dragged wire on a port: which input port it lands on, and the
  * connection itself including the subnet's auto-created Input.
  */
-import type { Graph } from '@/nodes/Graph';
-import type { Node } from '@/nodes/Node';
+import type { Graph, Node } from '../types';
 
 const visibleVariadicPorts = (element: any, base: string) =>
   element.inputs.filter((p: any) => p.variadic && p.name.startsWith(`${base}_`) && !p.options?.hidden);

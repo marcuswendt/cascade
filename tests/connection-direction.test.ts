@@ -18,7 +18,7 @@ import {
   type ConnectionEndpoint,
   canStartConnection,
   resolveConnection,
-} from '../src/editor/connectionDirection';
+} from '@cascade/canvas/connectionDirection';
 
 const out = (nodeId: string, portId = 'geometry'): ConnectionEndpoint => ({
   nodeId,

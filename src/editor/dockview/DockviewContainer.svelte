@@ -16,7 +16,7 @@
   // its panel is created (registerLazyPanelComponent below, renderer.ts's own
   // note). Code carries Monaco (round 32); Agent carries marked + DOMPurify
   // (perf round 2, move 5: ~115 KB off the entry chunk together).
-  import { clampToViewport } from '../menuPlacement';
+  import { clampToViewport } from '@cascade/canvas/menuPlacement';
   import { registerProjectTypeRenderer } from '../components/typeRenderers';
   import PanelIcon from '../components/PanelIcon.svelte';
 

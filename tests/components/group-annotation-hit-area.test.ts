@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import GroupAnnotationUI from '@/editor/annotations/GroupAnnotationUI.svelte';
+import GroupAnnotationUI from '@cascade/canvas/annotations/GroupAnnotationUI.svelte';
 import { GroupAnnotation } from '@/nodes/annotations/Group';
 import { Graph } from '@/nodes/Graph';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeGraphFocus, nodeEmphasis, wireRole, NO_FOCUS } from '../src/editor/graphFocus';
+import { computeGraphFocus, nodeEmphasis, wireRole, NO_FOCUS } from '@cascade/canvas/graphFocus';
 
 const w = (id: string, from: string, to: string) => ({ id, from: { nodeId: from }, to: { nodeId: to } });
 // a -> b -> c -> d, and e -> d

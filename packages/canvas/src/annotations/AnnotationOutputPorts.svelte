@@ -1,8 +1,10 @@
 <!-- Output ports hung under the bottom edge of an annotation box (image, text). -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { getPortColor } from '@/utils/portColors';
-  import type { Annotation } from '@/nodes/annotations/Annotation';
+  import { getCanvasHost } from '../host';
+  import type { Annotation } from '../types';
+
+  const { getPortColor } = getCanvasHost().theme;
 
   export let annotation: Annotation;
   /** Box size in canvas pixels; the ports sit at the middle of the bottom edge. */

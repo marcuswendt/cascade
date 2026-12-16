@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { get } from 'svelte/store';
-  import { studioMode } from './editorMode';
   import { captureGroupDrag, moveGroupDrag, findDropGroup, type GroupDrag } from './groupDrag';
   import { canStartConnection, resolveConnection } from './connectionDirection';
   import { focusInTextField, collectClipboardSelection, buildClipboardPayload, pasteClipboardData } from './canvas/clipboardOps';
@@ -11,41 +9,37 @@
   import { collectFanInSources, connectFanInSources } from './canvas/variadicFanIn';
   import { computeGraphFocus, wireRole, nodeEmphasis } from './graphFocus';
   import { onMount, onDestroy, tick, createEventDispatcher, setContext } from 'svelte';
-  import { PortGeometry, PORT_GEOMETRY_CONTEXT, annotationPortOffset } from './portGeometry';
-  import { Graph, type CanvasAnnotation } from '@/nodes/Graph';
-  import { Annotation } from '@/nodes/annotations/Annotation';
-  import { TextAnnotation } from '@/nodes/annotations/Text';
-  import { annotationRegistry } from './annotations';
-  import NodeUI from './NodeUI.svelte';
+  import { PortGeometry, PORT_GEOMETRY_CONTEXT } from './portGeometry';
+  import type { Graph, CanvasAnnotation, Annotation, Node, Connection } from './types';
+  import { CANVAS_HOST_CONTEXT, getCanvasHost, type CanvasHost } from './host';
+  import { annotationRegistry as defaultAnnotationRegistry } from './annotations';
+  import DefaultNodeUI from './NodeUI.svelte';
   import ConnectionsLayer from './canvas/ConnectionsLayer.svelte';
   import CanvasGrid from './canvas/CanvasGrid.svelte';
-  import { StudioGraphController } from './StudioGraphController';
-  import { graphStructure } from './stores/graphStructure';
-  import { bumpNodeMotion } from './stores/nodeMotion';
-  import { nodePreviews } from './stores/nodePreview';
-  import { ownsKeyboard } from './panelScope';
-  import type { Node } from '@/nodes/Node';
-  import type { Connection } from '@/types/node.types';
   import { isFileDrag } from './dragKind';
-  import { getPortColor, getConnectionColor, DATA_TYPE_COLORS } from '@/utils/portColors';
-  import { recordSnapshotImmediate } from './stores/historyStore';
-  import { setSelectedNodeIds } from './stores/selectionStore';
-  import { readCascadeClipboard, writeCascadeClipboard } from './clipboard';
   import NodeContextMenu from './NodeContextMenu.svelte';
   import { countLabel, type NodeContextMenuItem } from './nodeContextMenu';
-  // Direct module, not the './dockview' barrel: the barrel also exports
-  // DockviewContainer, which renders GraphPanel, which renders this file.
-  import { dockviewStore } from './dockview/dockview-store.svelte';
-  
+
   const dispatch = createEventDispatcher();
-  
+
+  /** The app around the canvas (see ./host). Read at mount. */
+  export let host: CanvasHost = getCanvasHost();
+  setContext(CANVAS_HOST_CONTEXT, host);
+  const { graphStructure, nodePreviews, bumpNodeMotion } = host.stores;
+  const { setSelectedNodeIds, ownsKeyboard } = host;
+  const recordSnapshotImmediate = host.recordHistory;
+  const readCascadeClipboard = host.clipboard.read;
+  const writeCascadeClipboard = host.clipboard.write;
+  const NodeUI = host.renderers.node ?? DefaultNodeUI;
+  const annotationRegistry = host.renderers.annotations ?? defaultAnnotationRegistry;
+
   export let activeTool = 'select';
   export let selectedNode: Node | null = null;
-  export let graph = new Graph();
+  export let graph: Graph = host.createGraph();
   export let selectedAnnotation: string | null = null;
   export let transform: { x: number; y: number; zoom: number } | undefined = undefined;
 
-  const studioGraph = new StudioGraphController(() => graph);
+  const studioGraph = host.createController(() => graph);
 
   let subscribedScheduler: typeof graph.scheduler | undefined;
   let unsubscribeScheduler: (() => void) | undefined;
@@ -2112,7 +2106,7 @@
       addChildToNetwork(currentNetwork, newNode);
     }
 
-    if (await initializeNewNode(graph, newNode, nodeType, customConfig?.code) === 'project') {
+    if (await initializeNewNode(graph, newNode, nodeType, customConfig?.code, host.nodeModules) === 'project') {
       recordHistory();
       return newNode;
     }
@@ -2448,7 +2442,7 @@
   function viewNodeSource(node: Node) {
     const handled = !dispatch('viewsource', { nodeId: node.id, node }, { cancelable: true });
     if (handled) return;
-    dockviewStore.openCodeEditor(node.id, node.type || node.id);
+    host.openCodeEditor(node.id, node.type || node.id);
   }
 
   /**
@@ -2813,7 +2807,7 @@
   }
   
   function handleKeyDown(e: KeyboardEvent) {
-    if (get(studioMode) === 'editor') return; // still mounted, but hidden
+    if (host.isSuspended()) return; // still mounted, but hidden
     // Don't intercept space when typing in an input field
     const activeEl = document.activeElement;
     const isTyping = activeEl instanceof HTMLInputElement ||
@@ -3189,7 +3183,7 @@
           on:dblclick={(e: CustomEvent<{id: string; event: MouseEvent}>) => handleAnnotationDoubleClick(e.detail.id, e.detail.event)}
           on:mousedown={(e: CustomEvent<{id: string; event: MouseEvent; width?: number; height?: number}>) => {
             const { id, event, width, height } = e.detail;
-            if (annotation instanceof TextAnnotation) {
+            if (host.isTextAnnotation(annotation)) {
               handleAnnotationMouseDownForText(id, event, width || 540, height || 60);
             } else {
               handleAnnotationMouseDown(id, event);
@@ -3204,7 +3198,7 @@
           on:delete={(e: CustomEvent<{id: string}>) => handleAnnotationDelete(e.detail.id)}
           on:input={(e: CustomEvent<{id: string; event: Event}>) => {
             const { id, event } = e.detail;
-            if (annotation instanceof TextAnnotation) {
+            if (host.isTextAnnotation(annotation)) {
               handleTextareaInput(id, event);
             } else {
               handleInputInput(id, event);

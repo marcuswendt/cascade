@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import AnnotationOutputPorts from './AnnotationOutputPorts.svelte';
-  import type { Annotation } from '@/nodes/annotations/Annotation';
+  import type { Annotation } from '../types';
 
   export let annotation: Annotation & { src?: string; caption?: string };
   export let isSelected: boolean = false;

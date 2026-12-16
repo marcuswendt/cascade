@@ -37,7 +37,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 export const lineCount = (file) => read(file).split('\n').length;
 
 /** Production code: what the layer, cycle and dead-file rules apply to. */
-export const SOURCE_DIRS = ['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'server/src', 'scripts'];
+export const SOURCE_DIRS = ['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'packages/canvas/src', 'server/src', 'scripts'];
 
 const stripComments = (text) => text
   .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -56,7 +56,7 @@ export function importGraph(files = listFiles(SOURCE_DIRS)) {
     if (spec.startsWith('.')) base = path.posix.join(path.posix.dirname(from), spec);
     else if (spec.startsWith('@/')) base = `src/${spec.slice(2)}`;
     else {
-      const match = spec.match(/^@cascade\/(contracts|runtime)(?:\/(.*))?$/);
+      const match = spec.match(/^@cascade\/(contracts|runtime|canvas)(?:\/(.*))?$/);
       if (!match) return undefined;
       base = `packages/${match[1]}/src/${match[2] ?? 'index'}`;
     }
@@ -123,6 +123,9 @@ export function layerViolations(graph) {
       }
       if (!isBare && under(from, 'src/engine/', 'src/nodes/', 'src/cli/', 'src/player/') && STUDIO(to)) {
         out.push({ rule: 'engine, nodes, cli and player do not import the Studio editor', from, to });
+      }
+      if (!isBare && under(from, 'packages/canvas/src/') && !under(to, 'packages/canvas/src/')) {
+        out.push({ rule: 'canvas imports nothing from the app', from, to });
       }
       if (!isBare && under(from, 'server/src/') && under(to, 'src/')) {
         out.push({ rule: 'server does not import src', from, to });
@@ -221,7 +224,7 @@ export function unusedExports() {
 
 /** Production source lines (ts, svelte, css) in src, packages/*\/src and server/src. */
 export function sourceLines() {
-  const files = listFiles(['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'server/src'], /\.(ts|svelte|css)$/);
+  const files = listFiles(['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'packages/canvas/src', 'server/src'], /\.(ts|svelte|css)$/);
   return files.reduce((sum, file) => sum + read(file).split('\n').length, 0);
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampToViewport } from '@/editor/menuPlacement';
+import { clampToViewport } from '@cascade/canvas/menuPlacement';
 
 const viewport = { width: 1280, height: 900 };
 const menu = { width: 160, height: 240 };

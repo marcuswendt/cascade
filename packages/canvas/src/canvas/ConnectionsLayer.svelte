@@ -5,10 +5,12 @@
    * state and passes it in; nothing here writes back.
    */
   import { wireRole, type computeGraphFocus } from '../graphFocus';
-  import { getPortColor, DATA_TYPE_COLORS } from '@/utils/portColors';
-  import { nodePreviews } from '../stores/nodePreview';
-  import type { Graph } from '@/nodes/Graph';
-  import type { Connection } from '@/types/node.types';
+  import { getCanvasHost } from '../host';
+  import type { Graph, Connection } from '../types';
+
+  const host = getCanvasHost();
+  const { getPortColor, dataTypeColors: DATA_TYPE_COLORS } = host.theme;
+  const { nodePreviews } = host.stores;
 
   type Point = { x: number; y: number };
 

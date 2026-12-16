@@ -4,9 +4,7 @@
  * Canvas keeps the selection variables and the history call; this builds the
  * clipboard payload from a selection and replays one into the graph.
  */
-import type { Graph, CanvasAnnotation } from '@/nodes/Graph';
-import type { Node } from '@/nodes/Node';
-import type { StudioGraphController } from '../StudioGraphController';
+import type { Graph, CanvasAnnotation, Node, CanvasController as StudioGraphController } from '../types';
 
 export interface ClipboardSelection {
   nodes: Node[];

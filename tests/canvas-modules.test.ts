@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { collectFanInSources, connectFanInSources } from '../src/editor/canvas/variadicFanIn';
-import { pickDropPort } from '../src/editor/canvas/connectionDrop';
-import { placeNewNode } from '../src/editor/canvas/nodeCreation';
-import { buildClipboardPayload, collectClipboardSelection } from '../src/editor/canvas/clipboardOps';
+import { collectFanInSources, connectFanInSources } from '@cascade/canvas/canvas/variadicFanIn';
+import { pickDropPort } from '@cascade/canvas/canvas/connectionDrop';
+import { placeNewNode } from '@cascade/canvas/canvas/nodeCreation';
+import { buildClipboardPayload, collectClipboardSelection } from '@cascade/canvas/canvas/clipboardOps';
 
 const port = (name: string, connections = 0) => ({
   id: name,

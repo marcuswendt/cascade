@@ -3,7 +3,8 @@
   import type { CascadePanelParams } from '../dockview/types';
   import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
-  import Canvas from '../Canvas.svelte';
+  import { Canvas } from '@cascade/canvas';
+  import { studioCanvasHost } from '../canvasHost';
   import { sharedContextStore } from '../dockview/renderer';
   import { dockviewStore } from '../dockview/dockview-store.svelte';
   import { ENABLE_CODE_EDITOR } from '@/config/features';
@@ -167,6 +168,7 @@
   {#if graph}
     <Canvas
       bind:this={canvasRef}
+      host={studioCanvasHost}
       {graph}
       {activeTool}
       {selectedNode}

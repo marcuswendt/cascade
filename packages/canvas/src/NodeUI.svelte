@@ -1,18 +1,19 @@
 <script lang="ts">
   import { createEventDispatcher, getContext, onMount } from 'svelte';
-  import type { Node } from '@/nodes/Node';
-  import { getNodeIcon } from './nodeTemplates';
-  import Icon from './Icon.svelte';
-  import { getPortColor } from '@/utils/portColors';
-  import { bundleFacts, declaredBundleFields, geometryFacts } from './components/typePresentation';
-  import { propUpdateCounters } from './stores/propUpdateStore';
-  import { runsOnByModule, iconByModule, moduleName, type RunsOn } from './stores/executionLocus';
-  import { graphStructure } from './stores/graphStructure';
-  import { nodeMotion } from './stores/nodeMotion';
-  import { ensureNodePreviewSetting, nodePreviews } from './stores/nodePreview';
-  import CoreValue from './components/CoreValue.svelte';
+  import type { Node } from './types';
+  import { getCanvasHost, type RunsOn } from './host';
   import type { NodeEmphasis } from './graphFocus';
   import { PORT_GEOMETRY_CONTEXT, trackPorts, type PortGeometry } from './portGeometry';
+
+  // Everything app-side (stores, badges, colours, preview and icon
+  // renderers) comes from the host; see ./host.
+  const host = getCanvasHost();
+  const { propUpdateCounters, graphStructure, nodeMotion, ensureNodePreviewSetting, nodePreviews } = host.stores;
+  const { runsOnByModule, iconByModule, moduleName, getNodeIcon } = host.nodeBadge;
+  const { bundleFacts, declaredBundleFields, geometryFacts } = host.portFacts;
+  const { getPortColor } = host.theme;
+  const Icon = host.renderers.icon;
+  const CoreValue = host.renderers.preview;
 
   export let node: Node;
   export let selected = false;

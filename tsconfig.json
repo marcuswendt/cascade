@@ -12,9 +12,11 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@cascade/canvas": ["./packages/canvas/src/index.ts"],
+      "@cascade/canvas/*": ["./packages/canvas/src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte"],
+  "include": ["src/**/*.ts", "src/**/*.svelte", "packages/canvas/src/**/*.ts", "packages/canvas/src/**/*.svelte"],
   "exclude": ["node_modules", "dist"]
 }

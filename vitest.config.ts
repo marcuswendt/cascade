@@ -98,7 +98,8 @@ export default defineConfig({
     // intentionally runs in the lightweight Node environment.
     conditions: ['browser'],
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': path.resolve(__dirname, './src'),
+      '@cascade/canvas': path.resolve(__dirname, './packages/canvas/src')
     }
   }
 });

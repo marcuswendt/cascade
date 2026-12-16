@@ -1,8 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { markdownRenderer } from '@/editor/utils/lazyMarkdown';
+  import { getCanvasHost } from '../host';
   import AnnotationOutputPorts from './AnnotationOutputPorts.svelte';
-  import type { Annotation } from '@/nodes/annotations/Annotation';
+  import type { Annotation } from '../types';
+
+  const markdownRenderer = getCanvasHost().markdown;
 
   export let annotation: Annotation & { content?: string };
   export let isSelected: boolean = false;

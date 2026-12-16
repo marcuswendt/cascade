@@ -5,7 +5,7 @@
  *
  * One implementation for both gestures, drag-to-connect and click-to-connect.
  */
-import type { Graph } from '@/nodes/Graph';
+import type { Graph } from '../types';
 
 export interface FanInSource {
   element: any;

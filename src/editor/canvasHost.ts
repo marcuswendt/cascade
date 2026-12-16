@@ -1,0 +1,69 @@
+/**
+ * Studio's CanvasHost: binds @cascade/canvas to the .cascade document model,
+ * Studio's stores and services, its renderers and its theme.
+ *
+ * GraphPanel passes it to <Canvas host>; it is also the default host, so a
+ * NodeUI mounted on its own (tests) finds it too.
+ */
+import { get } from 'svelte/store';
+import { annotationRegistry, setDefaultCanvasHost, type CanvasHost } from '@cascade/canvas';
+import { Graph, type CanvasAnnotation } from '@/nodes/Graph';
+import type { Node } from '@/nodes/Node';
+import type { Annotation } from '@/nodes/annotations/Annotation';
+import { TextAnnotation } from '@/nodes/annotations/Text';
+import type { Connection } from '@/types/node.types';
+import { packagePathToType, getNodeClass } from '@/utils/nodeTypeUtils';
+import { loadEmbeddedModule, loadProjectModule } from '@/engine/nodeModuleLoader';
+import { adaptModule } from '@/nodes/definition/projectDefinition';
+import { getPortColor, DATA_TYPE_COLORS } from '@/utils/portColors';
+import { studioMode } from './editorMode';
+import { StudioGraphController } from './StudioGraphController';
+import { graphStructure } from './stores/graphStructure';
+import { bumpNodeMotion, nodeMotion } from './stores/nodeMotion';
+import { ensureNodePreviewSetting, nodePreviews } from './stores/nodePreview';
+import { propUpdateCounters } from './stores/propUpdateStore';
+import { runsOnByModule, iconByModule, moduleName } from './stores/executionLocus';
+import { recordSnapshotImmediate } from './stores/historyStore';
+import { setSelectedNodeIds } from './stores/selectionStore';
+import { ownsKeyboard } from './panelScope';
+import { readCascadeClipboard, writeCascadeClipboard } from './clipboard';
+import { markdownRenderer } from './utils/lazyMarkdown';
+import { getNodeIcon } from './nodeTemplates';
+import { bundleFacts, declaredBundleFields, geometryFacts } from './components/typePresentation';
+import Icon from './Icon.svelte';
+import CoreValue from './components/CoreValue.svelte';
+// Direct module, not the './dockview' barrel: the barrel also exports
+// DockviewContainer, which renders GraphPanel, which renders the canvas.
+import { dockviewStore } from './dockview/dockview-store.svelte';
+
+declare module '@cascade/canvas/types' {
+  interface CanvasTypes {
+    graph: Graph;
+    node: Node;
+    annotation: Annotation;
+    canvasAnnotation: CanvasAnnotation;
+    connection: Connection;
+    controller: StudioGraphController;
+  }
+}
+
+export const studioCanvasHost: CanvasHost = {
+  createGraph: () => new Graph(),
+  createController: (getGraph) => new StudioGraphController(getGraph),
+  recordHistory: recordSnapshotImmediate,
+  setSelectedNodeIds,
+  isSuspended: () => get(studioMode) === 'editor',
+  ownsKeyboard: (scope) => ownsKeyboard(scope),
+  clipboard: { read: readCascadeClipboard, write: writeCascadeClipboard },
+  openCodeEditor: (nodeId, title) => dockviewStore.openCodeEditor(nodeId, title),
+  isTextAnnotation: (annotation) => annotation instanceof TextAnnotation,
+  nodeModules: { packagePathToType, getNodeClass, loadEmbeddedModule, loadProjectModule, adaptModule },
+  stores: { graphStructure, nodePreviews, ensureNodePreviewSetting, propUpdateCounters, nodeMotion, bumpNodeMotion },
+  markdown: markdownRenderer,
+  nodeBadge: { runsOnByModule, iconByModule, moduleName, getNodeIcon },
+  portFacts: { bundleFacts, declaredBundleFields, geometryFacts },
+  theme: { getPortColor, dataTypeColors: DATA_TYPE_COLORS },
+  renderers: { icon: Icon, preview: CoreValue, annotations: annotationRegistry },
+};
+
+setDefaultCanvasHost(studioCanvasHost);

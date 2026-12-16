@@ -3,11 +3,8 @@
  * project node is compiled and initialised, and what the previous selection is
  * wired into. Canvas keeps the history, viewport pan and selection.
  */
-import type { Graph } from '@/nodes/Graph';
-import type { Node } from '@/nodes/Node';
-import { packagePathToType, getNodeClass } from '@/utils/nodeTypeUtils';
-import { loadEmbeddedModule, loadProjectModule } from '@/engine/nodeModuleLoader';
-import { adaptModule } from '@/nodes/definition/projectDefinition';
+import type { Graph, Node } from '../types';
+import type { CanvasNodeModules } from '../host';
 
 /**
  * Auto-connect selected nodes/annotations to a newly created node.
@@ -83,7 +80,9 @@ export async function initializeNewNode(
   newNode: Node,
   nodeType: string,
   customCode: string | undefined,
+  modules: CanvasNodeModules,
 ): Promise<'project' | 'ready'> {
+  const { getNodeClass, loadProjectModule, loadEmbeddedModule, adaptModule } = modules;
   // Class-based nodes (stdlib) are already initialized by their constructor.
   // Custom nodes need code and compilation.
   const isClassBased = getNodeClass(nodeType) !== null;
@@ -117,7 +116,7 @@ export async function initializeNewNode(
 
   if (!isClassBased) {
     // Custom node: custom config code if provided, otherwise the default template
-    const defaultCode = customCode || getDefaultNodeCode(nodeType);
+    const defaultCode = customCode || getDefaultNodeCode(nodeType, modules);
     newNode.code = defaultCode;
 
     // Register custom node with module resolver for proper serialization
@@ -162,8 +161,8 @@ export async function initializeNewNode(
 }
 
 /** The default code template for a custom node. */
-export function getDefaultNodeCode(type: string): string {
-  const shortType = packagePathToType(type);
+export function getDefaultNodeCode(type: string, modules: Pick<CanvasNodeModules, 'packagePathToType'>): string {
+  const shortType = modules.packagePathToType(type);
   // `export function execute(node, graph)`, not top-level statements. The
   // previous template declared its ports at module top level, which is the
   // pre-ESM shape: the loader imports a real module now and requires that

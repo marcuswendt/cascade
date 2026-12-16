@@ -1,4 +1,4 @@
-import type { Graph, CanvasAnnotation } from '@/nodes/Graph';
+import type { Graph, CanvasAnnotation } from './types';
 
 type Point = { x: number; y: number };
 export interface GroupDrag {
