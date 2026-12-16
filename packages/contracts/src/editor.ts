@@ -174,7 +174,7 @@ export interface EditorVersion extends EditorVersionInfo {
  * database by registering another one under the name `storage.adapter` gives.
  */
 export interface EditorStorageAdapter {
-  /** Newest first. */
+  /** The order `move` set, then every version it does not cover, newest first. Without a `move`: newest first.*/
   list(): Promise<EditorVersionInfo[]>;
   load(id: string): Promise<EditorVersion | null>;
   /** A new version after `parent` on its line (or a new line when there is none). */
@@ -183,6 +183,19 @@ export interface EditorStorageAdapter {
   fork(id: string, label?: string): Promise<EditorVersionInfo>;
   /** Names a version; `null` removes the name. */
   label(id: string, label: string | null): Promise<EditorVersionInfo>;
+  /**
+   * Puts a version at `index` of `list()` (held inside it), keeps that order for
+   * later sessions and returns the new list. A version saved afterwards has no
+   * place in the order yet, so it lists after the ordered ones. Optional: a host
+   * without it shows reordering disabled.
+   */
+  move?(id: string, index: number): Promise<EditorVersionInfo[]>;
+  /**
+   * Deletes a version. Its children take its `parent`, or become roots when it
+   * had none, and keep their own line; a line with no versions left is gone.
+   * Optional: a host without it shows Delete disabled.
+   */
+  remove?(id: string): Promise<void>;
 }
 
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/+-]+\)|[a-z]+)$/i;
