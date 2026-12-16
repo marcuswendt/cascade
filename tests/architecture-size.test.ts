@@ -86,7 +86,9 @@ const LIMIT = 750;
 // kernel, box-bounded shape Masks and --gpu-runs Mask absorption; measured 109,587 with B–E merged.
 // 2026-12-16 editor step 5, expires 2027-01-31: raised 109,587 → 109,650 (+63) for published
 // selects, visibleWhen rows, cycle shortcuts and the wider params panel; measured 109,642 (Marcus's pick).
-const SOURCE_LINES_CEILING = 109650;
+// 2026-12-16 editor step 6, expires 2027-01-31: raised 109,650 → 110,230 (+580) for the
+// cross-origin Open Studio session handover; measured 110,217 (Marcus's pick).
+const SOURCE_LINES_CEILING = 110230;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
