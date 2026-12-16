@@ -29,6 +29,8 @@ export interface GpuRunMember {
   readonly props: Readonly<Record<string, unknown>>;
   /** The input this member reads the previous member (or, for the head, its source) through. */
   readonly chainInput: string;
+  /** Absorbed nodes the host draws itself for this member's other inputs (see `GpuRuns.drawsLayer`), by input name. */
+  readonly drawn?: Readonly<Record<string, { readonly nodeId: string; readonly moduleId: string; readonly props: Readonly<Record<string, unknown>> }>>;
 }
 
 export interface GpuRunRequest {
@@ -50,6 +52,11 @@ export interface GpuRuns {
   readonly keep: ReadonlySet<string>;
   /** The chain input a node with these props and these wired inputs can join a run through, or undefined. */
   join(moduleId: string, props: Readonly<Record<string, unknown>>, wired: ReadonlySet<string>): string | undefined;
+  /**
+   * Whether a node with no wired inputs, feeding only a run member's `input`, can be drawn on the host
+   * inside the run instead of cooking (and writing) on its own. Optional; absent means never.
+   */
+  drawsLayer?(moduleId: string, props: Readonly<Record<string, unknown>>, member: string, input: string): boolean;
   /** Cook the run, falling back step by step to the host's own kernels; sets the tail's output. */
   cook(request: GpuRunRequest): Promise<void>;
 }
@@ -77,7 +84,8 @@ export interface GpuRunPlanInput {
 /**
  * Chains: node a feeds node b through b's chain input, a's whole output has
  * that one connection, neither is kept, parented, blocked by the cache plan or
- * reading a bundle field. Runs of two or more.
+ * reading a bundle field. Runs of two or more. A source the host can draw
+ * (`drawsLayer`) that only feeds a member's other input is absorbed too.
  */
 export function planGpuRuns(input: GpuRunPlanInput): GpuRunPlan {
   const { ordered, connections, gpuRuns, blocked } = input;
@@ -118,10 +126,27 @@ export function planGpuRuns(input: GpuRunPlanInput): GpuRunPlan {
   }
   const tails = new Map<string, readonly GpuRunMember[]>();
   const absorbed = new Set<string>();
+  const byId = new Map(ordered.map((node) => [node.id, node]));
+  /** A run member with the sources it alone reads, which the host can draw, absorbed into it. */
+  const withDrawn = (m: GpuRunMember): GpuRunMember => {
+    if (!gpuRuns.drawsLayer) return m;
+    const drawn: Record<string, { nodeId: string; moduleId: string; props: Readonly<Record<string, unknown>> }> = {};
+    for (const connection of incoming.get(m.nodeId) ?? []) {
+      const source = byId.get(connection.source.nodeId);
+      const name = connection.target.inputName;
+      if (!source || name === m.chainInput || connection.kind !== "data" || connection.source.outputName !== "image") continue;
+      if (source.parent || gpuRuns.keep.has(source.id) || blocked.has(source.id) || input.readsBundle(source)) continue;
+      if (wired.has(source.id) || (outgoing.get(source.id) ?? []).length !== 1) continue;
+      if (!gpuRuns.drawsLayer(source.moduleId, source.props, m.moduleId, name)) continue;
+      drawn[name] = { nodeId: source.id, moduleId: source.moduleId, props: source.props };
+      absorbed.add(source.id);
+    }
+    return Object.keys(drawn).length ? { ...m, drawn } : m;
+  };
   for (const node of ordered) {
     if (previous.has(node.id) || !next.has(node.id)) continue;
     const run: GpuRunMember[] = [];
-    for (let id: string | undefined = node.id; id; id = next.get(id)) run.push(member.get(id)!);
+    for (let id: string | undefined = node.id; id; id = next.get(id)) run.push(withDrawn(member.get(id)!));
     const tail = run[run.length - 1]!;
     tails.set(tail.nodeId, run);
     for (const part of run) if (part !== tail) absorbed.add(part.nodeId);

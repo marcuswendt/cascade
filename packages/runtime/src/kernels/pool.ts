@@ -63,6 +63,18 @@ export interface BandJob<P> {
   readonly signal?: { readonly aborted: boolean; readonly reason?: unknown };
   /** Images smaller than this stay on the calling thread (default 1 MP: a worker starts in about 40 ms). */
   readonly minPixels?: number;
+  /**
+   * The image a filter kernel reads, 8-bit RGBA, `width * height * 4` bytes. Each band
+   * is handed only its own rows (a copy, transferred to the worker); never written to.
+   */
+  readonly input?: Uint8ClampedArray;
+}
+
+/** The input rows `[y0, y1)` of a job: a view on the calling thread, a copy of its own for a worker. */
+function bandInput(job: BandJob<unknown>, y0: number, y1: number, copy: boolean): Uint8ClampedArray | undefined {
+  if (!job.input) return undefined;
+  const rows = job.input.subarray(y0 * job.width * 4, y1 * job.width * 4);
+  return copy ? rows.slice() : rows;
 }
 
 const DEFAULT_MIN_PIXELS = 1 << 20;
@@ -106,7 +118,7 @@ interface WorkerSupport {
 }
 
 interface WorkerLike {
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: readonly unknown[]): void;
   on(event: string, listener: (value: never) => void): unknown;
   ref(): void;
   unref(): void;
@@ -184,12 +196,16 @@ class KernelPool {
       slot.current = task;
       slot.worker.ref();
       const { job } = task;
-      slot.worker.postMessage({
-        id: task.id,
-        module: job.kernel.module!.href,
-        name: job.kernel.name,
-        task: { props: job.props, width: job.width, height: job.height, y0: task.y0, y1: task.y1 },
-      });
+      const input = bandInput(job, task.y0, task.y1, true);
+      slot.worker.postMessage(
+        {
+          id: task.id,
+          module: job.kernel.module!.href,
+          name: job.kernel.name,
+          task: { props: job.props, width: job.width, height: job.height, y0: task.y0, y1: task.y1, ...(input ? { input } : {}) },
+        },
+        input ? [input.buffer] : [],
+      );
     }
   }
 
@@ -270,7 +286,8 @@ export async function shutdownKernelPool(): Promise<void> {
 }
 
 function runHere<P>(job: BandJob<P>, y0: number, y1: number): BandResult {
-  return job.kernel.run({ props: job.props, width: job.width, height: job.height, y0, y1 });
+  const input = bandInput(job as BandJob<unknown>, y0, y1, false);
+  return job.kernel.run({ props: job.props, width: job.width, height: job.height, y0, y1, ...(input ? { input } : {}) });
 }
 
 /**
