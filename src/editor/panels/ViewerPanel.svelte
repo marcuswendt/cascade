@@ -6,6 +6,7 @@
   import type { Node } from '@/nodes/Node';
   import type { Annotation } from '@/nodes/annotations/Annotation';
   import Viewer from '../Viewer.svelte';
+  import CameraRig from '../viewport/CameraRig.svelte';
   import {
     sharedContextStore,
     panelLockStore,
@@ -26,6 +27,7 @@
   export let graph: Graph | undefined = undefined;
   export let selectedNode: Node | null = null;
   export let selectedAnnotationId: string | null = null;
+  let panelEl: HTMLDivElement | undefined;
 
   // A lock saved with the layout comes back as an id; the node binds once
   // the graph holding it has loaded.
@@ -108,8 +110,9 @@
   }
 </script>
 
-<div class="panel-wrapper" data-viewer-drop={panelId}>
+<div class="panel-wrapper" data-viewer-drop={panelId} bind:this={panelEl}>
   <Viewer {graph} selectedNode={displayNode} selectedAnnotation={resolvedAnnotation} />
+  {#if panelEl && !resolvedAnnotation}<CameraRig host={panelEl} node={displayNode} />{/if}
   {#if missingNodeId}
     <div class="missing-node" role="status">
       <span>Pinned to <code>{missingNodeId}</code>, which is not in this graph.</span>

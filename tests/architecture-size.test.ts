@@ -73,9 +73,10 @@ const LIMIT = 750;
 // Raised 107,500 → 108,000 on 2026-11-28 for merging round 8 (subnet cache + CLI preflight and run outputs; measured 107,559).
 // Raised 108,500 → 108,750 on 2026-12-15 for Editor mode in Studio (editorMode.ts, the Editor
 // panel, ParameterRow, dock group hiding; measured 108,710).
-// Raised 108,750 → 109,250 on 2026-12-15 for the editor declaration keys (viewport, objects,
-// shortcuts, theme, storage, help: types and validation in contracts, the storage adapter; measured 109,178).
-const SOURCE_LINES_CEILING = 109250;
+// Raised 108,750 → 110,000 on 2026-12-16 for merging the editor declaration keys (viewport, objects,
+// shortcuts, theme, storage, help; measured +470) and the Viewer's param camera (orbit/pan/dolly,
+// view presets, bookmarks, lock; measured +487). Provisional: re-measure after the merge.
+const SOURCE_LINES_CEILING = 110000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

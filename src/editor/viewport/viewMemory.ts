@@ -56,20 +56,20 @@ type Table = Record<string, Stored>;
  * disappointment; one that throws while mounting shows nothing at all, which is
  * the failure this catches.
  */
-function read(): Table {
+function read<T = Stored>(storageKey = KEY): Record<string, T> {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as Table;
+    const parsed = JSON.parse(raw) as Record<string, T>;
     return typeof parsed === 'object' && parsed !== null ? parsed : {};
   } catch {
     return {};
   }
 }
 
-function write(table: Table): void {
+function write(table: Record<string, unknown>, storageKey = KEY): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(table));
+    localStorage.setItem(storageKey, JSON.stringify(table));
   } catch {
     // Nothing to do and nothing to report: the next read returns what is there.
   }
@@ -120,4 +120,34 @@ export function forgetView(key: string | null): void {
   if (!(key in table)) return;
   delete table[key];
   write(table);
+}
+
+/**
+ * Camera bookmarks for a node whose camera is its parameters: nine slots of
+ * prop snapshots and a lock. Local, for the reason above: a bookmark is a way of
+ * looking, and the committed viewpoint is the props themselves.
+ */
+export interface ViewBookmarks {
+  readonly slots: ReadonlyArray<Record<string, number | string> | null>;
+  readonly locked: boolean;
+}
+
+const BOOKMARKS_KEY = 'cascade.viewport.bookmarks.v1';
+const EMPTY_BOOKMARKS: ViewBookmarks = { slots: Array(9).fill(null), locked: false };
+
+export function loadBookmarks(key: string | null): ViewBookmarks {
+  const stored = key ? read<ViewBookmarks>(BOOKMARKS_KEY)[key] : undefined;
+  if (!stored || !Array.isArray(stored.slots)) return EMPTY_BOOKMARKS;
+  const slots = Array.from({ length: 9 }, (_, i) => stored.slots[i] ?? null);
+  return { slots, locked: stored.locked === true };
+}
+
+export function saveBookmarks(key: string | null, bookmarks: ViewBookmarks): void {
+  if (!key) return;
+  const table = read<ViewBookmarks>(BOOKMARKS_KEY);
+  delete table[key]; // re-inserted last, so eviction takes the oldest write
+  table[key] = bookmarks;
+  const keys = Object.keys(table);
+  if (keys.length > LIMIT) keys.slice(0, keys.length - LIMIT).forEach((old) => delete table[old]);
+  write(table, BOOKMARKS_KEY);
 }
