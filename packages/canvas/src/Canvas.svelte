@@ -30,7 +30,8 @@
   const recordSnapshotImmediate = host.recordHistory;
   const readCascadeClipboard = host.clipboard.read;
   const writeCascadeClipboard = host.clipboard.write;
-  const NodeUI = host.renderers.node ?? DefaultNodeUI;
+  // A custom node renderer takes NodeUI's props and dispatches its events.
+  const NodeUI: typeof DefaultNodeUI = host.renderers.node ?? DefaultNodeUI;
   const annotationRegistry = host.renderers.annotations ?? defaultAnnotationRegistry;
 
   export let activeTool = 'select';

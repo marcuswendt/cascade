@@ -104,14 +104,14 @@ const SOURCE_LINES_CEILING = 117520;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
-  'src/editor/Canvas.svelte',
+  'packages/canvas/src/Canvas.svelte',
   'src/editor/Inspector.svelte',
   'src/nodes/Node.ts',
   'src/nodes/Graph.ts',
   'src/App.svelte',
   'src/editor/Viewer.svelte',
   'src/player/editor.ts',
-  'src/editor/NodeUI.svelte',
+  'packages/canvas/src/NodeUI.svelte',
   'src/editor/dockview/dockview-store.svelte.ts',
   'src/editor/NodePanel.svelte',
   'src/editor/panels/AgentPanel.svelte',

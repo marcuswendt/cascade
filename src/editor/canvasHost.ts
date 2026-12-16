@@ -36,13 +36,21 @@ import CoreValue from './components/CoreValue.svelte';
 // DockviewContainer, which renders GraphPanel, which renders the canvas.
 import { dockviewStore } from './dockview/dockview-store.svelte';
 
+// Distinct names: inside the augmentation, `Graph` etc. would resolve to the
+// package's own aliases and reference themselves.
+type StudioGraph = Graph;
+type StudioNode = Node;
+type StudioAnnotation = Annotation;
+type StudioCanvasAnnotation = CanvasAnnotation;
+type StudioConnection = Connection;
+
 declare module '@cascade/canvas/types' {
   interface CanvasTypes {
-    graph: Graph;
-    node: Node;
-    annotation: Annotation;
-    canvasAnnotation: CanvasAnnotation;
-    connection: Connection;
+    graph: StudioGraph;
+    node: StudioNode;
+    annotation: StudioAnnotation;
+    canvasAnnotation: StudioCanvasAnnotation;
+    connection: StudioConnection;
     controller: StudioGraphController;
   }
 }
