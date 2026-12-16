@@ -238,7 +238,7 @@
 <style>
   .viewport-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
   .viewport-tools-bar {
-    position: absolute; bottom: 8px; left: 8px; max-width: calc(100% - 16px); z-index: 15;
+    position: absolute; bottom: 40px; left: 8px; /* above the image viewer's own controls */ max-width: calc(100% - 16px); z-index: 15;
     display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 6px; border-radius: 4px;
     font-size: 11px; color: var(--text-tertiary); background: var(--shade-strong);
   }

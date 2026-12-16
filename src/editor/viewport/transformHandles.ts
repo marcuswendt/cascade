@@ -121,7 +121,7 @@ interface TargetValues {
 }
 
 /** Read and write a handle's target: plain props, or paths in one item of a JSON list. Null when that is not there. */
-export function readTarget(params: readonly HandleParam[], handle: ViewportHandle): TargetValues | null {
+function readTarget(params: readonly HandleParam[], handle: ViewportHandle): TargetValues | null {
   const param = (name: string) => params.find(candidate => candidate.name === name);
   const names = typeof handle.target === 'string' ? [handle.target] : handle.target;
   let read = (name: string): unknown => param(name)?.value;

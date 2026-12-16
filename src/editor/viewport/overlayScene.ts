@@ -51,7 +51,7 @@ function primitiveBalls(primitive: ViewportPrimitive): Ball[] {
 }
 
 /** An object's declared bounds, else what its primitives span. */
-export function objectBall(object: ViewportObject): Ball | null {
+function objectBall(object: ViewportObject): Ball | null {
   const ball = object.bounds ? ballOf(object.bounds) : around((object.primitives ?? []).flatMap(primitiveBalls));
   return ball && finite(ball);
 }
