@@ -121,6 +121,42 @@ boundary above is the gate, so review `cascade export --plan` first.
 `--protected` instead requires Vercel Authentication on the project, as
 `cascade export --deploy vercel` does without `--public`.
 
+## Export as Studio, and Open Studio
+
+`cascade export <graph> --studio --out <dir>` builds the Studio page itself,
+frozen to Editor mode, with the same allowlist and leak scan. Server calls are
+answered from the export, so it runs from any static host.
+
+Such an export can hand its session to a running Studio and take it back:
+
+```sh
+cascade . --editor-origin https://pulse.field.io                  # the Studio
+cascade export plotter.cascade --studio --out site \
+  --studio-url https://kuro.example.ts.net:8444                   # the export
+```
+
+- `--studio-url` (or `editor.studio.url` in the graph; the flag wins) names
+  the Studio as a bare `http(s)://host:port` origin, with no path, query or
+  credentials. It ships with the export, so it is public.
+- On load the export asks `<studio>/api/session/probe`. View › Open Studio
+  appears only when the Studio answers within 1.5 s and accepts this page's
+  origin. A static export with no Studio shows no link.
+- Open Studio sends the session (published values, the preset or stored
+  version, parameter cameras and their bookmarks, up to 50 undo steps) to
+  the Studio server and opens the graph there. In that Studio, View › Back to
+  Editor sends it back the same way.
+- The Studio server keeps a session in memory for 5 minutes under a random
+  id, hands it out once, holds at most 16 and accepts up to 4 MB. CORS answers
+  only Studio's own origin and the exact origins given with
+  `--editor-origin` (repeatable, never a wildcard). An editor origin reaches
+  `/api/session` and nothing else.
+- Arriving on another editor id changes nothing. Arriving on a changed graph
+  version applies the values that still match and drops the undo steps, with
+  a warning.
+
+The snapshot format is `EditorSessionSnapshot` in
+`packages/contracts/src/editorSession.ts`.
+
 ## The `editor` section
 
 It sits beside `nodes` in the `.cascade` file. The runtime ignores it, and
@@ -244,6 +280,8 @@ anything else, or a file under `licensed/`, is refused.
   They ship with the export, so they must never hold secrets. An adapter name
   that nobody registered shows no Versions list.
 - **`help`** is plain text shown at the top of the Editor panel.
+- **`studio`** (`{ "url": "https://studio.host:port" }`) is the Studio a
+  `--studio` export offers to open; see Export as Studio, above.
 
 `validateEditor` checks these keys through `validateEditorKeys` in
 `packages/contracts`. The checks catch a shortcut or object that names an
