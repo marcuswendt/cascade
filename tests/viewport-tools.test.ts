@@ -12,7 +12,7 @@ import { beginHandleDrag, handleParts, hitHandle, type HandleTool } from '../src
 import { parameterGesture, readSettings, viewportAction } from '../src/editor/viewport/viewportControls';
 
 const items = [{ id: 'a', position: [0.5, 0.2, 0], angle: { z: 0 }, size: 1 }, { id: 'b', position: [0, 0, -2], angle: { z: 0 }, size: 1 }];
-const params = (over: Record<string, unknown> = {}) => Object.entries({ yaw: 0, pitch: 0, camDist: 5, fov: 40, zoom: 1, offsetX: 0, offsetY: 0, objects: JSON.stringify(items), ...over })
+const params = (over: Record<string, unknown> = {}): Array<{ name: string; value: unknown }> => Object.entries({ yaw: 0, pitch: 0, camDist: 5, fov: 40, zoom: 1, offsetX: 0, offsetY: 0, objects: JSON.stringify(items), ...over })
   .map(([name, value]) => ({ name, value }));
 const hook: ViewportHook = ({ props }) => ({
   objects: (JSON.parse(props.objects as string) as typeof items).map(({ id, position, size, angle }): ViewportObject => ({
