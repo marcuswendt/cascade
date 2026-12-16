@@ -112,7 +112,7 @@ const COORDINATE = /^(lat|lon|lng|latitude|longitude)$/i;
 const LIVE_CAPABILITIES = new Set(['files', 'python', 'shell']);
 
 /** Declaration keys only Editor mode reads, shipped as written: a frozen Studio export shows what local Editor mode shows. */
-const EDITOR_MODE_KEYS = ["viewport", "objects", "lists", "crops", "shortcuts", "theme", "storage", "help", "collapsed", "tabs", "folders"] as const;
+const EDITOR_MODE_KEYS = ["viewport", "objects", "lists", "crops", "shortcuts", "theme", "storage", "help", "collapsed", "tabs", "folders", "buttons", "links"] as const;
 
 /** Plan, and unless `plan` is set, build (and deploy) the editor site. */
 export async function exportEditor(file: string, options: EditorExportOptions = {}): Promise<{ plan: ExportPlan; directory?: string; url?: string }> {

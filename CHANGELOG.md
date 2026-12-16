@@ -2,6 +2,17 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.1 — 2026-12-16
+
+### Changed
+
+- A Studio | Editor switch at the top right of the menu bar, the current mode filled, in the same place in both modes: one click either way. It replaces Editor mode's "Open Studio" button. A frozen export shows it only when its Studio answers, and "Studio" hands the session over; in a Studio opened from an export, "Editor" hands the session back to that export. The View menu entries stay.
+- The node graph is bolder: node names 12px semibold, comments larger and darker, wires 2px and darker (2.75px in focus), node outlines a clear mid-grey, in both themes. Selected, faded and stale (not yet cooked since a change, deliberately dimmed) nodes stay distinct; the stale level is now `--graph-node-opacity-stale` in `theme.css`.
+
+### Fixed
+
+- `cascade export` and `cascade export --studio` keep `editor.buttons` and `editor.links`; 0.26.0 dropped both, so an exported editor had no scripted buttons or linked controls.
+
 ## 0.26.0 — 2026-12-16
 
 ### Added
