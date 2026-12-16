@@ -138,6 +138,28 @@ column; with `"placement": "replace"` the generated rows go and it may take
 three quarters. Editor mode opens on the output marked `view`, whatever was
 selected or locked in Studio, and Studio's selection and lock return with it.
 
+The page opens on Editor mode unless `--mode gallery|editor|studio` names
+another; `?mode=gallery`, `?mode=editor` or `?mode=studio` in the address
+overrides it on any `--studio` export (Studio mode is read-only there).
+
+```sh
+cascade export pulse-volume.cascade --studio --out site --base /volumes/ --mode gallery
+```
+
+- **Gallery** is a grid of the graph's presets drawn over Editor mode.
+  Tapping one applies it, as its chip would, and opens Editor mode on it;
+  the Editor button opens Editor mode as it is, and View > Gallery in
+  Editor mode comes back to the grid. When a published parameter
+  `appliesPresets` and its options have a `group`, the grid follows those
+  groups; presets it does not choose follow under More.
+- With `--mode gallery` the export cooks each preset headless (as `cascade
+  run` does, so a GPU graph needs Dawn) and writes a 480 px JPEG of the view
+  output to `gallery/`. A preset that does not cook prints a warning and
+  shows its name only. Opened by `?mode=gallery` on an export built with
+  another mode, the Gallery shows names only.
+- Browsing needs no sign-in. Saving still goes through `editor.storage`;
+  an account-backed adapter (FIELD sign-in) is not part of the export yet.
+
 To serve the `--studio` site under a subpath instead of the root of its host,
 add `--base`:
 

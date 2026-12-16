@@ -107,7 +107,9 @@ const LIMIT = 750;
 // frame cache, the Realtime and Sequential playback modes and the cached bar on the ruler; measured
 // 117,949 (Marcus's standing yes above).
 // 2026-12-16 both merged: raised to the measured 118,201 (the two raises, plus 11 where they meet and for loading layout on use).
-const SOURCE_LINES_CEILING = 118201;
+// 2026-12-16 Gallery mode: raised to the measured 118,402 (the Gallery view and its groups, the export's
+// thumbnails and --mode, and View > Gallery as the way back; Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 118402;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

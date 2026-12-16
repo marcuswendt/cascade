@@ -16,18 +16,26 @@ export type StudioMode = 'studio' | 'editor';
 
 export const studioMode = writable<StudioMode>('studio');
 
-/** `?mode=editor` opens Studio in Editor mode; anything else is Studio. */
-export function modeFromSearch(search: string): StudioMode {
-  return new URLSearchParams(search).get('mode') === 'editor' ? 'editor' : 'studio';
+/** What a page opens on: a dock mode, or the Gallery of presets drawn over Editor mode. */
+export type PageMode = StudioMode | 'gallery';
+const PAGE_MODES: readonly PageMode[] = ['studio', 'editor', 'gallery'];
+
+/** `?mode=gallery|editor|studio`; no or an unknown `mode` is `fallback` (Studio, or what an export was built with). */
+export function modeFromSearch(search: string, fallback: PageMode = 'studio'): PageMode {
+  const asked = new URLSearchParams(search).get('mode');
+  return PAGE_MODES.find(mode => mode === asked) ?? fallback;
 }
 
-/** The same URL with the mode written into it, so a reload keeps the mode. */
-export function urlWithMode(href: string, mode: StudioMode): string {
+/** The same URL with the mode written into it, so a reload keeps the mode; the page's own default is left out. */
+export function urlWithMode(href: string, mode: PageMode, fallback: PageMode = 'studio'): string {
   const url = new URL(href);
-  if (mode === 'editor') url.searchParams.set('mode', 'editor');
-  else url.searchParams.delete('mode');
+  if (mode === fallback) url.searchParams.delete('mode');
+  else url.searchParams.set('mode', mode);
   return url.toString();
 }
+
+/** A preset picked in the Gallery, for the Editor panel to apply as its own chip would. */
+export const galleryPick = writable<string | null>(null);
 
 export const EDITOR_PANEL_ID = 'editor-main';
 export const EDITOR_TIMELINE_ID = 'timeline-editor';

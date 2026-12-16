@@ -13,6 +13,8 @@
   export let backToEditor = false;
   /** A frozen export has no server to open from, save to or rename on. */
   export let frozen = false;
+  /** The graph has presets, so Editor mode's View menu offers the way back to the Gallery. */
+  export let galleryReachable = false;
 
   const dispatch = createEventDispatcher();
 
@@ -114,6 +116,7 @@
   ]);
 
   $: viewMenuItems = forMode([
+    ...(editorMode && galleryReachable ? [{ label: 'Gallery', action: 'gallery' }, { type: 'separator' }] : []),
     ...(studioReachable ? [{ label: 'Editor mode', action: 'toggleEditorMode' }, { type: 'separator' }] : []),
     ...(backToEditor ? [{ label: 'Back to Editor', action: 'backToEditor' }, { type: 'separator' }] : []),
     { label: 'Clean Up Layout', action: 'cleanUpLayout', shortcut: '⇧L' },

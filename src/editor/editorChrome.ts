@@ -9,7 +9,7 @@ export function editorKeyAllowed(event: Key, frozen: boolean): boolean {
   return event.altKey && !frozen && (key === 's' || (!event.shiftKey && (key === 'n' || key === 'o')));
 }
 
-const EDITOR_ACTIONS = new Set(['new', 'open', 'save', 'saveAs', 'openScene', 'saveScene', 'about', 'undo', 'redo', 'presentationMode', 'backToEditor']);
+const EDITOR_ACTIONS = new Set(['new', 'open', 'save', 'saveAs', 'openScene', 'saveScene', 'about', 'undo', 'redo', 'presentationMode', 'backToEditor', 'gallery']);
 const SERVER_ACTIONS = new Set(['new', 'open', 'save', 'saveAs']);
 
 /** A menu narrowed to what works in Editor mode, without leading, trailing or doubled separators. */
