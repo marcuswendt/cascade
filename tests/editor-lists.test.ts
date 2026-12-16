@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { validateEditorKeys, type EditorDeclaration, type EditorList } from '../packages/contracts/src/index.js';
+import { applyParametersJson, copyParametersJson } from '@/editor/lists/listExchange';
 import { cycleFieldValue, visibleFields } from '@/editor/lists/listFields';
 import {
-  addItem, duplicateItem, itemIdOf, listText, moveItem, newItem, nextItemId, parseListValue, removeItem, renameItem,
+  addItem, duplicateItem, graphReader, itemIdOf, listText, moveItem, newItem, nextItemId, parseListValue, removeItem, renameItem,
   serializeListValue, setItemField, setItemShown,
 } from '@/editor/lists/listItems';
 import { applyListChoice, presetListChanges, presetListsNeedingChoice } from '@/editor/lists/listPresets';
@@ -237,5 +238,47 @@ describe('Editor lists: presets keep or replace', () => {
     expect(presetListChanges(editor, preset({ objects: two, glow: true }))).toEqual(written);
     expect(presetListChanges(editor, preset({ objects: serializeListValue(two) }))).toEqual(written);
     expect(presetListChanges(editor, preset({ glow: true }))).toEqual([]);
+  });
+});
+
+describe('Editor lists: copy and apply JSON', () => {
+  const read = graphReader(graphOf({ density: 0.4, glow: true, look: 'b', objects: serializeListValue(two) }));
+  const failure = (value: unknown) => {
+    const result = applyParametersJson(editor, typeof value === 'string' ? value : JSON.stringify(value));
+    return result.ok ? 'applied' : result.error;
+  };
+
+  it('round-trips published values and lists', () => {
+    const text = copyParametersJson(editor, read);
+    expect(JSON.parse(text)).toEqual({ density: 0.4, glow: true, look: 'b', objects: two });
+    expect(applyParametersJson(editor, text)).toEqual({
+      ok: true,
+      warnings: [],
+      changes: [
+        { node: 'pulse', prop: 'density', value: 0.4 },
+        { node: 'pulse', prop: 'glow', value: true },
+        { node: 'pulse', prop: 'look', value: 'b' },
+        { node: 'pulse', prop: 'objects', value: serializeListValue(two) },
+      ],
+    });
+  });
+
+  it('warns about unknown keys and takes a list as text too', () => {
+    expect(applyParametersJson(editor, JSON.stringify({ nope: 1, objects: '[]' }))).toEqual({
+      ok: true, warnings: ['Unknown parameter "nope" ignored'], changes: [{ node: 'pulse', prop: 'objects', value: '[]' }],
+    });
+  });
+
+  it('refuses malformed JSON and values of the wrong type', () => {
+    expect(failure('{"density":')).toMatch(/Not valid JSON/);
+    expect(failure([])).toMatch(/JSON object/);
+    expect(failure({ glow: true, density: 'high' })).toMatch(/number control/);
+    expect(failure({ glow: 1 })).toMatch(/bool control/);
+    expect(failure({ look: 'z' })).toMatch(/select control/);
+    expect(failure({ objects: 3 })).toMatch(/JSON list/);
+    expect(failure({ objects: [1] })).toMatch(/item 1/);
+    const bare: EditorDeclaration = { id: 'bare', parameters: [{ id: 'glow', node: 'pulse', prop: 'glow' }] };
+    expect(applyParametersJson(bare, '{"glow":1}', read).ok).toBe(false);
+    expect(applyParametersJson(bare, '{"glow":false}', read).ok).toBe(true);
   });
 });
