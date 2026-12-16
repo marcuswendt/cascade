@@ -32,8 +32,14 @@ export function inferCascadeType(value: unknown): string {
     }
     return 'array';
   }
+  if (isTexture(value)) return 'texture';
   if (value !== null && typeof value === 'object') return 'object';
   return 'any';
+}
+
+/** A live texture from a wire, told by its shape: the runtime's own check would load the texture store with the page. */
+export function isTexture(value: any): boolean {
+  return !!value?.texture && typeof value.layers === 'number' && typeof value.toJSON === 'function';
 }
 
 export function mediaUrl(path: string, options: { width?: number; raw?: boolean; version?: number; exact?: boolean } = {}): string {
@@ -112,9 +118,8 @@ export function summarizeValue(value: unknown, type: string): string {
   if (type === 'texture' && typeof value === 'object') {
     const texture = value as Record<string, any>;
     const size = texture.size ?? [texture.width, texture.height];
-    const dimensions = Array.isArray(size) ? `${size[0] ?? '?'}×${size[1] ?? '?'}` : '?×?';
-    const format = texture.format ?? (texture.float ? 'float' : 'GPU texture');
-    return `${dimensions} · ${format} · browser session`;
+    const layers = texture.layers > 1 ? `, ${texture.layers} layers` : '';
+    return `${size[0] ?? '?'} x ${size[1] ?? '?'}, ${texture.format ?? 'GPU texture'}${layers}`;
   }
   if (['geometry', 'points', 'lines', 'polyline', 'mesh', 'rects'].includes(type)) {
     return geometryPresentation(value, type).countLabel;

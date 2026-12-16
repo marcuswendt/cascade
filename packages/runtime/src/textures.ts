@@ -59,6 +59,11 @@ export function textureAlive(handle: TextureHandle): boolean {
   return !!slots.get(handle)?.slot;
 }
 
+/** The device a live handle's texture belongs to. */
+export function textureDevice(handle: TextureHandle): Device | undefined {
+  return slots.get(handle)?.slot?.device;
+}
+
 /** Keep a texture unchanged for a reader outside the graph. Call the result to let go. */
 export function holdTexture(handle: TextureHandle): () => void {
   const slot = slots.get(handle)?.slot;

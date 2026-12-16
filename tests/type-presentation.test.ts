@@ -43,7 +43,9 @@ describe('core type presentation', () => {
     expect(summarizeValue({ path: 'out/a.png', size: [40, 30], channels: 'rgba', depth: 'u8', space: 'srgb' }, 'image'))
       .toBe('40×30 · rgba · u8 · srgb');
     expect(summarizeValue({ size: [1920, 1080], format: 'rgba8unorm' }, 'texture'))
-      .toBe('1920×1080 · rgba8unorm · browser session');
+      .toBe('1920 x 1080, rgba8unorm');
+    expect(summarizeValue({ width: 512, height: 512, format: 'rgba16float', layers: 2 }, 'texture'))
+      .toBe('512 x 512, rgba16float, 2 layers');
   });
 
   it('derives bounded geometry statistics and preview coordinates', () => {

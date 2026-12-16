@@ -112,6 +112,8 @@ export function valueFingerprint(value: any): string {
     return `geometry-file:${value.path}:${value.pointCount ?? ''}:${value.attribute?.name ?? ''}`;
   }
   if (ArrayBuffer.isView(value)) return `buffer:${hashNumericArray(value as unknown as ArrayLike<number>)}`;
+  // A texture on a wire describes itself with an id no other cook has.
+  if (value.texture && value.toJSON) return `texture:${JSON.stringify(value)}`;
   const image = coerceImageRef(value);
   if (image) return `image:${image.path}:${image.size.join('x')}`;
   if (Array.isArray(value)) return `array:${value.length}`;

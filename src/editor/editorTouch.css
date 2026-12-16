@@ -20,7 +20,7 @@
   .app.editor-mode .editor-panel input[type='checkbox']:checked { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M5 11l4 4 8-8' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E") center / 22px 22px no-repeat, linear-gradient(var(--accent), var(--accent)) center / 22px 22px no-repeat; }
   .app.editor-mode .editor-panel .boolean { display: flex; align-items: center; font-size: 14px; }
   /* The viewer's Fit, 1:1 and Original. */
-  .app.editor-mode .image-viewer > div > :is(button, a) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  .app.editor-mode .image-viewer > div > :is(button, a, select) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
   /* The Viewer's camera and tool bars: one row each that scrolls sideways, the lower one clear of Fit and 1:1. */
   .app.editor-mode :is(.camera-rig-bar, .viewport-tools-bar) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; padding: 0 6px; }
   .app.editor-mode :is(.camera-rig-bar, .viewport-tools-bar) > * { flex: none; }

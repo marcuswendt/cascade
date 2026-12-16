@@ -28,7 +28,7 @@
    * fallback for a host with no canvas and for the moment before a scene has
    * been cooked.
    */
-  let currentViewer: 'canvas' | 'image' | 'text' | 'typed' | 'scene' | 'empty' = 'empty';
+  let currentViewer: 'canvas' | 'image' | 'texture' | 'text' | 'typed' | 'scene' | 'empty' = 'empty';
   let displayNode: Node | null = null;
   let displayAnnotation: Annotation | null = null;
   let activeOutputId: string | null = null;
@@ -117,7 +117,9 @@
 
   function currentOutputs(version: number): any[] {
     void version;
-    return displayNode?.outputs?.filter((port: any) => port.value !== undefined) ?? [];
+    // A texture output a cook left unset stays listed: the Viewer says the stage made nothing.
+    const cooked = !!displayNode?.cookInfo?.cookCount;
+    return displayNode?.outputs?.filter((port: any) => port.value !== undefined || (cooked && normalizeType(port.dataType) === 'texture')) ?? [];
   }
 
   $: outputPorts = currentOutputs(portsVersion);
@@ -127,7 +129,7 @@
       const declared = editorViewOutput(graph?.editor);
       const preferred = (declared?.node === displayNode?.id ? [declared?.port, ...PATH_PORTS] : PATH_PORTS)
         .map(name => outputPorts.find((port: any) => port.name === name))
-        .find(Boolean);
+        .find((port: any) => port && port.value !== undefined) ?? outputPorts.find((port: any) => port.value !== undefined);
       activeOutputId = preferred?.id ?? outputPorts[0]?.id ?? null;
     }
   }
@@ -233,7 +235,9 @@
       // The selected output decides the view. Every other core value uses the
       // shared Svelte presentation layer rather than a JSON/text fallback.
     const outputPort = activeOutput;
-      if (outputPort && outputPort.value !== undefined) {
+      if (outputPort && activeOutputType === 'texture') {
+        currentViewer = 'texture';
+      } else if (outputPort && outputPort.value !== undefined) {
         if (outputPort.value instanceof HTMLCanvasElement) {
           currentViewer = 'canvas';
         } else if (outputPort.value instanceof HTMLImageElement) {
@@ -434,7 +438,8 @@
   /** Set on a canvas only: draw a later cook's texture where this one is. False when it is gone. */
   const PRESENT_KEY = '__cascadePresent';
 
-  function buildZoomableImage(wrapper: HTMLElement, source: string, version?: number) {
+  /** With `drawn`, the caller draws on the canvas it gets back (textureView.ts) and `source` only names it. */
+  function buildZoomableImage(wrapper: HTMLElement, source: string, version?: number, drawn = false) {
     wrapper.style.position = 'relative';
     wrapper.style.overflow = 'hidden';
     wrapper.style.cursor = 'grab';
@@ -445,7 +450,7 @@
     let currentVersion = version;
 
     // A picture still on the GPU is drawn on a canvas; everything else is an <img>.
-    const canvas = isStudioSurface(source) ? document.createElement('canvas') : null;
+    const canvas = drawn || isStudioSurface(source) ? document.createElement('canvas') : null;
     const picture = document.createElement('img');
     const img: HTMLElement = canvas ?? picture;
     picture.alt = source;
@@ -533,7 +538,7 @@
       const needed = Math.min(whole ? natural.width : 8192, Math.ceil(natural.width * scale * 1.2));
       if (natural.width && needed > loadedWidth * 1.25) {
         loadedWidth = needed;
-        if (!isStudioPath(source)) picture.src = mediaUrl(source, { width: needed, version: currentVersion, exact: true });
+        if (!canvas && !isStudioPath(source)) picture.src = mediaUrl(source, { width: needed, version: currentVersion, exact: true });
       }
     }
 
@@ -706,7 +711,7 @@
       const png = await studioImageBytes(source);
       if (tab && png) tab.location.href = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }));
     });
-    bar.appendChild(original);
+    if (!drawn) bar.appendChild(original);
 
     /**
      * Point this element at a later cook of the same file.
@@ -726,7 +731,7 @@
     };
 
     const arrived = (size: { width: number; height: number }) => {
-      whole = size.width < loadedWidth || isStudioPath(source) || /^(data|blob):/.test(source);
+      whole = size.width < loadedWidth || !!canvas || isStudioPath(source) || /^(data|blob):/.test(source);
       if (natural.width) {
         // Another copy, or a cook at another size: the picture stays where it is on screen.
         const grew = size.width / natural.width, reshaped = Math.abs(size.height / size.width - natural.height / natural.width) > 0.01;
@@ -767,6 +772,7 @@
     observer.observe(wrapper);
 
     loadedWidth = displayWidth();
+    if (drawn) return { canvas: canvas!, bar, button, arrived };
     if (!canvas) {
       picture.src = mediaUrl(source, { width: loadedWidth, version, exact: true });
       return;
@@ -873,6 +879,23 @@
     container.appendChild(wrapper);
   }
 
+  /** Draws a `texture` output. Loaded with the first one shown. */
+  let textureView: import('./textureView').TextureView | null = null;
+  let textureLoading = false;
+  async function renderTexture() {
+    if (!container || !displayNode || !activeOutput) return;
+    if (textureView) return textureView.show(displayNode, activeOutput);
+    container.innerHTML = '';
+    if (textureLoading) return;
+    textureLoading = true;
+    const { TextureView } = await import('./textureView');
+    if (destroyed) return;
+    textureView = new TextureView(container, (wrapper) => buildZoomableImage(wrapper, `texture:${activeOutput.id}`, 0, true)!);
+    if (currentViewer === 'texture') renderTexture();
+  }
+  // Another output, or a cook: drawing what is already on screen costs nothing.
+  $: if (currentViewer === 'texture' && activeOutput) renderTexture();
+
   // Render text viewer
   function renderText() {
     if (!container) return;
@@ -968,7 +991,7 @@
       renderText();
     } else if (currentViewer === 'typed') {
       if (container) container.innerHTML = '';
-    } else {
+    } else if (currentViewer !== 'texture') {
       renderEmpty();
     }
   }
@@ -1041,7 +1064,8 @@
 
   // Check if content changed and re-render if needed
   function checkForRender() {
-    if ((displayNode || displayAnnotation) && currentViewer !== 'empty') {
+    if (currentViewer === 'texture') void renderTexture();
+    else if ((displayNode || displayAnnotation) && currentViewer !== 'empty') {
       const currentId = displayNode?.id || displayAnnotation?.id || null;
       const contentKey = getContentKey();
 
@@ -1073,7 +1097,9 @@
 
   // Force re-render (bypasses change detection)
   function forceRender() {
-    if (currentViewer === 'canvas') {
+    if (currentViewer === 'texture') {
+      void renderTexture();
+    } else if (currentViewer === 'canvas') {
       renderCanvas();
     } else if (currentViewer === 'image') {
       renderImage();
@@ -1270,6 +1296,7 @@
     return () => {
       destroyed = true;
       stopTimers();
+      textureView?.dispose();
       unsubscribeScheduler?.();
       unsubscribeScheduler = null;
       observer?.disconnect();
