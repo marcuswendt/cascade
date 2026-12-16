@@ -1,6 +1,7 @@
 import { entryRuleIssues, validateRows, type InheritDeclaration, type PublishedOption, type VisibleRule } from "./editorRows.js";
 import { validateEditorLists, type EditorList } from "./editorLists.js";
 import type { EditorKeyIssue } from "./editorShared.js";
+import { validateEditorLayout, type EditorFolder } from "./editorLayout.js";
 import type { JsonValue } from "./values.js";
 import { gateRatio } from "./gate.js";
 
@@ -29,6 +30,10 @@ export interface EditorDeclaration {
   readonly groups?: readonly string[];
   /** Groups that start closed until someone opens them: `Light`, or `Light/Fog` for a subgroup. */
   readonly collapsed?: readonly string[];
+  /** Tab names in display order. The panel shows a tab bar once anything names a tab; rows naming none sit under the first. */
+  readonly tabs?: readonly string[];
+  /** Per-heading layout: a group's tab, an on/off switch in its header, and when it is greyed out. */
+  readonly folders?: readonly EditorFolder[];
   readonly parameters?: readonly PublishedParameter[];
   readonly outputs?: readonly PublishedOutput[];
   readonly presets?: readonly EditorPreset[];
@@ -327,7 +332,7 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
   const studio = (editor as unknown as Record<string, unknown>).studio;
   if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
     error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
-  out.push(...validateEditorLists(editor));
+  out.push(...validateEditorLists(editor), ...validateEditorLayout(editor));
   return out;
 }
 
@@ -428,6 +433,12 @@ export interface PublishedParameter {
   readonly embed?: "never" | "auto";
   /** Shown only when other parameters have these values; a list must all hold, `{ any: [...] }` needs one. */
   readonly visibleWhen?: VisibleRule;
+  /** Same shapes as `visibleWhen`: while it holds the row stays in view, greyed out and not editable. */
+  readonly disabledWhen?: VisibleRule;
+  /** The tab it sits under (one of `editor.tabs`); without it, its folder's tab, else the first. */
+  readonly tab?: string;
+  /** Number parameters in one group that share a row name are drawn on one line (X, Y, Z), titled by it. */
+  readonly row?: string;
   /** A collapsible heading inside `group`. */
   readonly subgroup?: string;
   /** Blank means "as that parameter": drawn dimmed until edited, one click to revert. */

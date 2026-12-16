@@ -110,15 +110,16 @@
       {#if shown.kind === 'heading'}
         <EditorGroupHeading name={shown.name} sub={shown.sub} count={shown.count} open={shown.open} onToggle={() => toggleGroup(shown.key, !shown.open)} />
       {:else}
-        {@const row = shown.row}
-        {#if row.node && row.parameter}
-          <ParameterRow compact
-            node={row.node} parameter={row.parameter} label={row.published.label} control={row.published.control}
-            range={publishedRange(row.published, row.parameter.options ?? {})} choices={publishedChoices(row.published)}
-            onChange={(value) => writePublished(row.published, value)} onRecordHistory={recordOnce}
-            inherited={inherited[row.published.id]} onRevert={(blank) => { release(); writePublished(row.published, blank); release(); }}
-          />
-        {/if}
+        {#each shown.kind === 'line' ? shown.rows : [shown.row] as row (row.published.id)}
+          {#if row.node && row.parameter}
+            <ParameterRow compact
+              node={row.node} parameter={row.parameter} label={row.published.label} control={row.published.control}
+              range={publishedRange(row.published, row.parameter.options ?? {})} choices={publishedChoices(row.published)}
+              onChange={(value) => writePublished(row.published, value)} onRecordHistory={recordOnce}
+              inherited={inherited[row.published.id]} onRevert={(blank) => { release(); writePublished(row.published, blank); release(); }}
+            />
+          {/if}
+        {/each}
       {/if}
     {/each}
   </section>

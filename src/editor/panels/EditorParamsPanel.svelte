@@ -11,14 +11,16 @@
   import type {
     EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
   } from '../../../packages/contracts/src/index.js';
-  import { editorProjectPanel, presetForChoice } from '../../../packages/contracts/src/index.js';
-  import ParameterRow from '../ParameterRow.svelte';
+  import {
+    editorProjectPanel, folderFor, headingState, presetForChoice, rowDisabled, switchOff, switchOnValue,
+  } from '../../../packages/contracts/src/index.js';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
   import { editorActive, editorSelection } from '../editorMode';
   import {
-    eventShortcutKey, findShortcut, groupsForObject, visibleEntries, presetChanges, publishedChoices, publishedParameterGroups,
-    publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
+    eventShortcutKey, findShortcut, groupsForObject, groupsForTab, visibleEntries, presetChanges, publishedParameterGroups,
+    publishedRows, publishedValues, sharesLine, shortcutChanges, tabsWithRows, themeStyle, visibleGroups, withoutSwitchRows,
+    type PublishedRow,
   } from '../publishedRows';
   import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
   import { inheritedRows, liveEffectiveValues, type RowInheritance } from '../inheritedRows';
@@ -31,6 +33,8 @@
   import EditorGroupHeading from './EditorGroupHeading.svelte';
   import EditorLists from './EditorLists.svelte';
   import EditorParamsExchange from './EditorParamsExchange.svelte';
+  import EditorPublishedRow from './EditorPublishedRow.svelte';
+  import EditorVectorRow from './EditorVectorRow.svelte';
   import EditorVersionRows from './EditorVersionRows.svelte';
 
   export let panelId: string;
@@ -86,7 +90,29 @@
   }
   /** A project panel Studio can show stands in for the generated rows (`placement: "replace"`). */
   $: replaced = editor?.panel?.placement === 'replace' && editorProjectPanel(editor.panel) !== undefined;
-  $: groups = version >= 0 && !replaced && !listPicked ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
+  $: narrowed = groupsForObject(publishedParameterGroups(editor), picked);
+  /** `editor.tabs`: the bar lists the tabs holding rows (a picked object's), before `visibleWhen`, so it does not jump. */
+  $: tabs = tabsWithRows(narrowed, editor);
+  let tab: string | undefined;
+  $: shownTab = tab !== undefined && tabs.includes(tab) ? tab : tabs[0];
+  $: groups = version >= 0 && !replaced && !listPicked
+    ? publishedRows(graph, withoutSwitchRows(visibleGroups(groupsForTab(narrowed, editor, shownTab), values), editor, values)) : [];
+  /** A line of `row` parameters: null when they cannot share one (fall back to rows), else whether it is greyed out. */
+  function lineOff(rows: readonly PublishedRow<any, any>[], within: readonly string[]): boolean | null {
+    const off = rows.map(row => rowDisabled(editor, row.published, within, values));
+    return sharesLine(rows) && off.every(value => value === off[0]) ? off[0]! : null;
+  }
+  /** What each folder switch held before it was turned off, so turning it on restores it. */
+  const beforeOff: Record<string, unknown> = {};
+  /** A folder's header switch writes its parameter, as its own undo step. */
+  function flip(key: string, on: boolean) {
+    const folder = folderFor(editor, key), published = editor?.parameters?.find(parameter => parameter.id === folder?.toggle);
+    if (!folder || !published) return;
+    const current = values[published.id];
+    if (!on) beforeOff[key] = current;
+    const next = on ? switchOnValue(folder, current, beforeOff[key]) : switchOff(folder, current);
+    revert(published, typeof next === 'number' && published.max !== undefined ? Math.min(next, published.max) : next);
+  }
   let groupState: GroupState = {};
   $: editorId = editor?.id ?? '';
   $: groupState = readGroupState(editorId);
@@ -229,33 +255,25 @@
   {#if groups.length === 0 && !editor?.lists?.length && !replaced}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
+  {#if tabs.length}
+    <div class="tabs" role="tablist" aria-label="Tabs">
+      {#each tabs as name (name)}
+        <button role="tab" class:on={name === shownTab} aria-selected={name === shownTab} on:click={() => { tab = name; }}>{name}</button>
+      {/each}
+    </div>
+  {/if}
   {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}
     {#if entry.kind === 'heading'}
-      <EditorGroupHeading name={entry.name} sub={entry.sub} count={entry.count} open={entry.open} onToggle={() => toggleGroup(entry.key, !entry.open)} />
+      {@const state = headingState(editor, entry.key, values)}
+      <EditorGroupHeading name={entry.name} sub={entry.sub} count={entry.count} open={entry.open} onToggle={() => toggleGroup(entry.key, !entry.open)}
+        switchOn={state.switchOn} disabled={state.disabled} locked={state.locked} onSwitch={(on) => flip(entry.key, on)} />
+    {:else if entry.kind === 'line' && lineOff(entry.rows, entry.within) !== null}
+      <EditorVectorRow name={entry.name} rows={entry.rows} disabled={lineOff(entry.rows, entry.within) === true} {write} />
     {:else}
-        {@const row = entry.row}
-        {#if row.node && row.parameter}
-          {#key `${version}:${row.published.id}`}
-            <ParameterRow compact
-              node={row.node}
-              parameter={row.parameter}
-              label={row.published.label}
-              control={row.published.control}
-              range={publishedRange(row.published, row.parameter.options ?? {})}
-              choices={publishedChoices(row.published)}
-              onChange={(value) => write(row.published, value)}
-              onRecordHistory={recordOnce}
-              onKeyed={syncValues}
-              inherited={inherited[row.published.id]}
-              onRevert={(blank) => revert(row.published, blank)}
-            />
-          {/key}
-          {#if row.published.help}<p class="help">{row.published.help}</p>{/if}
-        {:else}
-          <p class="missing">{row.published.label ?? row.published.id}: {row.published.node}.{row.published.prop} {graph?.getNode(row.published.node)?.parameters.length === 0
-            ? 'is unavailable: its node did not load (the Log in Studio says why)'
-            : 'is not in this graph'}</p>
-        {/if}
+      {#each entry.kind === 'line' ? entry.rows : [entry.row] as row (row.published.id)}
+        <EditorPublishedRow {row} {version} unloaded={graph?.getNode(row.published.node)?.parameters.length === 0} inherited={inherited[row.published.id]}
+          disabled={rowDisabled(editor, row.published, entry.within, values)} {write} {revert} {recordOnce} onKeyed={syncValues} />
+      {/each}
     {/if}
   {/each}
   {#if storage}
@@ -323,9 +341,35 @@
     color: var(--text-muted);
   }
 
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin: 4px 0 2px;
+    border-bottom: 1px solid var(--border-faint);
+  }
+
+  .tabs button {
+    padding: 4px 8px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .tabs button:hover,
+  .tabs button.on {
+    color: var(--text-primary);
+  }
+
+  .tabs button.on {
+    border-bottom-color: var(--editor-accent, var(--border-strong));
+  }
+
   .help,
-  .empty,
-  .missing {
+  .empty {
     margin: 2px 0 6px;
     font-size: 10px;
     color: var(--text-disabled);

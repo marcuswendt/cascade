@@ -1,7 +1,7 @@
 /** What Editor mode's rows show and write: published parameters, presets and shortcuts. Apart from editorMode.ts, which every Studio page loads first. */
 import { isVisible } from '@cascade/runtime/editor';
-import { liveEffectiveValues } from './inheritedRows';
-import { listCounts, normalizeShortcutKey, ruleHolds } from '../../packages/contracts/src/index.js';
+import { isDriven, liveEffectiveValues } from './inheritedRows';
+import { editorTabs, inTab, isNumberControl, listCounts, normalizeShortcutKey, ruleHolds } from '../../packages/contracts/src/index.js';
 import type {
   EditorDeclaration, EditorObject, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter, VisibleRule,
 } from '../../packages/contracts/src/index.js';
@@ -108,6 +108,34 @@ export function presetChanges(
     .filter(parameter => Object.prototype.hasOwnProperty.call(preset.values, parameter.id))
     .filter(parameter => graph.getNode(parameter.node)?.parameters.some(candidate => candidate.name === parameter.prop))
     .map(parameter => ({ node: parameter.node, prop: parameter.prop, value: preset.values[parameter.id] }));
+}
+
+/** The tabs these groups have rows under, in tab order: all of them, or a picked object's. Empty when the editor names no tab. */
+export function tabsWithRows(groups: readonly PublishedGroup[], editor: EditorDeclaration | undefined): string[] {
+  const tabs = editorTabs(editor);
+  return tabs.filter(tab => groups.some(group => group.parameters.some(parameter => inTab(editor, parameter, tab, tabs))));
+}
+
+/** The groups narrowed to one tab's parameters; all of them when the editor names no tab. */
+export function groupsForTab(groups: readonly PublishedGroup[], editor: EditorDeclaration | undefined, tab: string | undefined): PublishedGroup[] {
+  const tabs = editorTabs(editor);
+  return !tabs.length || tab === undefined ? [...groups] : narrowGroups(groups, parameter => inTab(editor, parameter, tab, tabs));
+}
+
+/** The groups without the bool parameters a folder's header switch stands for; a number switch keeps its row (its amount). */
+export function withoutSwitchRows(groups: readonly PublishedGroup[], editor: EditorDeclaration | undefined, values: Readonly<Record<string, unknown>>): PublishedGroup[] {
+  const switches = new Set((editor?.folders ?? []).map(folder => folder?.toggle));
+  return narrowGroups(groups, parameter => !(switches.has(parameter.id) && (parameter.control === 'bool' || typeof values[parameter.id] === 'boolean')));
+}
+
+/**
+ * Whether rows sharing a `row` name can be drawn as one line: each a plain
+ * number on the graph. One with an expression, keys or `inherits` needs its
+ * own row's gestures, so the line falls back to ordinary rows.
+ */
+export function sharesLine(rows: readonly PublishedRow<any, any>[]): boolean {
+  return rows.every(row => row.node && row.parameter && !row.published.inherits && typeof row.parameter.value === 'number'
+    && (!row.published.control || isNumberControl(row.published.control)) && !isDriven(row.node.props?.[row.published.prop]));
 }
 
 /** The objects or fixed entries whose `visibleWhen` holds at these values (by published id). */

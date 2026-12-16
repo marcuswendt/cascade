@@ -18,13 +18,16 @@ export function writeGroupState(editorId: string, state: GroupState): void {
   try { localStorage.setItem(storeKey(editorId), JSON.stringify(state)); } catch { /* kept until the panel closes */ }
 }
 
+/** `within`: the heading keys a row sits under, outermost first, for a folder switch or `disabledWhen` that greys them out. */
 export type PanelEntry<R> =
   | { readonly kind: 'heading'; readonly key: string; readonly name: string; readonly sub: boolean; readonly count: number; readonly open: boolean }
-  | { readonly kind: 'row'; readonly key: string; readonly row: R };
+  | { readonly kind: 'row'; readonly key: string; readonly row: R; readonly within: readonly string[] }
+  | { readonly kind: 'line'; readonly key: string; readonly name: string; readonly rows: readonly R[]; readonly within: readonly string[] };
 
 /**
  * The panel top to bottom: a group's own rows, then its subgroups in first-use
- * order. A closed heading keeps its count and drops its rows.
+ * order. A closed heading keeps its count and drops its rows. Rows of one list
+ * that share a `row` name become one line where the first of them stands.
  */
 export function panelEntries<R extends { readonly published: PublishedParameter }>(
   groups: readonly { readonly name: string; readonly rows: readonly R[] }[],
@@ -35,12 +38,17 @@ export function panelEntries<R extends { readonly published: PublishedParameter 
     const open = state[key] ?? !(Array.isArray(collapsed) && collapsed.includes(key));
     return [{ kind: 'heading', key, name, sub, count: rows.length, open }, ...(open ? inside() : [])];
   };
-  const list = (rows: readonly R[]) => rows.map((row): PanelEntry<R> => ({ kind: 'row', key: `row:${row.published.id}`, row }));
-  return groups.flatMap(({ name, rows }) => !name ? list(rows) : heading(name, name, false, rows, () => [
-    ...list(rows.filter(row => !row.published.subgroup)),
+  const list = (rows: readonly R[], within: readonly string[]) => rows.flatMap((row): PanelEntry<R>[] => {
+    const name = row.published.row;
+    const line = name ? rows.filter(other => other.published.row === name) : [];
+    if (line.length < 2) return [{ kind: 'row', key: `row:${row.published.id}`, row, within }];
+    return line[0] === row ? [{ kind: 'line', key: `line:${within.join('/')}/${name}`, name: name!, rows: line, within }] : [];
+  });
+  return groups.flatMap(({ name, rows }) => !name ? list(rows, []) : heading(name, name, false, rows, () => [
+    ...list(rows.filter(row => !row.published.subgroup), [name]),
     ...[...new Set(rows.flatMap(row => row.published.subgroup || []))].flatMap(sub => {
       const inside = rows.filter(row => row.published.subgroup === sub);
-      return heading(`${name}/${sub}`, sub, true, inside, () => list(inside));
+      return heading(`${name}/${sub}`, sub, true, inside, () => list(inside, [name, `${name}/${sub}`]));
     }),
   ]));
 }

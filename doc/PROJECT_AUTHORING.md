@@ -184,6 +184,15 @@ props: {
 
 The initiating node ID is captured as `api.sourceNodeId`; `setParam` uses the same history/dirty/cook path as the Inspector, so undo and save continue to work. Panels and project value renderers are Studio-only and are never imported during `cascade run` or by `cascade/runtime`.
 
+### Lay out the Editor panel
+
+A graph's `editor` section decides which parameters the Editor panel shows (doc/EDITOR_EXPORT.md). Four optional keys shape the layout, and a graph that uses none draws as before:
+
+- `editor.tabs` is a tab bar. A parameter names its `tab`, else takes the tab of its folder; rows with none go under the first tab.
+- `editor.folders` entries (`{ "group": "Light", "toggle": "fog_on" }`) put an on/off switch in a group's heading. Off greys the folder's other rows; turning it on restores the value it held.
+- Number parameters of one group that share a `row` name (`"row": "Scale"`) draw as one X/Y/Z line.
+- `disabledWhen` takes the same rules as `visibleWhen`, but keeps the row in view, greyed and not editable.
+
 ## Project settings and credentials
 
 `cascade.json` describes the whole folder, so every `.cascade` graph in the repository sees the same non-secret settings:

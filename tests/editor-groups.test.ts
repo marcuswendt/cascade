@@ -6,7 +6,7 @@ import { runtimeValue } from '../packages/runtime/src/runtimeValues';
 const row = (id: string, subgroup?: string) => ({ published: { id, node: 'n', prop: id, subgroup } });
 const groups = [{ name: 'Light', rows: [row('fog', 'Fog'), row('key')] }, { name: '', rows: [row('loose')] }];
 const shown = (state: Record<string, boolean>, collapsed?: string[]) =>
-  panelEntries(groups, state, collapsed).map(entry => (entry.kind === 'row' ? entry.row.published.id : `${entry.key} ${entry.count} ${entry.open}`));
+  panelEntries(groups, state, collapsed).map(entry => (entry.kind === 'row' ? entry.row.published.id : entry.kind === 'heading' ? `${entry.key} ${entry.count} ${entry.open}` : `line ${entry.name}`));
 
 describe('Editor panel groups', () => {
   it('draws headings with counts, and none for ungrouped rows', () => {

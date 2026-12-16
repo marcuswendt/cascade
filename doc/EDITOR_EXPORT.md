@@ -256,6 +256,26 @@ anything else, or a file under `licensed/`, is refused.
   opens them: `"collapsed": ["Light/Fog"]`. The browser remembers each toggle.
 - An option's **`group`** puts it under that heading in the Editor mode
   dropdown: `{ "value": "a", "label": "A", "group": "Soft" }`.
+- **`tabs`** on the editor lists tab names, and the Editor panel draws a tab
+  bar. A parameter names its own **`tab`**; without one it takes the tab of its
+  subgroup's folder, then its group's folder (see `folders`). Rows with no tab
+  go under the first tab. With no tabs declared there is no bar.
+- **`folders`** are `{ "group": "Light", "tab"?, "toggle"?, "on"?, "off"?, "disabledWhen"? }`,
+  one per group or `group/subgroup` heading. `toggle` is a published parameter id
+  and puts an on/off switch in the heading. Off writes `false` for a bool, `0`
+  otherwise, or the declared `off`. On restores the value held before it was
+  turned off, else `on`, else `true` or `1` (capped at the parameter's `max`).
+  Each flip is one undo step. A bool switch parameter loses its own row; a number
+  one keeps it. While the folder is off, its other rows are greyed out and not
+  editable. `disabledWhen` on a folder greys it the same way and locks its switch.
+- **`disabledWhen`** on a parameter takes the same rules as `visibleWhen`, but
+  the row stays in view, greyed out and not editable. Hiding stays the default.
+  The validator reports a bad rule as `editor/disabled-when`.
+- **`row`** on number parameters of one group puts those that share the name on
+  one line, with Studio's vector field (X, Y, Z): `"row": "Scale"`. Each field
+  writes its own parameter. If any member has an expression, keys or `inherits`,
+  or is not a plain number, the members draw as ordinary rows. Keyboard shortcuts
+  still apply to a greyed parameter.
 - **`inherits`** names the parameter that applies while this one is blank:
   `{ "param": "radius", "blank": -1 }`. Typed props (number, text, bool) refuse
   null when they cook, so declare a `blank` the prop can hold; the node must

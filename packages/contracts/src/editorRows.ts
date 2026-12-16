@@ -141,7 +141,7 @@ export const numberAs = (stored: unknown, value: unknown): unknown => (typeof st
 /** Controls whose props refuse null and empty text when they cook. */
 const NO_NULL = new Set(["number", "slider", "int", "seed", "bool", "vec2", "color"]);
 
-type Row = Readonly<{ id: string; control?: string; min?: number; max?: number; group?: string; subgroup?: string; inherits?: InheritDeclaration; visibleWhen?: VisibleRule; options?: readonly unknown[] }>;
+type Row = Readonly<{ id: string; control?: string; min?: number; max?: number; group?: string; subgroup?: string; inherits?: InheritDeclaration; visibleWhen?: VisibleRule; disabledWhen?: VisibleRule; options?: readonly unknown[] }>;
 
 /**
  * Values with every blank replaced by what it inherits, following a chain of
@@ -162,16 +162,19 @@ export function effectiveValues(parameters: readonly Row[], values: Readonly<Rec
   return Object.fromEntries([...ids].map((id) => [id, resolve(id, [])]));
 }
 
-/** Checks `visibleWhen`, `subgroup`, `inherits` and option groups. Codes are `editor/<code>`. */
+/** Checks `visibleWhen`, `disabledWhen`, `subgroup`, `inherits` and option groups. Codes are `editor/<code>`. */
 export function validateRows(parameters: readonly Row[], listIds: readonly unknown[] = []): { severity: "error" | "warning"; code: string; message: string }[] {
   const out: { severity: "error" | "warning"; code: string; message: string }[] = [];
   const byId = new Map(parameters.map((parameter) => [parameter.id, parameter]));
   for (const parameter of parameters) {
     const error = (code: string, message: string) => out.push({ severity: "error", code: `editor/${code}`, message: `Parameter ${parameter.id} ${message}` });
-    const problems = ruleProblems(parameter.visibleWhen);
-    for (const problem of problems) error("visible-when", `visibleWhen ${problem}`);
-    if (!problems.length) for (const { param } of ruleConditions(parameter.visibleWhen))
-      if (!byId.has(param) && !listIds.includes(param)) out.push({ severity: "warning", code: "editor/visible-when", message: `Parameter ${parameter.id} is shown when unknown parameter ${param} matches` });
+    // `disabledWhen` takes the same shapes as `visibleWhen`: one checker for both.
+    for (const [key, code, verb] of [["visibleWhen", "visible-when", "shown"], ["disabledWhen", "disabled-when", "greyed out"]] as const) {
+      const problems = ruleProblems(parameter[key]);
+      for (const problem of problems) error(code, `${key} ${problem}`);
+      if (!problems.length) for (const { param } of ruleConditions(parameter[key]))
+        if (!byId.has(param) && !listIds.includes(param)) out.push({ severity: "warning", code: `editor/${code}`, message: `Parameter ${parameter.id} is ${verb} when unknown parameter ${param} matches` });
+    }
     if (parameter.subgroup !== undefined && (typeof parameter.subgroup !== "string" || !parameter.subgroup)) error("subgroup", "has a subgroup that is not text");
     else if (parameter.subgroup && !parameter.group) out.push({ severity: "warning", code: "editor/subgroup", message: `Parameter ${parameter.id} has a subgroup but no group, so it is drawn without a heading` });
     for (const option of Array.isArray(parameter.options) ? parameter.options : [])

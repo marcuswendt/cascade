@@ -9,6 +9,7 @@ Notable changes to Cascade. Newest first.
 - `texture` ports work between portable nodes that declare `gpu`: the wire carries a live GPU texture at full precision (`outputTexture` in `cascade/gpu`), only what follows an edit cooks again, and bypass passes the input texture on. doc/PROJECT_AUTHORING.md, "Texture wires".
 - The Viewer draws a node's `texture` output, with channel, layer and range (Auto or 0 to 1) in its bar and the stored values under the pointer.
 - A viewport hook reads the nodes upstream (`inputs`), and its handles, objects, rig and refine can name another node to write to. One drag over several nodes is one undo. doc/VIEWPORT_HOOK.md.
+- The Editor panel takes four optional layout keys: `editor.tabs` (a tab bar; a parameter's `tab`, else its folder's), `editor.folders` (a header on/off switch bound to a parameter, one undo step per flip, other rows greyed while off), `row` (number parameters sharing a name draw as one X/Y/Z line) and `disabledWhen` (a row stays in view, greyed and not editable). Graphs that use none draw as before. doc/EDITOR_EXPORT.md, "Rows: conditions, groups and inheritance".
 
 ### Changed
 
