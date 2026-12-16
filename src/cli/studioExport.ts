@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { compileProjectModule } from '../../server/src/compile.js';
 import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
+import { studioOrigin } from '../../packages/contracts/src/index.js';
 
 /** What src/editor/frozenStudio.ts answers Studio's server calls from. */
 export interface FrozenStudioManifest {
@@ -26,14 +27,19 @@ export interface FrozenStudioManifest {
   /** Embedded source -> its compiled ESM. */
   readonly embedded: Record<string, string>;
   readonly project: { readonly name: string };
+  /** The Studio "Open Studio" hands the session to (`--studio-url`, else `editor.studio.url`). Absent: no link. */
+  readonly studioUrl?: string;
 }
 
 const FROZEN_MANIFEST = 'frozen-studio.json';
 const STUDIO_BUILD = fileURLToPath(new URL('../../dist/', import.meta.url));
 
 /** Build the frozen Studio site into `outOption` from the Studio build in `studio` (index.html, assets/). */
-export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
+export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD, options: { studioUrl?: string } = {}): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
   const { plan, project, document, modules } = await prepareExport(file);
+  const requested = options.studioUrl ?? document.editor?.studio?.url;
+  const studioUrl = requested === undefined ? undefined : studioOrigin(requested) ?? undefined;
+  if (requested !== undefined && !studioUrl) throw new Error(`Studio URL ${requested} must be a bare http(s) origin, like https://studio.example.ts.net:8444`);
   const out = path.resolve(outOption);
   if (await exists(out) && !(await exists(path.join(out, FROZEN_MANIFEST))))
     throw new Error(`${out} exists and is not a previous Studio export. Choose a new directory.`);
@@ -58,6 +64,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     graph: { file: plan.graph, document: { ...document, nodes: document.nodes.map((node) => (node.module && Object.prototype.hasOwnProperty.call(compiled, node.module.replace(/^project\./, '')) ? { ...node, source: 'project' } : node)) } },
     nodes, compiled, embedded: {},
     project: { name: path.basename(project.root) },
+    ...(studioUrl ? { studioUrl } : {}),
   };
   await fs.mkdir(path.dirname(out), { recursive: true });
   const staging = await fs.mkdtemp(path.join(path.dirname(out), '.cascade-studio-export-'));

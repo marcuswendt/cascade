@@ -80,6 +80,12 @@ export interface EditorDeclaration {
   readonly storage?: EditorStorageDeclaration;
   /** Plain text shown at the top of the editor panel. */
   readonly help?: string;
+  /**
+   * The Studio an exported editor may hand its session to ("Open Studio"),
+   * shown only while that Studio answers. `cascade export --studio-url`
+   * overrides it. The URL ships with the export, so it is public.
+   */
+  readonly studio?: Readonly<{ url: string }>;
 }
 
 export type Vec3Tuple = readonly [number, number, number];
@@ -258,7 +264,22 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
     && (storage.options === undefined || isObject(storage.options))))
     error("storage", 'editor.storage must be { "adapter": name, "namespace"?: string, "options"?: object }');
   if (help !== undefined && typeof help !== "string") error("help", "editor.help must be text");
+  const studio = (editor as unknown as Record<string, unknown>).studio;
+  if (studio !== undefined && !(isObject(studio) && studioOrigin(studio.url)))
+    error("studio", 'editor.studio must be { "url": "https://studio.host:port" }: http(s), no credentials, path or query');
   return out;
+}
+
+/** A Studio link's origin (`https://host:port`), or null when it is not a bare http(s) origin. */
+export function studioOrigin(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const bare = url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password;
+    return /^https?:$/.test(url.protocol) && bare ? url.origin : null;
+  } catch {
+    return null;
+  }
 }
 
 /** `cmd+shift+r`, `Shift+Mod+R` and `Mod+Shift+R` are one binding: modifiers sorted, names as KeyboardEvent.key spells them. */

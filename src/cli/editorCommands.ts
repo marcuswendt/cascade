@@ -71,7 +71,8 @@ async function exportCommand(graph: string, flags: Flags): Promise<void> {
   if (flags.switches.has('--studio')) {
     const out = one(flags, '--out');
     if (!out) throw new Error('cascade export --studio requires --out <directory>');
-    const { directory } = await (await import('./studioExport.js')).exportStudio(graph, out);
+    const studioUrl = one(flags, '--studio-url');
+    const { directory } = await (await import('./studioExport.js')).exportStudio(graph, out, undefined, studioUrl ? { studioUrl } : {});
     return console.log(`Studio exported, frozen to Editor mode: ${directory}`);
   }
   const result = await exportEditor(graph, {
