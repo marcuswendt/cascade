@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Graph } from '../src/nodes/Graph';
 import { Node } from '../src/nodes/Node';
+import { moduleNodeFunction } from '../src/nodes/definition/projectDefinition';
 
 /** A node that throws if its `image` input is undefined — what every project
  *  node in `volume-field` does, and correctly. */
@@ -84,6 +85,34 @@ describe('pendingConnectionTargets', () => {
     const graph = new Graph();
     (graph as any)._connectionsToRestore = [null, ['a'], [['a', 0], ['b', 0]], 'nonsense'];
     expect([...graph.pendingConnectionTargets()]).toEqual(['b']);
+  });
+});
+
+describe('modulesArrived', () => {
+  const definition = { apiVersion: 1, label: 'Late', description: 'Arrives late.', category: 'project', tags: [], icon: 'Box', runsOn: 'portable', inputs: { shape: { kind: 'data', type: 'object' } }, outputs: {}, props: {} };
+
+  it('holds the warm-up open until a late module has its ports', async () => {
+    const graph = new Graph();
+    const late = new Node('late', 'project.late', graph);
+    graph.addElement(late);
+    let arrive!: (module: any) => void;
+    late.setFunction(moduleNodeFunction(late, 'project.late', new Promise((resolve) => { arrive = resolve; })));
+    expect(late.inputs).toHaveLength(0);
+
+    const waited = graph.modulesArrived();
+    arrive({ definition, execute: () => {} });
+    expect(await waited).toBe(true);
+    expect(late.inputs.map((port) => port.name)).toEqual(['shape']);
+    expect(await graph.modulesArrived()).toBe(false);
+  });
+
+  it('does not wait for ever on a module that fails to compile', async () => {
+    const graph = new Graph();
+    const broken = new Node('broken', 'project.broken', graph);
+    graph.addElement(broken);
+    broken.setFunction(moduleNodeFunction(broken, 'project.broken', Promise.reject(new Error('syntax'))));
+    expect(await graph.modulesArrived()).toBe(true);
+    expect(await graph.modulesArrived()).toBe(false);
   });
 });
 

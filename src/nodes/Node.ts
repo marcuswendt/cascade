@@ -1664,6 +1664,9 @@ export class Node {
    */
   declaredContainer: 'subnet' | 'array' | null = null;
 
+  /** Set while this node's module is still compiling: its ports are not known yet. Never rejects. */
+  moduleLoading: Promise<void> | null = null;
+
   /**
    * Whether this node can contain children.
    *

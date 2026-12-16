@@ -864,6 +864,11 @@
       // pass that bound its last connection, and that pass adds a connection
       // without yet adding an output.
       if (resolved === previous && pending === previousPending) {
+        // Nothing moved because modules are still on their way: their ports bind next.
+        if (await graph.modulesArrived()) {
+          studioGraph.restoreConnections();
+          continue;
+        }
         /**
          * The warm-up is over, so an edge that has not bound is unbindable
          * rather than pending. Until this is said, the scheduler holds back

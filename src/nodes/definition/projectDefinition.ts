@@ -153,7 +153,10 @@ export function moduleNodeFunction(
   });
   // The caller keeps its own .catch on modulePromise for the compile failure;
   // this one only stops an unhandled rejection from the adapt step.
-  prepared.catch(() => {});
+  const loading: Promise<void> = prepared.then(() => {}, () => {}).then(() => {
+    if (node.moduleLoading === loading) node.moduleLoading = null; // not a newer module's
+  });
+  node.moduleLoading = loading;
   return (n: Node, g: GraphHost<Node>) => prepared.then((fn) => fn(n, g));
 }
 

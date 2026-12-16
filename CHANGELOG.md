@@ -15,6 +15,10 @@ Notable changes to Cascade. Newest first.
 - The Editor panel shows one-line rows, and picking an object shows only that object's rows, with Scene to go back. Objects and fixed list entries take `visibleWhen`. doc/EDITOR_LISTS.md.
 - Project nodes compile `cascade/gpu` from the running Cascade, as they already did `cascade/image` and the other helpers, whatever copy the project has installed.
 
+### Fixed
+
+- A graph of many project nodes opens fully wired. Studio stopped its load cook while modules were still compiling, so most nodes came up with no inputs and the viewer stayed empty.
+
 ## 0.24.0 — 2026-12-02
 
 ### Added

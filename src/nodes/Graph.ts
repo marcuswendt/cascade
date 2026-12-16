@@ -2293,6 +2293,18 @@ export class Graph implements GraphHost<Node> {
     this.connectionsSettled = true;
   }
 
+  /**
+   * Wait for the modules still compiling, and say whether there were any. A
+   * warm-up pass that changed nothing proves nothing while one is: the wires
+   * into that node cannot bind before its ports exist. A module that fails to
+   * compile counts as arrived.
+   */
+  async modulesArrived(): Promise<boolean> {
+    const loading = this.nodes.flatMap(node => node.moduleLoading ?? []);
+    await Promise.all(loading);
+    return loading.length > 0;
+  }
+
   restoreConnections(): void {
     const connectionsToRestore = (this as any)._connectionsToRestore || [];
     if (connectionsToRestore.length === 0) return;
