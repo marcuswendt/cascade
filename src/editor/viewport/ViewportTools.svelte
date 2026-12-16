@@ -24,7 +24,7 @@
   import { hookSources, type HookSources } from './hookInputs';
   import { drawOverlay, evaluateHook, focusBall, pickObject, selectedObject, type OverlayView } from './overlayScene';
   import { detectCameraRig, readCamera } from './paramCamera';
-  import { pictureRect, type PictureRect } from './pictureRect';
+  import { pictureRect } from './pictureRect';
   import { createRefiner } from './refine';
   import { beginHandleDrag, handleNode, handleParts, hitHandle, toolsOf, writesOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
   import { OVERLAY_MODES, parameterGesture, updateSettings, valuesBefore, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
@@ -70,7 +70,7 @@
   let pivotNode: string | undefined;
   $: if (node?.id !== pivotNode) { pivotNode = node?.id; pivot = null; }
 
-  let rect: PictureRect | null = null;
+  let rect: ReturnType<typeof pictureRect> = null;
   let parts: HandlePart[] = [];
   let hot: HandlePart['axis'] | undefined;
   let press: { id: number; x: number; y: number } | null = null;
@@ -186,8 +186,8 @@
       const drawing = drawOverlay(overlay, { wires: shown, grid: shown && settings.grid, axes: shown && settings.axes, selected: selectedObject(overlay, target?.id, $editorSelection)?.id ?? null });
       const at = pivot && overlay.view.project(pivot);
       if (at) drawing.marks.push({ at, color: '#ffffff', size: 5 });
-      paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null);
-      paintGate(ctx, rect, settings.gate);
+      paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null, rect.picture);
+      if (!rect.picture) paintGate(ctx, rect, settings.gate); // in Fill, FillView draws the frame and the gate
       const object = selectedObject(overlay, target?.id, $editorSelection), owner = object && named(handleNode(object, settings.tool));
       if (!object || !owner) return;
       parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, owner.parameters);

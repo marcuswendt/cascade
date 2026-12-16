@@ -47,6 +47,11 @@ export function setCookOverride(node: Node, name: string, value: unknown): boole
   return true;
 }
 
+/** The substitutes on a node as `name=value` text, or '' with none: what tells a cook at another size from the last. */
+export function cookOverrideKey(node: Node): string {
+  return [...(overrides.get(node) ?? [])].map(([name, value]) => `${name}=${String(value)}`).join(',');
+}
+
 /** The props a cook reads: every parameter's value, with the substitutes on top. */
 export function cookedProps(node: Node): Record<string, unknown> {
   const props = Object.fromEntries(node.parameters.map(parameter => [parameter.name, parameter.value]));

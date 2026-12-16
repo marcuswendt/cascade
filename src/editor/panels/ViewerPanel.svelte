@@ -128,6 +128,11 @@
       <svelte:component this={rig.default} host={panelEl} node={displayNode} bind:pivot {measures} />
     {/await}
   {/if}
+  {#if panelEl && !resolvedAnnotation}
+    {#await import('../viewport/FillView.svelte') then fill}
+      <svelte:component this={fill.default} host={panelEl} node={displayNode} />
+    {/await}
+  {/if}
   {#if panelEl && !resolvedAnnotation && hasViewportHook}
     {#await import('../viewport/ViewportTools.svelte') then tools}
       <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot bind:measures />

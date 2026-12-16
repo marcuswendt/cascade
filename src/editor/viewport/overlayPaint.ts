@@ -6,12 +6,12 @@ export interface PaintRect { readonly x: number; readonly y: number; readonly wi
 
 const HALO = 'rgba(0, 0, 0, 0.45)';
 
-export function paintOverlay(ctx: CanvasRenderingContext2D, { strokes, marks }: OverlayDrawing, rect: PaintRect, backdrop: string | null): void {
+export function paintOverlay(ctx: CanvasRenderingContext2D, { strokes, marks }: OverlayDrawing, rect: PaintRect, backdrop: string | null, clip: PaintRect = rect): void {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(rect.x, rect.y, rect.width, rect.height);
+  ctx.rect(clip.x, clip.y, clip.width, clip.height);
   ctx.clip();
-  if (backdrop) { ctx.fillStyle = backdrop; ctx.fillRect(rect.x, rect.y, rect.width, rect.height); }
+  if (backdrop) { ctx.fillStyle = backdrop; ctx.fillRect(clip.x, clip.y, clip.width, clip.height); }
   ctx.lineCap = 'round';
   for (const stroke of strokes) {
     ctx.beginPath();

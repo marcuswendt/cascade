@@ -21,6 +21,8 @@ export interface ViewportSettings {
   /** Camera values and navigation hints over the picture. */
   readonly hud: boolean;
   readonly trackpad: TrackpadMode;
+  /** Fill the panel (overscan, with the frame as a gate) or show the frame as it renders; null is Fill in Editor mode only. */
+  readonly fill: boolean | null;
 }
 
 /** Whether wheel events are a trackpad's; `auto` tells from the events. */
@@ -52,7 +54,7 @@ export function wheelMove(pad: boolean, e: Pick<WheelEvent, 'deltaX' | 'deltaY' 
 }
 
 const SETTINGS_KEY = 'cascade.viewport.tools.v1';
-const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false, trackpad: 'auto' };
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false, trackpad: 'auto', fill: null };
 
 export function readSettings(text: string | null): ViewportSettings {
   let stored: Partial<ViewportSettings> = {};
@@ -64,6 +66,7 @@ export function readSettings(text: string | null): ViewportSettings {
     tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
     gate: readGate(stored.gate), hud: stored.hud === true,
     trackpad: TRACKPAD_MODES.includes(stored.trackpad!) ? stored.trackpad! : DEFAULTS.trackpad,
+    fill: typeof stored.fill === 'boolean' ? stored.fill : DEFAULTS.fill,
   };
 }
 

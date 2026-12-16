@@ -1,6 +1,7 @@
 <script lang="ts">
   import { editorViewOutput, studioMode } from './editorMode';
   import { registerViewerHost } from './panels/timeline/viewerHost';
+  import { cookOverrideKey } from '@/nodes/cookOverrides';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -1298,7 +1299,8 @@
     // The Timeline's frame cache pictures cooked frames and replays them over this view.
     const pictured = () => ['texture', 'canvas', 'image'].includes(currentViewer);
     const releaseSurface = registerViewerHost({
-      source: () => (displayNode && activeOutput && pictured() ? `${displayNode.id}:${activeOutput.id}` : null),
+      // With the cook's substitutes, so a cook at another size (Fill, FillView.svelte) clears the cache.
+      source: () => (displayNode && activeOutput && pictured() ? `${displayNode.id}:${activeOutput.id}:${cookOverrideKey(displayNode)}` : null),
       refresh: async () => { await checkAndEvaluate(); return pictured(); },
       root: () => wrapperEl,
       container: () => container,
