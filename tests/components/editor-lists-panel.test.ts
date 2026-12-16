@@ -105,6 +105,56 @@ describe('list item pane', () => {
   });
 });
 
+describe('shortcuts, presets and JSON', () => {
+  const density = (node: Node) => node.parameters.find(parameter => parameter.name === 'density')!.value;
+
+  it('cycles the selected item\'s field from a shortcut', async () => {
+    const { click, history, items } = open();
+    await fireEvent.keyDown(document.body, { key: 'x' });
+    expect(history).not.toHaveBeenCalled();
+    await click('Bee');
+    await fireEvent.keyDown(document.body, { key: 'x' });
+    expect(items().map((item: any) => item.shape)).toEqual(['sphere', 'sphere']);
+    expect(history).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before a preset touches items, then keeps or replaces them in one step', async () => {
+    const { node, click, history, raw, names } = open();
+    await click('Calm');
+    expect(history).not.toHaveBeenCalled();
+    expect(density(node)).toBe(0.5);
+    await click('Keep');
+    expect(density(node)).toBe(0.1);
+    expect(names()).toEqual(['Ay', 'Bee']);
+    expect(history).toHaveBeenCalledTimes(1);
+    await click('Calm');
+    await click('Replace');
+    expect(raw()).toBe('[]');
+    expect(history).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies pasted JSON as one step, and changes nothing on an error', async () => {
+    const { view, node, click, history, raw, names } = open();
+    const paste = (text: string) => fireEvent.input(view.getByLabelText('Parameters JSON'), { target: { value: text } });
+    const before = raw();
+    await paste('{"density":0.2,"objects":"[{"}');
+    await click('Apply JSON');
+    expect(view.getByRole('alert').textContent).toContain('Objects:');
+    expect([density(node), raw(), history.mock.calls.length]).toEqual([0.5, before, 0]);
+    await paste('{"density":0.2,"objects":[{"id":"n","name":"New"}],"other":1}');
+    await click('Apply JSON');
+    expect([density(node), names(), history.mock.calls.length]).toEqual([0.2, ['New'], 1]);
+    expect(view.getByText('Unknown parameter "other" ignored')).toBeTruthy();
+  });
+
+  it('shows the copied text when there is no clipboard', async () => {
+    const { view, click } = open();
+    await click('Copy parameters');
+    const box = await view.findByLabelText('Copied parameters') as HTMLTextAreaElement;
+    expect(JSON.parse(box.value)).toEqual({ density: 0.5, objects: two });
+  });
+});
+
 const selectedId = () => get(editorSelection)?.itemId ?? null;
 
 beforeEach(() => editorSelection.set(null));

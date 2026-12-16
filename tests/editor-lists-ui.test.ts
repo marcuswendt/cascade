@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duplicateItem, moveItem, removeItem, renameItem } from '@/editor/lists/listItems';
-import { addedItemId, itemLabel, readList, selectionAfterEdit } from '@/editor/lists/listSession';
+import { addedItemId, itemLabel, readList, selectionAfterEdit, writableChanges } from '@/editor/lists/listSession';
 import { fieldPort, fieldProp, fromWidget } from '@/editor/lists/listWidgets';
 import type { EditorList } from '../packages/contracts/src/index.js';
 
@@ -36,6 +36,8 @@ describe('list rows', () => {
     const graph = (names: string[]) => ({ getNode: () => ({ id: 'n', parameters: names.map(name => ({ name, value: '' })) }) });
     expect(readList(graph(['p']), list)).toMatchObject({ missing: false, parsed: { ok: true, items: [] } });
     expect(readList(graph([]), list).missing).toBe(true);
+    const changes = [{ node: 'n', prop: 'p', value: 1 }, { node: 'n', prop: 'q', value: 2 }];
+    expect(writableChanges(graph(['p']), changes)).toEqual({ writes: [changes[0]], missing: [changes[1]] });
   });
 });
 

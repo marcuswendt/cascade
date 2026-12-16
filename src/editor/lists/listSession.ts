@@ -20,6 +20,12 @@ export interface ListView {
 const hasProp = (graph: ParameterSource, node: string, prop: string) =>
   !!graph.getNode(node)?.parameters.some(parameter => parameter.name === prop);
 
+/** The changes this graph can take, and those whose node or prop it lacks: a write to one of those throws partway. */
+export function writableChanges(graph: ParameterSource, changes: readonly PropChange[]): { writes: PropChange[]; missing: PropChange[] } {
+  const fits = (change: PropChange) => hasProp(graph, change.node, change.prop);
+  return { writes: changes.filter(fits), missing: changes.filter(change => !fits(change)) };
+}
+
 export function readList(graph: ParameterSource, list: EditorList): ListView {
   const text = listText(graphReader(graph)(list.node, list.prop));
   return { list, missing: !hasProp(graph, list.node, list.prop), text, parsed: parseListValue(text, list) };

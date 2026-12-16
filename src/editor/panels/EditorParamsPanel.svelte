@@ -19,7 +19,13 @@
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
+  import { graphReader } from '../lists/listItems';
+  import { applyListChoice, presetListChanges, presetListsNeedingChoice } from '../lists/listPresets';
+  import { writableChanges } from '../lists/listSession';
+  import { fieldShortcutChange } from '../lists/listShortcut';
+  import { editorSelection as listSelection } from '../stores/editorSelection';
   import EditorLists from './EditorLists.svelte';
+  import EditorParamsExchange from './EditorParamsExchange.svelte';
 
   export let panelId: string;
   export let panelApi: any = undefined;
@@ -71,7 +77,10 @@
     const shortcut = findShortcut(editor, eventShortcutKey(event));
     if (!shortcut) return;
     event.preventDefault();
-    applyChanges(shortcutChanges(graph, editor, shortcut));
+    const preset = presets.find(candidate => candidate.id === shortcut.preset);
+    if (preset) return applyPreset(preset);
+    const change = fieldShortcutChange(editor, shortcut, $listSelection, graph);
+    applyChanges(change ? [change] : shortcutChanges(graph, editor, shortcut));
   }
 
   let versions: EditorVersionInfo[] = [];
@@ -114,8 +123,16 @@
     syncValues();
   }
 
-  function applyPreset(preset: EditorPreset) {
-    if (graph) applyChanges(presetChanges(graph, graph.editor, preset));
+  /** A preset waiting for Keep or Replace, because lists it does not set hold items. */
+  let asking: { preset: EditorPreset; names: string } | null = null;
+  function applyPreset(preset: EditorPreset, choice?: 'keep' | 'replace') {
+    const lists = graph ? presetListsNeedingChoice(graph.editor, preset, graphReader(graph)) : [];
+    asking = lists.length && !choice ? { preset, names: lists.map(list => list.label ?? list.id).join(', ') } : null;
+    if (asking) return;
+    if (graph) {
+      const listChanges = [...presetListChanges(graph.editor, preset), ...applyListChoice(lists, choice ?? 'keep')];
+      applyChanges([...presetChanges(graph, graph.editor, preset), ...writableChanges(graph, listChanges).writes]);
+    }
     editorActive.update(active => ({ ...active, preset: preset.id }));
   }
 
@@ -147,6 +164,15 @@
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>
     <button class="chip" title="Save the published values as a scene" on:click={() => onAction?.('saveScene')}>Save scene</button>
   </div>
+  {#if asking}
+    {@const { preset, names } = asking}
+    <div class="strip" role="group" aria-label="Apply {preset.label}">
+      <span class="help">{preset.label} does not set {names}. Keep the items, or replace them with an empty list?</span>
+      <button class="chip" on:click={() => applyPreset(preset, 'keep')}>Keep</button>
+      <button class="chip" on:click={() => applyPreset(preset, 'replace')}>Replace</button>
+      <button class="chip" on:click={() => { asking = null; }}>Cancel</button>
+    </div>
+  {/if}
   {#if graph && editor?.lists?.length}<EditorLists {graph} {editor} {version} {recordHistory} />{/if}
   {#if groups.length === 0}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
@@ -190,6 +216,7 @@
       {/each}
     </section>
   {/if}
+  {#if graph && (editor?.parameters?.length || editor?.lists?.length)}<EditorParamsExchange {graph} {editor} {applyChanges} />{/if}
 </div>
 
 <style>
