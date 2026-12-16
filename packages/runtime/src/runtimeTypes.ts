@@ -59,6 +59,8 @@ export interface RuntimeNode {
    *  values were dropped on the way in — see `unknownProps`. */
   readonly unknownProps: readonly string[];
   readonly outputs: Map<string, unknown>;
+  /** Pass inputs through instead of cooking. Only ever true with `texture` outputs, so no older graph changes. */
+  readonly bypassed: boolean;
   execute?: NodeExecute;
   /** What the last execution saw, for `run({ reuse: true })`. */
   lastCook?: { readonly inputs: readonly unknown[]; readonly props: readonly unknown[] };

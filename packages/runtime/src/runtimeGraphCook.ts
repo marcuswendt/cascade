@@ -13,6 +13,9 @@ import { isRemote } from "./runtimePreflight.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
 import { integerProp, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
+import { bypassTextures, carriesTextures, texturesIn, type TextureCook } from "./textures.js";
+
+type Enqueue = (nodeId: string, inputName: string, payload: JsonValue | undefined, source: TriggerEvent["source"]) => void;
 
 export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   protected async executeNode(
@@ -36,7 +39,17 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       this.cachePlan.cookMs.set(node.id, this.host.now() - began);
     }
   }
-  protected async cookNode(
+  protected async cookNode(...cook: [RuntimeNode, string, MutableAbortSignal, Record<string, TriggerEvent>, Enqueue]): Promise<void> {
+    const wires: { cook?: TextureCook } = {};
+    try {
+      await this.cookInto(wires, ...cook);
+    } finally {
+      // Only now, with the outputs committed (or the cook failed or cancelled), may an old texture be recycled.
+      wires.cook?.end();
+    }
+  }
+  private async cookInto(
+    wires: { cook?: TextureCook },
     node: RuntimeNode,
     runId: string,
     signal: MutableAbortSignal,
@@ -151,6 +164,11 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     // A parameter whose expression reads a wired bundle field resolves now,
     // when the bundle has been cooked, not at the start of the run.
     if (readsBundleFields(node)) this.animator.resolveNode(node);
+    if (node.bypassed) {
+      this.commitOutputs(node, runId, this.bypassOutputs(node, inputs));
+      this.emit({ type: "node:complete", runId, nodeId: node.id });
+      return;
+    }
     if (this.isRemote(node)) {
       const bridge = this.host.capabilities.serverBridge;
       if (!bridge)
@@ -245,7 +263,8 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         const gpu = installed.forNode(node.id);
         const shortfall = gpuLimitShortfall(node.id, node.definition.gpuLimits, gpu);
         if (shortfall) throw new Error(shortfall);
-        capabilityEntries.push([name, gpu]);
+        wires.cook = this.textures?.begin(node.id, node.id, gpu, this.wiredInputs(node, inputs));
+        capabilityEntries.push([name, wires.cook?.gpu ?? gpu]);
       } else {
         capabilityEntries.push([
           name,
@@ -316,25 +335,14 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     const autoKey = this.cachePlan.auto.keys.get(node.id);
     const autoCook = this.host.now() - cookStart;
     // A fused tail never enters the cache: GPU pixels are not the libvips reference.
-    if (!fusedRun && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
+    // Nor does a texture (a Switch passing one on): its maker cooks again.
+    const wired = !!this.textures && [...pendingData.values()].some((value) => texturesIn(value).length > 0);
+    if (!fusedRun && !wired && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
       const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
       this.cachePlan.auto.writes.push(write);
       if (!signal.aborted) this.autoWriter?.add(write);
     }
-    for (const name of Object.keys(node.definition.outputs ?? {}))
-      if (pendingData.has(name)) {
-        const value = pendingData.get(name);
-        node.outputs.set(name, value);
-        // The stored value is already frozen (or trusted), so the event
-        // carries it as is rather than a fresh copy nobody may read.
-        this.emit({
-          type: "node:output",
-          runId,
-          nodeId: node.id,
-          outputName: name,
-          value: this.expose(value),
-        });
-      }
+    this.commitOutputs(node, runId, pendingData);
     for (const emitted of pendingTriggers)
       for (const connection of this.connections) {
         if (
@@ -350,6 +358,37 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
           );
       }
     this.emit({ type: "node:complete", runId, nodeId: node.id });
+  }
+
+  private commitOutputs(node: RuntimeNode, runId: string, pending: ReadonlyMap<string, unknown>): void {
+    for (const [name, definition] of Object.entries(node.definition.outputs ?? {})) {
+      const set = pending.has(name);
+      // An output this cook did not set keeps its last value, except a texture:
+      // its reader would take the last cook's picture for this one's.
+      if (!set && !(definition.kind === "data" && definition.type === "texture" && node.outputs.has(name))) continue;
+      const value = pending.get(name);
+      if (set) node.outputs.set(name, value);
+      else node.outputs.delete(name);
+      // The stored value is already frozen (or trusted), so the event
+      // carries it as is rather than a fresh copy nobody may read.
+      this.emit({ type: "node:output", runId, nodeId: node.id, outputName: name, value: this.expose(value) });
+    }
+  }
+  /** A bypassed node's outputs: textures by `bypassTextures`, any other from the input of the same name and type. */
+  private bypassOutputs(node: RuntimeNode, inputs: Readonly<Record<string, unknown>>): Map<string, unknown> {
+    const pending = new Map<string, unknown>();
+    for (const [name, handle] of bypassTextures(node.definition, inputs)) if (handle) pending.set(name, handle);
+    for (const [name, output] of Object.entries(node.definition.outputs ?? {})) {
+      const input = node.definition.inputs?.[name];
+      if (output.kind !== "data" || output.type === "texture" || input?.kind !== "data" || input.type !== output.type) continue;
+      if (inputs[name] !== undefined) pending.set(name, outputValue(inputs[name], output, `${node.id}.${name}`, this.values));
+    }
+    return pending;
+  }
+  /** The inputs that may hold a texture, so a million points are not searched for one. */
+  private wiredInputs(node: RuntimeNode, inputs: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(node.definition.inputs ?? {}).flatMap(([name, port]) =>
+      port.kind === "data" && carriesTextures(port.type) ? [[name, inputs[name]]] : []));
   }
 
   /**
@@ -419,7 +458,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     try {
       for (let step = 0; step < steps; step += 1) {
         if (signal.aborted) break;
-        this.feedbackState.set(node.id, { value: carried, step });
+        this.feedbackState.set(node.id, { value: carried, step, history });
         for (const child of children) {
           if (signal.aborted) break;
           await this.executeNode(child, runId, signal, {}, enqueue);

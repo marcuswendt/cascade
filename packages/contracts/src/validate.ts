@@ -359,8 +359,13 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
         continue;
       }
       if (section !== "props") result.push(...bundleDiagnostics(raw, type, section, path));
-      if (type === "texture" && environment !== "browser")
-        add("texture-not-portable", "texture is browser-only", `${path}.type`);
+      if (type === "texture" && environment === "server")
+        add("texture-not-portable", "a server node cannot pass textures; use runsOn portable", `${path}.type`);
+      if (
+        type === "texture" && environment === "portable" &&
+        !(Array.isArray(value.capabilities) && value.capabilities.includes("gpu"))
+      )
+        add("texture-needs-gpu", "a texture port needs capabilities: ['gpu']", `${path}.type`);
       if (type === "texture" && "default" in raw)
         add(
           "texture-default",

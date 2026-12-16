@@ -9,6 +9,11 @@ export interface CascadeDocumentNode {
   readonly inputs?: readonly Readonly<{ name: string; defaultValue?: unknown; value?: unknown }>[] | Readonly<Record<string, unknown>>;
   readonly props?: Readonly<Record<string, unknown>>;
   /**
+   * Skip this node and pass its inputs through. The deterministic runtime
+   * honours it only for a node with `texture` outputs; any other node cooks.
+   */
+  readonly bypass?: boolean;
+  /**
    * The dynamic engine's stored parameter values, and dead weight here.
    *
    * The deterministic runtime reads `props` and nothing else, so a document

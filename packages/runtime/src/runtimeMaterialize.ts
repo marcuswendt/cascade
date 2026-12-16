@@ -154,6 +154,8 @@ export function materialize(
     strayParams: strayParams(authored, registration),
     unknownProps: unknownProps(authored, registration),
     outputs: new Map(),
+    bypassed: authored.bypass === true &&
+      Object.values(registration.definition.outputs ?? {}).some((port) => port.kind === "data" && port.type === "texture"),
   };
 }
 

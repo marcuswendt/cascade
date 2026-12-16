@@ -17,6 +17,7 @@ import { DEFAULT_FPS, MIN_FRAME } from "./expressions/time.js";
 import { NO_GPU_RUNS, type GpuRunPlan } from "./gpuRuns.js";
 import { DEFAULT_GRAPH_SEED } from "./seed.js";
 import { AutoWriter } from "./autoCache.js";
+import { carriesTextures, hasTexturePorts, TextureStore } from "./textures.js";
 import type {
   CascadeDocument,
   GraphState,
@@ -45,6 +46,11 @@ const RUN_TOLERATED_CODES: ReadonlySet<string> = new Set([
   "runtime/stray-params",
   "runtime/unknown-props",
 ]);
+
+/** A data port's type; a value without a declared port may be anything. */
+function portType(port: { readonly kind: string; readonly type?: string } | undefined): string {
+  return port?.type ?? "any";
+}
 
 export abstract class RuntimeGraphBase {
   protected graphState: GraphState = "ready";
@@ -90,6 +96,8 @@ export abstract class RuntimeGraphBase {
   protected fps = DEFAULT_FPS;
   /** What happens to a value a node hands over; see `RuntimeValuePolicy`. */
   protected readonly values: RuntimeValuePolicy;
+  /** The textures on this graph's wires; absent when no node has a `texture` port. */
+  protected readonly textures: TextureStore | undefined;
   constructor(
     protected readonly host: RuntimeHost,
     protected readonly nodes: readonly RuntimeNode[],
@@ -103,6 +111,13 @@ export abstract class RuntimeGraphBase {
   ) {
     this.values = execution.values;
     this.byId = new Map(nodes.map((node) => [node.id, node]));
+    this.textures = nodes.some((node) => hasTexturePorts(node.definition))
+      ? new TextureStore({
+          roots: () => this.textureRoots(),
+          has: (maker) => this.byId.has(maker as string),
+          onLost: (makers) => this.emit({ type: "textures:lost", nodeIds: makers as string[] }),
+        })
+      : undefined;
     const byInput = new Map<string, RuntimeConnection[]>();
     const byNode = new Map<string, RuntimeConnection[]>();
     const connectedInputs = new Set<string>();
@@ -397,8 +412,27 @@ export abstract class RuntimeGraphBase {
    */
   protected readonly feedbackState = new Map<
     string,
-    { readonly value: unknown; readonly step: number }
+    { readonly value: unknown; readonly step: number; readonly history: readonly unknown[] }
   >();
+
+  /** Every value a node can still read: outputs, typed inputs, and what a running feedback loop carries. */
+  private *textureRoots(): Iterable<unknown> {
+    for (const node of this.nodes) {
+      yield* this.wiredTextures(node);
+      for (const [name, value] of Object.entries(node.inputs))
+        if (carriesTextures(portType(node.definition.inputs?.[name]))) yield value;
+    }
+    for (const state of this.feedbackState.values()) {
+      yield state.value;
+      // Item by item: `texturesIn` remembers a container, and this array still grows.
+      yield* state.history;
+    }
+  }
+  /** The outputs of `node` that may hold a texture. */
+  protected *wiredTextures(node: RuntimeNode): Iterable<unknown> {
+    for (const [name, value] of node.outputs)
+      if (carriesTextures(portType(node.definition.outputs?.[name]))) yield value;
+  }
 
   protected requireNode(id: string): RuntimeNode {
     const node = this.byId.get(id);

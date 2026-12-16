@@ -10,6 +10,7 @@ import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
 import { isRemote } from "./runtimePreflight.js";
+import { textureAlive, texturesIn } from "./textures.js";
 import { noCachePlan } from "./runtimeTypes.js";
 import type { CachePlan, RuntimeNode } from "./runtimeTypes.js";
 import { integerProp, readsBundleFields } from "./runtimeTopology.js";
@@ -60,7 +61,8 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
             id: node.id,
             moduleId: node.moduleId,
             pure,
-            stores: pure && node.moduleId !== CACHE_MODULE && !isBoundaryModule(node.moduleId) && outputs.some((port) => port.kind === "data"),
+            stores: pure && node.moduleId !== CACHE_MODULE && !isBoundaryModule(node.moduleId) && outputs.some((port) => port.kind === "data") &&
+              !outputs.some((port) => port.kind === "data" && port.type === "texture"),
             source: code?.source ?? "",
           };
         })
@@ -93,7 +95,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       views.set(node.id, {
         id: node.id,
         moduleId: node.moduleId,
-        props: node.props,
+        props: node.bypassed ? { ...node.props, "cascade:bypassed": true } : node.props,
         inputs,
         seed: nodeSeed(this.seed, node.id),
         sources,
@@ -156,6 +158,10 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       return;
     }
     const info = plan.info.get(node.id)!;
+    if (texturesIn(pending.get("value")).length) {
+      pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: "a GPU texture is never written to disk; cache the image made from it" }));
+      return;
+    }
     const seconds = Math.round(([...info.cone].reduce((total, id) => total + (plan.cookMs.get(id) ?? 0), 0) + (plan.cookMs.get(node.id) ?? 0))) / 1000;
     const protect = node.props.protect === true;
     try {
@@ -218,6 +224,10 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     if (!last || this.isRemote(node) || node.definition.container === "feedback") return false;
     if (Object.values(node.definition.inputs ?? {}).some((input) => input.kind === "trigger")) return false;
     if (Object.values(node.definition.outputs ?? {}).some((output) => output.kind === "trigger")) return false;
+    // A lost device took the pixels: the maker has to cook again.
+    if (this.textures)
+      for (const value of this.wiredTextures(node))
+        if (texturesIn(value).some((handle) => !textureAlive(handle))) return false;
     const next = this.cookKey(node);
     return sameValues(last.inputs, next.inputs, Object.is) && sameValues(last.props, next.props, sameJson);
   }

@@ -49,8 +49,9 @@ parity tests for geometry, metadata, and edge cases.
 acquisition function. Studio acquires browser WebGPU; `src/cli/headlessGpu.ts`
 loads optional Dawn lazily. The runtime awaits readiness and supplies a per-node
 view; the application owns disposal. `cascade/gpu` supplies explicit RGBA8
-readback without encoding or colour conversion. Graph ports still exchange
-images; GPU-resident intermediate connections remain future work. See
+readback without encoding or colour conversion. A `texture` port carries a
+live GPU texture between portable nodes; each graph owns its textures in one
+store (`packages/runtime/src/textures.ts`). See
 [headless GPU rendering](doc/HEADLESS_GPU.md).
 
 `server/` is the project-scoped Node application host. It owns project paths, compilation, HTTP transport, media serving, Python workers, shell policy, and credentials. It is separately manifested and is not a third contracts/runtime workspace.

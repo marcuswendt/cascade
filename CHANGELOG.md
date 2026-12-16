@@ -4,6 +4,11 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Added
+
+- `texture` ports work between portable nodes that declare `gpu`: the wire carries a live GPU texture at full precision (`outputTexture` in `cascade/gpu`), only what follows an edit cooks again, and bypass passes the input texture on. doc/PROJECT_AUTHORING.md, "Texture wires".
+- A viewport hook reads the nodes upstream (`inputs`), and its handles, objects, rig and refine can name another node to write to. One drag over several nodes is one undo. doc/VIEWPORT_HOOK.md.
+
 ### Changed
 
 - Studio and Editor mode draw a GPU node's picture straight from its texture. It is read back only when something asks for the pixels, so a drag over Pulse Volume shows about 60 pictures a second.

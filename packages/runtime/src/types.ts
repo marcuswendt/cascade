@@ -292,6 +292,11 @@ export type RuntimeEvent =
       readonly cached?: boolean;
     }
   | {
+      /** The GPU device was lost, and these nodes' textures with it. Run again: they cook again, even with `reuse`. */
+      readonly type: "textures:lost";
+      readonly nodeIds: readonly string[];
+    }
+  | {
       readonly type: "diagnostic";
       readonly runId?: string;
       readonly diagnostic: Diagnostic;

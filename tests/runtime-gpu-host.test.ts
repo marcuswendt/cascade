@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { validateNodeDefinition, type GpuCapability, type NodeDefinition } from '../packages/contracts/src/index.js';
+import { validateNodeDefinition, type GpuCapability, type NodeDefinition } from '@cascade/contracts';
 import { createGpuHost, gpuLimitShortfall, requestDeviceWithAdapterLimits } from '../packages/runtime/src/gpu.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 import { createRuntime } from '../packages/runtime/src/runtime.js';

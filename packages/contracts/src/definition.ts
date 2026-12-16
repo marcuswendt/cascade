@@ -70,7 +70,7 @@ export type CapabilityForEnvironment<E extends RuntimeEnvironment> =
       ? "assets" | "media" | "gpu"
       : "files" | "assets" | "media" | "python" | "shell" | "gpu";
 export type DataTypeForEnvironment<E extends RuntimeEnvironment> =
-  E extends "browser" ? CascadeType : Exclude<CascadeType, "texture">;
+  E extends "server" ? Exclude<CascadeType, "texture"> : CascadeType;
 type ControlFor<T extends CascadeType> = T extends "float"
   ? "number" | "slider" | "range"
   : T extends "int"
