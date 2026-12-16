@@ -1,4 +1,4 @@
-import { validateRows, type InheritDeclaration, type PublishedOption, type VisibleRule } from "./editorRows.js";
+import { entryRuleIssues, validateRows, type InheritDeclaration, type PublishedOption, type VisibleRule } from "./editorRows.js";
 import { validateEditorLists, type EditorList } from "./editorLists.js";
 import type { EditorKeyIssue } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
@@ -130,6 +130,8 @@ export interface EditorObject {
   readonly node?: string;
   /** Published parameter ids shown while the object is picked. */
   readonly parameters?: readonly string[];
+  /** As on a published parameter: while it does not hold the object is not listed, and picking it falls back to Scene. */
+  readonly visibleWhen?: VisibleRule;
   readonly help?: string;
 }
 
@@ -265,12 +267,15 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
     if (!Array.isArray(objects)) error("objects", "editor.objects must be a list");
     else {
       const seen = new Set<string>();
+      const known = new Set<unknown>([...params, ...(Array.isArray(editor.lists) ? editor.lists : []).map((list) => list?.id)]);
       for (const object of objects as unknown[]) {
         if (!isObject(object) || typeof object.id !== "string" || !object.id) { error("objects", "Each editor object needs an id"); continue; }
         if (seen.has(object.id)) error("duplicate-object", `Object id ${object.id} is used twice`);
         seen.add(object.id);
         for (const id of (Array.isArray(object.parameters) ? object.parameters : []) as string[])
           if (!params.has(id)) warn("object-parameter", `Object ${object.id} shows unknown parameter ${id}`);
+        for (const { severity, message } of entryRuleIssues(`Object ${object.id}`, object.visibleWhen, known))
+          (severity === "error" ? error : warn)("visible-when", message);
       }
     }
   }

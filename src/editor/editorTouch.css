@@ -29,7 +29,14 @@
   .app.editor-mode .viewport-tools-place .crops { max-height: 190px; }
   .app.editor-mode .camera-nav button { width: 44px; height: 44px; }
   .app.editor-mode .editor-panel h3 { margin: 0; }
-  .app.editor-mode .editor-panel .key-toggle { margin-top: -12px; margin-bottom: -6px; }
+  /* One-line rows: nothing hovers here, so the key, sigma and reset stay in view at 44 px beside the control. */
+  .app.editor-mode .editor-panel .compact .key-toggle { position: static; flex: none; margin: 0 -12px 0 auto; background: none; }
+  .app.editor-mode .editor-panel .compact .number-input { width: 60px; }
+  .app.editor-mode .editor-panel .field.compact { padding-right: 46px; }
+  .app.editor-mode .editor-panel .field.compact .reset { width: 44px; height: 44px; opacity: 1; }
+  /* Reverting needs a finger's width, so it takes a line of its own with its words. */
+  .app.editor-mode .editor-panel .parameter.compact .inherit:has(button) { position: static; width: auto; height: auto; font-size: 14px; }
+  .app.editor-mode .editor-panel .parameter.compact .inherit button { width: auto; height: 44px; }
   .app.editor-mode .editor-panel :is(.key-toggle, .add-expression) { color: var(--text-tertiary); opacity: 1; }
   .app.editor-mode .editor-panel :is(.key-toggle, .add-expression) svg { width: 16px; height: 16px; }
 }

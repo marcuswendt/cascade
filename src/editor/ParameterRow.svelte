@@ -40,6 +40,8 @@
   /** A published `inherits` row: what it shows while blank and what a revert writes. */
   export let inherited: RowInheritance | undefined = undefined;
   export let onRevert: (blank: any) => void = () => {};
+  /** The Editor panel's one-line row: label, control, value. The Inspector leaves it off. */
+  export let compact = false;
 
   let keyTick = 0;
   let scrubLabel: HTMLElement | null = null;
@@ -94,7 +96,7 @@
   $: port = { name: title, dataType: parameter.dataType, value, connections: [], options: choices ? { ...parameter.options, choices } : parameter.options ?? {} };
 </script>
 
-<div class="parameter" class:inheriting use:gestures={parameter.name}>
+<div class="parameter" class:compact class:inheriting use:gestures={parameter.name}>
   {#if parameter.options?.action}
     <div class="parameter-action-value">
       <button class="parameter-action" on:click={() => onAction?.(parameter.options.action, node.id)}>{title}</button>
@@ -150,9 +152,9 @@
   {/if}
   <slot />
   {#if inheriting}
-    <p class="inherit">inherits {inherited?.from}</p>
+    <p class="inherit" title={`inherits ${inherited?.from}`}>inherits {inherited?.from}</p>
   {:else if inherited?.revert !== undefined}
-    <p class="inherit"><button aria-label={`Revert ${title} to inherit ${inherited.from}`} on:click={() => onRevert(inherited?.revert)}>Revert</button></p>
+    <p class="inherit"><button title={`Inherit ${inherited.from} again`} aria-label={`Revert ${title} to inherit ${inherited.from}`} on:click={() => onRevert(inherited?.revert)}>Revert</button></p>
   {/if}
 </div>
 
@@ -184,6 +186,29 @@
     text-decoration: underline;
     cursor: pointer;
   }
+
+  /* One line. A two-column label and control, the key over the label's end, the sigma in its own gutter, and the
+     inherits mark in the panel's left padding, so no row shifts its slider. */
+  .parameter.compact { position: relative; min-height: 26px; align-items: center; }
+  .compact .parameter-bound,
+  .compact :global(.port-editor) { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 0; border: none; }
+  .compact .parameter-head,
+  .compact :global(.port-editor > .row) { position: relative; flex: 0 0 36%; min-width: 0; margin: 0; }
+  .compact .parameter-bound > :global(.expression-wrapper),
+  .compact :global(.port-editor > .value) { flex: 1; min-width: 0; margin: 0; }
+  .compact :global(.port-editor .dot) { display: none; }
+  .compact :global(:is(input[type='text'], input[type='number'], select)) { padding-top: 2px; padding-bottom: 2px; font-size: 11px; }
+  .compact :global(.slider) { min-width: 0; }
+  .compact :global(.number-input) { width: 54px; }
+  .compact :global(.expression-view) { min-height: 22px; padding: 1px 6px; }
+  .compact .key-toggle { position: absolute; right: 0; background: var(--bg-panel); }
+  .compact :global(:is(.key-toggle.none, .add-expression)) { opacity: 0; }
+  .compact:is(:hover, :focus-within) :global(:is(.key-toggle.none, .add-expression)) { opacity: 1; }
+  .compact .inherit { position: absolute; left: -11px; top: 0; width: 10px; height: 26px; margin: 0; overflow: hidden; font-size: 0; line-height: 26px; }
+  .compact .inherit::before { content: '↳'; font-size: 10px; }
+  .compact .inherit:has(button)::before { content: none; }
+  .compact .inherit button { width: 10px; height: 26px; text-decoration: none; }
+  .compact .inherit button::before { content: '↺'; font-size: 11px; }
 
   .parameter-action-value {
     min-width: 0;

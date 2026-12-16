@@ -1,5 +1,5 @@
 import type { SelectOption } from "./definition.js";
-import { ruleConditions, ruleProblems, type VisibleRule } from "./editorRows.js";
+import { entryRuleIssues, ruleConditions, ruleProblems, type VisibleRule } from "./editorRows.js";
 import type { EditorKeyIssue } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
 
@@ -51,11 +51,13 @@ export interface EditorListField {
   readonly inherits?: string;
 }
 
-/** An entry such as "Scene": picking it (item id `fixed:<id>`) shows these published parameters. */
+/** An entry such as "Ground": picking it (item id `fixed:<id>`) shows these published parameters. */
 export interface EditorListFixed {
   readonly id: string;
   readonly label: string;
   readonly parameters: readonly string[];
+  /** As on a published parameter: while it does not hold the entry is not listed, and its selection falls back to Scene. */
+  readonly visibleWhen?: VisibleRule;
 }
 
 /** The parts of an EditorDeclaration these checks read. */
@@ -133,6 +135,7 @@ function listIssues(editor: ListedEditor): EditorKeyIssue[] {
     return out;
   }
   const params = new Set((editor.parameters ?? []).map((parameter) => parameter.id));
+  const known = new Set<unknown>([...params, ...(lists as unknown[]).map((list) => (isObject(list) ? list.id : undefined))]);
   const ids = new Set<string>();
   for (const list of lists as unknown[]) {
     if (!isObject(list) || !isText(list.id)) { error("id", "Each editor list needs an id"); continue; }
@@ -188,6 +191,8 @@ function listIssues(editor: ListedEditor): EditorKeyIssue[] {
         seen.add(entry.id);
         for (const id of entry.parameters)
           if (!params.has(id)) error("fixed-parameter", `${name} fixed entry ${entry.id} shows unknown parameter ${id}`);
+        for (const { severity, message } of entryRuleIssues(`${name} fixed entry ${entry.id}`, entry.visibleWhen, known))
+          (severity === "error" ? error : warn)("visible-when", message);
       }
     }
   }

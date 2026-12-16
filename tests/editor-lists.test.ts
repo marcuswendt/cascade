@@ -82,6 +82,13 @@ describe('Editor lists: validation', () => {
     expect(fixed({ id: 'a', label: 'A', parameters: [] }, { id: 'a', label: 'B', parameters: [] })).toEqual(['lists/duplicate-fixed']);
     expect(fixed({ id: 'a', label: 'A', parameters: ['nope'] })).toEqual(['lists/fixed-parameter']);
   });
+
+  it('checks a fixed entry\'s visibleWhen: published ids and list ids are known', () => {
+    const when = (visibleWhen: unknown) => codes([{ ...list, fixed: [{ id: 'a', label: 'A', parameters: [], visibleWhen }] }]);
+    expect(when([{ param: 'density', gt: 0 }, { param: 'objects', equals: 0 }])).toEqual([]);
+    expect(when({ param: 'nope', equals: 1 })).toEqual(['lists/visible-when']);
+    expect(when({ param: 'density', above: 1 })).toEqual(['lists/visible-when']);
+  });
 });
 
 const two = [{ id: 'a', name: 'A', shape: 'sphere' }, { id: 'b', name: 'B', shape: 'box' }];

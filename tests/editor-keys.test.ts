@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CascadeScene, EditorDeclaration } from '../packages/contracts/src/index.js';
+import { validateEditorKeys, type CascadeScene, type EditorDeclaration } from '../packages/contracts/src/index.js';
 import {
   eventShortcutKey,
   findShortcut,
@@ -99,6 +99,14 @@ describe('Editor keys: selects and contextual rows', () => {
 });
 
 describe('Editor keys: objects and theme', () => {
+  it('checks an object\'s visibleWhen against the published ids', () => {
+    const codes = (visibleWhen: unknown) => validateEditorKeys({ ...editor, objects: [{ id: 'body', visibleWhen }] } as never)
+      .map(issue => `${issue.severity} ${issue.code}`);
+    expect(codes({ param: 'size', gt: 1 })).toEqual([]);
+    expect(codes({ param: 'nope', gt: 1 })).toEqual(['warning editor/visible-when']);
+    expect(codes({ param: 'size', gt: 'x' })).toEqual(['error editor/visible-when']);
+  });
+
   it('narrows the panel to a picked object and shows everything otherwise', () => {
     const groups = publishedParameterGroups(editor);
     expect(groupsForObject(groups, editor.objects![0]).map(group => group.name)).toEqual(['Colour']);
