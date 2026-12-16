@@ -11,4 +11,11 @@ describe.skipIf(process.env.CASCADE_TEST_DAWN !== '1')('native Dawn hardware gat
     expect(stdout.trim().split('\n').map((line) => JSON.parse(line).cycle)).toEqual([0, 1, 2]);
     expect(stderr).not.toMatch(/validation error|uncaptured/i);
   }, 35_000);
+
+  it('passes a layered float texture between nodes, and cooks only the edited one again', async () => {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath,
+      ['--import', 'tsx', 'tests/fixtures/dawn-texture-wires.ts'], { timeout: 30_000 });
+    expect(JSON.parse(stdout.trim())).toEqual({ ok: true });
+    expect(stderr).not.toMatch(/validation error|uncaptured/i);
+  }, 35_000);
 });

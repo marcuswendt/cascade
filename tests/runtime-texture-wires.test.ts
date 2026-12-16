@@ -38,7 +38,7 @@ async function load(options: { bypass?: boolean; raw?: boolean } = {}) {
       { kind: 'definition-v1', moduleId: 'project.Filter', definition: filter, loadExecute: async () => execute },
     ] as never,
   });
-  const wire = (from: string, to: string) => ({ from: { node: from, output: 'color' }, to: { node: to, input: 'source' } });
+  const wire = (from: string, to: string) => ({ source: { nodeId: from, outputName: 'color' }, target: { nodeId: to, inputName: 'source' } });
   const graph = await runtime.load({
     version: 1,
     nodes: [
@@ -66,7 +66,7 @@ describe('texture wires in the runtime', () => {
     await graph.run();
     const before = out('b');
     cooks.length = 0;
-    graph.setProp('c', 'gain', 2);
+    await graph.setProp('c', 'gain', 2);
     await graph.run({ reuse: true });
     expect(cooks).toEqual(['c']);
     expect(seen.c).toBe(before);
@@ -76,7 +76,7 @@ describe('texture wires in the runtime', () => {
   it('clears a texture output the cook did not set', async () => {
     const { graph, seen, out } = await load();
     await graph.run();
-    graph.setProp('a', 'skip', true);
+    await graph.setProp('a', 'skip', true);
     await graph.run();
     expect(out('a')).toBeUndefined();
     expect(seen.b).toBeUndefined();
