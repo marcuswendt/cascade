@@ -14,6 +14,8 @@ export interface BandTask<P = unknown> {
   readonly height: number;
   readonly y0: number;
   readonly y1: number;
+  /** For a kernel that reads an image: that image's 8-bit RGBA for rows `y0..y1` only (`BandJob.input`, cut per band). */
+  readonly input?: Uint8ClampedArray;
 }
 
 /** 8-bit RGBA for the band's rows, `(y1 - y0) * width * 4` bytes. */

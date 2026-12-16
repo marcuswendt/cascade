@@ -5,12 +5,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  curvesPlanar, curveTable, framePlanar, levelsFunction, levelsPlanar, maskPlanar, vignettePlanar,
+  curvesPlanar, curveTable, framePlanar, levelsFunction, levelsPlanar, maskPlanar, vignetteProps,
 } from '../packages/runtime/src/builtins/image/library.js';
 import { featherPlanar, invertPlanar, mergePlanar, splitPlanar } from '../packages/runtime/src/builtins/image/channels.js';
 import { fileNameFor } from '../packages/runtime/src/builtins/image/libraryOut.js';
 import { executeFolder } from '../packages/runtime/src/builtins/image/ops.js';
 import { Planar, resample } from '../packages/runtime/src/builtins/image/planar.js';
+import { vignetteBand } from "../packages/runtime/src/builtins/image/vignetteKernel.js";
 
 const solid = (w: number, h: number, r: number, g: number, b: number, a = 1) => Planar.solid(w, h, { r, g, b, a });
 
@@ -101,9 +102,10 @@ describe('Mask', () => {
 
 describe('Vignette', () => {
   it('leaves the centre and darkens the corners', () => {
-    const out = vignettePlanar(solid(21, 21, 1, 1, 1), { strength: 1, radius: 0.3, softness: 0.5, roundness: 0, center: [0.5, 0.5], color: [0, 0, 0, 1] });
-    expect(out.channels[0]![10 * 21 + 10]).toBeCloseTo(1);
-    expect(out.channels[0]![0]).toBeLessThan(0.05);
+    const input = solid(21, 21, 1, 1, 1).toPixels().data;
+    const { data } = vignetteBand({ props: vignetteProps({ strength: 1, radius: 0.3, softness: 0.5, roundness: 0, center: [0.5, 0.5], color: [0, 0, 0, 1] }), width: 21, height: 21, y0: 0, y1: 21, input });
+    expect(data[(10 * 21 + 10) * 4]).toBe(255);
+    expect(data[0]).toBeLessThan(13);
   });
 });
 

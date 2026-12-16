@@ -24,6 +24,7 @@ await build({
     index: 'src/cli/index.ts',
     kernelWorker: 'packages/runtime/src/kernels/kernelWorker.ts',
     noiseKernel: 'packages/runtime/src/builtins/image/noiseKernel.ts',
+    vignetteKernel: 'packages/runtime/src/builtins/image/vignetteKernel.ts',
   },
   outdir: outputDirectory,
   splitting: true,

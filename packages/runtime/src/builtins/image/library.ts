@@ -1,8 +1,10 @@
-import type { NodeExecutionContext } from "@cascade/contracts";
+import type { ImagePixels, NodeExecutionContext } from "@cascade/contracts";
 
+import { bandKernel, runBandKernel, siblingModule } from "../../kernels/pool.js";
 import type { frameDefinition, maskDefinition, vignetteDefinition } from "./definitionsLibrary.js";
 import { gaussianBlur } from "./filters.js";
-import { normalizeColor, output, readPlanar } from "./io.js";
+import { imageReference, normalizeColor, output, readPixels, readPlanar, writePixels } from "./io.js";
+import { type VignetteProps, vignetteBand } from "./vignetteKernel.js";
 import { Planar, type RGBA } from "./planar.js";
 
 /**
@@ -136,6 +138,84 @@ function spanCoverage(p: number, a: number, b: number): number {
   return Math.max(0, Math.min(p + 1, b) - Math.max(p, a));
 }
 
+/** The pixel box `[left, top, right, bottom)` a shape can touch, clamped to the image. */
+export type ShapeBox = readonly [number, number, number, number];
+
+/**
+ * Draws a rect or ellipse mask into `data` (a zeroed `width * height` plane)
+ * and returns the box it wrote. Only that box is visited: outside it the old
+ * full-frame loop wrote exactly 0 (rect coverage is 0; the ellipse ramp is
+ * clamped below 0 more than a pixel past its antialiased edge), so the plane
+ * is the same value for value. A shape with a non-finite edge is drawn over
+ * the whole frame, as before, so its NaNs land where they always did.
+ */
+export function rasterShape(
+  data: Float32Array, width: number, height: number,
+  props: { readonly mode: string; readonly shape: readonly number[] },
+): ShapeBox {
+  const [sx, sy, sw, sh] = props.shape as [number, number, number, number];
+  const x0 = sx * width, y0 = sy * height, x1 = (sx + sw) * width, y1 = (sy + sh) * height;
+  const finite = Number.isFinite(x0) && Number.isFinite(y0) && Number.isFinite(x1) && Number.isFinite(y1);
+  const clampX = (v: number) => Math.max(0, Math.min(width, v));
+  const clampY = (v: number) => Math.max(0, Math.min(height, v));
+  if (props.mode === "rect") {
+    const box: ShapeBox = finite
+      ? [clampX(Math.floor(x0)), clampY(Math.floor(y0)), clampX(Math.ceil(x1)), clampY(Math.ceil(y1))]
+      : [0, 0, width, height];
+    for (let y = box[1]; y < box[3]; y++) {
+      const cy = spanCoverage(y, y0, y1);
+      for (let x = box[0]; x < box[2]; x++) data[y * width + x] = cy * spanCoverage(x, x0, x1);
+    }
+    return box;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const rx = Math.max(1e-6, (x1 - x0) / 2), ry = Math.max(1e-6, (y1 - y0) / 2);
+  const scale = (rx + ry) / 2;
+  // The ramp is above 0 only where n < 1 + 0.5 / scale; one more pixel of margin covers rounding.
+  const mx = rx * (1 + 0.5 / scale) + 1, my = ry * (1 + 0.5 / scale) + 1;
+  const box: ShapeBox = finite && Number.isFinite(mx) && Number.isFinite(my)
+    ? [clampX(Math.floor(cx - mx)), clampY(Math.floor(cy - my)), clampX(Math.ceil(cx + mx)), clampY(Math.ceil(cy + my))]
+    : [0, 0, width, height];
+  for (let y = box[1]; y < box[3]; y++) {
+    for (let x = box[0]; x < box[2]; x++) {
+      const n = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
+      // Signed distance in pixels is about (1 - n) * radius: one pixel of antialiasing.
+      data[y * width + x] = clamp01(0.5 + (1 - n) * scale);
+    }
+  }
+  return box;
+}
+
+/**
+ * A rect or ellipse mask with no image, feather or cutout, straight to 8-bit:
+ * the bytes `maskPlanar(...).toPixels()` gives (grey on red, green and blue,
+ * opaque; the float32 value rounded and clamped), without the four full-frame
+ * float planes. Outside the shape's box every pixel is the same, so it is filled
+ * as 32-bit words. Null when the props need the general path.
+ */
+export function shapeMaskPixels(props: Parameters<typeof maskPlanar>[1]): ImagePixels | null {
+  if ((props.mode !== "rect" && props.mode !== "ellipse") || props.feather > 0) return null;
+  const width = props.size[0]!, height = props.size[1]!;
+  const plane = new Float32Array(width * height);
+  const [left, top, right, bottom] = rasterShape(plane, width, height, props);
+  const data = new Uint8ClampedArray(width * height * 4);
+  // Little-endian words: grey 0 (or 255 inverted) and alpha 255.
+  new Uint32Array(data.buffer).fill(props.invert ? 0xffffffff : 0xff000000);
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      const i = y * width + x;
+      const value = props.invert ? Math.fround(1 - plane[i]!) : plane[i]!;
+      let v = (value * 255 + 0.5) | 0;
+      v = v < 0 ? 0 : v > 255 ? 255 : v;
+      const o = i << 2;
+      data[o] = v;
+      data[o + 1] = v;
+      data[o + 2] = v;
+    }
+  }
+  return { width, height, data };
+}
+
 export function maskPlanar(
   source: Planar | null,
   props: {
@@ -164,25 +244,7 @@ export function maskPlanar(
       }
     }
   } else {
-    const [sx, sy, sw, sh] = props.shape as [number, number, number, number];
-    const x0 = sx * width, y0 = sy * height, x1 = (sx + sw) * width, y1 = (sy + sh) * height;
-    if (props.mode === "rect") {
-      for (let y = 0; y < height; y++) {
-        const cy = spanCoverage(y, y0, y1);
-        for (let x = 0; x < width; x++) data[y * width + x] = cy * spanCoverage(x, x0, x1);
-      }
-    } else {
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      const rx = Math.max(1e-6, (x1 - x0) / 2), ry = Math.max(1e-6, (y1 - y0) / 2);
-      const scale = (rx + ry) / 2;
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const n = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
-          // Signed distance in pixels is about (1 - n) * radius: one pixel of antialiasing.
-          data[y * width + x] = clamp01(0.5 + (1 - n) * scale);
-        }
-      }
-    }
+    rasterShape(data, width, height, props);
   }
   const softened = props.feather > 0 ? gaussianBlur(mask, props.feather, false) : mask;
   const values = softened.channels[0]!;
@@ -200,49 +262,32 @@ export function maskPlanar(
 
 export async function executeMask(context: NodeExecutionContext<typeof maskDefinition>): Promise<void> {
   const source = await readPlanar(context, context.inputs.image);
-  await output(context, maskPlanar(source, context.props));
+  const direct = source && context.props.cutout ? null : shapeMaskPixels(source ? { ...context.props, size: [source.width, source.height] } : context.props);
+  if (direct) context.outputs.image.set(await writePixels(context, direct));
+  else await output(context, maskPlanar(source, context.props));
 }
 
 // ---------------------------------------------------------------- Vignette
 
-const smooth = (edge0: number, edge1: number, x: number): number => {
-  const t = clamp01((x - edge0) / Math.max(1e-6, edge1 - edge0));
-  return t * t * (3 - 2 * t);
-};
+/**
+ * The pixel loop is a band kernel (`vignetteKernel.ts`), 8-bit in and out: it
+ * runs on worker threads in the CLI and on the calling thread elsewhere, with
+ * the same bytes the float loop gave.
+ */
+export const vignetteKernel = bandKernel<VignetteProps>(siblingModule(import.meta.url, "vignetteKernel"), "vignetteBand", vignetteBand);
 
-export function vignettePlanar(
-  source: Planar,
-  props: { readonly strength: number; readonly radius: number; readonly softness: number; readonly roundness: number; readonly center: readonly number[]; readonly color: unknown },
-): Planar {
-  const result = source.toRGBA();
-  const { width, height } = result;
-  const [cx, cy] = props.center as [number, number];
+export function vignetteProps(props: NodeExecutionContext<typeof vignetteDefinition>["props"]): VignetteProps {
   const tint = normalizeColor(props.color);
-  const longest = Math.max(width, height);
-  // Distance from the centre in the unit where the image is a square (roundness 0) or a circle (1).
-  const kx = 1 + (width / longest - 1) * props.roundness;
-  const ky = 1 + (height / longest - 1) * props.roundness;
-  const dist = (nx: number, ny: number): number => Math.hypot((nx - cx) * kx, (ny - cy) * ky);
-  const farthest = Math.max(dist(0, 0), dist(1, 0), dist(0, 1), dist(1, 1), 1e-6);
-  const [r, g, b] = result.channels as [Float32Array, Float32Array, Float32Array];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const d = dist((x + 0.5) / width, (y + 0.5) / height) / farthest;
-      const k = smooth(props.radius, props.radius + props.softness, d) * props.strength;
-      if (k <= 0) continue;
-      const i = y * width + x;
-      r[i] = r[i]! + (tint.r - r[i]!) * k;
-      g[i] = g[i]! + (tint.g - g[i]!) * k;
-      b[i] = b[i]! + (tint.b - b[i]!) * k;
-    }
-  }
-  return result;
+  const [cx, cy] = props.center as [number, number];
+  return { strength: props.strength, radius: props.radius, softness: props.softness, roundness: props.roundness, cx, cy, tint: [tint.r, tint.g, tint.b] };
 }
 
 export async function executeVignette(context: NodeExecutionContext<typeof vignetteDefinition>): Promise<void> {
-  const source = await readPlanar(context, context.inputs.image);
-  if (!source) return;
-  await output(context, vignettePlanar(source, context.props));
+  const reference = imageReference(context.inputs.image);
+  if (!reference) return;
+  const { width, height, data: input } = await readPixels(context, reference);
+  const data = await runBandKernel({ kernel: vignetteKernel, props: vignetteProps(context.props), width, height, input, signal: context.signal });
+  context.outputs.image.set(await writePixels(context, { width, height, data }));
 }
 
 // ---------------------------------------------------------------- Frame
