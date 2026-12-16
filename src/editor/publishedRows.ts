@@ -1,9 +1,9 @@
 /** What Editor mode's rows show and write: published parameters, presets and shortcuts. Apart from editorMode.ts, which every Studio page loads first. */
 import { isVisible } from '@cascade/runtime/editor';
 import { liveEffectiveValues } from './inheritedRows';
-import { listCounts, normalizeShortcutKey } from '../../packages/contracts/src/index.js';
+import { listCounts, normalizeShortcutKey, ruleHolds } from '../../packages/contracts/src/index.js';
 import type {
-  EditorDeclaration, EditorObject, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
+  EditorDeclaration, EditorObject, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter, VisibleRule,
 } from '../../packages/contracts/src/index.js';
 
 export interface PublishedGroup {
@@ -108,6 +108,11 @@ export function presetChanges(
     .filter(parameter => Object.prototype.hasOwnProperty.call(preset.values, parameter.id))
     .filter(parameter => graph.getNode(parameter.node)?.parameters.some(candidate => candidate.name === parameter.prop))
     .map(parameter => ({ node: parameter.node, prop: parameter.prop, value: preset.values[parameter.id] }));
+}
+
+/** The objects or fixed entries whose `visibleWhen` holds at these values (by published id). */
+export function visibleEntries<E extends { readonly visibleWhen?: VisibleRule }>(entries: readonly E[] | undefined, values: Readonly<Record<string, unknown>>): E[] {
+  return (entries ?? []).filter(entry => ruleHolds(entry.visibleWhen, values));
 }
 
 /** The groups narrowed to a picked object's parameters; everything when none is picked or it names none. */

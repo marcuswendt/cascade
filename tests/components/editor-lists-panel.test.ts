@@ -12,7 +12,7 @@ import type { EditorDeclaration } from '../../packages/contracts/src/index.js';
 
 const editor: EditorDeclaration = {
   id: 'demo',
-  parameters: [{ id: 'density', node: 'pulse', prop: 'density', label: 'Density', control: 'number', min: 0, max: 1 }],
+  parameters: [{ id: 'density', node: 'pulse', prop: 'density', label: 'Density', control: 'number', min: 0, max: 1, group: 'Look', subgroup: 'Fog' }],
   presets: [{ id: 'calm', label: 'Calm', values: { density: 0.1 } }],
   shortcuts: [{ key: 'x', param: 'objects', field: 'shape', cycle: 1 }],
   lists: [{
@@ -25,7 +25,7 @@ const editor: EditorDeclaration = {
       { key: 'tint', label: 'Tint', control: 'color', default: '#ff0000' },
       { key: 'at', label: 'At', control: 'vector', min: -1, max: 1 },
     ],
-    fixed: [{ id: 'scene', label: 'Scene', parameters: ['density'] }],
+    fixed: [{ id: 'ground', label: 'Ground', parameters: ['density'], visibleWhen: { param: 'density', lt: 0.95 } }],
   }],
 };
 const two = [{ id: 'a', name: 'Ay', shape: 'sphere', radius: 1 }, { id: 'b', name: 'Bee', shape: 'box' }];
@@ -90,9 +90,9 @@ describe('list item pane', () => {
 
   it('shows a fixed entry as its published parameters', async () => {
     const { view, node, click, history } = open();
-    await click('Scene');
-    expect(selectedId()).toBe('fixed:scene');
-    await fireEvent.input(within(view.getByRole('region', { name: 'Scene' })).getByRole('slider'), { target: { value: '0.9' } });
+    await click('Ground');
+    expect(selectedId()).toBe('fixed:ground');
+    await fireEvent.input(within(view.getByRole('region', { name: 'Ground' })).getByRole('slider'), { target: { value: '0.9' } });
     expect(node.parameters.find(parameter => parameter.name === 'density')!.value).toBe(0.9);
     expect(history).toHaveBeenCalledTimes(1);
   });
@@ -102,6 +102,45 @@ describe('list item pane', () => {
     const { view, raw } = open('[{');
     expect(view.getAllByRole('alert')).toHaveLength(2);
     expect(raw()).toBe('[{');
+  });
+});
+
+describe('Scene and the picked entry', () => {
+  const sliders = (view: ReturnType<typeof open>['view']) => view.getAllByRole('slider').length;
+
+  it('hides the scene groups while an entry is picked, and Scene or Esc brings them back', async () => {
+    const { view, click } = open();
+    expect(sliders(view)).toBe(1);
+    expect(view.getByRole('button', { name: 'Scene' }).getAttribute('aria-pressed')).toBe('true');
+    await click('Bee');
+    expect(view.queryByRole('slider')).toBeNull();
+    await click('Scene');
+    expect([selectedId(), sliders(view)]).toEqual([null, 1]);
+    await click('Ay');
+    await fireEvent.keyDown(view.getByLabelText('Shape'), { key: 'Escape' });
+    expect(selectedId()).toBe('a');
+    await fireEvent.keyDown(view.getByRole('slider'), { key: 'Escape' });
+    expect(selectedId()).toBeNull();
+  });
+
+  it('keeps group and subgroup headings in a fixed entry, and draws its rows compact', async () => {
+    const { view, click } = open();
+    await click('Ground');
+    const pane = within(view.getByRole('region', { name: 'Ground' }));
+    expect(pane.getAllByRole('heading').map(heading => heading.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Ground', '▾ Look 1', '▾ Fog 1']);
+    expect(pane.getByRole('slider').closest('.parameter')!.classList.contains('compact')).toBe(true);
+  });
+
+  it('goes back to Scene when a rule hides the picked entry, or the item is deleted elsewhere', async () => {
+    const { view, node, click } = open();
+    await click('Ground');
+    await fireEvent.input(view.getByRole('slider'), { target: { value: '1' } });
+    await tick();
+    expect(selectedId()).toBeNull();
+    expect(view.queryByRole('button', { name: 'Ground' })).toBeNull();
+    await click('Ay');
+    node.setParameter('objects', '[]');
+    await vi.waitFor(() => expect(selectedId()).toBeNull());
   });
 });
 

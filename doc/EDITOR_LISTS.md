@@ -25,7 +25,7 @@ A node `pulse` with a text prop `objects`:
       { "key": "shape", "control": "select", "options": ["sphere", "box"] },
       { "key": "pos", "label": "Position", "control": "vector", "min": -2, "max": 2, "step": 0.01 }
     ],
-    "fixed": [{ "id": "scene", "label": "Scene", "parameters": ["density"] }]
+    "fixed": [{ "id": "ground", "label": "Ground", "parameters": ["density"] }]
   }],
   "shortcuts": [{ "key": "X", "param": "objects", "field": "shape", "cycle": 1 }]
 }
@@ -68,9 +68,22 @@ A published parameter can depend on how many items a list holds: its
 
 ### Fixed entries
 
-A `fixed` entry, such as Scene, is not in the array. Picking it shows the
+A `fixed` entry, such as Ground, is not in the array. Picking it shows the
 published parameters named in its `parameters`. It needs an `id`, a `label` and
 `parameters`, and the selection holds it as `fixed:<id>`.
+
+A fixed entry, like an entry of `editor.objects`, takes `visibleWhen`: while the
+rule fails at the published values it is not listed. `param` names a published
+parameter, or a list by its id for its item count.
+
+### Scene
+
+While an item, a fixed entry or an object is picked, the panel shows only its
+rows. **Scene**, first in the outliner or the objects strip, brings the scene's
+groups back; so does Esc in the panel, unless a field is being typed in. A
+picked entry that its rule hides, or that is deleted, also goes back to Scene.
+Do not label an entry Scene yourself. A fixed entry's rows keep their group and
+subgroup headings, which start open whatever `collapsed` says.
 
 ## Presets: keep or replace
 

@@ -5,6 +5,7 @@
    */
   import { tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
+  import type { EditorListFixed } from '../../../packages/contracts/src/index.js';
   import { fieldDefault, findField, type ListItem } from '../lists/listFields';
   import { addItem, duplicateItem, itemIdOf, moveItem, removeItem, renameItem, setItemShown, type Items } from '../lists/listItems';
   import { addedItemId, editList, itemIndex, itemLabel, selectionAfterEdit, type ListView } from '../lists/listSession';
@@ -13,6 +14,8 @@
 
   export let graph: Graph;
   export let view: ListView;
+  /** The fixed entries to list: the owner leaves out those whose `visibleWhen` fails. */
+  export let fixed: readonly EditorListFixed[] = [];
   export let recordHistory: () => void;
   /** The graph was written: the owner reads the list again. */
   export let onWritten: () => void;
@@ -127,9 +130,9 @@
 
 <section aria-label={list.label ?? list.id}>
   <h3>{list.label ?? list.id}</h3>
-  {#if list.fixed?.length}
+  {#if fixed.length}
     <ul>
-      {#each list.fixed as entry (entry.id)}
+      {#each fixed as entry (entry.id)}
         <li class:on={selectedId === `fixed:${entry.id}`}>
           <button class="name" aria-pressed={selectedId === `fixed:${entry.id}`} on:click={() => select(`fixed:${entry.id}`)}>{entry.label}</button>
         </li>

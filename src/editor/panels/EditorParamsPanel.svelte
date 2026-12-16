@@ -17,7 +17,7 @@
   import { setStudioParameter } from '../StudioParameterController';
   import { editorActive, editorSelection } from '../editorMode';
   import {
-    eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
+    eventShortcutKey, findShortcut, groupsForObject, visibleEntries, presetChanges, publishedChoices, publishedParameterGroups,
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../publishedRows';
   import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
@@ -28,6 +28,7 @@
   import { writableChanges } from '../lists/listSession';
   import { fieldShortcutChange } from '../lists/listShortcut';
   import { editorSelection as listSelection } from '../stores/editorSelection';
+  import EditorGroupHeading from './EditorGroupHeading.svelte';
   import EditorLists from './EditorLists.svelte';
   import EditorParamsExchange from './EditorParamsExchange.svelte';
   import EditorVersionRows from './EditorVersionRows.svelte';
@@ -63,7 +64,7 @@
   });
 
   $: editor = graph?.editor as EditorDeclaration | undefined;
-  $: objects = editor?.objects ?? [];
+  $: objects = visibleEntries(editor?.objects, values);
   $: picked = objects.find(object => object.id === $editorSelection);
   /** Effective published values by id for `visibleWhen`, and the `inherits` rows: re-read on every write and on the
    *  tick (an undo), and swapped only when they differ, so rows are not redrawn mid-scrub. */
@@ -75,9 +76,17 @@
     if (key !== valuesKey) { valuesKey = key; inherited = rows; values = liveEffectiveValues(graph, editor, own); }
   }
   $: if (editor && version >= 0) syncValues();
+  /** An entry of `editor.lists` is picked: its rows stand in for the scene's groups. */
+  $: listPicked = (editor?.lists ?? []).some(list => list.node === $listSelection?.nodeId && list.prop === $listSelection.prop);
+  // One thing is picked at a time, and an object that its rule hides hands back to the scene.
+  $: if (valuesKey && $editorSelection !== null && (listPicked || (editor?.objects && !picked))) editorSelection.set(null);
+  function pick(object: string | null) {
+    listSelection.set(null);
+    editorSelection.set(object);
+  }
   /** A project panel Studio can show stands in for the generated rows (`placement: "replace"`). */
   $: replaced = editor?.panel?.placement === 'replace' && editorProjectPanel(editor.panel) !== undefined;
-  $: groups = version >= 0 && !replaced ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
+  $: groups = version >= 0 && !replaced && !listPicked ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
   let groupState: GroupState = {};
   $: editorId = editor?.id ?? '';
   $: groupState = readGroupState(editorId);
@@ -92,9 +101,8 @@
   /** `editor.shortcuts`, outside text fields only, so typing a value never fires one. */
   function onKey(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
-    if (!graph || target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-    const shortcut = findShortcut(editor, eventShortcutKey(event));
-    if (!shortcut) return;
+    const shortcut = !graph || target?.closest('input, textarea, select, [contenteditable="true"]') ? undefined : findShortcut(editor, eventShortcutKey(event));
+    if (!graph || !shortcut) return leave(event, target);
     event.preventDefault();
     const preset = presets.find(candidate => candidate.id === shortcut.preset);
     if (preset) return applyPreset(preset);
@@ -103,6 +111,16 @@
     const stands = changes.length === 1 && presetForChoice(editor, changes[0]!);
     if (stands) applyPreset(stands);
     else applyChanges(changes);
+  }
+
+  let panel: HTMLElement;
+  /** Esc in the panel goes back to the scene; while typing it stays the field's own. */
+  function leave(event: KeyboardEvent, target: HTMLElement | null) {
+    if (event.key !== 'Escape' || event.defaultPrevented || !panel?.contains(target)) return;
+    if (target?.closest('textarea, select, input:not([type="range"], [type="checkbox"]), [contenteditable="true"]')) return;
+    if (!listPicked && $editorSelection === null) return;
+    event.preventDefault();
+    pick(null);
   }
 
   let versions: EditorVersionInfo[] = [];
@@ -178,13 +196,15 @@
   }
 </script>
 
-<div class="editor-panel" style={themeStyle(editor?.theme)}>
+<!-- Focusable by script only: a click on its empty space then puts Esc in the panel. -->
+<div class="editor-panel" tabindex="-1" bind:this={panel} style={themeStyle(editor?.theme)}>
   {#if editor?.help}<p class="about">{editor.help}</p>{/if}
   {#if objects.length}
-    <div class="strip" aria-label="Objects">
+    <div class="strip" role="group" aria-label="Objects">
+      <button class="chip" class:on={!listPicked && !picked} aria-pressed={!listPicked && !picked} on:click={() => pick(null)}>Scene</button>
       {#each objects as object (object.id)}
-        <button class="chip" class:on={object.id === $editorSelection} title={object.help ?? ''}
-          on:click={() => editorSelection.set(object.id === $editorSelection ? null : object.id)}>{object.label ?? object.id}</button>
+        <button class="chip" class:on={object.id === $editorSelection} aria-pressed={object.id === $editorSelection} title={object.help ?? ''}
+          on:click={() => pick(object.id === $editorSelection ? null : object.id)}>{object.label ?? object.id}</button>
       {/each}
     </div>
   {/if}
@@ -205,20 +225,18 @@
       <button class="chip" on:click={() => { asking = null; version += 1; }}>Cancel</button>
     </div>
   {/if}
-  {#if graph && editor?.lists?.length && !replaced}<EditorLists {graph} {editor} {version} {recordHistory} />{/if}
+  {#if graph && editor?.lists?.length && !replaced}<EditorLists {graph} {editor} {version} {recordHistory} sceneEntry={!objects.length} />{/if}
   {#if groups.length === 0 && !editor?.lists?.length && !replaced}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
   {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}
     {#if entry.kind === 'heading'}
-      <h3 class:sub={entry.sub}><button class="group" aria-expanded={entry.open} on:click={() => toggleGroup(entry.key, !entry.open)}>
-        <span aria-hidden="true">{entry.open ? '▾' : '▸'}</span> {entry.name} <span class="count">{entry.count}</span>
-      </button></h3>
+      <EditorGroupHeading name={entry.name} sub={entry.sub} count={entry.count} open={entry.open} onToggle={() => toggleGroup(entry.key, !entry.open)} />
     {:else}
         {@const row = entry.row}
         {#if row.node && row.parameter}
           {#key `${version}:${row.published.id}`}
-            <ParameterRow
+            <ParameterRow compact
               node={row.node}
               parameter={row.parameter}
               label={row.published.label}
@@ -256,6 +274,7 @@
     overflow-y: auto;
     padding: 8px 12px 16px;
     box-sizing: border-box;
+    outline: none;
     background: var(--bg-panel);
     color: var(--text-secondary);
   }
@@ -293,28 +312,6 @@
     margin: 0 0 8px;
     font-size: 11px;
     white-space: pre-line;
-  }
-
-  .group {
-    width: 100%;
-    padding: 2px 0;
-    background: none;
-    border: none;
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
-    text-align: left;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  .count {
-    font-weight: 400;
-  }
-
-  h3.sub {
-    margin-top: 6px;
-    text-transform: none;
   }
 
   h3 {

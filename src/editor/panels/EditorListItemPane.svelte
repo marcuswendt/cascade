@@ -15,6 +15,8 @@
   import ParameterRow from '../ParameterRow.svelte';
   import { setStudioParameter } from '../StudioParameterController';
   import { editorSelection } from '../stores/editorSelection';
+  import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
+  import EditorGroupHeading from './EditorGroupHeading.svelte';
   import EditorListFieldRow from './EditorListFieldRow.svelte';
   import EditorListRepair from './EditorListRepair.svelte';
 
@@ -39,6 +41,14 @@
   $: groups = entry?.parameters.length
     ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), entry as { id: string }), values))
     : [];
+  /** Headings start open here, whatever `collapsed` says of the scene, and remember what was toggled per entry. */
+  $: stateId = `${editor.id}:${list.id}:${itemId}`;
+  let groupState: GroupState = {};
+  $: groupState = readGroupState(stateId);
+  function toggleGroup(key: string, open: boolean) {
+    groupState = { ...groupState, [key]: open };
+    writeGroupState(stateId, groupState);
+  }
   /** A field the item leaves to a published parameter: that one's label, and its value while the item holds none. */
   const sourceOf = (field: EditorListField) => editor.parameters?.find(parameter => parameter.id === field.inherits);
   const inheritance = (source: PublishedParameter | undefined, value: unknown) => source && { from: sourceLabel(source), blank: value == null };
@@ -96,17 +106,20 @@
 {#if entry}
   <section aria-label={entry.label} on:change={release} on:focusout={release}>
     <h3>{entry.label}</h3>
-    {#each groups as group (group.name)}
-      {#each group.rows as row (row.published.id)}
+    {#each panelEntries(groups, groupState, undefined) as shown (shown.key)}
+      {#if shown.kind === 'heading'}
+        <EditorGroupHeading name={shown.name} sub={shown.sub} count={shown.count} open={shown.open} onToggle={() => toggleGroup(shown.key, !shown.open)} />
+      {:else}
+        {@const row = shown.row}
         {#if row.node && row.parameter}
-          <ParameterRow
+          <ParameterRow compact
             node={row.node} parameter={row.parameter} label={row.published.label} control={row.published.control}
             range={publishedRange(row.published, row.parameter.options ?? {})} choices={publishedChoices(row.published)}
             onChange={(value) => writePublished(row.published, value)} onRecordHistory={recordOnce}
             inherited={inherited[row.published.id]} onRevert={(blank) => { release(); writePublished(row.published, blank); release(); }}
           />
         {/if}
-      {/each}
+      {/if}
     {/each}
   </section>
 {:else if !view.missing && !view.parsed.ok}
@@ -116,7 +129,7 @@
     <h3>{itemLabel(list, item, index)}</h3>
     {#key itemId}
       {#each visibleFields(list, item) as field (field.key)}
-        <EditorListFieldRow
+        <EditorListFieldRow compact
           {field} value={shownValue(field, item, values)} error={errors[field.key]}
           inherited={inheritance(sourceOf(field), item[field.key])}
           onReset={resetter(field, item)} onChange={(value) => write(field, value)}
