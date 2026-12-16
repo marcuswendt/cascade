@@ -13,7 +13,8 @@ const EDITOR_ACTIONS = new Set(['new', 'open', 'save', 'saveAs', 'openScene', 's
 const SERVER_ACTIONS = new Set(['new', 'open', 'save', 'saveAs']);
 
 /** A menu narrowed to what works in Editor mode, without leading, trailing or doubled separators. */
-export function editorMenu<T extends { type?: string; action?: string }>(items: readonly T[], frozen: boolean): T[] {
-  const kept = items.filter(item => item.type === 'separator' || (EDITOR_ACTIONS.has(item.action ?? '') && !(frozen && SERVER_ACTIONS.has(item.action ?? ''))));
+export function editorMenu<T extends { type?: string; action?: string }>(items: readonly T[], frozen: boolean, touch = false): T[] {
+  // Presentation Mode hides the menu bar and only a key brings it back, so a touch screen is not offered it.
+  const kept = items.filter(item => item.type === 'separator' || (!(touch && item.action === 'presentationMode') &&EDITOR_ACTIONS.has(item.action ?? '') && !(frozen && SERVER_ACTIONS.has(item.action ?? ''))));
   return kept.filter((item, index) => item.type !== 'separator' || (index > 0 && kept.slice(index + 1).some(next => next.type !== 'separator') && kept[index - 1].type !== 'separator'));
 }

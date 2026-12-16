@@ -31,4 +31,10 @@ describe('Editor mode chrome', () => {
     expect(editorMenu(file, false).map(item => ('action' in item ? item.action : '-'))).toEqual(['new', 'save', '-', 'openScene', '-', 'about']);
     expect(editorMenu(file, true).map(item => ('action' in item ? item.action : '-'))).toEqual(['openScene', '-', 'about']);
   });
+
+  it('does not offer Presentation Mode on a touch screen, which has no key to leave it', () => {
+    const view = [{ action: 'presentationMode' }];
+    expect(editorMenu(view, false)).toEqual(view);
+    expect(editorMenu(view, false, true)).toEqual([]);
+  });
 });

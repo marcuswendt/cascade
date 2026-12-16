@@ -83,7 +83,8 @@
   // File shortcuts use Alt to avoid conflicting with browser shortcuts.
   const fileModKey = '⌥';
 
-  $: forMode = <T extends { type?: string; action?: string }>(items: T[]): T[] => (editorMode ? editorMenu(items, frozen) : items);
+  $: forMode = <T extends { type?: string; action?: string }>(items: T[]): T[] => (editorMode ? editorMenu(items, frozen, touch) : items);
+  const touch = window.matchMedia?.('(max-width: 719.98px), (pointer: coarse)').matches ?? false;
 
   $: fileMenuItems = forMode([
     { label: 'New Project', action: 'new', shortcut: `${fileModKey}N` },
@@ -204,7 +205,7 @@
     {/if}
 
       <!-- View Menu -->
-      <div class="menu-item" class:active={activeMenu === 'view'}>
+      <div class="menu-item" class:active={activeMenu === 'view'} hidden={viewMenuItems.length === 0}>
         <button class="menu-button" on:click={() => handleMenuClick('view')}>
           View
         </button>

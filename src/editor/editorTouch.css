@@ -10,5 +10,15 @@
   .app.editor-mode .editor-panel select,
   .app.editor-mode .editor-panel textarea,
   .app.editor-mode .editor-panel input:not([type='checkbox'], [type='range']) { min-height: 44px; font-size: 16px; }
-  .app.editor-mode .editor-panel input[type='range'] { height: 44px; }
+  /* A 44 px target around a 4 px track. */
+  .app.editor-mode .editor-panel input[type='range'] { height: 44px; background: linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat; }
+  .app.editor-mode .editor-panel input[type='range']::-webkit-slider-thumb { width: 22px; height: 22px; }
+  .app.editor-mode .editor-panel input[type='range']::-moz-range-thumb { width: 22px; height: 22px; }
+  /* A 44 px target around a 22 px box. */
+  .app.editor-mode .editor-panel input[type='checkbox'] { appearance: none; width: 44px; height: 44px; margin: 0; background: linear-gradient(var(--border), var(--border)) center / 22px 22px no-repeat; }
+  .app.editor-mode .editor-panel input[type='checkbox']:checked { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M5 11l4 4 8-8' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E") center / 22px 22px no-repeat, linear-gradient(var(--accent), var(--accent)) center / 22px 22px no-repeat; }
+  .app.editor-mode .editor-panel h3 { margin: 0; }
+  .app.editor-mode .editor-panel .key-toggle { margin-top: -12px; margin-bottom: -6px; }
+  .app.editor-mode .editor-panel :is(.key-toggle, .add-expression) { color: var(--text-tertiary); opacity: 1; }
+  .app.editor-mode .editor-panel :is(.key-toggle, .add-expression) svg { width: 16px; height: 16px; }
 }
