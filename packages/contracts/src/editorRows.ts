@@ -87,7 +87,7 @@ export function ruleHolds(rule: VisibleRule | undefined, values: Readonly<Record
 }
 
 /** Every condition in a rule, any-of groups flattened. */
-export function ruleConditions(rule: VisibleRule | undefined): VisibleCondition[] {
+function ruleConditions(rule: VisibleRule | undefined): VisibleCondition[] {
   return asList(rule).flatMap((entry) => (isObject(entry) && Array.isArray(entry.any)
     ? entry.any.flatMap((item) => ruleConditions(item as VisibleRule))
     : [entry as VisibleCondition]));
