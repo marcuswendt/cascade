@@ -45,6 +45,11 @@ describe('Editor mode: layout selection', () => {
     expect(plan.add[0]).toMatchObject({ type: 'editor', position: 'right', referencePanel: 'viewer-main', width: 360 });
   });
 
+  it('stacks the panel under the viewer on a phone', () => {
+    const plan = editorLayoutPlan(studioGroups, { hasKeyframes: false, narrow: true });
+    expect(plan.add[0]).toMatchObject({ id: EDITOR_PANEL_ID, position: 'below', referencePanel: 'viewer-main' });
+  });
+
   it('shows a timeline under the viewer only when something is keyed', () => {
     const plan = editorLayoutPlan(studioGroups, { hasKeyframes: true });
     expect(plan.add.find(panel => panel.id === EDITOR_TIMELINE_ID)).toMatchObject({ type: 'timeline', position: 'below', referencePanel: 'viewer-main' });

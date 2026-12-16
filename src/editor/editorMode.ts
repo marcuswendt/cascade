@@ -71,13 +71,13 @@ export interface EditorLayoutPlan {
  */
 export function editorLayoutPlan(
   groups: readonly DockGroupSummary[],
-  options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; viewerId?: string }>,
+  options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; viewerId?: string; narrow?: boolean }>,
 ): EditorLayoutPlan {
   const viewer = options.viewerId
     ?? groups.flatMap(group => group.panelIds).find(id => id === VIEWER_PANEL_ID || id.startsWith('viewer'))
     ?? VIEWER_PANEL_ID;
   const hide = groups.filter(group => !group.panelIds.includes(viewer)).map(group => group.id);
-  const add: PanelToAdd[] = [{ id: EDITOR_PANEL_ID, type: 'editor', title: 'Editor', position: 'right', referencePanel: viewer, width: 360 }];
+  const add: PanelToAdd[] = [{ id: EDITOR_PANEL_ID, type: 'editor', title: 'Editor', position: options.narrow ? 'below' : 'right', referencePanel: viewer, width: 360 }];
   if (options.projectPanel) {
     add.push({
       id: `project:${options.projectPanel}:editor`, type: `project:${options.projectPanel}`, title: options.projectPanel,

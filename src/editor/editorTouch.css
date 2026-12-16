@@ -1,0 +1,14 @@
+/* Editor mode on a phone (DockviewContainer stacks the viewer over the panel at the same width). */
+@media (max-width: 719.98px) {
+  .app.editor-mode { width: 100%; height: 100dvh; }
+  .app.editor-mode .dv-sash { display: none; }
+  .app.editor-mode .menu-bar { height: 48px; padding: 0 4px; }
+  .app.editor-mode .menu-center { position: static; transform: none; flex: 1; min-width: 0; }
+  .app.editor-mode .document-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app.editor-mode .menu-bar button,
+  .app.editor-mode .editor-panel button { min-width: 44px; min-height: 44px; font-size: 14px; }
+  .app.editor-mode .editor-panel select,
+  .app.editor-mode .editor-panel textarea,
+  .app.editor-mode .editor-panel input:not([type='checkbox'], [type='range']) { min-height: 44px; font-size: 16px; }
+  .app.editor-mode .editor-panel input[type='range'] { height: 44px; }
+}

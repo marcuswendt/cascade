@@ -367,6 +367,10 @@ class DockviewStore {
       this._panels = newPanels;
     });
 
+    // dockview learns its size from a ResizeObserver, a frame from now. Until then it is 0 px wide, and a
+    // width set on a group (Editor mode's panel) is lost when that first real size is shared out.
+    api.layout(container.clientWidth, container.clientHeight);
+
     // Load saved layout or default
     this.loadLayout(undefined, projectWorkspace);
 
@@ -838,7 +842,7 @@ class DockviewStore {
    * graph, its camera and every mounted panel are exactly as they were on the
    * way back (editorMode.ts).
    */
-  enterEditorMode(options: Readonly<{ hasKeyframes: boolean; projectPanel?: string }>): void {
+  enterEditorMode(options: Readonly<{ hasKeyframes: boolean; projectPanel?: string; narrow?: boolean }>): void {
     const api = this._api;
     if (!api || this._editorMode) return;
     if (!api.panels.some(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')) {
@@ -869,7 +873,7 @@ class DockviewStore {
       group.api.setVisible(false);
       record.hidden.push(id);
     }
-    for (const panel of plan.add) if (panel.width) api.getPanel(panel.id)?.group.api.setSize({ width: panel.width });
+    for (const panel of plan.add) if (panel.width) api.getPanel(panel.id)?.group.api.setSize(options.narrow ? { height: api.height * 0.55 } : { width: panel.width });
     // No tab strip: its tabs, add, fold, lock and close controls all lead back into Studio.
     for (const id of [plan.viewer, ...record.added]) {
       const group = api.getPanel(id)?.group;

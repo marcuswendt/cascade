@@ -24,6 +24,7 @@
 
   // Import Dockview styles
   import 'dockview/dist/styles/dockview.css';
+  import '../editorTouch.css';
   import { ensureProjectStudioPreferences } from '../stores/nodePreview';
   import { prepareWorkspace } from './workspacePersistence';
   import { editorProjectPanel, type StudioMode } from '../editorMode';
@@ -59,7 +60,14 @@
    * Bring the dock in line with `mode`. A different graph in Editor mode
    * (a document opened) re-plans, since its project panel and keys differ.
    */
-  function applyMode(next: StudioMode, current: Graph | undefined, ready: boolean): void {
+  const phone = window.matchMedia?.('(max-width: 719.98px)');
+  let narrow = phone?.matches ?? false;
+  let appliedNarrow = false;
+  const onPhone = () => (narrow = phone.matches);
+  phone?.addEventListener('change', onPhone);
+  onDestroy(() => phone?.removeEventListener('change', onPhone));
+
+  function applyMode(next: StudioMode, current: Graph | undefined, ready: boolean, narrow: boolean): void {
     if (!ready) return;
     if (next === 'studio') {
       const wasEditor = dockviewStore.inEditorMode;
@@ -70,16 +78,18 @@
       studioGraph = current;
       return;
     }
-    if (dockviewStore.inEditorMode && appliedGraph === current) return;
+    if (dockviewStore.inEditorMode && appliedGraph === current && appliedNarrow === narrow) return;
     dockviewStore.exitEditorMode();
     appliedGraph = current;
+    appliedNarrow = narrow;
     dockviewStore.enterEditorMode({
+      narrow,
       hasKeyframes: collectTracks(current as Parameters<typeof collectTracks>[0]).length > 0,
       projectPanel: editorProjectPanel(current?.editor?.panel),
     });
   }
 
-  $: applyMode(mode, graph, dockReady);
+  $: applyMode(mode, graph, dockReady, narrow);
 
   let containerEl: HTMLElement;
 
