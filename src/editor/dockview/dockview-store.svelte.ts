@@ -861,6 +861,7 @@ class DockviewStore {
       group.api.setVisible(false);
       record.hidden.push(id);
     }
+    for (const panel of plan.add) if (panel.width) api.getPanel(panel.id)?.group.api.setSize({ width: panel.width });
     api.getPanel(plan.viewer)?.api.setActive();
   }
 

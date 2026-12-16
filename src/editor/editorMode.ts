@@ -10,6 +10,7 @@
  * hidden group's panels mounted, where `fromJSON` would rebuild every one.
  */
 import { writable } from 'svelte/store';
+import { isVisible } from '@cascade/runtime/editor';
 import { normalizeShortcutKey } from '../../packages/contracts/src/index.js';
 import type {
   EditorDeclaration, EditorObject, EditorPanelDeclaration, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
@@ -48,6 +49,8 @@ export interface PanelToAdd {
   readonly position: 'right' | 'below' | 'within';
   readonly referencePanel: string;
   readonly params?: Record<string, unknown>;
+  /** Width its group opens at, in px; the dock sash still resizes it. */
+  readonly width?: number;
 }
 
 export interface EditorLayoutPlan {
@@ -73,7 +76,7 @@ export function editorLayoutPlan(
     ?? groups.flatMap(group => group.panelIds).find(id => id === VIEWER_PANEL_ID || id.startsWith('viewer'))
     ?? VIEWER_PANEL_ID;
   const hide = groups.filter(group => !group.panelIds.includes(viewer)).map(group => group.id);
-  const add: PanelToAdd[] = [{ id: EDITOR_PANEL_ID, type: 'editor', title: 'Editor', position: 'right', referencePanel: viewer }];
+  const add: PanelToAdd[] = [{ id: EDITOR_PANEL_ID, type: 'editor', title: 'Editor', position: 'right', referencePanel: viewer, width: 360 }];
   if (options.projectPanel) {
     add.push({
       id: `project:${options.projectPanel}:editor`, type: `project:${options.projectPanel}`, title: options.projectPanel,
@@ -137,6 +140,14 @@ export interface PublishedRow<N = unknown, P = unknown> {
   readonly parameter: P | null;
 }
 
+type Choice = { value: unknown; label: string };
+type LiveParameter = { name: string; value?: unknown; options?: { choices?: Choice[] } };
+
+/** The live parameter a published one sets, or null when the graph lacks it. */
+function liveParameter(graph: ParameterSource | null | undefined, published: PublishedParameter): LiveParameter | null {
+  return graph?.getNode(published.node)?.parameters.find(candidate => candidate.name === published.prop) ?? null;
+}
+
 /** Each published parameter resolved to the live node and parameter it sets. */
 export function publishedRows<S extends ParameterSource>(
   graph: S | null | undefined,
@@ -145,11 +156,31 @@ export function publishedRows<S extends ParameterSource>(
   return groups.map(group => ({
     name: group.name,
     rows: group.parameters.map(published => {
-      const node = graph?.getNode(published.node) ?? null;
-      const parameter = node?.parameters.find(candidate => candidate.name === published.prop) ?? null;
-      return { published, node: parameter ? node as any : null, parameter };
+      const parameter = liveParameter(graph, published);
+      return { published, node: parameter ? graph?.getNode(published.node) as any : null, parameter };
     }),
   }));
+}
+
+/** Each published parameter's current value by published id: what `visibleWhen` reads. */
+export function publishedValues(graph: ParameterSource | null | undefined, editor: EditorDeclaration | undefined): Record<string, unknown> {
+  return Object.fromEntries((editor?.parameters ?? []).map(published => [published.id, liveParameter(graph, published)?.value]));
+}
+
+/** A published `options` list as select choices (a bare value is its own label); undefined when it lists none. */
+export function publishedChoices(parameter: PublishedParameter): Choice[] | undefined {
+  const options = parameter.options as readonly unknown[] | undefined;
+  return options?.length ? options.map(option => (option !== null && typeof option === 'object' ? option as Choice : { value: option, label: String(option) })) : undefined;
+}
+
+/** Groups narrowed to the parameters `keep` accepts; groups left empty go. */
+function narrowGroups(groups: readonly PublishedGroup[], keep: (parameter: PublishedParameter) => boolean): PublishedGroup[] {
+  return groups.map(group => ({ name: group.name, parameters: group.parameters.filter(keep) })).filter(group => group.parameters.length > 0);
+}
+
+/** The groups without the parameters whose `visibleWhen` fails at these values (by published id). */
+export function visibleGroups(groups: readonly PublishedGroup[], values: Readonly<Record<string, unknown>>): PublishedGroup[] {
+  return narrowGroups(groups, parameter => isVisible(parameter, values));
 }
 
 /**
@@ -175,9 +206,7 @@ export const editorSelection = writable<string | null>(null);
 export function groupsForObject(groups: readonly PublishedGroup[], object: EditorObject | undefined): PublishedGroup[] {
   if (!object?.parameters?.length) return [...groups];
   const keep = new Set(object.parameters);
-  return groups
-    .map(group => ({ name: group.name, parameters: group.parameters.filter(parameter => keep.has(parameter.id)) }))
-    .filter(group => group.parameters.length > 0);
+  return narrowGroups(groups, parameter => keep.has(parameter.id));
 }
 
 /** The keyboard event as `normalizeShortcutKey` spells a binding (⌘ and Ctrl are both `Mod`). */
@@ -192,8 +221,9 @@ export function findShortcut(editor: EditorDeclaration | undefined, key: string)
 
 /**
  * What a shortcut writes. A preset shortcut writes the preset; a parameter
- * shortcut sets a value, steps a number (clamped to the published range) or
- * flips a bool. An unknown preset or parameter changes nothing.
+ * shortcut sets a value, steps a number (clamped to the published range),
+ * flips a bool or cycles a select through its choices (published options,
+ * else the prop's), wrapping. An unknown preset or parameter changes nothing.
  */
 export function shortcutChanges(
   graph: ParameterSource,
@@ -205,12 +235,16 @@ export function shortcutChanges(
     return preset ? presetChanges(graph, editor, preset) : [];
   }
   const published = editor?.parameters?.find(parameter => parameter.id === shortcut.param);
-  const parameter = published && graph.getNode(published.node)?.parameters.find(candidate => candidate.name === published.prop);
+  const parameter = published && liveParameter(graph, published);
   if (!published || !parameter) return [];
-  const current = (parameter as { value?: unknown }).value;
+  const current = parameter.value;
   let value: unknown = shortcut.set;
   if (shortcut.toggle) value = !current;
-  else if (shortcut.step !== undefined) {
+  else if (shortcut.cycle !== undefined) {
+    const values = (publishedChoices(published) ?? parameter.options?.choices ?? []).map(choice => choice.value);
+    const at = values.findIndex(candidate => Object.is(candidate, current)), n = values.length;
+    value = n ? values[((Math.max(at, shortcut.cycle > 0 ? -1 : 0) + shortcut.cycle) % n + n) % n] : undefined;
+  } else if (shortcut.step !== undefined) {
     if (typeof current !== 'number') return [];
     value = Math.min(published.max ?? Infinity, Math.max(published.min ?? -Infinity, current + shortcut.step));
   }

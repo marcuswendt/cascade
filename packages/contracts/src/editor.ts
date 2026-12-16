@@ -103,8 +103,10 @@ export interface EditorObject {
 
 /**
  * A key and what it does: apply `preset`, or change published parameter
- * `param` by `set` (a value), `step` (added to a number) or `toggle` (a bool).
- * Keys are `+`-joined: `Mod+ArrowUp`, `Shift+R`, `1` (`Mod` is ⌘ on a Mac, Ctrl elsewhere).
+ * `param` by `set` (a value), `step` (added to a number), `toggle` (a bool) or
+ * `cycle` (moves a select that many choices along, wrapping: `Mod+ArrowRight`
+ * `cycle: 1` is next, `-1` previous; choices are the published options, else
+ * the prop's). Keys are `+`-joined: `Mod+ArrowUp`, `Shift+R`, `1` (`Mod` is ⌘ on a Mac, Ctrl elsewhere).
  */
 export interface EditorShortcut {
   readonly key: string;
@@ -114,6 +116,7 @@ export interface EditorShortcut {
   readonly set?: JsonValue;
   readonly step?: number;
   readonly toggle?: boolean;
+  readonly cycle?: number;
 }
 
 /** CSS colours and a font family for the editor panel. */
@@ -227,15 +230,17 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
         const key = normalizeShortcutKey(shortcut.key);
         if (keys.has(key)) error("duplicate-shortcut", `Shortcut ${shortcut.key} is bound twice`);
         keys.add(key);
-        const actions = ["set", "step", "toggle"].filter((name) => shortcut[name] !== undefined).length;
+        const actions = ["set", "step", "toggle", "cycle"].filter((name) => shortcut[name] !== undefined).length;
         if (typeof shortcut.preset === "string") {
           if (shortcut.param !== undefined || actions) error("shortcut-action", `Shortcut ${shortcut.key} names a preset and a parameter change`);
           else if (!presets.has(shortcut.preset)) error("shortcut-preset", `Shortcut ${shortcut.key} applies unknown preset ${shortcut.preset}`);
         } else if (typeof shortcut.param === "string") {
           if (!params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
-          if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step or toggle`);
+          if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step, toggle or cycle`);
           if (shortcut.step !== undefined && !(typeof shortcut.step === "number" && Number.isFinite(shortcut.step)))
             error("shortcut-action", `Shortcut ${shortcut.key} steps by a number`);
+          if (shortcut.cycle !== undefined && !(Number.isInteger(shortcut.cycle) && shortcut.cycle !== 0))
+            error("shortcut-action", `Shortcut ${shortcut.key} cycles by a whole number of choices other than 0`);
         } else error("shortcut-action", `Shortcut ${shortcut.key} needs a preset or a param`);
       }
     }

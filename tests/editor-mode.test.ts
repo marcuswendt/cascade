@@ -42,7 +42,7 @@ describe('Editor mode: layout selection', () => {
     expect(plan.viewer).toBe('viewer-main');
     expect(plan.hide).toEqual(['g-graph', 'g-timeline', 'g-log', 'g-params']);
     expect(plan.add.map(panel => panel.id)).toEqual([EDITOR_PANEL_ID]);
-    expect(plan.add[0]).toMatchObject({ type: 'editor', position: 'right', referencePanel: 'viewer-main' });
+    expect(plan.add[0]).toMatchObject({ type: 'editor', position: 'right', referencePanel: 'viewer-main', width: 360 });
   });
 
   it('shows a timeline under the viewer only when something is keyed', () => {

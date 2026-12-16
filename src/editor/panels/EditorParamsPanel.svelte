@@ -15,8 +15,8 @@
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
   import {
-    editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedParameterGroups,
-    publishedRange, publishedRows, shortcutChanges, themeStyle,
+    editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
+    publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
 
@@ -38,6 +38,7 @@
     const timer = setInterval(() => {
       const next = `${JSON.stringify(graph?.editor?.parameters ?? [])}|${graph?.nodes.length ?? 0}|${graph?.nodes.map(n => n.id).join(',') ?? ''}`;
       if (next !== fingerprint) { fingerprint = next; version += 1; }
+      syncValues();
     }, 400);
     const release = () => { recorded = false; };
     window.addEventListener('mouseup', release);
@@ -48,7 +49,16 @@
   $: editor = graph?.editor as EditorDeclaration | undefined;
   $: objects = editor?.objects ?? [];
   $: picked = objects.find(object => object.id === $editorSelection);
-  $: groups = version >= 0 ? publishedRows(graph, groupsForObject(publishedParameterGroups(editor), picked)) : [];
+  /** Published values by id for `visibleWhen`: re-read on every write and on the
+   *  tick (an undo), and swapped only when they differ, so rows are not redrawn mid-scrub. */
+  let values: Record<string, unknown> = {};
+  let valuesKey = '';
+  function syncValues() {
+    const next = publishedValues(graph, editor), key = JSON.stringify(next);
+    if (key !== valuesKey) { valuesKey = key; values = next; }
+  }
+  $: if (editor && version >= 0) syncValues();
+  $: groups = version >= 0 ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
   $: presets = (editor?.presets ?? []) as readonly EditorPreset[];
   $: storage = editor ? editorStorageFor(editor.storage, editor.id) : null;
   $: if (storage) refreshVersions(storage);
@@ -99,6 +109,7 @@
   function write(published: PublishedParameter, value: unknown) {
     const node = graph?.getNode(published.node);
     setStudioParameter(node, published.prop, value, recordOnce);
+    syncValues();
   }
 
   function applyPreset(preset: EditorPreset) {
@@ -111,6 +122,7 @@
     for (const change of changes) setStudioParameter(graph.getNode(change.node), change.prop, change.value);
     recorded = false;
     version += 1;
+    syncValues();
   }
 </script>
 
@@ -146,6 +158,7 @@
               parameter={row.parameter}
               label={row.published.label}
               range={publishedRange(row.published, row.parameter.options ?? {})}
+              choices={publishedChoices(row.published)}
               onChange={(value) => write(row.published, value)}
               onRecordHistory={recordOnce}
             />

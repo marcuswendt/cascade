@@ -29,6 +29,8 @@
   export let label: string | undefined = undefined;
   /** Narrows the slider (a published range); unset fields keep the prop's. */
   export let range: { min?: number; max?: number; step?: number } | undefined = undefined;
+  /** Draws a non-numeric row as a select of these (published options), whatever the prop declares. */
+  export let choices: { value: unknown; label: string }[] | undefined = undefined;
 
   let keyTick = 0;
   let scrubLabel: HTMLElement | null = null;
@@ -71,7 +73,7 @@
   }
 
   function asPort() {
-    return { name: title, dataType: parameter.dataType, value: parameter.value, connections: [], options: parameter.options ?? {} };
+    return { name: title, dataType: parameter.dataType, value: parameter.value, connections: [], options: choices ? { ...parameter.options, choices } : parameter.options ?? {} };
   }
 </script>
 

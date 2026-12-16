@@ -4,9 +4,12 @@ import {
   eventShortcutKey,
   findShortcut,
   groupsForObject,
+  publishedChoices,
   publishedParameterGroups,
+  publishedValues,
   shortcutChanges,
   themeStyle,
+  visibleGroups,
 } from '@/editor/editorMode';
 import { editorStorageFor, localEditorStorage, registerEditorStorage } from '@/editor/editorStorage';
 
@@ -49,6 +52,49 @@ describe('Editor keys: shortcuts', () => {
     expect(shortcutChanges(graph, editor, findShortcut(editor, press('R'))!)).toEqual([{ node: 'n', prop: 'hue', value: 0 }]);
     expect(shortcutChanges(graph, editor, findShortcut(editor, press('1'))!).map(change => change.prop)).toEqual(['size', 'hue']);
     expect(findShortcut(editor, press('q'))).toBeUndefined();
+  });
+});
+
+describe('Editor keys: selects and contextual rows', () => {
+  const choices = { choices: ['none', 'union', 'smooth-union'].map(value => ({ value, label: value })) };
+  const live: Record<string, { value: unknown; options?: object }> = { look: { value: 'b' }, op: { value: 'none', options: choices }, k: { value: 0.1 } };
+  const node = { getNode: () => ({ id: 'v', parameters: Object.entries(live).map(([name, entry]) => ({ name, ...entry })) }) };
+  const cycling: EditorDeclaration = {
+    id: 'cycle',
+    parameters: [
+      { id: 'look', node: 'v', prop: 'look', control: 'select', options: ['a', { value: 'b', label: 'Bee' }, 'c'], group: 'Look' },
+      { id: 'op', node: 'v', prop: 'op', group: 'Shape' },
+      { id: 'k', node: 'v', prop: 'k', group: 'Shape', visibleWhen: { param: 'op', in: ['smooth-union'] } },
+    ],
+    shortcuts: [
+      { key: 'Mod+ArrowRight', param: 'look', cycle: 1 }, { key: 'Mod+ArrowLeft', param: 'look', cycle: -1 },
+      { key: 'Mod+ArrowUp', param: 'op', cycle: -1 },
+    ],
+  };
+  const cycle = (key: string) => shortcutChanges(node, cycling, findShortcut(cycling, press(key, { metaKey: true }))!)[0]?.value;
+
+  it('cycles a select through the published options, else the prop choices, wrapping both ways', () => {
+    expect([cycle('ArrowRight'), cycle('ArrowLeft'), cycle('ArrowUp')]).toEqual(['c', 'a', 'smooth-union']);
+    live.look.value = 'c';
+    expect(cycle('ArrowRight')).toBe('a');
+    live.look.value = 'gone';
+    expect([cycle('ArrowRight'), cycle('ArrowLeft')]).toEqual(['a', 'c']);
+  });
+
+  it('turns published options into select choices, bare values labelling themselves', () => {
+    expect(publishedChoices(cycling.parameters![0])).toEqual([{ value: 'a', label: 'a' }, { value: 'b', label: 'Bee' }, { value: 'c', label: 'c' }]);
+    expect(publishedChoices(cycling.parameters![1])).toBeUndefined();
+  });
+
+  it('hides rows whose visibleWhen fails at the current values and drops groups left empty', () => {
+    const groups = publishedParameterGroups(cycling);
+    const shown = () => visibleGroups(groups, publishedValues(node, cycling)).map(group => group.parameters.map(parameter => parameter.id));
+    live.op.value = 'none';
+    expect(shown()).toEqual([['look'], ['op']]);
+    live.op.value = 'smooth-union';
+    expect(shown()).toEqual([['look'], ['op', 'k']]);
+    expect(visibleGroups(groups, { look: 'a' }).map(group => group.name)).toEqual(['Look', 'Shape']);
+    expect(visibleGroups(publishedParameterGroups({ id: 'x', parameters: [cycling.parameters![2]] }), { op: 'none' })).toEqual([]);
   });
 });
 
