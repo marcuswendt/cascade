@@ -6,7 +6,6 @@ export function createNodeRuntimeHost(
 ): RuntimeHost {
   const {
     modules,
-    legacyShell,
     now = () => Date.now(),
     report = () => {},
     ...capabilities
@@ -14,7 +13,6 @@ export function createNodeRuntimeHost(
   return {
     environment: "server",
     modules,
-    legacyShell,
     capabilities,
     now,
     report,

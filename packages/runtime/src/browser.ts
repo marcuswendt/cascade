@@ -5,7 +5,6 @@ export function createBrowserRuntimeHost(
 ): RuntimeHost {
   const {
     modules,
-    legacyShell,
     now = () => Date.now(),
     report = () => {},
     ...capabilities
@@ -13,7 +12,6 @@ export function createBrowserRuntimeHost(
   return {
     environment: "browser",
     modules,
-    legacyShell,
     capabilities,
     now,
     report,

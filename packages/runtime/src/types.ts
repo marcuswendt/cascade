@@ -111,7 +111,6 @@ export interface RuntimeHost {
   readonly modules: {
     resolve(moduleId: string): Promise<NodeRegistration | null>;
   };
-  readonly legacyShell?: LegacyShellBindingFactory;
   /** The graph file being run, absolute, when the host knows it. Reaches nodes as `context.graphFile` so a cache can sit beside the graph. */
   readonly graphFile?: string;
   /** Where `cascade.core.Cache` keeps values. Without one a Cache node passes its value through and reports `off`. */
@@ -124,21 +123,6 @@ export interface RuntimeHost {
   readonly autoCache?: { readonly minMs: number };
   now(): number;
   report(diagnostic: Diagnostic): void;
-}
-export interface LegacyShellBindingFactory {
-  readonly kind: "server-direct" | "browser-http";
-  preflight(
-    registration: LegacyNodeRegistration,
-    host: Readonly<{ environment: RuntimeHost["environment"] }>,
-  ): readonly Diagnostic[];
-  bind(
-    context: Readonly<{
-      phase: "initialization" | "run";
-      lifecycleId: string;
-      signal: CascadeAbortSignal;
-    }>,
-  ): Promise<ShellCapability>;
-  dispose?(): void | Promise<void>;
 }
 export interface ServerBridgeCapability {
   execute(
@@ -409,16 +393,12 @@ export interface LoadedCascadeGraph {
 }
 export interface NodeRuntimeHostOptions extends RuntimeCapabilities {
   readonly modules: RuntimeHost["modules"];
-  readonly legacyShell?: LegacyShellBindingFactory &
-    Readonly<{ kind: "server-direct" }>;
   readonly now?: () => number;
   readonly report?: (diagnostic: Diagnostic) => void;
 }
 export interface BrowserRuntimeHostOptions
   extends Omit<RuntimeCapabilities, "files" | "python" | "shell"> {
   readonly modules: RuntimeHost["modules"];
-  readonly legacyShell?: LegacyShellBindingFactory &
-    Readonly<{ kind: "browser-http" }>;
   readonly now?: () => number;
   readonly report?: (diagnostic: Diagnostic) => void;
 }

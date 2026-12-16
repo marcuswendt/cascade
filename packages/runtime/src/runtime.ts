@@ -198,7 +198,6 @@ class Runtime implements CascadeRuntime {
     if (this.disposed) return;
     this.disposed = true;
     await Promise.all([...this.graphs].map((graph) => graph.dispose()));
-    await this.host.legacyShell?.dispose?.();
   }
 }
 
