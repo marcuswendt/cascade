@@ -91,3 +91,69 @@ describe('playback against the wall clock', () => {
     expect(t.frame).toBe(4);
   });
 });
+
+describe('realtime mode with a frame cache', () => {
+  it('shows a cached frame while a cook is still running, and drops an uncached one', () => {
+    const t = transport();
+    const cached = new Set([2]);
+    t.play(0);
+    expect(t.advance(100, true, f => cached.has(f))).toBe(2);
+    expect(t.advance(200, true, f => cached.has(f))).toBeNull();
+    expect(t.dropped).toBe(1);
+  });
+});
+
+describe('sequential mode', () => {
+  function sequential(overrides: Partial<typeof range> = {}) {
+    const t = transport(overrides);
+    t.mode = 'sequential';
+    return t;
+  }
+
+  it('shows every frame, waiting for a slow cook instead of dropping', () => {
+    const t = sequential();
+    t.play(0);
+    expect(t.advance(100, true)).toBeNull();   // frame 2 is due but frame 1 still cooks
+    expect(t.advance(500, true)).toBeNull();
+    expect(t.advance(600, false)).toBe(2);     // late: one frame on, not frame 7
+    expect(t.dropped).toBe(0);
+    // The clock restarted at frame 2, so frame 3 gets its full 100ms.
+    expect(t.advance(650, false)).toBeNull();
+    expect(t.advance(700, false)).toBe(3);
+  });
+
+  it('never plays faster than the fps', () => {
+    const t = sequential();
+    t.play(0);
+    expect(t.advance(50)).toBeNull();
+    expect(t.advance(100)).toBe(2);
+    expect(t.advance(150)).toBeNull();
+    expect(t.advance(200)).toBe(3);
+  });
+
+  it('shows a cached frame without waiting for the cook in flight', () => {
+    const t = sequential();
+    t.play(0);
+    expect(t.advance(100, true, f => f === 2)).toBe(2);
+  });
+
+  it('plays in real time once every frame is cached', () => {
+    const t = sequential();
+    t.play(0);
+    expect(t.advance(300, false, () => true, true)).toBe(4);
+  });
+
+  it('wraps when looping and stops at the end when not', () => {
+    const looping = sequential({ loop: true });
+    looping.setFrame(10);
+    looping.play(0);
+    expect(looping.advance(100)).toBe(1);
+    const once = sequential();
+    once.setFrame(10);
+    once.play(0); // on the last frame: restarts from the start
+    expect(once.frame).toBe(1);
+    once.setFrame(10, 0);
+    expect(once.advance(100)).toBeNull();
+    expect(once.playing).toBe(false);
+  });
+});

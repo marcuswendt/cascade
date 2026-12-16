@@ -10,7 +10,15 @@
  * slow cook loses frames instead of falling behind. Advancing by +1 per cook
  * would keep every frame and drift further from real time the longer it ran,
  * which is the failure this shape exists to avoid.
+ *
+ * That is `realtime` mode. `sequential` is the other Houdini mode: every frame
+ * is shown, one after the next, never faster than the fps and slower when a
+ * cook takes longer. Both ask `ready(frame)` whether a frame is cached; a
+ * cached frame costs no cook, so it is shown even while one is running, and
+ * once `allReady` says the whole range is cached both modes play in real time.
  */
+
+export type PlaybackMode = 'realtime' | 'sequential';
 
 export interface TransportRange {
   start: number;
@@ -28,6 +36,7 @@ export class Transport {
   /** Frames the clock asked for while a cook was still running. Reported so
    *  the panel can say plainly that playback is not keeping up. */
   private _dropped = 0;
+  mode: PlaybackMode = 'realtime';
 
   constructor(public range: TransportRange, frame = range.start) {
     this._frame = frame;
@@ -83,14 +92,17 @@ export class Transport {
    *
    * `busy` true means a cook from the previous frame has not finished: the
    * request is dropped and the anchor is left alone, so the next free tick
-   * lands on whatever frame real time has reached by then.
+   * lands on whatever frame real time has reached by then. A frame `ready`
+   * says is cached is shown regardless.
    */
-  advance(now: number, busy = false): number | null {
+  advance(now: number, busy = false, ready: (frame: number) => boolean = () => false, allReady = false): number | null {
     if (!this._playing) return null;
 
     const elapsed = Math.max(0, now - this.anchorMs) / 1000;
     let target = Math.floor(this.anchorFrame + elapsed * this.range.fps);
     if (target === this._frame) return null;
+
+    if (this.mode === 'sequential' && !allReady) return this.advanceSequential(now, target, busy, ready);
 
     if (target > this.range.end) {
       if (!this.range.loop) {
@@ -106,12 +118,37 @@ export class Transport {
       this.anchorFrame = target;
     }
 
-    if (busy) {
+    if (busy && !ready(target)) {
       this._dropped += 1;
       return null;
     }
 
     this._frame = target;
     return target;
+  }
+
+  /**
+   * One frame on from the current one, once real time has reached it. On
+   * time, the anchor stays, so a cached run plays at exactly the fps; late,
+   * the clock restarts from the frame shown, so the next one gets its full
+   * frame time instead of being rushed to catch up.
+   */
+  private advanceSequential(now: number, target: number, busy: boolean, ready: (frame: number) => boolean): number | null {
+    if (target < this._frame) return null; // the clock was re-anchored ahead of the head
+    let next = this._frame + 1;
+    if (next > this.range.end) {
+      if (!this.range.loop) {
+        this._playing = false;
+        return null;
+      }
+      next = this.range.start;
+    }
+    if (busy && !ready(next)) return null; // wait for it: nothing is dropped in this mode
+    if (target !== this._frame + 1 || next === this.range.start) {
+      this.anchorMs = now;
+      this.anchorFrame = next;
+    }
+    this._frame = next;
+    return next;
   }
 }
