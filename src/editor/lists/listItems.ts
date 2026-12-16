@@ -5,13 +5,23 @@
  * graph write and its undo step by comparing references.
  */
 import type { EditorList } from '../../../packages/contracts/src/index.js';
+import type { ParameterSource } from '../editorMode';
 import { checkFieldValue, fieldDefault, findField, type ListItem } from './listFields';
 
 export type Items = readonly ListItem[];
 export type ParsedList = { ok: true; items: ListItem[] } | { ok: false; error: string };
 export type EditedList = { ok: true; items: Items } | { ok: false; error: string };
 
-const isItem = (value: unknown): value is ListItem => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** One prop write, as the graph takes it. A list's value is always its whole text. */
+export type PropChange = { node: string; prop: string; value: unknown };
+/** A prop's current value by node and prop name; undefined when the graph lacks it. */
+export type ReadProp = (node: string, prop: string) => unknown;
+
+export function graphReader(graph: ParameterSource): ReadProp {
+  return (node, prop) => (graph.getNode(node)?.parameters.find(parameter => parameter.name === prop) as { value?: unknown } | undefined)?.value;
+}
+
+const isItem =(value: unknown): value is ListItem => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Items from already-parsed JSON. */
 export function listItemsFrom(value: unknown, list: EditorList): ParsedList {

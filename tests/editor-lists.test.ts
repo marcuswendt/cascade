@@ -5,6 +5,7 @@ import {
   addItem, duplicateItem, itemIdOf, listText, moveItem, newItem, nextItemId, parseListValue, removeItem, renameItem,
   serializeListValue, setItemField, setItemShown,
 } from '@/editor/lists/listItems';
+import { fieldShortcutChange } from '@/editor/lists/listShortcut';
 
 const list: EditorList = {
   id: 'objects',
@@ -179,5 +180,38 @@ describe('Editor lists: fields', () => {
     expect(cycleFieldValue(list, { shape: 'box' }, 'shape', 1)).toBe('sphere');
     expect(cycleFieldValue(list, { shape: 'sphere' }, 'shape', -1)).toBe('box');
     expect(cycleFieldValue(list, {}, 'radius', 1)).toBeUndefined();
+  });
+});
+
+const graphOf = (props: Record<string, unknown>) => ({
+  getNode: (id: string) => id === 'pulse' ? { id, parameters: Object.entries(props).map(([name, value]) => ({ name, value })) } : null,
+});
+
+describe('Editor lists: field shortcut', () => {
+  const shortcut = { key: 'Mod+ArrowRight', param: 'objects', cycle: 1, field: 'shape' };
+  const graph = graphOf({ objects: serializeListValue(two), look: 'a' });
+  const pick = (itemId: string) => ({ nodeId: 'pulse', prop: 'objects', itemId });
+
+  it('needs a cycle, a list and a select field of it', () => {
+    const check = (change: object) => validateEditorKeys({ ...editor, shortcuts: [{ ...shortcut, ...change }] } as never).map(issue => issue.code);
+    expect(check({})).toEqual([]);
+    expect(check({ param: 'look' })).toEqual(['lists/shortcut-field']);
+    expect(check({ field: 'radius' })).toEqual(['lists/shortcut-field']);
+    expect(check({ cycle: undefined, step: 1 })).toEqual(['lists/shortcut-field']);
+    expect(check({ field: undefined })).toEqual(['editor/shortcut-parameter']);
+  });
+
+  it('cycles the selected item only', () => {
+    const change = fieldShortcutChange(editor, shortcut, pick('b'), graph)!;
+    expect(change).toMatchObject({ node: 'pulse', prop: 'objects' });
+    expect(JSON.parse(change.value as string)).toEqual([two[0], { ...two[1], shape: 'sphere' }]);
+  });
+
+  it('falls back to the published parameter without a selected item', () => {
+    const same: EditorDeclaration = { ...editor, parameters: [{ id: 'objects', node: 'pulse', prop: 'look', options: ['a', 'b'] }] };
+    for (const selection of [null, pick('fixed:scene'), pick('gone'), { ...pick('b'), nodeId: 'other' }]) {
+      expect(fieldShortcutChange(same, shortcut, selection, graph)).toEqual({ node: 'pulse', prop: 'look', value: 'b' });
+      expect(fieldShortcutChange(editor, shortcut, selection, graph)).toBeNull();
+    }
   });
 });

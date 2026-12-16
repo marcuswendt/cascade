@@ -126,6 +126,12 @@ export interface EditorShortcut {
   readonly step?: number;
   readonly toggle?: boolean;
   readonly cycle?: number;
+  /**
+   * With `cycle` and `param` naming an `editor.lists` id: cycles this select
+   * field of the selected item. With no item selected, `param` is read as a
+   * published parameter id as usual, and does nothing if there is none.
+   */
+  readonly field?: string;
 }
 
 /** CSS colours and a font family for the editor panel. */
@@ -244,7 +250,8 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
           if (shortcut.param !== undefined || actions) error("shortcut-action", `Shortcut ${shortcut.key} names a preset and a parameter change`);
           else if (!presets.has(shortcut.preset)) error("shortcut-preset", `Shortcut ${shortcut.key} applies unknown preset ${shortcut.preset}`);
         } else if (typeof shortcut.param === "string") {
-          if (!params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
+          // With `field`, param names a list: validateEditorLists checks it.
+          if (shortcut.field === undefined && !params.has(shortcut.param)) error("shortcut-parameter", `Shortcut ${shortcut.key} changes unknown parameter ${shortcut.param}`);
           if (actions !== 1) error("shortcut-action", `Shortcut ${shortcut.key} needs exactly one of set, step, toggle or cycle`);
           if (shortcut.step !== undefined && !(typeof shortcut.step === "number" && Number.isFinite(shortcut.step)))
             error("shortcut-action", `Shortcut ${shortcut.key} steps by a number`);

@@ -84,8 +84,28 @@ export function listFieldProblem(field: EditorListField, value: unknown): string
   }
 }
 
-/** Checks `editor.lists` against its shape and the declaration's own parameters. */
+/** Checks `editor.lists`, and the shortcuts that name a list field, against the declaration's own ids. */
 export function validateEditorLists(editor: EditorDeclaration): EditorKeyIssue[] {
+  return [...listIssues(editor), ...fieldShortcutIssues(editor)];
+}
+
+function fieldShortcutIssues(editor: EditorDeclaration): EditorKeyIssue[] {
+  const { lists, shortcuts } = editor as { lists?: unknown; shortcuts?: unknown };
+  const out: EditorKeyIssue[] = [];
+  for (const shortcut of (Array.isArray(shortcuts) ? shortcuts : []) as unknown[]) {
+    if (!isObject(shortcut) || shortcut.field === undefined) continue;
+    const list = (Array.isArray(lists) ? lists as unknown[] : []).filter(isObject).find((candidate) => candidate.id === shortcut.param);
+    const field = (Array.isArray(list?.fields) ? list.fields as unknown[] : []).filter(isObject).find((candidate) => candidate.key === shortcut.field);
+    const problem = shortcut.cycle === undefined ? "has a field but no cycle"
+      : !list ? `has a field, so param must name a list, got ${JSON.stringify(shortcut.param)}`
+      : field?.control !== "select" ? `cycles ${JSON.stringify(shortcut.field)}, which is not a select field of list ${list.id}`
+      : null;
+    if (problem) out.push({ severity: "error", code: "lists/shortcut-field", message: `Shortcut ${shortcut.key} ${problem}` });
+  }
+  return out;
+}
+
+function listIssues(editor: EditorDeclaration): EditorKeyIssue[] {
   const out: EditorKeyIssue[] = [];
   const error = (code: string, message: string) => out.push({ severity: "error", code: `lists/${code}`, message });
   const warn = (code: string, message: string) => out.push({ severity: "warning", code: `lists/${code}`, message });
