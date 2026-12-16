@@ -76,7 +76,9 @@ const LIMIT = 750;
 // Raised 108,750 → 109,750 on 2026-12-16 for merging the editor declaration keys (viewport, objects,
 // shortcuts, theme, storage, help) and the Viewer's param camera (orbit/pan/dolly, view presets,
 // bookmarks, lock); measured 109,652 with both merged.
-const SOURCE_LINES_CEILING = 109750;
+// Lowered 109,750 → 109,349 on 2026-12-16 (r11 lane E: Canvas/ColorPicker duplicates merged,
+// legacy shell binding factory deleted; measured 109,349 on ec6a304 + lane E).
+const SOURCE_LINES_CEILING = 109349;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

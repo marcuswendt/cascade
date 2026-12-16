@@ -24,8 +24,9 @@ const ENTRY_POINTS = [
 
 /** Lines in a repeated 10-line window across src, packages and server/src.
  *  2,360 on 2026-11-06 before the formatter and dead components went; 1,421
- *  on 2026-11-07 once the class image library went. */
-const DUPLICATED_LINES_CEILING = 1142;
+ *  on 2026-11-07 once the class image library went. 373 on 2026-12-16 after
+ *  r11 lane E merged the Canvas and ColorPicker duplicate blocks (681 on ec6a304). */
+const DUPLICATED_LINES_CEILING = 373;
 
 /** Value exports (functions, consts, classes) named in no other file, outside
  *  packages/kit (whether the kit is a public API is undecided). 154 on
