@@ -279,6 +279,7 @@ anything else, or a file under `licensed/`, is refused.
   `storage.adapter` then names it. `options` reach the adapter unchanged.
   They ship with the export, so they must never hold secrets. An adapter name
   that nobody registered shows no Versions list.
+- Lists of objects in JSON props, the per-item pane and saved-version order: see [EDITOR_LISTS.md](EDITOR_LISTS.md).
 - **`help`** is plain text shown at the top of the Editor panel.
 - **`studio`** (`{ "url": "https://studio.host:port" }`) is the Studio a
   `--studio` export offers to open; see Export as Studio, above.
