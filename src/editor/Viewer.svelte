@@ -1166,7 +1166,9 @@
       if (!immediate) return;
       clearTimeout(checkTimer);
     }
-    const wait = immediate ? 0 : Math.max(0, CHECK_INTERVAL - (performance.now() - lastCheckTime));
+    // A picture drawn straight from the GPU costs the page next to nothing, so it follows every cook.
+    const gap = container?.querySelector('canvas[data-cascade-src]') ? 8 : CHECK_INTERVAL;
+    const wait = immediate ? 0 : Math.max(0, gap - (performance.now() - lastCheckTime));
     checkTimer = setTimeout(runCheck, wait);
   }
 

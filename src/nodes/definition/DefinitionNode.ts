@@ -64,6 +64,17 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
   };
 }
 
+/** Nodes that take a picture from the page's own store, so it needs no file behind it. */
+const pageReaders = new WeakSet<object>();
+
+/** Whether every node wired to this one's outputs reads its picture in the page. */
+function readInPage(node: Node, graph: GraphHost<Node> | undefined): boolean {
+  return node.outputs.every(port => port.connections.every(({ to }) => {
+    const reader = graph?.getNode(to.nodeId);
+    return !!reader && pageReaders.has(reader);
+  }));
+}
+
 /**
  * Build a node's ports, parameters and triggers from a definition literal, and
  * return the cook that runs its `execute` with a real NodeExecutionContext.
@@ -75,17 +86,6 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
  * a fetch — the node already has a function by then, and that function is the
  * one that awaits this. One adapter, two arrival times.
  */
-/** Nodes that take a picture from the page's own store, so it needs no file behind it. */
-const pageReaders = new WeakSet<object>();
-
-/** Whether every node wired to this one's outputs reads its picture in the page. */
-function readInPage(node: Node): boolean {
-  return node.outputs.every(port => port.connections.every(({ to }) => {
-    const reader = node.graph?.nodes.get(to.nodeId);
-    return !!reader && pageReaders.has(reader);
-  }));
-}
-
 export function attachDefinition(
   node: Node,
   registration: DefinitionNodeRegistration,
@@ -163,7 +163,7 @@ export function attachDefinition(
   const hasTriggerInputs = Object.values(definition.inputs ?? {})
     .some(input => input.kind === 'trigger');
   let executePromise: ReturnType<DefinitionNodeRegistration['loadExecute']> | undefined;
-  return async () => {
+  return async (_node?: Node, graph?: GraphHost<Node>) => {
     // Runtime trigger branches are dormant until an event reaches them. Studio
     // must not turn loading or an ordinary cook into an implicit trigger.
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
@@ -218,7 +218,7 @@ export function attachDefinition(
       nodeCapabilities = { ...capabilities, gpu };
       // A texture is only for the page: a legacy, Python or shell reader gets the file it always got.
       const { keepTexture, ...files } = capabilities.assets ?? {};
-      if (keepTexture && !readInPage(node)) nodeCapabilities.assets = files as typeof capabilities.assets;
+      if (keepTexture && !readInPage(node, graph)) nodeCapabilities.assets = files as typeof capabilities.assets;
       else if (keepTexture && watched !== gpu.device) {
         // Its picture went with the device, so it is cooked again on the next one.
         const device = watched = gpu.device;

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { coerceImageRef, isIntegerType, normalizeType, TYPE_COMPONENTS } from '@/types/coreTypes';
+  import { onDestroy } from 'svelte';
+  import { isStudioSurface } from '@/nodes/definition/studioImages';
   import GeometryPreview from './GeometryPreview.svelte';
   import StructuredValue from './StructuredValue.svelte';
   import { typeRenderer } from './typeRenderers';
@@ -368,7 +370,7 @@
   {:else if effectiveType === 'image'}
     <div class="image">
       {#if image}
-        <img src={imageSrc} alt={image.path} loading="lazy" />
+        <img src={imageSrc || undefined} alt={image.path} loading="lazy" />
         <div class="meta">{summarizeValue(image, effectiveType)}</div>
         <div class="path" title={image.path}>{image.path}</div>
       {:else}
