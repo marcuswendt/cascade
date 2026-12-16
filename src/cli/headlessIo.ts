@@ -72,7 +72,16 @@ const chunkOf = (data: Uint8ClampedArray, at: number): Uint8Array<ArrayBuffer> =
 /** {@link pixelAddressed}, same name, with a big image's chunks hashed on the thread pool rather than the main thread. */
 export async function pixelAddressedAsync(relative: string, pixels: ImagePixels): Promise<string> {
   const { data } = pixels;
-  if (data.byteLength <= HASH_CHUNK) return pixelAddressed(relative, pixels);
+  if (data.byteLength <= HASH_CHUNK) {
+    // One digest over head and pixels, as `pixelAddressed` takes it, but on the thread
+    // pool: a 900x600 working image was 13.5% of the main thread in a 7,808-node
+    // cook (round 11, field-pulse-logo lane2). The copy is a memcpy, far cheaper than sha1.
+    const head = Buffer.from(`${pixels.width}x${pixels.height}\0`, 'latin1');
+    const whole = new Uint8Array(head.byteLength + data.byteLength);
+    whole.set(head, 0);
+    whole.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), head.byteLength);
+    return addressed(relative, Buffer.from(await crypto.subtle.digest('SHA-1', whole)).toString('hex').slice(0, 12));
+  }
   const parts: Promise<ArrayBuffer>[] = [];
   for (let at = 0; at < data.byteLength; at += HASH_CHUNK) parts.push(crypto.subtle.digest('SHA-1', chunkOf(data, at)));
   const outer = crypto.createHash('sha1').update(`${pixels.width}x${pixels.height}\0`);

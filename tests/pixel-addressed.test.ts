@@ -11,10 +11,17 @@ const image = (width: number, height: number, seed: number) => {
 describe('pixelAddressed / pixelAddressedAsync', () => {
   it('give the same name for small, boundary and big images', async () => {
     // 4 MiB is 1024x1024 RGBA exactly; one pixel row more is a second chunk.
-    for (const [w, h] of [[8, 8], [1024, 1024], [1024, 1025], [1500, 1500]] as const) {
+    for (const [w, h] of [[8, 8], [900, 600], [1024, 1024], [1024, 1025], [1500, 1500]] as const) {
       const pixels = image(w, h, w);
       expect(await pixelAddressedAsync('.cascade-cache/a.png', pixels)).toBe(pixelAddressed('.cascade-cache/a.png', pixels));
     }
+  });
+
+  it('hashes only the view when the pixels sit inside a bigger buffer (small images go to the thread pool too)', async () => {
+    const backing = new Uint8ClampedArray(16 + 900 * 600 * 4 + 16).fill(7);
+    const view = { width: 900, height: 600, data: backing.subarray(16, 16 + 900 * 600 * 4) } as Parameters<typeof pixelAddressed>[1];
+    view.data.set(image(900, 600, 5).data);
+    expect(await pixelAddressedAsync('a.png', view)).toBe(pixelAddressed('a.png', image(900, 600, 5)));
   });
 
   it('keeps the old whole-image sha1 name up to 4 MiB', () => {
