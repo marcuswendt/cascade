@@ -1,16 +1,18 @@
 /**
  * Where the Timeline's frame cache meets the Viewer.
  *
- * The Viewer registers itself as the surface: it can say what it shows, hand
- * back a picture of the frame just cooked, and lay a cached picture over its
- * live view. The Timeline does the rest. The newest Viewer to register wins,
- * which in Editor mode is the only one.
+ * The Viewer registers itself as a host (viewerHost.ts) that can say what it
+ * shows; the surface made from it here hands back a picture of the frame just
+ * cooked and lays a cached picture over the live view. The Timeline does the
+ * rest.
  *
  * Pictures are taken of the element the output is drawn into: a texture's
  * WebGPU canvas, a canvas or an image. A scene's WebGL canvas is not taken (its
  * buffer is gone once the browser has shown it), nor are text and typed views,
  * so those play as before, cooking every frame.
  */
+
+import { viewerHost, type ViewerHost } from './viewerHost';
 
 export interface FrameSurface {
   /** What is on display, `node:output`, or null when it cannot be pictured. */
@@ -21,19 +23,32 @@ export interface FrameSurface {
   present(picture: ImageBitmap | null): void;
 }
 
-let current: FrameSurface | null = null;
+const surfaces = new WeakMap<ViewerHost, FrameSurface>();
 
-export function registerFrameSurface(surface: FrameSurface): () => void {
-  current = surface;
-  return () => { if (current === surface) current = null; };
+function surfaceOf(host: ViewerHost): FrameSurface {
+  let overlay: ReturnType<typeof createOverlay> | null = null;
+  const picture = () => pictureIn(host.container());
+  return {
+    source: () => host.source(),
+    capture: async () => (await host.refresh()) ? snapshot(picture()) : null,
+    present: shown => {
+      const root = host.root();
+      if (!overlay && root) overlay = createOverlay(root);
+      overlay?.show(shown, picture());
+    },
+  };
 }
 
 export function frameSurface(): FrameSurface | null {
-  return current;
+  const host = viewerHost();
+  if (!host) return null;
+  let surface = surfaces.get(host);
+  if (!surface) surfaces.set(host, surface = surfaceOf(host));
+  return surface;
 }
 
 /** The element an output is drawn into, inside a Viewer's container. */
-export function pictureIn(root: ParentNode | null | undefined): HTMLCanvasElement | HTMLImageElement | null {
+function pictureIn(root: ParentNode | null | undefined): HTMLCanvasElement | HTMLImageElement | null {
   return root?.querySelector<HTMLCanvasElement | HTMLImageElement>('canvas:not([data-frame-overlay]), img') ?? null;
 }
 
@@ -60,7 +75,7 @@ export function pictureBytes(picture: ImageBitmap): number {
  * the first time a picture is shown, so a Viewer that never replays a cached
  * frame holds nothing extra.
  */
-export function createOverlay(root: HTMLElement) {
+function createOverlay(root: HTMLElement) {
   let overlay: HTMLCanvasElement | null = null;
   return {
     show(picture: ImageBitmap | null, under: Element | null): void {
@@ -89,10 +104,6 @@ export function createOverlay(root: HTMLElement) {
       const context = canvas.getContext('2d');
       context?.clearRect(0, 0, canvas.width, canvas.height);
       context?.drawImage(picture, 0, 0);
-    },
-    remove(): void {
-      overlay?.remove();
-      overlay = null;
     },
   };
 }
