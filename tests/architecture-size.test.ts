@@ -84,7 +84,9 @@ const LIMIT = 750;
 // working images on the thread pool (headlessIo.ts); measured 109,372 with lanes B, D and E merged.
 // 2026-12-16 r11 lane C, expires 2027-01-31: raised 109,372 → 109,587 (+215) for the Vignette band
 // kernel, box-bounded shape Masks and --gpu-runs Mask absorption; measured 109,587 with B–E merged.
-const SOURCE_LINES_CEILING = 109587;
+// 2026-12-16 editor step 5, expires 2027-01-31: raised 109,587 → 109,650 (+63) for published
+// selects, visibleWhen rows, cycle shortcuts and the wider params panel; measured 109,642 (Marcus's pick).
+const SOURCE_LINES_CEILING = 109650;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
