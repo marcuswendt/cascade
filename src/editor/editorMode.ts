@@ -10,7 +10,10 @@
  * hidden group's panels mounted, where `fromJSON` would rebuild every one.
  */
 import { writable } from 'svelte/store';
-import type { EditorDeclaration, EditorPanelDeclaration, EditorPreset, PublishedParameter } from '../../packages/contracts/src/index.js';
+import { normalizeShortcutKey } from '../../packages/contracts/src/index.js';
+import type {
+  EditorDeclaration, EditorObject, EditorPanelDeclaration, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
+} from '../../packages/contracts/src/index.js';
 
 export type StudioMode = 'studio' | 'editor';
 
@@ -163,6 +166,65 @@ export function presetChanges(
     .filter(parameter => Object.prototype.hasOwnProperty.call(preset.values, parameter.id))
     .filter(parameter => graph.getNode(parameter.node)?.parameters.some(candidate => candidate.name === parameter.prop))
     .map(parameter => ({ node: parameter.node, prop: parameter.prop, value: preset.values[parameter.id] }));
+}
+
+/** The `editor.objects` entry picked in Editor mode (a viewer may frame its node), or null. */
+export const editorSelection = writable<string | null>(null);
+
+/** The groups narrowed to a picked object's parameters; everything when none is picked or it names none. */
+export function groupsForObject(groups: readonly PublishedGroup[], object: EditorObject | undefined): PublishedGroup[] {
+  if (!object?.parameters?.length) return [...groups];
+  const keep = new Set(object.parameters);
+  return groups
+    .map(group => ({ name: group.name, parameters: group.parameters.filter(parameter => keep.has(parameter.id)) }))
+    .filter(group => group.parameters.length > 0);
+}
+
+/** The keyboard event as `normalizeShortcutKey` spells a binding (⌘ and Ctrl are both `Mod`). */
+export function eventShortcutKey(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>): string {
+  const parts = [event.altKey && 'Alt', (event.metaKey || event.ctrlKey) && 'Mod', event.shiftKey && 'Shift'].filter(Boolean) as string[];
+  return normalizeShortcutKey([...parts, event.key].join('+'));
+}
+
+export function findShortcut(editor: EditorDeclaration | undefined, key: string): EditorShortcut | undefined {
+  return editor?.shortcuts?.find(shortcut => normalizeShortcutKey(shortcut.key) === key);
+}
+
+/**
+ * What a shortcut writes. A preset shortcut writes the preset; a parameter
+ * shortcut sets a value, steps a number (clamped to the published range) or
+ * flips a bool. An unknown preset or parameter changes nothing.
+ */
+export function shortcutChanges(
+  graph: ParameterSource,
+  editor: EditorDeclaration | undefined,
+  shortcut: EditorShortcut,
+): { node: string; prop: string; value: unknown }[] {
+  if (shortcut.preset !== undefined) {
+    const preset = editor?.presets?.find(candidate => candidate.id === shortcut.preset);
+    return preset ? presetChanges(graph, editor, preset) : [];
+  }
+  const published = editor?.parameters?.find(parameter => parameter.id === shortcut.param);
+  const parameter = published && graph.getNode(published.node)?.parameters.find(candidate => candidate.name === published.prop);
+  if (!published || !parameter) return [];
+  const current = (parameter as { value?: unknown }).value;
+  let value: unknown = shortcut.set;
+  if (shortcut.toggle) value = !current;
+  else if (shortcut.step !== undefined) {
+    if (typeof current !== 'number') return [];
+    value = Math.min(published.max ?? Infinity, Math.max(published.min ?? -Infinity, current + shortcut.step));
+  }
+  return value === undefined ? [] : [{ node: published.node, prop: published.prop, value }];
+}
+
+/** `editor.theme` as CSS custom properties on the Editor panel; validation keeps the values plain. */
+export function themeStyle(theme: EditorTheme | undefined): string {
+  const vars: Record<string, string | undefined> = {
+    '--editor-accent': theme?.accent, '--bg-panel': theme?.background, '--text-secondary': theme?.text,
+    '--text-tertiary': theme?.muted, '--text-muted': theme?.muted, '--text-disabled': theme?.muted,
+    '--border-subtle': theme?.border, '--border-faint': theme?.border, 'font-family': theme?.font,
+  };
+  return Object.entries(vars).filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`).join('; ');
 }
 
 /** Range a published parameter narrows its prop to; unset fields keep the prop's. */

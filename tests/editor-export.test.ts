@@ -91,6 +91,15 @@ describe('editor subgraph and version', () => {
     expect(withPlayback(null).map((item) => item.code)).toEqual(['editor/playback']);
     expect(withPlayback(25).map((item) => item.code)).toEqual(['editor/playback']);
   });
+
+  it('checks the optional keys, objects against the graph nodes', () => {
+    const document = graph();
+    const codes = (keys: object) =>
+      validateEditor({ ...document, editor: { ...document.editor!, ...keys } } as CascadeDocument).map((item) => item.code);
+    expect(codes({ help: 'Drag a slider', objects: [{ id: 'a', node: 'source' }], storage: { adapter: 'local' } })).toEqual([]);
+    expect(codes({ objects: [{ id: 'a', node: 'gone' }] })).toContain('editor/object-node');
+    expect(codes({ theme: { accent: 'red;}' } })).toContain('editor/theme-value');
+  });
 });
 
 describe('scenes', () => {

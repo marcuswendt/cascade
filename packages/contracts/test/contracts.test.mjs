@@ -6,6 +6,8 @@ import {
   Color,
   normalizeCascadeType,
   ShellProcessError,
+  normalizeShortcutKey,
+  validateEditorKeys,
   validateNodeDefinition,
 } from "../dist/index.js";
 import { nodeDefinitionSchema } from "../dist/schema.js";
@@ -276,4 +278,39 @@ test("checks a labelled select option, and accepts a bare one", () => {
     },
   });
   assert.deepEqual(good, []);
+});
+
+const editorBase = {
+  id: "demo",
+  parameters: [{ id: "size", node: "n", prop: "size", min: 0, max: 10 }, { id: "on", node: "n", prop: "on" }],
+  presets: [{ id: "calm", label: "Calm", values: { size: 2 } }],
+};
+const editorCodes = (keys) => validateEditorKeys({ ...editorBase, ...keys }).map((issue) => issue.code);
+
+test("accepts every optional editor key in its documented shape", () => {
+  assert.deepEqual(editorCodes({
+    viewport: { camera: { position: [0, 1, 5], target: [0, 0, 0], fov: 40 }, background: "#101010", fit: "contain" },
+    objects: [{ id: "body", label: "Body", node: "n", parameters: ["size"] }],
+    shortcuts: [{ key: "Mod+ArrowUp", param: "size", step: 1 }, { key: "t", param: "on", toggle: true }, { key: "1", preset: "calm" }],
+    theme: { accent: "rgb(255, 80, 0)", background: "#000", font: "\"DM Mono\", monospace" },
+    storage: { adapter: "local", namespace: "demo", options: { limit: 50 } },
+    help: "Drag a slider.",
+  }), []);
+});
+
+test("refuses editor keys that point nowhere or could inject CSS", () => {
+  assert.deepEqual(editorCodes({ viewport: { camera: { position: [0, 1] }, fit: "zoom" } }), ["editor/viewport-camera", "editor/viewport-fit"]);
+  assert.deepEqual(editorCodes({ objects: [{ id: "a", parameters: ["nope"] }, { id: "a" }] }), ["editor/object-parameter", "editor/duplicate-object"]);
+  assert.deepEqual(editorCodes({ shortcuts: [{ key: "x", param: "nope", set: 1 }] }), ["editor/shortcut-parameter"]);
+  assert.deepEqual(editorCodes({ shortcuts: [{ key: "x", param: "size", set: 1, step: 1 }] }), ["editor/shortcut-action"]);
+  assert.deepEqual(editorCodes({ shortcuts: [{ key: "x", preset: "loud" }] }), ["editor/shortcut-preset"]);
+  assert.deepEqual(editorCodes({ shortcuts: [{ key: "Cmd+Shift+r", preset: "calm" }, { key: "Shift+Mod+R", preset: "calm" }] }), ["editor/duplicate-shortcut"]);
+  assert.deepEqual(editorCodes({ theme: { accent: "red; background: url(x)", font: "a{}" } }), ["editor/theme-value", "editor/theme-value"]);
+  assert.deepEqual(editorCodes({ storage: { namespace: "x" }, help: 3 }), ["editor/storage", "editor/help"]);
+});
+
+test("spells shortcut keys one way", () => {
+  assert.equal(normalizeShortcutKey("cmd+shift+r"), "Mod+Shift+R");
+  assert.equal(normalizeShortcutKey("Shift+Ctrl+ArrowUp"), "Mod+Shift+ArrowUp");
+  assert.equal(normalizeShortcutKey("1"), "1");
 });
