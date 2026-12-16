@@ -113,6 +113,14 @@ export function ruleProblems(rule: unknown): string[] {
   });
 }
 
+/** Checks the `visibleWhen` of something listed beside the rows (an object, a fixed entry), which reads published ids and list ids. */
+export function entryRuleIssues(name: string, rule: unknown, known: ReadonlySet<unknown>): { severity: "error" | "warning"; message: string }[] {
+  const problems = ruleProblems(rule);
+  if (problems.length) return problems.map((problem) => ({ severity: "error", message: `${name} visibleWhen ${problem}` }));
+  return ruleConditions(rule as VisibleRule | undefined).filter(({ param }) => !known.has(param))
+    .map(({ param }) => ({ severity: "warning", message: `${name} is shown when unknown parameter ${param} matches` }));
+}
+
 /** `inherits` in its long form, or null when the parameter declares none. */
 export function inheritanceOf(parameter: Readonly<{ inherits?: InheritDeclaration }>): Inheritance | null {
   const inherits = parameter.inherits;
