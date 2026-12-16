@@ -5,6 +5,7 @@ import { imageReference, readPixels, writePixels, type ImageNodeContext } from "
 import { kernelsOf } from "./kernels.js";
 import type { BlurProps, CompositeProps, CurvesProps, LevelsProps } from "./kernelTypes.js";
 import { curvesTables, invertTables, levelsTables, type ChannelTables } from "./kernelsU8.js";
+import { shapeMaskPixels } from "./library.js";
 import { planBlur } from "./vipsPlan.js";
 
 /**
@@ -17,7 +18,9 @@ import { planBlur } from "./vipsPlan.js";
  * Eligible: Levels, Invert and Curves (a 4x256 byte lookup, the very tables the
  * u8 kernels use, so byte-exact), Blur (separable, libvips' integer taps) and
  * Composite over an opaque base at the same size (see `join`). Resize,
- * Transform and Crop are not fused in v1.
+ * Transform and Crop are not fused in v1. A plain shape Mask feeding only a
+ * Composite's layer is absorbed and drawn here with `shapeMaskPixels`, the
+ * function its own cook uses, so its bytes are the same by construction.
  */
 
 export type GpuRunOp =
@@ -106,6 +109,16 @@ function compositeJoins(p: Readonly<Record<string, unknown>>, wired: ReadonlySet
     && typeof p.blendMode === "string" && GPU_BLENDS.has(p.blendMode);
 }
 
+type MaskProps = Parameters<typeof shapeMaskPixels>[0];
+
+/** A Mask with no image wired that `shapeMaskPixels` draws: rect or ellipse, no feather, a whole-pixel size. */
+function drawableMask(p: Readonly<Record<string, unknown>>): boolean {
+  const size = p.size as readonly number[] | undefined, shape = p.shape as readonly number[] | undefined;
+  return (p.mode === "rect" || p.mode === "ellipse") && !((p.feather as number) > 0)
+    && Array.isArray(shape) && shape.length === 4 && shape.every((v) => typeof v === "number")
+    && Array.isArray(size) && size.length === 2 && size.every((v) => Number.isInteger(v) && v > 0);
+}
+
 export function createGpuRuns(options: GpuRunsOptions): GpuRuns {
   const { backend, onFallback } = options;
   const keep = options.keep ?? new Set<string>();
@@ -130,6 +143,9 @@ export function createGpuRuns(options: GpuRunsOptions): GpuRuns {
         default: return undefined;
       }
     },
+    drawsLayer(moduleId, p, member, input) {
+      return moduleId === `${MODULE}Mask` && member === `${MODULE}Composite` && input === "image2" && drawableMask(p);
+    },
     async cook(request: GpuRunRequest): Promise<void> {
       const context = request.context as unknown as ImageNodeContext;
       const assets = context.capabilities.assets;
@@ -144,6 +160,13 @@ export function createGpuRuns(options: GpuRunsOptions): GpuRuns {
       const layers = new Map<string, ImagePixels>();
       for (const member of request.members) {
         if (member.moduleId !== `${MODULE}Composite`) continue;
+        const drawn = member.drawn?.image2;
+        // An absorbed shape Mask: the very bytes its own cook would have written (`executeMask`), drawn here.
+        const mask = drawn && shapeMaskPixels(drawn.props as MaskProps);
+        if (mask) {
+          layers.set(member.nodeId, mask);
+          continue;
+        }
         const ref = imageReference(request.input(member.nodeId, "image2"));
         if (!ref) return;
         layers.set(member.nodeId, await readPixels(context, ref));

@@ -47,6 +47,18 @@ describe('planGpuRuns', () => {
     expect(runs(plan(nodes, [edge('a', 'b', 'image2')], { gpuRuns }))).toEqual([]);
     expect(runs(plan(nodes, [edge('a', 'b', 'image1')], { gpuRuns }))).toEqual(['a>b@b']);
   });
+  it('absorbs a drawable source only when the host says so and it feeds nothing else', () => {
+    const join = (moduleId: string) => (moduleId.endsWith('Composite') ? 'image1' : moduleId.endsWith('Mask') ? undefined : 'image');
+    const nodes = [node('a'), node('m', 'cascade.image.Mask'), node('b', 'cascade.image.Composite')];
+    const connections = [edge('a', 'b', 'image1'), edge('m', 'b', 'image2')];
+    expect([...plan(nodes, connections, { gpuRuns: { ...everything, join } }).absorbed]).toEqual(['a']);
+    const drawing = { ...everything, join, drawsLayer: () => true };
+    const p = plan(nodes, connections, { gpuRuns: drawing });
+    expect([...p.absorbed].sort()).toEqual(['a', 'm']);
+    expect(p.tails.get('b')![1]!.drawn).toEqual({ image2: { nodeId: 'm', moduleId: 'cascade.image.Mask', props: {} } });
+    expect([...plan([...nodes, node('x')], [...connections, edge('m', 'x')], { gpuRuns: drawing }).absorbed]).toEqual(['a']);
+    expect([...plan(nodes, connections, { gpuRuns: { ...drawing, keep: new Set(['m']) } }).absorbed]).toEqual(['a']);
+  });
 });
 
 describe('blur taps', () => {
@@ -167,6 +179,22 @@ describe('the runtime with a fused run', () => {
     expect(Buffer.from(fallback.out('inv')!.data)).toEqual(Buffer.from(reference.out('inv')!.data));
     expect(fallback.out('blur')).toBeUndefined();
     await reference.finish(); await fallback.finish();
+  });
+  it('absorbs a shape Mask that only feeds a Composite layer and draws the same bytes', async () => {
+    const mask = (id: string, mode: string, extra: object = {}) => ({ id, module: 'cascade.image.Mask', position: [0, 0], props: { mode, shape: [0.2, 0.15, 0.5, 0.6], size: [16, 12], ...extra } });
+    const mix = (id: string) => ({ id, module: 'cascade.image.Composite', position: [0, 0], props: { blendMode: 'screen', fitMode: 'fill', opacity: 0.7 } });
+    const nodes = [source('src', 'a.png'), levels('l1'), mask('m1', 'ellipse'), mix('c1'), mask('m2', 'rect', { invert: true }), mix('c2'), mask('m3', 'rect', { feather: 2 }), mix('c3')];
+    const connections = [link('src', 'l1'), link('l1', 'c1', 'image1'), link('m1', 'c1', 'image2'), link('c1', 'c2', 'image1'), link('m2', 'c2', 'image2'),
+      link('c2', 'c3', 'image1'), link('m3', 'c3', 'image2')];
+    const reference = await setup({ 'a.png': head }).cook(nodes, connections);
+    const fused = await setup({ 'a.png': head }).cook(nodes, connections, createGpuRuns({ backend: null, keep: new Set(['src']) }));
+    expect(Buffer.from(fused.out('c3')!.data)).toEqual(Buffer.from(reference.out('c3')!.data));
+    expect(fused.events).toEqual(reference.events);
+    // Drawn inside the run: no output of their own. The feathered one is not a plain shape, so it cooks.
+    expect(fused.out('m1')).toBeUndefined();
+    expect(fused.out('m2')).toBeUndefined();
+    expect(fused.out('m3')).toBeDefined();
+    await reference.finish(); await fused.finish();
   });
   it('runs a Blur step on the kernels when the base is not opaque, and says why', async () => {
     const translucent = image(16, 12, 3, 200);
