@@ -26,6 +26,7 @@
   import { editorSelection as listSelection } from '../stores/editorSelection';
   import EditorLists from './EditorLists.svelte';
   import EditorParamsExchange from './EditorParamsExchange.svelte';
+  import EditorVersionRows from './EditorVersionRows.svelte';
 
   export let panelId: string;
   export let panelApi: any = undefined;
@@ -91,9 +92,12 @@
   let current: string | undefined = $editorActive.version;
   $: editorActive.update(active => (active.version === current ? active : { ...active, version: current }));
   async function versionAction(run: (adapter: EditorStorageAdapter) => Promise<unknown>) {
-    if (!storage) return;
-    try { await run(storage); } catch (error) { versionError = (error as Error).message; }
+    if (!storage) return false;
+    let failure = '';
+    try { await run(storage); } catch (error) { failure = (error as Error).message; }
     await refreshVersions(storage);
+    if (failure) versionError = failure;
+    return !failure;
   }
   const host = () => { const h = editorSceneHost(); if (!h) throw new Error('Versions need Studio'); return h; };
   const saveVersion = () => versionAction(async adapter => {
@@ -104,10 +108,8 @@
     if (version) { await host().apply(version.scene); current = id; }
   });
   const forkVersion = (id: string) => versionAction(async adapter => { current = (await adapter.fork(id)).id; });
-  const labelVersion = (version: EditorVersionInfo) => versionAction(async adapter => {
-    const label = prompt('Label', version.label ?? '');
-    if (label !== null) await adapter.label(version.id, label.trim() || null);
-  });
+  /** The next save continues from the deleted version's parent, as its children do. */
+  const versionRemoved = (version: EditorVersionInfo) => { if (current === version.id) current = version.parent; };
 
   /** One history entry per gesture, as in the Inspector: a scrub is one undo. */
   let recorded = false;
@@ -205,15 +207,8 @@
   {#if storage}
     <section>
       <h3>Versions <button class="chip" on:click={saveVersion}>Save version</button></h3>
-      {#if versionError}<p class="missing">{versionError}</p>{/if}
-      {#each versions as version (version.id)}
-        <div class="version" class:on={version.id === current}>
-          <button class="link" on:click={() => openVersion(version.id)}>{version.label ?? new Date(version.savedAt).toLocaleString()}</button>
-          <span class="help">{version.line}</span>
-          <button class="chip" on:click={() => labelVersion(version)}>Label</button>
-          <button class="chip" on:click={() => forkVersion(version.id)}>Fork</button>
-        </div>
-      {/each}
+      <EditorVersionRows adapter={storage} {versions} {current} error={versionError} run={versionAction}
+        onOpen={openVersion} onFork={forkVersion} onRemoved={versionRemoved} />
     </section>
   {/if}
   {#if graph && (editor?.parameters?.length || editor?.lists?.length)}<EditorParamsExchange {graph} {editor} {applyChanges} />{/if}
@@ -262,26 +257,6 @@
     margin: 0 0 8px;
     font-size: 11px;
     white-space: pre-line;
-  }
-
-  .version {
-    display: flex;
-    gap: 4px;
-    align-items: baseline;
-  }
-
-  .version.on .link {
-    color: var(--editor-accent, var(--text-primary));
-  }
-
-  .link {
-    flex: 1;
-    text-align: left;
-    background: none;
-    border: none;
-    padding: 2px 0;
-    color: inherit;
-    cursor: pointer;
   }
 
   h3 {
