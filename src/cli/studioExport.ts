@@ -1,5 +1,6 @@
 /**
- * `cascade export --studio`: Studio itself, frozen to Editor mode (plan v3, step 2).
+ * `cascade export --studio`: Studio itself with no server (plan v3, step 2), opening on
+ * Editor mode, or on what `--mode` names; `?mode=gallery|editor|studio` overrides it.
  *
  * The same boundary as the editor export (prepareExport: the published subgraph,
  * no live sources, the leak scan), but the page is the Studio build rather than
@@ -32,7 +33,14 @@ export interface FrozenStudioManifest {
   readonly project: { readonly name: string };
   /** The Studio "Open Studio" hands the session to (`--studio-url`, else `editor.studio.url`). Absent: no link. */
   readonly studioUrl?: string;
+  /** The mode the page opens on without `?mode=` (`--mode`). Absent: Editor. */
+  readonly mode?: 'gallery' | 'editor' | 'studio';
+  /** Preset id -> its picture, relative to the page (`gallery/<id>.jpg`), baked when the export opens on the Gallery. */
+  readonly thumbnails?: Record<string, string>;
 }
+
+export type StudioExportMode = NonNullable<FrozenStudioManifest['mode']>;
+export const STUDIO_EXPORT_MODES: readonly StudioExportMode[] = ['gallery', 'editor', 'studio'];
 
 const FROZEN_MANIFEST = 'frozen-studio.json';
 const STUDIO_BUILD = fileURLToPath(new URL('../../dist/', import.meta.url));
@@ -85,7 +93,7 @@ async function rebaseAssets(directory: string, base: string): Promise<void> {
 }
 
 /** Build the frozen Studio site into `outOption` from the Studio build in `studio` (index.html, assets/). `base` serves it under a subpath. */
-export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD, options: { studioUrl?: string; base?: string } = {}): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
+export async function exportStudio(file: string, outOption: string, studio = STUDIO_BUILD, options: { studioUrl?: string; base?: string; mode?: StudioExportMode } = {}): Promise<{ plan: ExportPlan; directory: string; manifest: FrozenStudioManifest }> {
   const { plan: prepared, project, document, modules, declaredPanel } = await prepareExport(file);
   const requested = options.studioUrl ?? document.editor?.studio?.url;
   const studioUrl = requested === undefined ? undefined : studioOrigin(requested) ?? undefined;
@@ -110,7 +118,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     if (icon) nodes.icons[name] = icon;
   }
   const panel = await declaredStudioPanel(project, declaredPanel);
-  const plan: ExportPlan = panel && 'warning' in panel ? { ...prepared, warnings: [...prepared.warnings, panel.warning] } : prepared;
+  let plan: ExportPlan = panel && 'warning' in panel ? { ...prepared, warnings: [...prepared.warnings, panel.warning] } : prepared;
   const shipped = panel && 'code' in panel ? panel : undefined;
   const editor = shipped ? { ...document.editor, panel: { ...declaredPanel, module: `panels/${shipped.meta.name}/index.ts` } } : document.editor;
   const manifest: FrozenStudioManifest = {
@@ -121,11 +129,17 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     nodes, compiled, embedded: {},
     project: { name: path.basename(project.root) },
     ...(studioUrl ? { studioUrl } : {}),
+    ...(options.mode ? { mode: options.mode } : {}),
   };
   await fs.mkdir(path.dirname(out), { recursive: true });
   const staging = await fs.mkdtemp(path.join(path.dirname(out), '.cascade-studio-export-'));
   try {
     await fs.writeFile(path.join(staging, 'index.html'), rebase(html.replace('<head>', `<head>\n  <meta name="cascade-frozen" content="./${FROZEN_MANIFEST}">`), base, 'index.html'));
+    if (options.mode === 'gallery') {
+      const baked = await (await import('./galleryThumbnails.js')).bakeGalleryThumbnails(file, staging);
+      Object.assign(manifest, { thumbnails: baked.thumbnails });
+      plan = { ...plan, warnings: [...plan.warnings, ...baked.warnings] };
+    }
     await fs.writeFile(path.join(staging, FROZEN_MANIFEST), JSON.stringify(manifest));
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     // Scanned before the Studio build goes in: that is Cascade's own code, the same for every export, and it

@@ -4,7 +4,7 @@
   import MenuBar from './editor/MenuBar.svelte';
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
-  import { editorSelection, editorViewOutput, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
+  import { editorSelection, editorViewOutput, modeFromSearch, studioMode, urlWithMode, type PageMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
   import { editorKeyAllowed } from './editor/editorChrome';
@@ -73,12 +73,23 @@
   } from './editor/stores/historyStore';
 
   let presentationMode = false;
-  /** Studio or Editor mode (`?mode=editor`): one dock, groups hidden or shown. */
-  let mode: StudioMode = frozenStudio() ? 'editor' : modeFromSearch(window.location.search); // a frozen export is locked to Editor mode
+  /** Studio or Editor mode (`?mode=editor`): one dock, groups hidden or shown. `?mode=gallery` draws the presets over Editor mode. */
+  const defaultMode: PageMode = frozenStudio() ? frozenStudio()!.mode ?? 'editor' : 'studio'; // an export opens on what it was built with
+  const openedOn = modeFromSearch(window.location.search, defaultMode);
+  let gallery = openedOn === 'gallery';
+  let mode: StudioMode = openedOn === 'gallery' ? 'editor' : openedOn;
   studioMode.set(mode);
+  let GalleryView: any = null;
+  $: if (gallery && !GalleryView) void import('./editor/GalleryView.svelte').then(module => { GalleryView = module.default; });
+  /** Leave the Gallery for Editor mode, or come back to it. */
+  function setGallery(open: boolean): void {
+    if (open) setMode('editor');
+    gallery = open;
+    history.replaceState(history.state, '', urlWithMode(window.location.href, open ? 'gallery' : mode, defaultMode));
+  }
 
   function setMode(next: StudioMode): void {
-    if (next === mode || frozenStudio()) return;
+    if (next === mode) return;
     mode = next;
     studioMode.set(next);
     activeLibrary = activeCategory = nodePanelFixedPosition = null;
@@ -89,7 +100,7 @@
       studioPick = selectedNode?.id ?? null;
       selectedNode = selectedAnnotation = null;
     } else selectedNode = (studioPick ? graph?.getNode(studioPick) : null) ?? selectedNode;
-    history.replaceState(history.state, '', urlWithMode(window.location.href, next));
+    history.replaceState(history.state, '', urlWithMode(window.location.href, next, defaultMode));
   }
   let studioPick: string | null = null;
   let activeLibrary: string | null = null;
@@ -385,6 +396,9 @@
       case 'toggleEditorMode':
         if (frozenStudio()) void handOverSession();
         else setMode(mode === 'editor' ? 'studio' : 'editor');
+        break;
+      case 'gallery':
+        setGallery(true);
         break;
       case 'backToEditor':
         void handOverSession();
@@ -920,8 +934,8 @@
 
   /**
    * Cross-origin switch (plan v3 step 6, src/editor/sessionHandover.ts). A frozen
-   * export shows "Open Studio" only once its configured Studio answers the probe;
-   * a Studio opened from one offers "Back to Editor" to the page it came from.
+   * export shows the Studio | Editor switch only once its configured Studio answers
+   * the probe; in a Studio opened from one, "Editor" hands back to the page it came from.
    * Loaded on demand: a served Studio that hands nothing over never fetches it.
    */
   const handover = () => import('./editor/sessionSwitch');
@@ -1681,6 +1695,10 @@
       <button on:click={() => (projectMismatch = null)}>Dismiss</button>
     </div>
   {/if}
+  {#if gallery && GalleryView}
+    <svelte:component this={GalleryView} title={graph?.editor?.title ?? displayName} presets={graph?.editor?.presets ?? []}
+      parameters={graph?.editor?.parameters ?? []} thumbnails={frozenStudio()?.thumbnails ?? {}} onOpen={() => setGallery(false)} />
+  {/if}
   {#if !presentationMode}
     <MenuBar
       documentName={displayName}
@@ -1690,6 +1708,7 @@
       {studioReachable}
       backToEditor={!!returnTo && !frozenStudio()}
       frozen={!!frozenStudio()}
+      galleryReachable={!!graph?.editor?.presets?.length}
       on:action={(e) => handleMenuAction(e.detail)}
       on:openNodePanel={(e) => {
         activeLibrary = 'core';

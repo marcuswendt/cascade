@@ -24,7 +24,7 @@
   import BuildParamBar from './BuildParamBar.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
-  import { editorActive, editorSelection } from '../editorMode';
+  import { editorActive, editorSelection, galleryPick } from '../editorMode';
   import {
     eventShortcutKey, findShortcut, groupsForObject, groupsForTab, visibleEntries, presetChanges, publishedParameterGroups,
     publishedRows, publishedValues, sharesLine, shortcutChanges, tabsWithRows, themeStyle, visibleGroups, withoutSwitchRows,
@@ -180,6 +180,12 @@
     writeGroupState(editorId, groupState);
   }
   $: presets = (editor?.presets ?? []) as readonly EditorPreset[];
+  // A tap in the Gallery: the same path as a chip, so lists, links and the undo step behave alike.
+  $: if ($galleryPick && graph && presets.length) {
+    const picked = presets.find(preset => preset.id === $galleryPick);
+    galleryPick.set(null);
+    if (picked) applyPreset(picked);
+  }
   $: storage = editor ? editorStorageFor(editor.storage, editor.id) : null;
   $: if (storage) refreshVersions(storage);
 

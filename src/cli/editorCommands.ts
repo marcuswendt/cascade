@@ -73,9 +73,12 @@ async function exportCommand(graph: string, flags: Flags): Promise<void> {
     if (!out) throw new Error('cascade export --studio requires --out <directory>');
     const studioUrl = one(flags, '--studio-url');
     const base = one(flags, '--base');
-    const { directory, plan } = await (await import('./studioExport.js')).exportStudio(graph, out, undefined, { ...(studioUrl ? { studioUrl } : {}), ...(base ? { base } : {}) });
+    const studio = await import('./studioExport.js');
+    const mode = one(flags, '--mode') as import('./studioExport.js').StudioExportMode | undefined;
+    if (mode !== undefined && !studio.STUDIO_EXPORT_MODES.includes(mode)) throw new Error(`--mode must be one of ${studio.STUDIO_EXPORT_MODES.join(', ')}`);
+    const { directory, plan } = await studio.exportStudio(graph, out, undefined, { ...(studioUrl ? { studioUrl } : {}), ...(base ? { base } : {}), ...(mode ? { mode } : {}) });
     for (const warning of plan.warnings) console.warn(`Warning: ${warning}`);
-    return console.log(`Studio exported, frozen to Editor mode: ${directory}`);
+    return console.log(`Studio exported, opening on ${mode ?? 'editor'} mode (?mode= overrides): ${directory}`);
   }
   const result = await exportEditor(graph, {
     plan: flags.switches.has('--plan'),

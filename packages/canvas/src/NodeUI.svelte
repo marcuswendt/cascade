@@ -724,7 +724,7 @@
     transition: opacity var(--graph-focus-fade, 120ms) ease-out;
   }
   .node.stale .node-container {
-    opacity: calc(0.52 * var(--node-focus-opacity));
+    opacity: calc(var(--graph-node-opacity-stale, 0.52) * var(--node-focus-opacity));
   }
   
   .node-container {
@@ -913,7 +913,7 @@
     height: 36px;
     background: var(--surface-control);
     border-radius: 5px;
-    border: 1px solid var(--node-border-color, var(--border));
+    border: 1px solid var(--node-border-color, var(--graph-node-outline, var(--border)));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1109,7 +1109,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-bright);
     white-space: nowrap;
     /* Canvas-coloured halo: a wire passing behind a name no longer strikes
@@ -1131,7 +1131,7 @@
   }
   
   .node-name {
-    font-weight: 500;
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     /* `grab`, not `text`. The name is the node's one drag handle — the body is
@@ -1169,8 +1169,9 @@
   
   .comment {
     margin-top: 4px;
-    font-size: 10px;
-    color: var(--text-faintest);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--graph-comment, var(--text-faintest));
     font-style: italic;
   }
   

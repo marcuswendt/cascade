@@ -37,6 +37,12 @@ describe('Editor mode chrome', () => {
     expect(editorMenu(view, false)).toEqual([{ action: 'backToEditor' }]);
   });
 
+  it('keeps the way back to the Gallery, in a frozen export too', () => {
+    const view = [{ action: 'gallery' }, { type: 'separator' }, { action: 'focusGraph' }];
+    expect(editorMenu(view, false)).toEqual([{ action: 'gallery' }]);
+    expect(editorMenu(view, true)).toEqual([{ action: 'gallery' }]);
+  });
+
   it('does not offer Presentation Mode on a touch screen, which has no key to leave it', () => {
     const view = [{ action: 'presentationMode' }];
     expect(editorMenu(view, false)).toEqual(view);

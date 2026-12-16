@@ -2,10 +2,22 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.1 — 2026-12-16
+
+### Changed
+
+- A Studio | Editor switch at the top right of the menu bar, the current mode filled, in the same place in both modes: one click either way. It replaces Editor mode's "Open Studio" button. A frozen export shows it only when its Studio answers, and "Studio" hands the session over; in a Studio opened from an export, "Editor" hands the session back to that export. The View menu entries stay.
+- The node graph is bolder: node names 12px semibold, comments larger and darker, wires 2px and darker (2.75px in focus), node outlines a clear mid-grey, in both themes. Selected, faded and stale (not yet cooked since a change, deliberately dimmed) nodes stay distinct; the stale level is now `--graph-node-opacity-stale` in `theme.css`.
+
+### Fixed
+
+- `cascade export` and `cascade export --studio` keep `editor.buttons` and `editor.links`; 0.26.0 dropped both, so an exported editor had no scripted buttons or linked controls.
+
 ## 0.26.0 — 2026-12-16
 
 ### Added
 
+- Gallery mode: `?mode=gallery` shows the graph's presets as a grid of pictures over Editor mode; tapping one applies it and opens Editor mode. `cascade export --studio` is no longer frozen to Editor mode: `?mode=gallery|editor|studio` picks the mode, `--mode` sets what the page opens on, and `--mode gallery` bakes a picture of each preset into `gallery/`. `--base` works as before. doc/EDITOR_EXPORT.md.
 - The Viewer has Fill and Original for a node with `width` and `height` props and a camera in its own props. Fill cooks the same camera at the panel's shape as overscan (wider adds width; taller divides `zoom` or widens an orbit `fov`, as camera props frame the picture height) and draws the output frame, or the Gate inside it, with the outside dimmed; it cooks at the panel's pixels up to the frame's own density, half while moving. Original is the frame as it renders. Fill is the default in Editor mode, Original in Studio. The size is a cook substitute, so saves, renders and exports stay at `width` x `height`; the Timeline's frame cache clears when the cook size changes. doc/VIEWPORT_HOOK.md, "Fill".
 - Editor sections declare `buttons` (rows that set, reset, randomise, step or copy published parameters) and `links` (one parameter drives others: mirror, offset, scale or a small expression). A target outside the editor's own published parameters, a bad expression or a cycle of links is a declaration error. Studio's Editor panel (and `--studio` exports) and the plain exported page draw the buttons and apply the links; in Studio a press, with what its links write, is one undo step, and the Build panel places buttons like any row. `reset` returns to the values the graph was loaded with. doc/EDITOR_EXPORT.md.
 - `cascade export --studio --base /volumes/` writes the frozen Studio for a subpath of its host: page, lazy chunks, workers and fonts all load from under the base. doc/EDITOR_EXPORT.md.

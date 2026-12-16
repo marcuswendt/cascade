@@ -9,8 +9,18 @@ export function editorKeyAllowed(event: Key, frozen: boolean): boolean {
   return event.altKey && !frozen && (key === 's' || (!event.shiftKey && (key === 'n' || key === 'o')));
 }
 
-const EDITOR_ACTIONS = new Set(['new', 'open', 'save', 'saveAs', 'openScene', 'saveScene', 'about', 'undo', 'redo', 'presentationMode', 'backToEditor']);
+const EDITOR_ACTIONS = new Set(['new', 'open', 'save', 'saveAs', 'openScene', 'saveScene', 'about', 'undo', 'redo', 'presentationMode', 'backToEditor', 'gallery']);
 const SERVER_ACTIONS = new Set(['new', 'open', 'save', 'saveAs']);
+
+/**
+ * The menu action behind a segment of the Studio | Editor switch, or null for the mode already shown.
+ * A Studio opened from an exported editor hands the session back to it rather than flipping locally;
+ * a frozen export's "Studio" is App's `toggleEditorMode`, which hands the session over.
+ */
+export function modeSwitchAction(target: 'studio' | 'editor', editorMode: boolean, backToEditor: boolean): string | null {
+  if ((target === 'editor') === editorMode) return null;
+  return target === 'editor' && backToEditor ? 'backToEditor' : 'toggleEditorMode';
+}
 
 /** A menu narrowed to what works in Editor mode, without leading, trailing or doubled separators. */
 export function editorMenu<T extends { type?: string; action?: string }>(items: readonly T[], frozen: boolean, touch = false): T[] {
