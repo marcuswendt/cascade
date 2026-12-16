@@ -161,7 +161,7 @@ function linkValue(link: EditorLink, target: Param | undefined, value: unknown, 
  * do nothing. The changes themselves are not repeated in the result.
  */
 export function linkedChanges(editor: Scripted | undefined, changes: Values, values: Values): Record<string, unknown> {
-  const links = Array.isArray(editor?.links) ? editor.links.filter(isObject) as EditorLink[] : [];
+  const links = Array.isArray(editor?.links) ? editor.links.filter(isObject) as unknown as EditorLink[] : [];
   if (!links.length) return {};
   const byId = new Map((editor?.parameters ?? []).map((p) => [p.id, p]));
   const current: Record<string, unknown> = { ...values, ...changes };
@@ -198,8 +198,9 @@ export function buttonChanges(editor: Scripted | undefined, button: EditorButton
   const current: Record<string, unknown> = { ...values };
   const out: Record<string, unknown> = {};
   const write = (id: string, value: unknown) => { if (byId.has(id) && value !== undefined) current[id] = out[id] = value; };
-  for (const action of Array.isArray(button.actions) ? button.actions : []) {
-    if (!isObject(action)) continue;
+  for (const entry of Array.isArray(button.actions) ? button.actions as readonly unknown[] : []) {
+    if (!isObject(entry)) continue;
+    const action = entry as unknown as EditorAction;
     if (action.do === "set" && isObject(action.values)) for (const [id, value] of Object.entries(action.values)) write(id, value);
     for (const id of targetsOf(action, parameters)) {
       const p = byId.get(id), now = current[id];

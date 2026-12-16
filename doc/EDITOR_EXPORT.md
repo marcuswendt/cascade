@@ -311,6 +311,46 @@ anything else, or a file under `licensed/`, is refused.
   that a preset holds for this parameter applies that whole preset, as one undo
   step. The row of preset buttons is then not drawn.
 
+### Scripted buttons and linked controls
+
+```json
+"buttons": [
+  { "id": "reset-light", "label": "Reset light", "group": "Light",
+    "actions": [{ "do": "reset", "group": "Light" }] },
+  { "id": "shuffle", "label": "Shuffle", "actions": [{ "do": "randomise", "params": ["hue", "density", "mode"] }] }
+],
+"links": [
+  { "from": "width", "to": "height", "mode": "scale", "by": 0.5 },
+  { "from": "size", "to": ["glow"], "mode": "expression", "expression": "clamp(value * 2 + 1, 0, 20)" }
+]
+```
+
+- **`buttons`** are rows that run `actions` in order when pressed. A button takes
+  the same placement keys as a parameter (`group`, `subgroup`, `tab`, `order`,
+  `visibleWhen`, `disabledWhen`, `label`, `help`). Each action is
+  `{ "do": "set" | "reset" | "randomise" | "step" | "copy" }` with targets in
+  `params` and/or `group` (`Light`, or `Light/Fog`). `set` takes `value`,
+  `values` (`{ id: value }`) or an `expression`. `reset` writes the graph's
+  value. `randomise` picks within `min` and `max`, a select option, or a bool.
+  `step` adds `by` (default 1) to a number, or moves a select `by` options and
+  wraps. `copy` writes the value of `from`. Numbers are clamped to the target's
+  range, and `int` rounds.
+- **`links`** make `from` drive `to` (one id or a list). `mirror` (the default)
+  copies the value, `offset` adds `by`, `scale` multiplies by `by`, and
+  `expression` computes the value. Links chain: A drives B, and B drives C.
+- **Expressions** use numbers, published ids, `+ - * / %`, parentheses, and
+  `min max abs round floor ceil sqrt sin cos pow clamp lerp`. In a link,
+  `value` is the source's new value. Nothing else can be read: there is no
+  `eval`, no globals, no page and no network.
+- **Scope.** A button, link or expression may read and write the published
+  parameters of its own editor and nothing else. A target that is not one,
+  an unknown action, a malformed expression, two links that drive one
+  parameter, or a cycle of links (`a` drives `b`, and `b` drives `a`) is a
+  declaration error (`editor/button-target`, `editor/button-action`,
+  `editor/expression`, `editor/link-param`, `editor/link-target`,
+  `editor/link-cycle`, `editor/link-mode`).
+- A press, with everything its links write, is one undo step, as is a linked edit.
+
 ### Arrange the panel by dragging (Build panel)
 
 The keys above can be set by hand in Studio. In Editor mode, the Editor panel's
