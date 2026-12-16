@@ -272,14 +272,25 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
 
 /** A Studio link's origin (`https://host:port`), or null when it is not a bare http(s) origin. */
 export function studioOrigin(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    const bare = url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password;
-    return /^https?:$/.test(url.protocol) && bare ? url.origin : null;
-  } catch {
-    return null;
-  }
+  const url = httpUrl(value);
+  return url && /^\/?\??#?$/.test(url.rest) ? url.origin : null;
+}
+
+const HTTP_URL = /^(https?):\/\/([a-z0-9._~-]+|\[[0-9a-f:.]+\])(?::(\d{1,5}))?([/?#][^\s]*)?$/i;
+
+/**
+ * An absolute http(s) URL split into its origin (lower case, default port
+ * dropped, as `URL.origin` gives it) and the rest, or null. Written without
+ * the `URL` global, which this package's ES-only lib does not declare.
+ * Credentials (`user@`), bad ports, whitespace and non-ASCII hosts are refused.
+ */
+export function httpUrl(value: unknown): { origin: string; rest: string } | null {
+  const match = typeof value === "string" ? HTTP_URL.exec(value) : null;
+  if (!match) return null;
+  const scheme = match[1]!.toLowerCase(), host = match[2]!.toLowerCase(), port = match[3] === undefined ? undefined : Number(match[3]);
+  if (port !== undefined && port > 65535) return null;
+  const shown = port === undefined || port === (scheme === "https" ? 443 : 80) ? "" : `:${port}`;
+  return { origin: `${scheme}://${host}${shown}`, rest: match[4] ?? "" };
 }
 
 /** `cmd+shift+r`, `Shift+Mod+R` and `Mod+Shift+R` are one binding: modifiers sorted, names as KeyboardEvent.key spells them. */

@@ -72,6 +72,13 @@ describe('Studio link and probe', () => {
     expect(withSession('https://e.test/?session=old', 'new')).toBe('https://e.test/?session=new');
   });
 
+  it('reads origins as URL does, without the URL global', () => {
+    for (const value of ['https://A.Test:443', 'http://a.test:80/', 'http://127.0.0.1:5173', 'https://kuro.ts.net:08444', 'http://[::1]:3000/?#'])
+      expect(studioOrigin(value)).toBe(new URL(value).origin);
+    for (const value of ['https://a.test/x', 'https://a.test?q=1', 'https://a.test/#top', 'https://*.test', 'https://a.test:99999', 'ws://a.test', 'https://u@a.test', 'a.test', ' https://a.test'])
+      expect(studioOrigin(value)).toBeNull();
+  });
+
   it('shows the button only when the Studio answers in time', async () => {
     const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
     expect(await probeStudio('https://s.test', { fetch: answer(200, { app: 'cascade-studio', session: 1 }) })).toBe(true);

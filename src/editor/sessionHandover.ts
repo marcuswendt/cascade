@@ -117,8 +117,8 @@ export function studioTarget(base: string, file: string, id: string): string {
 
 /** `href` carrying `?session=<id>`; any earlier one replaced. */
 export function withSession(href: string, id: string): string {
-  const url = sessionUrl(href);
-  if (!url) throw new Error(`Not a page to return to: ${href}`);
+  if (!sessionUrl(href)) throw new Error(`Not a page to return to: ${href}`);
+  const url = new URL(href);
   url.searchParams.set('session', id);
   return url.toString();
 }

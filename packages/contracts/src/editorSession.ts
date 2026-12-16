@@ -1,4 +1,4 @@
-import type { CascadeScene } from "./editor.js";
+import { httpUrl, type CascadeScene } from "./editor.js";
 import type { JsonValue } from "./values.js";
 
 /**
@@ -54,15 +54,9 @@ const isPlain = (value: unknown) => (typeof value === "number" && Number.isFinit
 const isPropMap = (value: unknown, limit = 32) => isObject(value) && Object.keys(value).length <= limit
   && Object.entries(value).every(([key, item]) => NAME.test(key) && isPlain(item) && (typeof item !== "string" || item.length <= 256));
 
-/** An http(s) origin-rooted URL with no credentials, or null. What a Studio link and a return address must be. */
-export function sessionUrl(value: unknown): URL | null {
-  if (typeof value !== "string" || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password ? url : null;
-  } catch {
-    return null;
-  }
+/** An http(s) URL with no credentials, as its origin and the rest, or null. What a Studio link and a return address must be. */
+export function sessionUrl(value: unknown): { origin: string; rest: string } | null {
+  return typeof value === "string" && value.length <= 2048 ? httpUrl(value) : null;
 }
 
 /** Shape-check a session. Throws with the first problem; the receiver still resolves the scene against its own graph. */
