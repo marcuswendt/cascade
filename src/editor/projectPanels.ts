@@ -3,6 +3,7 @@ import { mediaUrl } from './components/typePresentation';
 import { setStudioParameter } from './StudioParameterController';
 import type { ProjectPanelApi, ProjectPanelMeta, ProjectPanelModule } from '@/studio/panel';
 import { queueAgentDraft } from './agentDraft';
+import { importProjectPanel } from './projectPanelCompiler';
 export type { ProjectPanelApi, ProjectPanelMeta, ProjectPanelModule, ProjectValueRenderer, ProjectValueRendererInstance, ProjectValueRendererProps } from '@/studio/panel';
 
 export async function discoverProjectPanels(fetcher: typeof fetch = fetch): Promise<ProjectPanelMeta[]> {
@@ -13,11 +14,11 @@ export async function discoverProjectPanels(fetcher: typeof fetch = fetch): Prom
 }
 
 export async function loadProjectPanel(name: string): Promise<ProjectPanelModule> {
-  const module = await import(/* @vite-ignore */ `/api/panels/${encodeURIComponent(name)}/compiled`);
+  const module = await importProjectPanel(name);
   if (typeof module.mount !== 'function') {
     throw new Error(`Project panel "${name}" must export mount(element, api)`);
   }
-  return module as ProjectPanelModule;
+  return module as unknown as ProjectPanelModule;
 }
 
 let execCapabilityPromise: Promise<string> | undefined;

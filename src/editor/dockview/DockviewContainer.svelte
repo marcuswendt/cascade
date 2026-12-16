@@ -27,7 +27,8 @@
   import '../editorTouch.css';
   import { ensureProjectStudioPreferences } from '../stores/nodePreview';
   import { prepareWorkspace } from './workspacePersistence';
-  import { editorProjectPanel, type StudioMode } from '../editorMode';
+  import type { StudioMode } from '../editorMode';
+  import { editorProjectPanel } from '../editorPanelName';
   import { collectTracks } from '../panels/timeline/channels';
 
   const dispatch = createEventDispatcher();

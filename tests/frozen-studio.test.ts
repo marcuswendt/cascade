@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FrozenStudioManifest } from '@/cli/studioExport';
 import { frozenAnswer, frozenStudio, installFrozenStudio } from '@/editor/frozenStudio';
+import { setProjectPanelCompiler } from '@/editor/projectPanelCompiler';
+import { discoverProjectPanels, loadProjectPanel } from '@/editor/projectPanels';
 import { loadProjectModule, setEmbeddedCompiler, setProjectModuleCompiler } from '@/engine/nodeModuleLoader';
 import { studioImageBytes } from '@/nodes/definition/studioImages';
 
@@ -17,6 +19,7 @@ const at = (pathname: string) => new URL(pathname, 'http://studio.test/');
 afterEach(() => {
   setProjectModuleCompiler(null);
   setEmbeddedCompiler(null);
+  setProjectPanelCompiler(null);
 });
 
 describe('frozen Studio', () => {
@@ -56,6 +59,15 @@ describe('frozen Studio', () => {
     const { path } = await (await scope.fetch('/api/assets', { method: 'POST', body: form })).json() as { path: string };
     expect(Array.from(await studioImageBytes(path) ?? [])).toEqual([1, 2, 3]);
     expect(typeof (await loadProjectModule('project.shape')).execute).toBe('function');
+  });
+
+  it('lists the shipped panel and loads its code from the manifest, and no other panel', async () => {
+    const panel = { meta: { name: 'Knobs', title: 'Knobs', icon: null }, code: 'export function mount() { return "mounted"; }' };
+    const scope = { fetch: (async () => { throw new Error('no network'); }) as typeof fetch, location: { href: 'http://studio.test/' } };
+    await installFrozenStudio({ ...manifest, panel }, scope);
+    expect(await discoverProjectPanels(scope.fetch)).toEqual([panel.meta]);
+    expect((await loadProjectPanel('Knobs')).mount(null as never, null as never)).toBe('mounted');
+    await expect(loadProjectPanel('Other')).rejects.toThrow('Panel Other is not in this export');
   });
 
   it('locks the page to its manifest once installed', async () => {

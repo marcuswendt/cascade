@@ -4,13 +4,13 @@ import {
   EDITOR_PANEL_ID,
   EDITOR_TIMELINE_ID,
   editorLayoutPlan,
-  editorProjectPanel,
   modeFromSearch,
   publishedParameterGroups,
   publishedRange,
   studioMode,
   urlWithMode,
 } from '@/editor/editorMode';
+import { editorProjectPanel } from '@/editor/editorPanelName';
 
 const studioGroups = [
   { id: 'g-graph', panelIds: ['graph-main'] },

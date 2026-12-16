@@ -14,7 +14,7 @@ import { isVisible } from '@cascade/runtime/editor';
 import { liveEffectiveValues } from './inheritedRows';
 import { normalizeShortcutKey } from '../../packages/contracts/src/index.js';
 import type {
-  EditorDeclaration, EditorObject, EditorPanelDeclaration, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
+  EditorDeclaration, EditorObject, EditorPreset, EditorShortcut, EditorTheme, PublishedParameter,
 } from '../../packages/contracts/src/index.js';
 
 export type StudioMode = 'studio' | 'editor';
@@ -88,15 +88,6 @@ export function editorLayoutPlan(
     add.push({ id: EDITOR_TIMELINE_ID, type: 'timeline', title: 'Timeline', position: 'below', referencePanel: viewer });
   }
   return { hide, add, viewer };
-}
-
-/**
- * The project panel an `editor.panel` names. Studio's panel host loads
- * `panels/<name>/index.ts`, so only a module there can be shown in Studio.
- */
-export function editorProjectPanel(panel: EditorPanelDeclaration | undefined): string | undefined {
-  const match = panel?.module.replace(/^\.\//, '').match(/^panels\/([^/]+)(?:\/index\.(?:ts|js|svelte))?$/);
-  return match?.[1];
 }
 
 /** The output Editor mode's viewer shows: the one marked `view`, else the first. */

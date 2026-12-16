@@ -126,6 +126,11 @@ boundary above is the gate, so review `cascade export --plan` first.
 `cascade export <graph> --studio --out <dir>` builds the Studio page itself,
 frozen to Editor mode, with the same allowlist and leak scan. Server calls are
 answered from the export, so it runs from any static host.
+A graph's own `editor.panel` ships with it when its module is
+`panels/<name>/index.ts`, the only place Studio loads panels from; other panels
+in the project never ship, and any other module path prints a warning instead.
+This is a Studio project panel (`mount(element, api)` with `getParam` and
+`setParam`); `runStage` and project media need a server and fail in the export.
 
 Such an export can hand its session to a running Studio and take it back:
 

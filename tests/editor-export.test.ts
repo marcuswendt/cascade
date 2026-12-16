@@ -323,6 +323,43 @@ describe('cascade export boundary', () => {
     for (const text of ['Light/Fog', 'inherits:{param:', 'visibleWhen:{any:', 'subgroup:']) expect(bundle, text).toContain(text);
   }, 60_000);
 
+  describe('editor.panel in the --studio export', () => {
+    const panelProject = (module: string, code = "export const title = 'Knobs';\nexport function mount() { return 'declared-panel'; }") => {
+      const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), 'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '',
+        'panels/Knobs/index.ts': code, 'panels/Other/index.ts': "export function mount() { return 'other-panel'; }", 'editor/panel.ts': "export function mount() { return 'player-panel'; }",
+        'g.cascade': exportGraph({ editor: { panel: { module } } }) });
+      return { file: path.join(root, 'g.cascade'), out: path.join(root, 'studio-site'), studio: path.join(root, 'studio') };
+    };
+
+    it('ships the declared panel, compiled, and no other', async () => {
+      const { file, out, studio } = panelProject('./panels/Knobs');
+      const { plan } = await exportStudio(file, out, studio);
+      const text = fs.readFileSync(path.join(out, 'frozen-studio.json'), 'utf8'), manifest = JSON.parse(text);
+      expect(manifest.panel.meta).toMatchObject({ name: 'Knobs', title: 'Knobs' });
+      expect(manifest.panel.code).toContain('declared-panel');
+      expect(manifest.graph.document.editor.panel.module).toBe('panels/Knobs/index.ts');
+      expect(text).not.toContain('other-panel');
+      expect(plan.warnings.join()).not.toContain('editor.panel');
+    });
+
+    it('ships nothing and warns when Studio cannot show the module', async () => {
+      for (const module of ['editor/panel.ts', 'panels/Gone/index.ts']) {
+        const { file, out, studio } = panelProject(module);
+        const { plan } = await exportStudio(file, out, studio);
+        const text = fs.readFileSync(path.join(out, 'frozen-studio.json'), 'utf8');
+        expect(JSON.parse(text)).not.toHaveProperty('panel');
+        expect(text).not.toContain('player-panel');
+        expect(plan.warnings.join()).toContain(`editor.panel ${module} is not in this export`);
+      }
+    });
+
+    it('stops on a panel that names a local path', async () => {
+      const { file, out, studio } = panelProject('panels/Knobs/index.ts', "export function mount() { return '/Users/marcus/secret'; }");
+      await expect(exportStudio(file, out, studio)).rejects.toThrow(/frozen-studio.json: local path/);
+      expect(fs.existsSync(out)).toBe(false);
+    });
+  });
+
   it('refuses a font that is not OFL or sits under licensed/', async () => {
     const cases = [
       { family: 'Helvetica Now', file: 'assets/fonts/HelveticaNow.otf', license: 'commercial' },

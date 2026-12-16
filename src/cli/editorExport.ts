@@ -103,6 +103,8 @@ interface Prepared {
   readonly modules: readonly { id: string; file: string; definition: NodeDefinition }[];
   readonly assets: readonly { name: string; file: string }[];
   readonly panel?: string;
+  /** `editor.panel` as the graph declares it; the shipped document blanks its module path. */
+  readonly declaredPanel?: EditorDeclaration['panel'];
 }
 
 const PERSONAL = /(note|transcript|calendar|diary|journal|whoop|weight|sleep|hrv|heart|health|body|location|gps|email|phone|address|observation|caption|person|people)/i;
@@ -275,7 +277,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     personal,
     warnings,
   };
-  return { plan, project, document, modules, assets: [...assets.values()].map(({ name, file }) => ({ name, file })), ...(panel ? { panel } : {}) };
+  return { plan, project, document, modules, assets: [...assets.values()].map(({ name, file }) => ({ name, file })), ...(panel ? { panel, declaredPanel: editor.panel } : {}) };
 }
 
 /** Human-readable manifest for the terminal. */

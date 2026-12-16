@@ -65,6 +65,24 @@ export function setProjectModuleCompiler(compiler: ProjectModuleCompiler | null)
  * the reader to guess which.
  */
 async function importCompiledCode(code: string, source: string): Promise<LoadedModule> {
+  const mod = await importCode(code);
+  if (typeof mod.execute !== 'function') {
+    const exported = Object.keys(mod).filter(name => name !== 'default');
+    throw new Error(
+      `${source} has no execute export`
+      + (exported.length > 0 ? ` (it exports ${exported.join(', ')})` : ' (it exports nothing)')
+      + '. Either the module is not a node, or its folder was resolved against the wrong '
+      + 'project root — a graph file outside the project root takes its own directory as one.',
+    );
+  }
+  return {
+    execute: mod.execute as NodeModuleExecute,
+    ...(mod.definition === undefined ? {} : { definition: mod.definition }),
+  };
+}
+
+/** Import compiled ESM from its text; a project panel in a frozen export loads this way too. */
+export async function importCode(code: string): Promise<Record<string, unknown>> {
   // A blob URL is the browser's route and the only one it has. Node defines
   // createObjectURL but its ESM loader refuses the blob: scheme, so testing for
   // the function is not enough — the branch has to be on the environment. Node
@@ -74,20 +92,7 @@ async function importCompiledCode(code: string, source: string): Promise<LoadedM
     ? URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
     : `data:text/javascript;base64,${Buffer.from(code, 'utf-8').toString('base64')}`;
   try {
-    const mod = await import(/* @vite-ignore */ url);
-    if (typeof mod.execute !== 'function') {
-      const exported = Object.keys(mod).filter(name => name !== 'default');
-      throw new Error(
-        `${source} has no execute export`
-        + (exported.length > 0 ? ` (it exports ${exported.join(', ')})` : ' (it exports nothing)')
-        + '. Either the module is not a node, or its folder was resolved against the wrong '
-        + 'project root — a graph file outside the project root takes its own directory as one.',
-      );
-    }
-    return {
-      execute: mod.execute,
-      ...(mod.definition === undefined ? {} : { definition: mod.definition }),
-    };
+    return await import(/* @vite-ignore */ url);
   } finally {
     if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   }

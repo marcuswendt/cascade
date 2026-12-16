@@ -9,6 +9,7 @@
  */
 import { setEmbeddedCompiler, setProjectModuleCompiler } from '../engine/nodeModuleLoader';
 import { keepStudioFile } from '../nodes/definition/studioImages';
+import { setProjectPanelCompiler } from './projectPanelCompiler';
 import type { FrozenStudioManifest } from '../cli/studioExport';
 
 let active: FrozenStudioManifest | null = null;
@@ -39,7 +40,7 @@ export function frozenAnswer(manifest: FrozenStudioManifest, method: string, url
     const code = own(manifest.embedded, String((JSON.parse(body ?? '{}') as { code?: unknown }).code ?? ''));
     return code === undefined ? { status: 404, body: { error: 'This embedded module is not in this export' } } : { status: 200, body: code };
   }
-  if (route === '/api/panels') return { status: 200, body: { panels: [] } };
+  if (route === '/api/panels') return { status: 200, body: { panels: manifest.panel ? [manifest.panel.meta] : [] } };
   if (route === '/api/project/capability') return { status: 200, body: { capability: 'frozen' } };
   if (route === '/api/project') return get
     ? { status: 200, body: { ok: true, manifest: { name: manifest.project.name, commands: {}, credentials: [], settings: {} }, requiredCredentials: [], missingCredentials: [] } }
@@ -55,6 +56,10 @@ export function installFrozenStudio(manifest: FrozenStudioManifest | Promise<Fro
   const missing = (what: string) => Promise.reject(new Error(`${what} is not in this export`));
   setProjectModuleCompiler(async (name) => own((await ready).compiled, name) ?? missing(name));
   setEmbeddedCompiler(async (code) => own((await ready).embedded, code) ?? missing('This embedded module'));
+  setProjectPanelCompiler(async (name) => {
+    const { panel } = await ready;
+    return panel?.meta.name === name ? panel.code : missing(`Panel ${name}`);
+  });
   const base = scope.location?.href ?? 'http://frozen.invalid/';
   const local = (input: string) => {
     const url = new URL(input, base);
