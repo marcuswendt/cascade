@@ -103,7 +103,7 @@ export function orbitChanges(rig: CameraRig, values: CameraValues, dx: number, d
 }
 
 /** World units across the picture's height, so a pan keeps the content under the cursor. */
-export function viewSpan(rig: CameraRig, values: CameraValues): number {
+function viewSpan(rig: CameraRig, values: CameraValues): number {
   const zoom = Math.max(1e-4, num(values, 'zoom', 1));
   if (isOrbiting(rig, values) && rig.roles.distance) {
     const fov = num(values, 'fov', 40) * Math.PI / 180;
