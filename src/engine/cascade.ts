@@ -259,12 +259,18 @@ class CascadeContext {
    * Call this at the start of each frame in the animation loop
    */
   markTimeDependentDirty(): void {
-    if (!this._graph) return;
-    for (const node of this._graph.nodes) {
-      if (node.isTimeDependent) {
-        node.markDirty();
+    const graph = this._graph;
+    if (!graph) return;
+    // Counted as time, so the Timeline's frame cache does not take it for an edit.
+    const mark = (): void => {
+      for (const node of graph.nodes) {
+        if (node.isTimeDependent) {
+          node.markDirty();
+        }
       }
-    }
+    };
+    if (graph.scheduler) graph.scheduler.duringTimeChange(mark);
+    else mark();
   }
 
   /**

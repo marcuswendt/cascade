@@ -1,5 +1,6 @@
 <script lang="ts">
   import { editorViewOutput, studioMode } from './editorMode';
+  import { registerViewerHost } from './panels/timeline/viewerHost';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -1294,8 +1295,18 @@
 
     scheduleCheck(true);
 
+    // The Timeline's frame cache pictures cooked frames and replays them over this view.
+    const pictured = () => ['texture', 'canvas', 'image'].includes(currentViewer);
+    const releaseSurface = registerViewerHost({
+      source: () => (displayNode && activeOutput && pictured() ? `${displayNode.id}:${activeOutput.id}` : null),
+      refresh: async () => { await checkAndEvaluate(); return pictured(); },
+      root: () => wrapperEl,
+      container: () => container,
+    });
+
     return () => {
       destroyed = true;
+      releaseSurface();
       stopTimers();
       textureView?.dispose();
       unsubscribeScheduler?.();

@@ -125,7 +125,27 @@ export class CookScheduler implements NodeCookScheduler<Node> {
     this.emit();
   }
 
+  /** Above zero while the frame is moving: invalidations then are time, not an edit. */
+  private timeChanges = 0;
+  private editListeners = new Set<() => void>();
+
+  /**
+   * Calls `listener` on every invalidation that is not the frame moving: a
+   * parameter, a connection, a node. The Timeline's frame cache clears on it.
+   */
+  onEdit(listener: () => void): () => void {
+    this.editListeners.add(listener);
+    return () => this.editListeners.delete(listener);
+  }
+
+  /** Runs `mark` with the invalidations it makes counted as time, not edits. */
+  duringTimeChange(mark: () => void): void {
+    this.timeChanges += 1;
+    try { mark(); } finally { this.timeChanges -= 1; }
+  }
+
   markStale(node: Node, origin: 'self' | 'upstream' = 'self'): void {
+    if (this.timeChanges === 0) for (const listener of this.editListeners) listener();
     // The node the invalidation starts at always cooks; the ones it reaches
     // downstream may be cut off if their inputs come back unchanged.
     if (origin === 'self') node.markSelfDirty();

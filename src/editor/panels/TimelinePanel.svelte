@@ -4,7 +4,9 @@
   import type { Graph } from '@/nodes/Graph';
   import { sharedContextStore } from '../dockview/renderer';
   import { cascade } from '@/engine/cascade';
-  import { Transport } from './timeline/transport';
+  import { Transport, type PlaybackMode } from './timeline/transport';
+  import { FrameCache, type FrameSpan } from './timeline/frameCache';
+  import { frameSurface, pictureBytes } from './timeline/frameSurface';
   import { collectTracks, moveKey, type ChannelTrack } from './timeline/channels';
   import { timelineFocus } from '../stores/timelineFocus';
   import { currentFrame, setCurrentFrame } from '../stores/frameStore';
@@ -33,6 +35,9 @@
   const transport = new Transport({ start: rangeStart, end: rangeEnd, fps, loop }, frame);
   let playing = false;
   let dropped = 0;
+  /** Houdini's two: hold the fps and skip what is not ready, or show every frame. */
+  let mode: PlaybackMode = 'realtime';
+  $: transport.mode = mode;
 
   let trackWidth = 600;
   $: view = { start: rangeStart, end: rangeEnd, width: Math.max(1, trackWidth) } satisfies TimelineView;
@@ -51,7 +56,70 @@
   let cooking = false;
   let pendingFrame: number | null = null;
 
+  // ---- frame cache -------------------------------------------------------
+  // Every frame cooked here is kept as a picture of the Viewer (see
+  // timeline/frameCache.ts), and a kept frame is shown without a cook. An edit
+  // anywhere in the graph clears it; the blue bar on the ruler shows what is in it.
+  const cache = new FrameCache<ImageBitmap>(picture => picture.close());
+  let cachedSpans: FrameSpan[] = [];
+  let cacheFull = false;
+  /** A cached picture is over the Viewer, not the graph's own output. */
+  let presenting = false;
+  let barQueued = false;
+
+  function refreshBar(): void {
+    if (barQueued) return;
+    barQueued = true;
+    queueMicrotask(() => {
+      barQueued = false;
+      cachedSpans = cache.spans(rangeStart, rangeEnd);
+      cacheFull = cache.full;
+    });
+  }
+
+  $: rangeStart, rangeEnd, refreshBar();
+
+  let editsOf: Graph | undefined;
+  let releaseEdits: (() => void) | null = null;
+  $: if (graph !== editsOf) watchEdits(graph);
+
+  function watchEdits(target: Graph | undefined): void {
+    releaseEdits?.();
+    editsOf = target;
+    releaseEdits = target?.scheduler?.onEdit(onEdit) ?? null;
+    onEdit();
+  }
+
+  function onEdit(): void {
+    if (cache.size > 0) cache.clear();
+    refreshBar();
+    if (!presenting) return;
+    presenting = false;
+    frameSurface()?.present(null);
+    // The graph last cooked at another frame than the one on screen: make the
+    // cook the edit starts pick the time-dependent nodes up as well.
+    queueMicrotask(() => cascade.markTimeDependentDirty());
+  }
+
+  /** Shows `target` from the cache if it is there. */
+  function showCached(target: number): boolean {
+    const surface = frameSurface();
+    if (!surface) return false;
+    cache.source(surface.source());
+    const picture = cache.get(target);
+    if (!picture) return false;
+    surface.present(picture);
+    presenting = true;
+    // Mid-cook the engine keeps the cook's frame; it is set when the cook ends.
+    if (!cooking) setCurrentFrame(target);
+    return true;
+  }
+
   async function cookAt(target: number): Promise<void> {
+    if (showCached(target)) {
+      pendingFrame = null; // an older frame waiting to cook is not wanted now
+      return;
+    }
     // Through the store, so every panel showing a time-dependent value knows
     // the frame moved — not just this one.
     setCurrentFrame(target);
@@ -75,9 +143,25 @@
       return;
     }
     cooking = true;
+    const surface = frameSurface();
+    cache.source(surface?.source() ?? null);
+    const generation = cache.generation;
     cascade.markTimeDependentDirty();
     try {
       await graph?.execute();
+      // Kept only if nothing moved the frame or the view while it cooked, and
+      // `set` refuses it if an edit landed meanwhile.
+      if (surface && cascade.frame() === target) {
+        const picture = await surface.capture();
+        cache.source(surface.source());
+        if (picture) cache.set(target, picture, pictureBytes(picture), generation);
+        refreshBar();
+      }
+      // The live view now shows `target`; leave a cached picture up only for a frame moved on to.
+      if (presenting && (frame === target || !cache.has(frame))) {
+        presenting = false;
+        surface?.present(null);
+      }
     } catch (error) {
       console.warn('[Timeline] cook failed:', error);
     } finally {
@@ -85,6 +169,7 @@
       const next = pendingFrame;
       pendingFrame = null;
       if (next !== null && next !== target) void cookAt(next);
+      else if (presenting) setCurrentFrame(frame);
     }
   }
 
@@ -107,7 +192,7 @@
   let raf: number | null = null;
 
   function tick(now: number): void {
-    const next = transport.advance(now, cooking);
+    const next = transport.advance(now, cooking, f => cache.has(f), cache.complete(rangeStart, rangeEnd));
     dropped = transport.dropped;
     playing = transport.playing;
     if (next !== null) showFrame(next);
@@ -313,6 +398,9 @@
   onDestroy(() => {
     if (raf !== null) cancelAnimationFrame(raf);
     if (refreshTimer !== null) clearInterval(refreshTimer);
+    releaseEdits?.();
+    if (presenting) frameSurface()?.present(null);
+    cache.clear();
   });
 
   $: if (panelApi?.setTitle) panelApi.setTitle(playing ? `Timeline · ${frame}` : 'Timeline');
@@ -349,8 +437,18 @@
       <input type="checkbox" bind:checked={loop} on:change={commitRange} />
       <span>Loop</span>
     </label>
+    <label class="field" title="Realtime holds the fps and skips frames not cooked yet; Sequential shows every frame, slower if it must. Both fill the cache, and a full cache plays in real time.">
+      <span>Mode</span>
+      <select class="mode" bind:value={mode} aria-label="Playback mode">
+        <option value="realtime">Realtime</option>
+        <option value="sequential">Sequential</option>
+      </select>
+    </label>
 
     <div class="spacer"></div>
+    {#if cacheFull}
+      <span class="note" title="The frame cache holds 1 GB of pictures; frames past that are cooked each time">cache full</span>
+    {/if}
     {#if playing && dropped > 0}
       <span class="note" title="Frames skipped because a cook was still running">{dropped} dropped</span>
     {/if}
@@ -382,6 +480,10 @@
         if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
       }}
     >
+      {#each cachedSpans as span (span.start)}
+        <div class="cached" title="Cached: frames {span.start}–{span.end}"
+             style="left: {frameToX(span.start, view)}px; width: {frameToX(span.end + 1, view) - frameToX(span.start, view)}px"></div>
+      {/each}
       {#each ticks as tickFrame (tickFrame)}
         <div class="tick" style="left: {frameToX(tickFrame, view)}px">
           <span class="tick-label">{tickFrame}</span>
@@ -497,6 +599,15 @@
     cursor: ew-resize;
     overflow: hidden;
     user-select: none;
+  }
+  /* Houdini's blue bar: the frames in the cache. */
+  .cached { position: absolute; bottom: 0; height: 3px; background: var(--status-info); pointer-events: none; }
+  .mode {
+    background: var(--surface-input);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    border-radius: 3px;
+    font-size: 11px;
   }
   .tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border-faint); }
   .tick-label { position: absolute; left: 3px; top: 4px; color: var(--text-faintest); font-size: 9px; }
