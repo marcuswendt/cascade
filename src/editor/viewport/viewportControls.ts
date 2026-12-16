@@ -3,6 +3,7 @@ import type { EditorDeclaration } from '../../../packages/contracts/src/index.js
 import type { Node } from '@/nodes/Node';
 import { eventShortcutKey, findShortcut } from '../editorMode';
 import { setStudioParameter } from '../StudioParameterController';
+import { readGate } from './cropGate';
 import type { HandleTool } from './transformHandles';
 
 /** Viewer tools that are not geometry: keys, settings and the undo rule. */
@@ -15,10 +16,12 @@ export interface ViewportSettings {
   readonly grid: boolean;
   readonly axes: boolean;
   readonly tool: HandleTool;
+  /** The crop gate as `w:h`, or null for none. */
+  readonly gate: string | null;
 }
 
 const SETTINGS_KEY = 'cascade.viewport.tools.v1';
-const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move' };
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null };
 
 export function readSettings(text: string | null): ViewportSettings {
   let stored: Partial<ViewportSettings> = {};
@@ -28,6 +31,7 @@ export function readSettings(text: string | null): ViewportSettings {
     overlay: OVERLAY_MODES.includes(stored.overlay!) ? stored.overlay! : DEFAULTS.overlay,
     wireOnly: flag('wireOnly'), grid: flag('grid'), axes: flag('axes'),
     tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
+    gate: readGate(stored.gate),
   };
 }
 

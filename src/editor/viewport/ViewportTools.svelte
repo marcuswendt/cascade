@@ -16,6 +16,8 @@
   import { sharedContextStore } from '../dockview/renderer';
   import { studioMode } from '../editorMode';
   import { editorSelection } from '../stores/editorSelection';
+  import CropTools from './CropTools.svelte';
+  import { paintGate } from './cropGate';
   import { centerChanges, frameChanges } from './frameCamera';
   import { paintHandles, paintOverlay } from './overlayPaint';
   import { drawOverlay, evaluateHook, focusBall, pickObject, type OverlayView } from './overlayScene';
@@ -134,6 +136,7 @@
       const at = pivot && overlay.view.project(pivot);
       if (at) drawing.marks.push({ at, color: '#ffffff', size: 5 });
       paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null);
+      paintGate(ctx, rect, settings.gate);
       const object = overlay.objects.find(candidate => candidate.id === selectedId);
       if (!object || !target) return;
       parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, target.parameters);
@@ -232,6 +235,7 @@
       <button on:click={() => aim('frame')} title="Frame the selected object, or everything (F)">Frame</button>
       {#if !overlay.scene.camera}<button class:on={!!pivot} on:click={() => aim('pivot')} title="Centre the selected object and orbit about it (G)">Pivot</button>{/if}
     {/if}
+    <CropTools />
   </div>
 {/if}
 
