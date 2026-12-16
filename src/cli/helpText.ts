@@ -47,6 +47,8 @@ Options:
                            a secure context gives a remote browser wasm-vips
   --tls-cert <file>        PEM certificate for --https (tailscale cert writes one)
   --tls-key <file>         PEM private key for --https
+  --editor-origin <origin> Let an exported editor at this exact origin hand its
+                           session to Studio ("Open Studio"; repeatable)
   --no-open                Do not open Studio in a browser
   --node <id>        Render only this node's output. Repeatable.
   --entry-node <id>  Older spelling of --node, single valued
