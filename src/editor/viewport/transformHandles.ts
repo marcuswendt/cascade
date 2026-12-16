@@ -1,4 +1,4 @@
-import type { Vec3Tuple, ViewportHandle, ViewportObject } from '../../../packages/contracts/src/index.js';
+import type { Vec3Tuple, ViewportHandle, ViewportObject, ViewportWrites } from '../../../packages/contracts/src/index.js';
 import { AXIS_COLORS, basis, circlePoints } from './overlayScene';
 import { add, cross, dot, normalize, scale, sub, type Projector } from './projection';
 
@@ -15,7 +15,13 @@ const AXES: readonly Axis[] = [0, 1, 2];
 const RAD = Math.PI / 180;
 
 export interface HandleParam { readonly name: string; readonly value: unknown }
-export interface HandleWrite { readonly name: string; readonly value: unknown }
+/** `node` is left out for the viewed node. */
+export interface HandleWrite { readonly node?: string; readonly name: string; readonly value: unknown }
+
+/** What a hook's `write` or `frame` gave, as writes; `node` is where those that name none go. */
+export const writesOf = (writes: ViewportWrites | readonly HandleWrite[], node?: string): HandleWrite[] =>
+  (Array.isArray(writes) ? writes as readonly HandleWrite[] : Object.entries(writes).map(([name, value]): HandleWrite => ({ name, value })))
+    .map(write => (write.node === undefined && node !== undefined ? { ...write, node } : write));
 
 /** Where the picture is: its projector and its size on screen. Pixels below are relative to its top left. */
 export interface HandleView { readonly view: Projector; readonly width: number; readonly height: number }
@@ -47,6 +53,9 @@ function directions(object: ViewportObject, tool: HandleTool): readonly Vec3Tupl
 }
 
 const handleOf = (object: ViewportObject, tool: HandleTool): ViewportHandle | undefined => (tool === 'off' ? undefined : object.handles?.[tool]);
+
+/** The node a tool's handle reads and writes, or undefined for the viewed one. */
+export const handleNode = (object: ViewportObject, tool: HandleTool): string | undefined => handleOf(object, tool)?.node ?? object.node;
 
 /** The tools an object declares handles for. */
 export const toolsOf = (object: ViewportObject | null | undefined): HandleTool[] =>
@@ -196,7 +205,7 @@ export interface HandleDragStart {
   readonly y: number;
 }
 
-/** Start a drag. The result maps a pointer position to what the parameters should now be. */
+/** Start a drag. `params` are those of the handle's node. The result maps a pointer position to what the parameters should now be. */
 export function beginHandleDrag({ object, tool, part, frame, params, x: x0, y: y0 }: HandleDragStart): ((x: number, y: number) => HandleWrite[]) | null {
   const handle = handleOf(object, tool), target = handle && readTarget(params, handle);
   if (!handle || (!target && !handle.write) || !frame.width || !frame.height) return null;
@@ -228,11 +237,11 @@ export function beginHandleDrag({ object, tool, part, frame, params, x: x0, y: y
     };
   }
 
-  return (x, y) => {
+  const written = (x: number, y: number): ViewportWrites | HandleWrite[] => {
     const next = change(x, y), drives = (i: Axis) => axis === null || axis === i;
     if (handle.write) {
       const [a, b, c] = AXES.map(i => (drives(i) ? tidy(next(fallback(i), i), handle) : fallback(i)));
-      return Object.entries(handle.write([a!, b!, c!])).map(([name, value]) => ({ name, value }));
+      return handle.write([a!, b!, c!]);
     }
     if (!target || !handle.target) return [];
     if (typeof handle.target !== 'string') {
@@ -244,4 +253,6 @@ export function beginHandleDrag({ object, tool, part, frame, params, x: x0, y: y
     const start = AXES.map(i => number(Array.isArray(whole) ? whole[i] : undefined, i));
     return target.write([[handle.target, AXES.map(i => (drives(i) ? tidy(next(start[i]!, i), handle) : start[i]!))]]);
   };
+  const node = handleNode(object, tool);
+  return (x, y) => writesOf(written(x, y), node);
 }

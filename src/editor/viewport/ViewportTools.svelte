@@ -21,12 +21,13 @@
   import { paintGate } from './cropGate';
   import { centerChanges, frameChanges } from './frameCamera';
   import { paintHandles, paintOverlay } from './overlayPaint';
-  import { drawOverlay, evaluateHook, focusBall, pickObject, type OverlayView } from './overlayScene';
+  import { hookSources, type HookSources } from './hookInputs';
+  import { drawOverlay, evaluateHook, focusBall, pickObject, selectedObject, type OverlayView } from './overlayScene';
   import { detectCameraRig, readCamera } from './paramCamera';
   import { pictureRect, type PictureRect } from './pictureRect';
   import { createRefiner } from './refine';
-  import { beginHandleDrag, handleParts, hitHandle, toolsOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
-  import { OVERLAY_MODES, parameterGesture, updateSettings, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
+  import { beginHandleDrag, handleNode, handleParts, hitHandle, toolsOf, writesOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
+  import { OVERLAY_MODES, parameterGesture, updateSettings, valuesBefore, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
   import { bookmarkScope, loadBookmarks, viewKey } from './viewMemory';
 
   export let node: Node | null;
@@ -52,13 +53,19 @@
   /** Undo rebuilds nodes, so the live one is looked up by id every time. */
   const live = (): Node | null => (node && $sharedContextStore?.graph?.getNode?.(node.id)) || node;
 
-  $: selectedId = node && $editorSelection?.nodeId === node.id ? $editorSelection.itemId : null;
-  $: selected = overlay?.objects.find(object => object.id === selectedId) ?? null;
+  /** A live node by id; without one, the viewed node. */
+  const named = (id?: string): Node | null => (id === undefined || id === node?.id ? live() : $sharedContextStore?.graph?.getNode?.(id) ?? null);
+
+  /** Nodes upstream, while the hook reads them. Set only when the wiring changes, so Svelte is not woken each frame. */
+  let upstreamIds: ReadonlySet<string> | null = null;
+  $: selectedId = node && $editorSelection && ($editorSelection.nodeId === node.id || upstreamIds?.has($editorSelection.nodeId)) ? $editorSelection.itemId : null;
+  $: selected = selectedId === null ? null : selectedObject(overlay, node?.id, $editorSelection);
+  $: cameraId = overlay?.scene.rig?.node ?? node?.id;
   $: tools = toolsOf(selected);
-  $: canFrame = !!overlay && (!!overlay.scene.frame || (!overlay.scene.camera && !!detectCameraRig(live()?.parameters ?? [])));
+  $: canFrame = !!overlay && (!!overlay.scene.frame || (!overlay.scene.camera && !!detectCameraRig(named(cameraId)?.parameters ?? [])));
 
   const cameraOf = (target: Node | null) => { const rig = target && detectCameraRig(target.parameters); return rig ? readCamera(rig, target.parameters) : null; };
-  $: camera = overlay && cameraOf(live());
+  $: camera = overlay && cameraOf(named(cameraId));
 
   let pivotNode: string | undefined;
   $: if (node?.id !== pivotNode) { pivotNode = node?.id; pivot = null; }
@@ -70,8 +77,8 @@
   let drag: { id: number; write: ReturnType<typeof parameterGesture>; update: (x: number, y: number) => HandleWrite[]; before: HandleWrite[] } | null = null;
   let hovered = false;
 
-  const gesture = () => parameterGesture(live, () => $sharedContextStore?.onRecordHistory?.());
-  const locked = () => loadBookmarks(viewKey(bookmarkScope(), node?.id, 'camera')).locked;
+  const gesture = () => parameterGesture(named, () => $sharedContextStore?.onRecordHistory?.());
+  const locked = () => loadBookmarks(viewKey(bookmarkScope(), cameraId,'camera')).locked;
 
   function act(action: ViewportAction): boolean {
     if (action === 'overlay') {
@@ -87,16 +94,16 @@
   }
 
   function aim(action: 'frame' | 'pivot') {
-    const target = live(), ball = overlay && focusBall(overlay, selectedId);
+    const target = named(cameraId), ball = overlay && focusBall(overlay, selected?.id ?? null);
     if (!target || !overlay || !ball || locked()) return;
     if (action === 'frame' && overlay.scene.frame) {
-      gesture()(Object.entries(overlay.scene.frame(ball, overlay.aspect)).map(([name, value]) => ({ name, value })));
+      gesture()(writesOf(overlay.scene.frame(ball, overlay.aspect), cameraId));
       return;
     }
     const rig = overlay.scene.camera ? null : detectCameraRig(target.parameters, overlay.scene.rig);
     if (!rig) return;
     const values = readCamera(rig, target.parameters);
-    gesture()(action === 'frame' ? frameChanges(rig, values, ball, overlay.aspect) : centerChanges(rig, values, ball.center));
+    gesture()(writesOf(action === 'frame' ? frameChanges(rig, values, ball, overlay.aspect) : centerChanges(rig, values, ball.center), cameraId));
     if (action === 'pivot') pivot = ball.center;
   }
 
@@ -105,6 +112,8 @@
   onMount(() => {
     const ctx = canvas.getContext('2d')!;
     let request = 0, drawn = '', camera = '', movingUntil = 0, evaluated: unknown[] = [], stale = false;
+    /** The node whose hook last read what is upstream, and how that was wired. */
+    let reader: string | undefined, wiring: string | undefined;
     const refiner = createRefiner();
     const unwatchMode = studioMode.subscribe(() => refiner.stop());
     let watched: Graph | undefined, unwatch: (() => void) | undefined;
@@ -112,15 +121,26 @@
     /** Run the hook again only when something it reads changed. */
     function refresh(target: Node | null, aspect: number) {
       const hook = viewportHookOf(target);
-      const inputs = [hook, selectedId, Math.round(aspect * 1e4), ...(target?.parameters.map(p => p.value) ?? [])];
+      let upstream: HookSources | null = target && target.id === reader ? hookSources(target) : null;
+      if (upstream?.structure !== wiring) { wiring = upstream?.structure; upstreamIds = upstream?.ids ?? null; }
+      // What picks the picture and the selection comes first; the prop values after it are what an edit changes.
+      const inputs = [hook, target?.id, wiring, selectedId, Math.round(aspect * 1e4), ...(target?.parameters.map(p => p.value) ?? []), ...(upstream?.values ?? [])];
       const differs = (value: unknown, i: number) => !Object.is(value, evaluated[i]);
       if (inputs.length === evaluated.length && !inputs.some(differs)) return false;
-      const edited = inputs.length === evaluated.length && inputs.some((value, i) => i > 2 && differs(value, i));
+      const edited = inputs.length === evaluated.length && !differs(target?.id, 1) && !differs(wiring, 2) && inputs.some((value, i) => i > 4 && differs(value, i));
       stale = true;
       evaluated = inputs;
       let next: OverlayView | null = null;
       if (hook && target) {
-        try { next = evaluateHook(hook, target.id, target.parameters, aspect, selectedId); } catch (error) {
+        // Noted even when the hook then returns null or throws, so wiring its missing input wakes it.
+        const read = () => { reader = target.id; return upstream ??= hookSources(target); };
+        const cameraNode = reader === target.id ? overlay?.scene.rig?.node : undefined;
+        reader = undefined;
+        try {
+          next = evaluateHook(hook, target.id, target.parameters, aspect, selectedId, {
+            inputs: () => read().inputs, params: id => (read().ids.has(id) ? named(id)?.parameters : undefined), ...(cameraNode === undefined ? {} : { cameraNode }),
+          });
+        } catch (error) {
           if (!reported.has(hook)) { reported.add(hook); console.warn(`The viewport hook of ${target.id} failed:`, error); }
         }
       }
@@ -136,7 +156,8 @@
       const turned = !!camera && !!nextCamera && nextCamera !== camera;
       if (turned) movingUntil = now + 500;
       camera = nextCamera;
-      refiner.step(overlay ? target : null, overlay?.scene.refine, edited && (turned || !!drag), now);
+      const rule = overlay?.scene.refine;
+      refiner.step(overlay ? named(rule?.node) : null, rule, edited && (turned || !!drag), now, target, named);
     }
 
     function frame(now: number) {
@@ -162,14 +183,14 @@
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       parts = [];
       if (!overlay || !rect) return;
-      const drawing = drawOverlay(overlay, { wires: shown, grid: shown && settings.grid, axes: shown && settings.axes, selected: selectedId });
+      const drawing = drawOverlay(overlay, { wires: shown, grid: shown && settings.grid, axes: shown && settings.axes, selected: selectedObject(overlay, target?.id, $editorSelection)?.id ?? null });
       const at = pivot && overlay.view.project(pivot);
       if (at) drawing.marks.push({ at, color: '#ffffff', size: 5 });
       paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null);
       paintGate(ctx, rect, settings.gate);
-      const object = overlay.objects.find(candidate => candidate.id === selectedId);
-      if (!object || !target) return;
-      parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, target.parameters);
+      const object = selectedObject(overlay, target?.id, $editorSelection), owner = object && named(handleNode(object, settings.tool));
+      if (!object || !owner) return;
+      parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, owner.parameters);
       paintHandles(ctx, parts, settings.tool, rect, hot);
     }
     request = requestAnimationFrame(frame);
@@ -182,8 +203,8 @@
       const el = e.target as HTMLElement;
       press = null;
       if (drag || !overlay || !rect || e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || !host.contains(el) || el.closest(SKIP)) return;
-      const { x, y } = local(e), part = hitHandle(parts, x, y), target = live();
-      const object = overlay.objects.find(candidate => candidate.id === selectedId);
+      const { x, y } = local(e), part = hitHandle(parts, x, y), object = selectedObject(overlay, node?.id, $editorSelection);
+      const target = object && named(handleNode(object, $viewportSettings.tool));
       const update = part && object && target ? beginHandleDrag({
         object, tool: $viewportSettings.tool, part, params: target.parameters.map(({ name, value }) => ({ name, value })),
         frame: { view: overlay.view, width: rect.width, height: rect.height }, x, y,
@@ -193,8 +214,7 @@
       e.preventDefault();
       host.setPointerCapture(e.pointerId);
       hot = part.axis;
-      const names = new Set(update(x, y).map(write => write.name));
-      drag = { id: e.pointerId, write: gesture(), update, before: target!.parameters.filter(p => names.has(p.name)).map(({ name, value }) => ({ name, value })) };
+      drag = { id: e.pointerId, write: gesture(), update, before: valuesBefore(named, update(x, y)) };
     };
     const move = (e: PointerEvent) => {
       hovered = host.contains(e.target as HTMLElement);
@@ -215,7 +235,7 @@
         if (host.hasPointerCapture(e.pointerId)) host.releasePointerCapture(e.pointerId);
       } else if (press?.id === e.pointerId && e.type === 'pointerup' && overlay && rect && node) {
         const { x, y } = local(e), object = pickObject(overlay, x / rect.width, y / rect.height);
-        if (object) editorSelection.set({ nodeId: node.id, prop: object.prop ?? '', itemId: object.id });
+        if (object) editorSelection.set({ nodeId: object.node ?? node.id, prop: object.prop ?? '', itemId: object.id });
         else if (selectedId) editorSelection.set(null);
       }
       press = null;
@@ -269,7 +289,7 @@
       <button on:click={() => aim('frame')} title="Frame the selected object, or everything (F)">Frame</button>
       {#if !overlay.scene.camera}<button class:on={!!pivot} on:click={() => aim('pivot')} title="Centre the selected object and orbit about it (G)">Pivot</button>{/if}
     {/if}
-    {#if node}<CropTools {live} nodeId={node.id} {camera} />{/if}
+    {#if node && cameraId}<CropTools live={() => named(cameraId)} nodeId={cameraId} {camera} />{/if}
   </div></div>
 {/if}
 

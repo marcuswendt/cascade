@@ -4,7 +4,7 @@ import type { Node } from '@/nodes/Node';
 import { eventShortcutKey, findShortcut } from '../publishedRows';
 import { setStudioParameter } from '../StudioParameterController';
 import { readGate } from './cropGate';
-import type { HandleTool } from './transformHandles';
+import type { HandleTool, HandleWrite } from './transformHandles';
 
 /** Viewer tools that are not geometry: keys, settings and the undo rule. */
 export type OverlayMode = 'off' | 'moving' | 'always';
@@ -95,21 +95,27 @@ export function viewportAction(event: KeyboardEvent, editor: EditorDeclaration |
 
 const same = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b));
 
+/** The values a drag's writes will replace, each with its node: what Escape writes back. */
+export const valuesBefore = (node: (id?: string) => Node | null, writes: readonly HandleWrite[]): HandleWrite[] => writes.flatMap((write) => {
+  const parameter = node(write.node)?.parameters.find(candidate => candidate.name === write.name);
+  return parameter ? [{ ...write, value: parameter.value }] : [];
+});
+
 /**
  * Parameter writes that undo together. History is recorded once, just before
  * the first write that changes something, so a press that moves nothing leaves
- * no entry. `node` is asked each time, because undo rebuilds nodes.
+ * no entry, however many nodes the writes go to. `node` is asked each time,
+ * because undo rebuilds nodes; without an id it gives the viewed one.
  */
-export function parameterGesture(node: () => Node | null, record: () => void): (writes: ReadonlyArray<{ name: string; value: unknown }>) => boolean {
+export function parameterGesture(node: (id?: string) => Node | null, record: () => void): (writes: ReadonlyArray<{ node?: string; name: string; value: unknown }>) => boolean {
   let recorded = false;
   const once = () => { if (!recorded) { recorded = true; record(); } };
   return (writes) => {
-    const target = node();
-    const changed = target ? writes.filter((write) => {
-      const parameter = target.parameters.find(candidate => candidate.name === write.name);
-      return parameter && !same(parameter.value, write.value);
-    }) : [];
-    for (const write of changed) setStudioParameter(target, write.name, write.value, once);
+    const changed = writes.flatMap(({ node: id, name, value }) => {
+      const target = node(id), parameter = target?.parameters.find(candidate => candidate.name === name);
+      return parameter && !same(parameter.value, value) ? [{ target, name, value }] : [];
+    });
+    for (const { target, name, value } of changed) setStudioParameter(target, name, value, once);
     return changed.length > 0;
   };
 }
