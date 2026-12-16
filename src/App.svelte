@@ -171,6 +171,7 @@
     unsubscribeCookStatus?.();
     uninstallViewedFirst?.();
     parameterGesture?.dispose();
+    graph?.closeTextures();
   });
   let documentName = 'Untitled';
   let currentFilePath: string | null = null;
@@ -453,6 +454,7 @@
         console.warn(`Failed to dispose node ${node.id}:`, error);
       }
     });
+    target.closeTextures();
   }
 
   async function replaceGraph(candidate: Graph, resetHistory = false): Promise<void> {
@@ -707,7 +709,9 @@
       node.position.y += 50;
     });
     
+    const original = graph;
     graph = newGraph;
+    void tick().then(() => original.closeTextures());
     documentName = documentName + ' Copy';
     currentFilePath = null;
     projectGraphFile = null;

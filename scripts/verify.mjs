@@ -77,7 +77,6 @@ const KNOWN_TEST_TYPE_ERRORS = {
   'tests/expressions.test.ts': 6,
   'tests/frame-range.test.ts': 2,
   'tests/geo-render.test.ts': 2,
-  'tests/gpu-capability.test.ts': 1,
   'tests/graph.test.ts': 1,
   'tests/monaco-worker-routing.test.ts': 3,
   'tests/node-execution.test.ts': 3,

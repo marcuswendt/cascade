@@ -136,6 +136,14 @@ export class Graph implements GraphHost<Node> {
   // Execution Control
   cookingNodes: Set<Node> = new Set();
   readonly scheduler: CookScheduler;
+  /** The textures on this graph's wires: see `GraphHost.textures`. */
+  textures?: GraphHost<Node>['textures'];
+
+  /** The graph was closed or replaced: free its GPU textures, and make no more. */
+  closeTextures(): void {
+    this.textures?.dispose();
+    this.textures = null;
+  }
 
   // Execution state
   executionState: ExecutionState = 'idle';
@@ -429,6 +437,7 @@ export class Graph implements GraphHost<Node> {
 
     this.invalidateTopologicalOrder();
     for (const candidate of removed) candidate.onDestroy?.();
+    this.textures?.collect();
   }
 
   private isGroupAnnotation(element: Node | null): element is GroupAnnotation {

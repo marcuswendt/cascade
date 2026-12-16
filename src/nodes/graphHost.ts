@@ -8,6 +8,30 @@
 import type { AssetManager } from '../engine/AssetManager.js';
 import type { PackageManager } from '../engine/PackageManager.js';
 import type { Connection } from '../types/node.types.js';
+import type { GpuCapability, NodeDefinition } from '@cascade/contracts';
+
+/** What the graph's texture store (definition/graphTextures.ts) gives one cook. */
+export interface GraphTextureCook {
+  /** The node's GPU capability with `outputTexture`; absent for a node without texture ports. */
+  readonly gpu?: GpuCapability;
+  /** The execute returned: a texture output it did not set is undefined. */
+  finish(): void;
+  /** The execute settled, whichever way. Its outputs are not committed yet. */
+  end(): void;
+}
+
+export interface GraphTextureStore<N> {
+  begin(
+    node: N,
+    definition: NodeDefinition,
+    gpu: GpuCapability | undefined,
+    inputs: Readonly<Record<string, unknown>>,
+    outputs: Record<string, { set?: (value: unknown) => void }>,
+  ): GraphTextureCook;
+  bypass(node: N, definition: NodeDefinition): void;
+  collect(): void;
+  dispose(): void;
+}
 
 /** Finding nodes by id: all the expression binding and the validator need. */
 export interface NodeLookup<N> {
@@ -22,6 +46,7 @@ export interface NodeCookScheduler<N> {
   markStale(node: N, origin?: 'self' | 'upstream'): void;
   markDownstreamStale(node: N): void;
   flush(entryNode?: N): Promise<void>;
+  subscribe?(listener: (status: { readonly phase: string }) => void): () => void;
 }
 
 /** What a node, the scheduler and node classes call on their graph. */
@@ -31,6 +56,8 @@ export interface GraphHost<N> extends NodeLookup<N> {
   seed?: number;
   cookingNodes: Set<N>;
   readonly scheduler: NodeCookScheduler<N>;
+  /** The textures on this graph's wires, made by the first cook that needs them. Null once the graph closed. */
+  textures?: GraphTextureStore<N> | null;
   generateUniqueNodeId(baseId: string, excludeElementId?: string): string;
   nodeByPath(path: string): N | null;
   renameElement(oldId: string, newId: string): boolean;

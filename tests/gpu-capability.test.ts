@@ -5,7 +5,7 @@ import { Graph } from '@/nodes/Graph';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { createBrowserGpuHost } from '@/browser/gpu';
-import type { NodeDefinition, NodeExecutionContext } from '../packages/contracts/src/index.js';
+import type { NodeDefinition, NodeExecutionContext } from '@cascade/contracts';
 import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
 
 /**
