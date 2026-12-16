@@ -20,8 +20,6 @@
   import { registerStudioDocumentBridge } from './editor/studioDocumentBridge';
   import { watchBuild } from './editor/buildWatch';
   import { launchHint, missingProjectModules } from './editor/projectMismatch';
-  import { edgesFromConnections } from '@/utils/autoLayout';
-  import { layoutTopDownGrouped } from '@/utils/groupedAutoLayout';
   import CookStatusStrip from './editor/CookStatusStrip.svelte';
   import type { CookStatus } from '@/nodes/CookScheduler';
   import { paintViewedFirst, pointerParameterGesture } from './editor/stores/viewedFirstCook';
@@ -1093,6 +1091,11 @@
    */
   async function cleanUpLayout() {
     if (!graph) return;
+    // Loaded on use: layout is not part of first paint.
+    const [{ edgesFromConnections }, { layoutTopDownGrouped }] = await Promise.all([
+      import('@/utils/autoLayout'),
+      import('@/utils/groupedAutoLayout'),
+    ]);
     const activeGraph = graph;
     recordHistory();
     // Measure what is actually on screen: node widths vary with port count and
