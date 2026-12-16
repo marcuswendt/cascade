@@ -97,7 +97,10 @@ const LIMIT = 750;
 // 2026-12-16 panel builder and studio --base, expires 2027-01-31: raised 114,220 → 117,100 (+2,880)
 // for the drag-and-drop Build panel and the frozen Studio under a subpath; measured 117,051
 // (Marcus's pick; standing yes to lift it for any build that passes everything else).
-const SOURCE_LINES_CEILING = 117100;
+// 2026-12-16 scripted buttons and linked controls, expires 2027-01-31: raised 117,100 → 117,520 (+420)
+// for editor.buttons / editor.links (evaluator, checks, Studio panel and exported page); measured 117,512
+// (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 117520;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
