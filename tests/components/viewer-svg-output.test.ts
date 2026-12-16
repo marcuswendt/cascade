@@ -15,7 +15,7 @@ class StubResizeObserver {
 
 const svg = (id: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="${id}"/></svg>`;
 
-async function shown(mode: 'studio' | 'editor') {
+async function shown(mode: 'studio' | 'editor', declared = true) {
   const graph = new Graph();
   const node = new Node('swatch', 'project.Swatch', graph);
   const cook = (n: any) => {
@@ -25,7 +25,7 @@ async function shown(mode: 'studio' | 'editor') {
   cook(node);
   node.setFunction(cook);
   graph.addElement(node);
-  (graph as any).editor = { id: 'e', parameters: [], outputs: [{ id: 'o', node: 'swatch', port: 'final', format: 'svg', view: true }] };
+  if (declared) (graph as any).editor = { id: 'e', parameters: [], outputs: [{ id: 'o', node: 'swatch', port: 'final', format: 'svg', view: true }] };
   studioMode.set(mode);
   await graph.execute(node);
   const { container } = render(Viewer, { props: { graph, selectedNode: node } });
@@ -37,7 +37,10 @@ afterEach(() => studioMode.set('studio'));
 
 describe('viewer draws an SVG string output', () => {
   it('as a picture in Studio', async () => {
-    expect(await shown('studio')).toContain('id="draft"');
+    expect(await shown('studio', false)).toContain('id="draft"');
+  });
+  it('opening on the output the editor declares as its view', async () => {
+    expect(await shown('studio')).toContain('id="final"');
   });
   it('and in Editor mode shows the declared view output', async () => {
     expect(await shown('editor')).toContain('id="final"');

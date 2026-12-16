@@ -18,6 +18,7 @@
   import { graphStructure } from '../stores/graphStructure';
   import { dockviewStore } from '../dockview/dockview-store.svelte';
   import { viewerTitle } from '../viewerDrag';
+  import { studioMode } from '../editorMode';
 
   export let panelId: string;
   export let panelApi: any;
@@ -35,7 +36,8 @@
 
   // The node to actually display (locked or selected)
   $: lockState = $panelLockStore.get(panelId);
-  $: isLocked = lockState?.isLocked ?? false;
+  // Editor mode hides the control that unlocks a viewer, so a lock waits there until Studio is back.
+  $: isLocked = $studioMode !== 'editor' && (lockState?.isLocked ?? false);
   $: lockedNode = lockState?.isLocked
     ? (lockState.lockedNode ?? (() => {
         const resolved = resolveLockedNode(lockState, graph);

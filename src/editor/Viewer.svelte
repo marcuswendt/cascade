@@ -123,7 +123,8 @@
   $: {
     const current = outputPorts.find((port: any) => port.id === activeOutputId);
     if (!current) {
-      const preferred = PATH_PORTS
+      const declared = editorViewOutput(graph?.editor);
+      const preferred = (declared?.node === displayNode?.id ? [declared?.port, ...PATH_PORTS] : PATH_PORTS)
         .map(name => outputPorts.find((port: any) => port.name === name))
         .find(Boolean);
       activeOutputId = preferred?.id ?? outputPorts[0]?.id ?? null;

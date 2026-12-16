@@ -15,7 +15,7 @@ import { get } from 'svelte/store';
 import { writable, type Writable } from 'svelte/store';
 import { mount, unmount } from 'svelte';
 import type { ProjectPanelMeta } from '../projectPanels';
-import { editorLayoutPlan } from '../editorMode';
+import { EDITOR_PANEL_ID, editorLayoutPlan } from '../editorMode';
 import PanelIcon from '../components/PanelIcon.svelte';
 import {
   FOLDED_SIZE,
@@ -882,6 +882,17 @@ class DockviewStore {
       group.header.hidden = true;
     }
     api.getPanel(plan.viewer)?.api.setActive();
+  }
+
+  /**
+   * Give the project panel Editor mode added the height its content needs, up
+   * to `share` of the column, so the parameters above it get the rest.
+   */
+  fitEditorPanel(panelId: string, height: number, share: number): void {
+    const editor = this._api?.getPanel(EDITOR_PANEL_ID)?.group, panel = this._api?.getPanel(panelId)?.group;
+    if (!editor || !panel || panel === editor || !height || !this._editorMode?.added.includes(panelId)) return;
+    const fitted = Math.ceil(Math.min(height, (editor.api.height + panel.api.height) * share));
+    if (Math.abs(fitted - panel.api.height) > 1) panel.api.setSize({ height: fitted });
   }
 
   /** Back to Studio: show what Editor mode hid, close what it added. */

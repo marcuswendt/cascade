@@ -85,8 +85,14 @@
     activeLibrary = activeCategory = nodePanelFixedPosition = null;
     colorPaletteOpen = false;
     editorSelection.set(null);
+    // Editor mode opens on the declared output, whatever was picked in Studio; the pick comes back with Studio.
+    if (next === 'editor') {
+      studioPick = selectedNode?.id ?? null;
+      selectedNode = selectedAnnotation = null;
+    } else selectedNode = (studioPick ? graph?.getNode(studioPick) : null) ?? selectedNode;
     history.replaceState(history.state, '', urlWithMode(window.location.href, next));
   }
+  let studioPick: string | null = null;
   let activeLibrary: string | null = null;
   let activeCategory: string | null = null;
   let selectedNode: Node | null = null;
@@ -107,10 +113,11 @@
   // Editor mode has no graph canvas to click, so the viewer shows the node the
   // editor declares as its view output (or its first output) until one is picked.
   $: if (mode === 'editor' && graph && !selectedNode && !selectedAnnotation) {
-    const target = editorViewOutput(graph.editor);
-    const viewNode = target ? graph.getNode(target.node) : null;
+    const viewNode = declaredViewNode();
     if (viewNode) selectedNode = viewNode;
   }
+  /** The node whose output the editor declares as its picture. */
+  const declaredViewNode = () => graph?.getNode(editorViewOutput(graph.editor)?.node ?? '') ?? null;
   let isGraphLoading = true;
   let subscribedGraph: Graph | undefined;
   let unsubscribeCookStatus: (() => void) | undefined;
@@ -449,14 +456,17 @@
   }
 
   async function replaceGraph(candidate: Graph, resetHistory = false): Promise<void> {
-    const previous = graph;
+    const previous = graph, picked = selectedNode;
     graph = candidate;
+    // The selection follows its id into the new graph; the old node is about to be destroyed.
+    selectedNode = picked ? candidate.getNode(picked.id) ?? null : null;
 
     try {
       studioGraph.restoreConnections();
       await tick();
     } catch (error) {
       graph = previous;
+      selectedNode = picked;
       destroyGraph(candidate);
       throw error;
     }
@@ -929,6 +939,7 @@
     await studioLinkReady;
     returnTo = await (await handover()).arriveWithSession(id, frozenStudio() ? studioLink : '', JSON.parse(serializeGraph(graph)), async (next) => {
       await replaceGraph(await prepareGraphCandidate(next), true);
+      selectedNode ??= declaredViewNode(); // the picture they were looking at
       hasUnsavedChanges = true;
       updateWindowTitle();
       await cookGraph().catch(err => console.warn('Graph execution failed:', err));

@@ -11,6 +11,7 @@
   import type {
     EditorDeclaration, EditorPreset, EditorStorageAdapter, EditorVersionInfo, PublishedParameter,
   } from '../../../packages/contracts/src/index.js';
+  import { editorProjectPanel } from '../../../packages/contracts/src/index.js';
   import ParameterRow from '../ParameterRow.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
@@ -65,7 +66,9 @@
     if (key !== valuesKey) { valuesKey = key; inherited = rows; values = liveEffectiveValues(graph, editor, own); }
   }
   $: if (editor && version >= 0) syncValues();
-  $: groups = version >= 0 ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
+  /** A project panel Studio can show stands in for the generated rows (`placement: "replace"`). */
+  $: replaced = editor?.panel?.placement === 'replace' && editorProjectPanel(editor.panel) !== undefined;
+  $: groups = version >= 0 && !replaced ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
   let groupState: GroupState = {};
   $: editorId = editor?.id ?? '';
   $: groupState = readGroupState(editorId);
@@ -167,7 +170,7 @@
     <button class="chip" title="Open a scene file" on:click={() => onAction?.('openScene')}>Open scene</button>
     <button class="chip" title="Save the published values as a scene" on:click={() => onAction?.('saveScene')}>Save scene</button>
   </div>
-  {#if groups.length === 0}
+  {#if groups.length === 0 && !replaced}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
   {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}

@@ -131,6 +131,10 @@ A graph's own `editor.panel` ships with it when its module is
 in the project never ship, and any other module path prints a warning instead.
 This is a Studio project panel (`mount(element, api)` with `getParam` and
 `setParam`); `runStage` and project media need a server and fail in the export.
+It sits under the parameters at the height its content needs, up to half the
+column; with `"placement": "replace"` the generated rows go and it may take
+three quarters. Editor mode opens on the output marked `view`, whatever was
+selected or locked in Studio, and Studio's selection and lock return with it.
 
 Such an export can hand its session to a running Studio and take it back:
 
