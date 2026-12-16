@@ -1,0 +1,79 @@
+import { writable } from 'svelte/store';
+import type { EditorDeclaration } from '../../../packages/contracts/src/index.js';
+import type { Node } from '@/nodes/Node';
+import { eventShortcutKey, findShortcut } from '../editorMode';
+import { setStudioParameter } from '../StudioParameterController';
+import type { HandleTool } from './transformHandles';
+
+/** Viewer tools that are not geometry: keys, settings and the undo rule. */
+export type OverlayMode = 'off' | 'moving' | 'always';
+export const OVERLAY_MODES: readonly OverlayMode[] = ['off', 'moving', 'always'];
+
+export interface ViewportSettings {
+  readonly overlay: OverlayMode;
+  readonly wireOnly: boolean;
+  readonly grid: boolean;
+  readonly axes: boolean;
+  readonly tool: HandleTool;
+}
+
+const SETTINGS_KEY = 'cascade.viewport.tools.v1';
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move' };
+
+export function readSettings(text: string | null): ViewportSettings {
+  let stored: Partial<ViewportSettings> = {};
+  try { stored = (JSON.parse(text ?? '{}') ?? {}) as Partial<ViewportSettings>; } catch { /* unreadable: defaults */ }
+  const flag = (name: 'wireOnly' | 'grid' | 'axes') => (typeof stored[name] === 'boolean' ? stored[name] : DEFAULTS[name]);
+  return {
+    overlay: OVERLAY_MODES.includes(stored.overlay!) ? stored.overlay! : DEFAULTS.overlay,
+    wireOnly: flag('wireOnly'), grid: flag('grid'), axes: flag('axes'),
+    tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
+  };
+}
+
+const storage = (): Storage | null => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+
+/** A way of looking, so local to the browser and shared by every Viewer, like the camera bookmarks. */
+export const viewportSettings = writable<ViewportSettings>(readSettings(storage()?.getItem(SETTINGS_KEY) ?? null));
+export function updateSettings(change: Partial<ViewportSettings>): void {
+  viewportSettings.update((current) => {
+    const next = { ...current, ...change };
+    try { storage()?.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* full or blocked: lasts the session */ }
+    return next;
+  });
+}
+
+export type ViewportAction = 'overlay' | 'move' | 'rotate' | 'scale' | 'off' | 'frame' | 'pivot' | 'deselect';
+const KEYS: Readonly<Record<string, ViewportAction>> = {
+  w: 'overlay', t: 'move', r: 'rotate', e: 'scale', q: 'off', f: 'frame', g: 'pivot', escape: 'deselect',
+};
+const TEXT_FIELD = 'input, textarea, select, [contenteditable="true"]';
+
+/** What a key does in the Viewer. Nothing in a text field, with a modifier, or when the graph's own shortcut has the key. */
+export function viewportAction(event: KeyboardEvent, editor: EditorDeclaration | undefined): ViewportAction | null {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null;
+  if ((event.target as Element | null)?.closest?.(TEXT_FIELD)) return null;
+  if (findShortcut(editor, eventShortcutKey(event))) return null;
+  return KEYS[event.key.toLowerCase()] ?? null;
+}
+
+const same = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b));
+
+/**
+ * Parameter writes that undo together. History is recorded once, just before
+ * the first write that changes something, so a press that moves nothing leaves
+ * no entry. `node` is asked each time, because undo rebuilds nodes.
+ */
+export function parameterGesture(node: () => Node | null, record: () => void): (writes: ReadonlyArray<{ name: string; value: unknown }>) => boolean {
+  let recorded = false;
+  const once = () => { if (!recorded) { recorded = true; record(); } };
+  return (writes) => {
+    const target = node();
+    const changed = target ? writes.filter((write) => {
+      const parameter = target.parameters.find(candidate => candidate.name === write.name);
+      return parameter && !same(parameter.value, write.value);
+    }) : [];
+    for (const write of changed) setStudioParameter(target, write.name, write.value, once);
+    return changed.length > 0;
+  };
+}

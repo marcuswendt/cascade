@@ -108,6 +108,8 @@ export interface ViewportHandle {
   readonly item?: string;
   /** The item field that holds its id. Defaults to `id`. */
   readonly idKey?: string;
+  /** World units (move) or degrees (rotate) per unit of the value: 57.29578 for radians, `[1, -1, 1]` for a y that points down. Defaults to 1. */
+  readonly unit?: number | Vec3Tuple;
   readonly min?: number;
   readonly max?: number;
 }
