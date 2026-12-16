@@ -70,6 +70,50 @@ A drag is one undo step. Esc during a drag puts the values back.
 | T / R / E / Q | Move, rotate, scale handles, or none |
 | F | Frame the selected object, or everything |
 | G | Centre it and orbit about it, until Home |
+| I | HUD: camera values and navigation hints |
+
+## Gate, HUD and crops
+
+**Gate** dims the picture outside the largest centred frame of a ratio. It is
+paint over the Viewer: no node value changes and no export has it. **HUD** is off
+by default and lets pointer input through. Both are kept in the browser.
+
+**Crops** saves the camera props and the gate under a name, beside the node's
+1-9 bookmarks in the browser. Saving under a used name replaces it. Applying one
+is one undo step for the camera; undo leaves the gate alone. A locked camera
+refuses it. It needs `yaw` and `pitch` props. A graph can declare crops with
+[`editor.crops`](EDITOR_EXPORT.md); those cannot be renamed or deleted.
+
+## Progressive refine
+
+A slow node can name one number prop to cook at a cheaper value while the camera
+or a handle moves:
+
+```ts
+refine: { prop: 'steps', moving: 24, levels: [64], idle: 250 }
+```
+
+After `idle` milliseconds without movement (default 250) it steps through
+`levels`, each once the one before has cooked, and ends at the prop's own value.
+Levels not between `moving` and that value are skipped. The cheaper values are
+never stored: no undo entry, and nothing in a save. A save or a project panel's
+`cook()` puts the own value back first, so a panel that exports calls `cook()`
+before it reads an output.
+
+## Trackpad
+
+**Trackpad** in the camera bar says what wheel events are, and is kept in the
+browser. On: a two-finger swipe orbits, shift-swipe pans, pinch dollies. Off: the
+wheel dollies. Auto, the default, tells the two apart from the events; a browser
+does not report the device, so a mouse that scrolls in small steps may need Off.
+
+## Drag buttons
+
+Three small buttons in the Viewer's bottom right corner orbit, pan and dolly while
+dragged, for a pen, a finger or a one-button mouse. They are the same gestures as
+dragging the picture: one undo each, and a locked camera ignores them.
+
+## Focus
 
 Keys work when the Viewer has focus, and anywhere in Editor mode. They do
 nothing in a text field, and a shortcut declared in `editor.shortcuts` wins.

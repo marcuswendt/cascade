@@ -11,16 +11,20 @@
    */
   import { onMount } from 'svelte';
   import type { EditorDeclaration, Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import { viewportHookOf } from '@/nodes/viewportHooks';
   import { sharedContextStore } from '../dockview/renderer';
   import { studioMode } from '../editorMode';
   import { editorSelection } from '../stores/editorSelection';
+  import CropTools from './CropTools.svelte';
+  import { paintGate } from './cropGate';
   import { centerChanges, frameChanges } from './frameCamera';
   import { paintHandles, paintOverlay } from './overlayPaint';
   import { drawOverlay, evaluateHook, focusBall, pickObject, type OverlayView } from './overlayScene';
   import { detectCameraRig, readCamera } from './paramCamera';
   import { pictureRect, type PictureRect } from './pictureRect';
+  import { createRefiner } from './refine';
   import { beginHandleDrag, handleParts, hitHandle, toolsOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
   import { OVERLAY_MODES, parameterGesture, updateSettings, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
   import { bookmarkScope, loadBookmarks, viewKey } from './viewMemory';
@@ -35,7 +39,7 @@
     { tool: 'move', label: 'Move', title: 'Move handles (T)' }, { tool: 'rotate', label: 'Rotate', title: 'Rotate handles (R)' },
     { tool: 'scale', label: 'Scale', title: 'Scale handles (E)' }, { tool: 'off', label: 'None', title: 'Hide the handles (Q)' },
   ];
-  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar, .viewport-tools-bar';
+  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar, .camera-nav, .viewport-tools-bar';
   /** Pixels a press may wander and still be a click. */
   const CLICK = 4;
 
@@ -49,6 +53,9 @@
   $: selected = overlay?.objects.find(object => object.id === selectedId) ?? null;
   $: tools = toolsOf(selected);
   $: canFrame = !!overlay && (!!overlay.scene.frame || (!overlay.scene.camera && !!detectCameraRig(live()?.parameters ?? [])));
+
+  const cameraOf = (target: Node | null) => { const rig = target && detectCameraRig(target.parameters); return rig ? readCamera(rig, target.parameters) : null; };
+  $: camera = overlay && cameraOf(live());
 
   let pivotNode: string | undefined;
   $: if (node?.id !== pivotNode) { pivotNode = node?.id; pivot = null; }
@@ -70,7 +77,8 @@
       if (drag) { drag.write(drag.before); drag = null; return true; }
       if (!selectedId) return false;
       editorSelection.set(null);
-    } else if (action === 'frame' || action === 'pivot') aim(action);
+    } else if (action === 'hud') updateSettings({ hud: !$viewportSettings.hud });
+    else if (action === 'frame' || action === 'pivot') aim(action);
     else updateSettings({ tool: action });
     return true;
   }
@@ -93,13 +101,19 @@
 
   onMount(() => {
     const ctx = canvas.getContext('2d')!;
-    let request = 0, drawn = '', camera = '', movingUntil = 0, evaluated: unknown[] = [];
+    let request = 0, drawn = '', camera = '', movingUntil = 0, evaluated: unknown[] = [], stale = false;
+    const refiner = createRefiner();
+    const unwatchMode = studioMode.subscribe(() => refiner.stop());
+    let watched: Graph | undefined, unwatch: (() => void) | undefined;
 
     /** Run the hook again only when something it reads changed. */
     function refresh(target: Node | null, aspect: number) {
       const hook = viewportHookOf(target);
       const inputs = [hook, selectedId, Math.round(aspect * 1e4), ...(target?.parameters.map(p => p.value) ?? [])];
-      if (inputs.length === evaluated.length && inputs.every((value, i) => Object.is(value, evaluated[i]))) return false;
+      const differs = (value: unknown, i: number) => !Object.is(value, evaluated[i]);
+      if (inputs.length === evaluated.length && !inputs.some(differs)) return false;
+      const edited = inputs.length === evaluated.length && inputs.some((value, i) => i > 2 && differs(value, i));
+      stale = true;
       evaluated = inputs;
       let next: OverlayView | null = null;
       if (hook && target) {
@@ -108,18 +122,33 @@
         }
       }
       overlay = next;
-      return true;
+      return edited;
+    }
+
+    /** Runs each frame, and as an edit marks the node stale: before the Viewer cooks it, so a gesture never starts with a full cook. */
+    function sense() {
+      const now = performance.now(), target = live();
+      const edited = refresh(rect ? target : null, rect?.aspect ?? 1);
+      const nextCamera = overlay ? JSON.stringify([target?.id, overlay.camera]) : '';
+      const turned = !!camera && !!nextCamera && nextCamera !== camera;
+      if (turned) movingUntil = now + 500;
+      camera = nextCamera;
+      refiner.step(overlay ? target : null, overlay?.scene.refine, edited && (turned || !!drag), now);
     }
 
     function frame(now: number) {
       request = requestAnimationFrame(frame);
       rect = pictureRect(host);
-      const target = live();
-      const changed = refresh(rect ? target : null, rect?.aspect ?? 1);
+      const target = live(), graph = $sharedContextStore?.graph;
+      if (graph !== watched) {
+        unwatch?.();
+        watched = graph;
+        unwatch = watched?.scheduler.subscribe(() => { if (live()?.cookState === 'stale') sense(); });
+      }
+      sense();
+      const changed = stale;
+      stale = false;
       const settings = $viewportSettings;
-      const nextCamera = overlay ? JSON.stringify([target?.id, overlay.camera]) : '';
-      if (camera && nextCamera && nextCamera !== camera) movingUntil = now + 500;
-      camera = nextCamera;
       const shown = settings.overlay === 'always' || (settings.overlay === 'moving' && (now < movingUntil || !!drag));
       const ratio = window.devicePixelRatio || 1, width = host.clientWidth, height = host.clientHeight;
       const key = JSON.stringify([rect, shown, settings, hot, pivot, ratio, width, height, !!overlay]);
@@ -134,6 +163,7 @@
       const at = pivot && overlay.view.project(pivot);
       if (at) drawing.marks.push({ at, color: '#ffffff', size: 5 });
       paintOverlay(ctx, drawing, rect, shown && settings.wireOnly ? getComputedStyle(host).backgroundColor : null);
+      paintGate(ctx, rect, settings.gate);
       const object = overlay.objects.find(candidate => candidate.id === selectedId);
       if (!object || !target) return;
       parts = handleParts(object, settings.tool, { view: overlay.view, width: rect.width, height: rect.height }, target.parameters);
@@ -205,6 +235,9 @@
     window.addEventListener('keydown', key, true);
     return () => {
       cancelAnimationFrame(request);
+      unwatch?.();
+      unwatchMode();
+      refiner.destroy();
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);
@@ -216,7 +249,8 @@
 
 <canvas class="viewport-overlay" bind:this={canvas}></canvas>
 {#if overlay}
-  <div class="viewport-tools-bar" role="toolbar" aria-label="Viewer overlay and handles">
+  <!-- The place is outside the bar, so the crops list opens above a bar that scrolls (editorTouch.css). -->
+  <div class="viewport-tools-place"><div class="viewport-tools-bar" role="toolbar" aria-label="Viewer overlay and handles">
     <button class:on={$viewportSettings.overlay !== 'off'} on:click={() => act('overlay')} title="Overlay: off, while moving, always (W)">Overlay: {MODE_LABELS[$viewportSettings.overlay]}</button>
     <button class:on={$viewportSettings.wireOnly} disabled={$viewportSettings.overlay === 'off'} on:click={() => updateSettings({ wireOnly: !$viewportSettings.wireOnly })} title="Hide the picture while the overlay shows">Wire only</button>
     {#if overlay.scene.grid}<button class:on={$viewportSettings.grid} on:click={() => updateSettings({ grid: !$viewportSettings.grid })} title="Grid in the overlay">Grid</button>{/if}
@@ -232,15 +266,16 @@
       <button on:click={() => aim('frame')} title="Frame the selected object, or everything (F)">Frame</button>
       {#if !overlay.scene.camera}<button class:on={!!pivot} on:click={() => aim('pivot')} title="Centre the selected object and orbit about it (G)">Pivot</button>{/if}
     {/if}
-  </div>
+    {#if node}<CropTools {live} nodeId={node.id} {camera} />{/if}
+  </div></div>
 {/if}
 
 <style>
   .viewport-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
+  .viewport-tools-place { position: absolute; bottom: 40px; left: 8px; /* above the image viewer's own controls */ max-width: calc(100% - 16px); z-index: 15; }
   .viewport-tools-bar {
-    position: absolute; bottom: 40px; left: 8px; /* above the image viewer's own controls */ max-width: calc(100% - 16px); z-index: 15;
     display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 6px; border-radius: 4px;
-    font-size: 11px; color: var(--text-tertiary); background: var(--shade-strong);
+    font-size: 11px; color: var(--text-tertiary); background: var(--surface-panel);
   }
   button { font: inherit; color: var(--text-secondary); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 1px 5px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--border-subtle); color: var(--text-primary); }

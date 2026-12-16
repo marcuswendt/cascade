@@ -8,7 +8,6 @@
   import type { Vec3Tuple } from '../../../packages/contracts/src/index.js';
   import { viewportHookOf, viewportHooksRevision } from '@/nodes/viewportHooks';
   import Viewer from '../Viewer.svelte';
-  import CameraRig from '../viewport/CameraRig.svelte';
   import {
     sharedContextStore,
     panelLockStore,
@@ -121,7 +120,11 @@
 
 <div class="panel-wrapper" data-viewer-drop={panelId} bind:this={panelEl}>
   <Viewer {graph} selectedNode={displayNode} selectedAnnotation={resolvedAnnotation} />
-  {#if panelEl && !resolvedAnnotation}<CameraRig host={panelEl} node={displayNode} bind:pivot />{/if}
+  {#if panelEl && !resolvedAnnotation}
+    {#await import('../viewport/CameraRig.svelte') then rig}
+      <svelte:component this={rig.default} host={panelEl} node={displayNode} bind:pivot />
+    {/await}
+  {/if}
   {#if panelEl && !resolvedAnnotation && hasViewportHook}
     {#await import('../viewport/ViewportTools.svelte') then tools}
       <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot />

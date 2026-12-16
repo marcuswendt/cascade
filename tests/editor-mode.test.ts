@@ -5,11 +5,10 @@ import {
   EDITOR_TIMELINE_ID,
   editorLayoutPlan,
   modeFromSearch,
-  publishedParameterGroups,
-  publishedRange,
   studioMode,
   urlWithMode,
 } from '@/editor/editorMode';
+import { publishedParameterGroups, publishedRange } from '@/editor/publishedRows';
 import { editorProjectPanel } from '@cascade/contracts';
 
 const studioGroups = [

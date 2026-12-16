@@ -1,6 +1,6 @@
 /** Shortcuts that cycle a field of the selected list item (`EditorShortcut.field`). */
 import type { EditorDeclaration, EditorShortcut } from '../../../packages/contracts/src/index.js';
-import { shortcutChanges, type ParameterSource } from '../editorMode';
+import { shortcutChanges, type ParameterSource } from '../publishedRows';
 import type { EditorSelection } from '../stores/editorSelection';
 import { cycleFieldValue } from './listFields';
 import { graphReader, itemIdOf, listText, parseListValue, serializeListValue, type PropChange } from './listItems';

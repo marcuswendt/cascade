@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import EditorParamsPanel from '@/editor/panels/EditorParamsPanel.svelte';
 import { setSharedContext } from '@/editor/dockview/renderer';
-import { shortcutChanges } from '@/editor/editorMode';
+import { shortcutChanges } from '@/editor/publishedRows';
 import { clearHistory, pastDocuments, recordSnapshotImmediate } from '@/editor/stores/historyStore';
 import { expressionEngine } from '@/engine/expressions/index';
 import { Graph } from '@/nodes/Graph';

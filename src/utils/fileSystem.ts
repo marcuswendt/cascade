@@ -3,12 +3,14 @@
  */
 
 import type { Graph } from '@/nodes/Graph';
+import { restoreStoredProps } from '@/nodes/cookOverrides';
 import { formatCompactJSON } from '../../packages/contracts/src/documentFormat.js';
 
 /**
  * Serialize graph to JSON string (compact format)
  */
 export function serializeGraph(graph: Graph): string {
+  restoreStoredProps();
   const json = graph.toJSON();
   const jsonString = JSON.stringify(json, null, 2);
   return formatCompactJSON(jsonString, 2);

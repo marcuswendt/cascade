@@ -11,13 +11,11 @@
   import InspectorPanel from '../panels/InspectorPanel.svelte';
   import ViewerPanel from '../panels/ViewerPanel.svelte';
   import LogPanel from '../panels/LogPanel.svelte';
-  // Code, Agent, Definition, Node Info and Timeline are NOT statically
-  // imported: they are not on first paint, so each is fetched the first time
+  // Code, Agent, Definition, Node Info, Timeline, Editor and the project's
+  // own panels are NOT statically imported: they are not on first paint, so each is fetched the first time
   // its panel is created (registerLazyPanelComponent below, renderer.ts's own
   // note). Code carries Monaco (round 32); Agent carries marked + DOMPurify
   // (perf round 2, move 5: ~115 KB off the entry chunk together).
-  import ProjectPanelHost from '../panels/ProjectPanelHost.svelte';
-  import { discoverProjectPanels } from '../projectPanels';
   import { clampToViewport } from '../menuPlacement';
   import { registerProjectTypeRenderer } from '../components/typeRenderers';
   import PanelIcon from '../components/PanelIcon.svelte';
@@ -248,10 +246,10 @@
     registerLazyPanelComponent('editor', () => import('../panels/EditorParamsPanel.svelte'), 'Editor');
 
     try {
-      const panels = await discoverProjectPanels();
+      const panels = await (await import('../projectPanels')).discoverProjectPanels();
       setProjectPanelTypes(panels);
       for (const panel of panels) {
-        registerPanelComponent(`project:${panel.name}`, ProjectPanelHost, panel.title);
+        registerLazyPanelComponent(`project:${panel.name}`, () => import('../panels/ProjectPanelHost.svelte'), panel.title);
         for (const type of panel.rendererTypes ?? []) registerProjectTypeRenderer(type, panel.name);
       }
     } catch (error) {

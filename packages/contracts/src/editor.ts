@@ -2,6 +2,7 @@ import { validateRows, type InheritDeclaration, type PublishedOption, type Visib
 import { validateEditorLists, type EditorList } from "./editorLists.js";
 import type { EditorKeyIssue } from "./editorShared.js";
 import type { JsonValue } from "./values.js";
+import { gateRatio } from "./gate.js";
 
 /**
  * The shareable editor a graph declares: which parameters someone else may
@@ -74,6 +75,8 @@ export interface EditorDeclaration {
   readonly playback?: EditorPlayback;
   /** Defaults the viewer may start from (camera, background, fit). Advisory: a viewer that has its own state keeps it. */
   readonly viewport?: EditorViewport;
+  /** Named views a designer finds in the Viewer's Crops list; they can be applied, not renamed or deleted. */
+  readonly crops?: readonly EditorCrop[];
   /** Named things someone can pick in the editor; picking one narrows the panel to its parameters. */
   readonly objects?: readonly EditorObject[];
   /** JSON-array props edited item by item (add, duplicate, reorder, one form per item). */
@@ -101,6 +104,23 @@ export interface EditorViewport {
   /** A CSS colour behind the image. */
   readonly background?: string;
   readonly fit?: "contain" | "cover" | "actual";
+}
+
+export interface EditorCrop {
+  readonly name: string;
+  /** The node whose camera it sets. Without it, any node shown in the Viewer that has a camera. */
+  readonly node?: string;
+  /** Camera props by name (`yaw`, `pitch`, `camDist`). Props left out stay as they are. */
+  readonly camera: Readonly<Record<string, number | string>>;
+  /** Crop gate as `"4:5"`. Without it the gate is off. */
+  readonly gate?: string;
+}
+
+function isCrop(value: unknown): value is EditorCrop {
+  return isObject(value) && typeof value.name === "string" && value.name.trim() !== ""
+    && (value.node === undefined || typeof value.node === "string")
+    && isObject(value.camera) && Object.values(value.camera).every((v) => typeof v === "string" || (typeof v === "number" && Number.isFinite(v)))
+    && (value.gate === undefined || (typeof value.gate === "string" && gateRatio(value.gate) !== null));
 }
 
 export interface EditorObject {
@@ -232,6 +252,12 @@ export function validateEditorKeys(editor: EditorDeclaration): EditorKeyIssue[] 
       if (viewport.fit !== undefined && !["contain", "cover", "actual"].includes(viewport.fit as string))
         error("viewport-fit", `editor.viewport.fit must be contain, cover or actual, got ${JSON.stringify(viewport.fit)}`);
     }
+  }
+  const crops: unknown = editor.crops;
+  if (crops !== undefined) {
+    if (!Array.isArray(crops) || !crops.every(isCrop))
+      error("crops", 'editor.crops must be a list of { "name": text, "camera": { prop: value }, "gate"?: "4:5", "node"?: id }');
+    else if (new Set(crops.map((crop) => `${crop.node ?? ""}/${crop.name}`)).size < crops.length) error("duplicate-crop", "editor.crops uses a name twice");
   }
   if (objects !== undefined) {
     if (!Array.isArray(objects)) error("objects", "editor.objects must be a list");

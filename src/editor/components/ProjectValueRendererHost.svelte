@@ -1,11 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import {
-    loadProjectPanel,
-    type ProjectPanelModule,
-    type ProjectValueRendererInstance,
-    type ProjectValueRendererProps,
-  } from '../projectPanels';
+  import type { ProjectPanelModule, ProjectValueRendererInstance, ProjectValueRendererProps } from '../projectPanels';
 
   export let panelName: string;
   export let rendererType: string;
@@ -13,7 +8,8 @@
   export let readOnly = true;
   export let mode: ProjectValueRendererProps['mode'] = 'inspect';
   export let onChange: ((value: unknown) => void) | null = null;
-  export let loader: (name: string) => Promise<ProjectPanelModule> = loadProjectPanel;
+  // Every Inspector row can reach this host, so the loader itself waits until a renderer mounts.
+  export let loader: (name: string) => Promise<ProjectPanelModule> = async name => (await import('../projectPanels')).loadProjectPanel(name);
 
   let host: HTMLDivElement;
   let instance: ProjectValueRendererInstance | null = null;

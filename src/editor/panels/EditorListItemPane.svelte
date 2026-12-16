@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
   import type { EditorDeclaration, EditorListField, PublishedParameter } from '../../../packages/contracts/src/index.js';
-  import { groupsForObject, publishedChoices, publishedParameterGroups, publishedRange, publishedRows, publishedValues, visibleGroups } from '../editorMode';
+  import { groupsForObject, publishedChoices, publishedParameterGroups, publishedRange, publishedRows, publishedValues, visibleGroups } from '../publishedRows';
   import { fieldDefault, visibleFields, type ListItem } from '../lists/listFields';
   import { setItemField } from '../lists/listItems';
   import { editList, itemIndex, itemLabel, readList, selectionAfterEdit, type ListView } from '../lists/listSession';

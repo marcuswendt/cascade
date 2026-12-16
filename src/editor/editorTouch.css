@@ -21,6 +21,13 @@
   .app.editor-mode .editor-panel .boolean { display: flex; align-items: center; font-size: 14px; }
   /* The viewer's Fit, 1:1 and Original. */
   .app.editor-mode .image-viewer > div > :is(button, a) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  /* The Viewer's camera and tool bars: one row each that scrolls sideways, the lower one clear of Fit and 1:1. */
+  .app.editor-mode :is(.camera-rig-bar, .viewport-tools-bar) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; padding: 0 6px; }
+  .app.editor-mode :is(.camera-rig-bar, .viewport-tools-bar) > * { flex: none; }
+  .app.editor-mode :is(.camera-rig-bar, .viewport-tools-bar) :is(button, select) { min-width: 44px; min-height: 44px; }
+  .app.editor-mode .viewport-tools-place { bottom: 68px; }
+  .app.editor-mode .viewport-tools-place .crops { max-height: 190px; }
+  .app.editor-mode .camera-nav button { width: 44px; height: 44px; }
   .app.editor-mode .editor-panel h3 { margin: 0; }
   .app.editor-mode .editor-panel .key-toggle { margin-top: -12px; margin-bottom: -6px; }
   .app.editor-mode .editor-panel :is(.key-toggle, .add-expression) { color: var(--text-tertiary); opacity: 1; }

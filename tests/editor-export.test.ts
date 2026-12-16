@@ -303,6 +303,8 @@ describe('cascade export boundary', () => {
     const keys = {
       groups: ['Light'], collapsed: ['Light/Fog'], help: 'Drag', theme: { accent: '#ff0000' }, storage: { adapter: 'local', namespace: 'x' },
       viewport: { background: '#000000', camera: { position: [0, 0, 5], fov: 40 } },
+      crops: [{ name: 'Cover', camera: { yaw: 1 }, gate: '4:5' }],
+      lists: [{ id: 'items', label: 'Items', node: 'shape', prop: 'items', fields: [{ key: 'name', label: 'Name', control: 'text' }] }],
       objects: [{ id: 'o', node: 'shape', parameters: ['radius'] }], shortcuts: [{ key: 'Mod+ArrowUp', param: 'radius', step: 1 }],
       parameters: [
         { id: 'radius', node: 'shape', prop: 'radius', group: 'Light', options: [{ value: 1, label: 'One', group: 'Small' }, { value: 2, label: 'Two' }] },
@@ -310,7 +312,7 @@ describe('cascade export boundary', () => {
           visibleWhen: { any: [{ param: 'radius', gt: 1 }, [{ param: 'radius', ne: 0 }, { param: 'radius', lte: 1 }]] } },
       ],
     };
-    const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape().replace('props: {', `props: { edge: { type: 'float', default: -1 },`),
+    const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape().replace('props: {', `props: { items: { type: 'string', default: '[]' }, edge: { type: 'float', default: -1 },`),
       'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '', 'g.cascade': exportGraph({ editor: keys }) });
     const file = path.join(root, 'g.cascade'), out = path.join(root, 'studio-site');
     expect((await prepareExport(file)).document.editor).toMatchObject(keys);

@@ -10,7 +10,7 @@ import {
   shortcutChanges,
   themeStyle,
   visibleGroups,
-} from '@/editor/editorMode';
+} from '@/editor/publishedRows';
 import { editorStorageFor, localEditorStorage, registerEditorStorage } from '@/editor/editorStorage';
 
 const editor: EditorDeclaration = {

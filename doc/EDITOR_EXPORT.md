@@ -284,6 +284,9 @@ anything else, or a file under `licensed/`, is refused.
   `background` and `fit` (`contain`, `cover` or `actual`). The keys are
   declared and validated here. The viewer decides whether to read them, and a
   camera someone has already moved stays where it is.
+- **`crops`** are named views in the Viewer's Crops list, shipped with exports:
+  `[{ "name": "Cover", "node": "blocks", "camera": { "yaw": 30, "pitch": 10 }, "gate": "4:5" }]`.
+  `camera` holds camera props by name; `node` and `gate` are optional.
 - **`objects`** are named things someone can pick. The Editor panel lists them
   as chips. Picking one narrows the parameters to its `parameters` (all of
   them if it names none) and sets the `editorSelection` store, so a viewer can

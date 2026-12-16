@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
   import type { EditorDeclaration } from '../../../packages/contracts/src/index.js';
-  import { publishedValues } from '../editorMode';
+  import { publishedValues } from '../publishedRows';
   import { readList, type ListView } from '../lists/listSession';
   import { editorSelection } from '../stores/editorSelection';
   import EditorListItemPane from './EditorListItemPane.svelte';

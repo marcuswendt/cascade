@@ -21,6 +21,10 @@
     snapshotCamera, snapshotChanges, viewPresetChanges, VIEW_PRESETS,
     type CameraChange, type CameraRig, type ViewPreset,
   } from './paramCamera';
+  import Hand from '@lucide/svelte/icons/hand';
+  import Rotate3d from '@lucide/svelte/icons/rotate-3d';
+  import ZoomIn from '@lucide/svelte/icons/zoom-in';
+  import { TRACKPAD_MODES, trackpadReader, updateSettings, viewportSettings, wheelMove } from './viewportControls';
   import { bookmarkScope, bookmarksRevision, loadBookmarks, saveBookmarks, viewKey, type ViewBookmarks } from './viewMemory';
 
   export let node: Node | null;
@@ -109,19 +113,21 @@
     store({ ...bookmarks, locked: !bookmarks.locked });
   }
 
-  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar, .viewport-tools-bar';
+  const SKIP = 'button, a, input, select, textarea, .output-switcher, .camera-rig-bar, .camera-nav, .viewport-tools-bar';
 
   onMount(() => {
     let mode: 'orbit' | 'pan' | 'dolly' | null = null;
     let last = { x: 0, y: 0 };
+    const isPad = trackpadReader();
     let wheelTimer: ReturnType<typeof setTimeout> | undefined;
 
     const down = (e: PointerEvent) => {
-      if (!host || !currentRig() || (e.target as HTMLElement)?.closest(SKIP)) return;
+      const el = e.target as HTMLElement | null, nav = el?.closest<HTMLElement>('[data-nav]')?.dataset.nav as typeof mode | undefined;
+      if (!host || !currentRig() || (!nav && el?.closest(SKIP))) return;
       e.stopPropagation();
       e.preventDefault();
       if (bookmarks.locked) return;
-      mode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'dolly' : 'orbit';
+      mode = nav ? nav : e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : e.altKey ? 'dolly' : 'orbit';
       last = { x: e.clientX, y: e.clientY };
       recorded = false;
       host.setPointerCapture(e.pointerId);
@@ -154,8 +160,10 @@
       // A burst of wheel ticks is one gesture, so one undo.
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => { recorded = false; }, 350);
-      const vals = readCamera(found.rig, found.node.parameters);
-      apply(holdPivot(found.rig, vals, dollyChanges(found.rig, vals, -e.deltaY / 100), pivot));
+      const vals = readCamera(found.rig, found.node.parameters), by = wheelMove(isPad($viewportSettings.trackpad, e, performance.now()), e);
+      apply(by.kind === 'dolly' ? holdPivot(found.rig, vals, dollyChanges(found.rig, vals, by.notches), pivot)
+        : by.kind === 'pan' ? panChanges(found.rig, vals, by.dx, by.dy, pictureRect(host!)?.height ?? host!.clientHeight)
+        : holdPivot(found.rig, vals, orbitChanges(found.rig, vals, by.dx, by.dy), pivot));
     };
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -212,7 +220,14 @@
     <button class:on={bookmarks.locked} on:click={toggleLock} title="Lock the camera: drag, wheel, views and bookmarks leave it alone">
       {bookmarks.locked ? 'Locked' : 'Lock'}
     </button>
+    <button class:on={$viewportSettings.trackpad !== 'auto'} on:click={() => updateSettings({ trackpad: TRACKPAD_MODES[(TRACKPAD_MODES.indexOf($viewportSettings.trackpad) + 1) % TRACKPAD_MODES.length]! })}
+      title="Trackpad. On: swipe orbits, shift-swipe pans, pinch dollies. Off: the wheel dollies. Auto tells them apart">Trackpad: {{ auto: 'Auto', on: 'On', off: 'Off' }[$viewportSettings.trackpad]}</button>
     <span class="readout">yaw {fmt(values.yaw)} pitch {fmt(values.pitch)}{values.distance !== undefined ? ` dist ${fmt(values.distance)}` : ''}</span>
+  </div>
+  <div class="camera-nav" role="group" aria-label="Drag to move the camera">
+    <button data-nav="orbit" disabled={bookmarks.locked} aria-label="Drag to orbit" title="Drag to orbit"><Rotate3d size={15} /></button>
+    <button data-nav="pan" disabled={bookmarks.locked} aria-label="Drag to pan" title="Drag to pan"><Hand size={15} /></button>
+    <button data-nav="dolly" disabled={bookmarks.locked} aria-label="Drag up or down to dolly" title="Drag up or down to dolly"><ZoomIn size={15} /></button>
   </div>
 {/if}
 
@@ -231,8 +246,12 @@
     border-radius: 4px;
     font-size: 11px;
     color: var(--text-tertiary);
-    background: var(--shade-strong);
+    background: var(--surface-panel);
   }
+  .camera-nav { position: absolute; right: 8px; bottom: 8px; z-index: 15; display: flex; gap: 2px; border-radius: 4px; background: var(--surface-panel); }
+  .camera-nav button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; cursor: grab; touch-action: none; }
+  .camera-nav button:active { cursor: grabbing; color: var(--accent); }
+  @media (pointer: coarse) { .camera-nav button { width: 44px; height: 44px; } }
   button {
     font: inherit;
     color: var(--text-secondary);

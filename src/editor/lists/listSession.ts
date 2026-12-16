@@ -4,7 +4,7 @@
  */
 import type { Graph } from '@/nodes/Graph';
 import type { EditorList } from '../../../packages/contracts/src/index.js';
-import type { ParameterSource } from '../editorMode';
+import type { ParameterSource } from '../publishedRows';
 import { setStudioParameter } from '../StudioParameterController';
 import type { ListItem } from './listFields';
 import { graphReader, itemIdOf, listText, parseListValue, serializeListValue, type Items, type ParsedList, type PropChange } from './listItems';

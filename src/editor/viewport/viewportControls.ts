@@ -1,8 +1,9 @@
 import { writable } from 'svelte/store';
 import type { EditorDeclaration } from '../../../packages/contracts/src/index.js';
 import type { Node } from '@/nodes/Node';
-import { eventShortcutKey, findShortcut } from '../editorMode';
+import { eventShortcutKey, findShortcut } from '../publishedRows';
 import { setStudioParameter } from '../StudioParameterController';
+import { readGate } from './cropGate';
 import type { HandleTool } from './transformHandles';
 
 /** Viewer tools that are not geometry: keys, settings and the undo rule. */
@@ -15,10 +16,43 @@ export interface ViewportSettings {
   readonly grid: boolean;
   readonly axes: boolean;
   readonly tool: HandleTool;
+  /** The crop gate as `w:h`, or null for none. */
+  readonly gate: string | null;
+  /** Camera values and navigation hints over the picture. */
+  readonly hud: boolean;
+  readonly trackpad: TrackpadMode;
+}
+
+/** Whether wheel events are a trackpad's; `auto` tells from the events. */
+export type TrackpadMode = 'auto' | 'on' | 'off';
+export const TRACKPAD_MODES: readonly TrackpadMode[] = ['auto', 'on', 'off'];
+
+/**
+ * Says whether a wheel event is a trackpad's. No browser reports the device, so
+ * in Auto a mouse is what sends line steps, or large whole vertical steps with
+ * nothing sideways. Events under 200 ms apart are one gesture of one kind, so a
+ * fast swipe does not turn into a wheel halfway.
+ */
+export function trackpadReader() {
+  let at = -Infinity, pad = false;
+  return (mode: TrackpadMode, e: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode'>, now: number): boolean => {
+    if (mode !== 'auto') return mode === 'on';
+    if (e.deltaMode === 1) return false;
+    if (now - at >= 200) pad = e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50;
+    at = now;
+    return pad;
+  };
+}
+
+/** What a wheel event does to the camera: a turn or pan in pixels, or a dolly in notches. A browser sends a pinch as ctrl+wheel. */
+export function wheelMove(pad: boolean, e: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'ctrlKey' | 'shiftKey'>): { kind: 'orbit' | 'pan'; dx: number; dy: number } | { kind: 'dolly'; notches: number } {
+  if (!pad) return { kind: 'dolly', notches: -e.deltaY / 100 };
+  if (e.ctrlKey) return { kind: 'dolly', notches: -e.deltaY / 10 };
+  return { kind: e.shiftKey ? 'pan' : 'orbit', dx: -e.deltaX, dy: -e.deltaY };
 }
 
 const SETTINGS_KEY = 'cascade.viewport.tools.v1';
-const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move' };
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false, trackpad: 'auto' };
 
 export function readSettings(text: string | null): ViewportSettings {
   let stored: Partial<ViewportSettings> = {};
@@ -28,6 +62,8 @@ export function readSettings(text: string | null): ViewportSettings {
     overlay: OVERLAY_MODES.includes(stored.overlay!) ? stored.overlay! : DEFAULTS.overlay,
     wireOnly: flag('wireOnly'), grid: flag('grid'), axes: flag('axes'),
     tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
+    gate: readGate(stored.gate), hud: stored.hud === true,
+    trackpad: TRACKPAD_MODES.includes(stored.trackpad!) ? stored.trackpad! : DEFAULTS.trackpad,
   };
 }
 
@@ -43,9 +79,9 @@ export function updateSettings(change: Partial<ViewportSettings>): void {
   });
 }
 
-export type ViewportAction = 'overlay' | 'move' | 'rotate' | 'scale' | 'off' | 'frame' | 'pivot' | 'deselect';
+export type ViewportAction = 'overlay' | 'move' | 'rotate' | 'scale' | 'off' | 'frame' | 'pivot' | 'hud' | 'deselect';
 const KEYS: Readonly<Record<string, ViewportAction>> = {
-  w: 'overlay', t: 'move', r: 'rotate', e: 'scale', q: 'off', f: 'frame', g: 'pivot', escape: 'deselect',
+  w: 'overlay', t: 'move', r: 'rotate', e: 'scale', q: 'off', f: 'frame', g: 'pivot', i: 'hud', escape: 'deselect',
 };
 const TEXT_FIELD = 'input, textarea, select, [contenteditable="true"]';
 

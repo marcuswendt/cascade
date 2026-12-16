@@ -5,7 +5,7 @@
  * graph write and its undo step by comparing references.
  */
 import type { EditorList } from '../../../packages/contracts/src/index.js';
-import type { ParameterSource } from '../editorMode';
+import type { ParameterSource } from '../publishedRows';
 import { checkFieldValue, fieldDefault, findField, type ListItem } from './listFields';
 
 export type Items = readonly ListItem[];

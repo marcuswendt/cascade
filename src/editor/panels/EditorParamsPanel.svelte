@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Editor mode's parameter panel: the graph's published parameters
-   * (`editor.parameters`), grouped and ordered by editorMode.ts, each drawn
+   * (`editor.parameters`), grouped and ordered by publishedRows.ts, each drawn
    * by the Inspector's own row and bound to its (node, prop). Writes go through
    * setStudioParameter with the shared history, so undo is Studio's undo.
    * Above them, the presets the graph declares and the scene open/save.
@@ -15,10 +15,11 @@
   import ParameterRow from '../ParameterRow.svelte';
   import { sharedContextStore } from '../dockview/renderer';
   import { setStudioParameter } from '../StudioParameterController';
+  import { editorActive, editorSelection } from '../editorMode';
   import {
-    editorActive, editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
+    eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
-  } from '../editorMode';
+  } from '../publishedRows';
   import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
   import { inheritedRows, liveEffectiveValues, type RowInheritance } from '../inheritedRows';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';

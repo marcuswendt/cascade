@@ -88,7 +88,10 @@ const LIMIT = 750;
 // selects, visibleWhen rows, cycle shortcuts and the wider params panel; measured 109,642 (Marcus's pick).
 // 2026-12-16 editor step 6, expires 2027-01-31: raised 109,650 → 110,230 (+580) for the
 // cross-origin Open Studio session handover; measured 110,217 (Marcus's pick).
-const SOURCE_LINES_CEILING = 110230;
+// 2026-12-16 full editor, expires 2027-01-31: raised 110,230 → 114,043 (+3,813) for object lists,
+// handles, crops, progressive refine, the project panel and parameter exchange; measured 114,043
+// (Marcus: "ignore the code ceiling for now - implement this fully").
+const SOURCE_LINES_CEILING = 114043;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

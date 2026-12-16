@@ -149,11 +149,27 @@ export function loadBookmarks(key: string | null): ViewBookmarks {
   return { slots, locked: stored.locked === true };
 }
 
+/** A named view and its gate (none: the whole picture), kept in the node's bookmark entry. */
+export interface SavedCrop {
+  readonly name: string;
+  readonly camera: Readonly<Record<string, number | string>>;
+  readonly gate?: string;
+}
+
+export function loadCrops(key: string | null): readonly SavedCrop[] {
+  const stored = key ? read<{ crops?: unknown }>(BOOKMARKS_KEY)[key]?.crops : undefined;
+  return Array.isArray(stored) ? stored.filter((crop) => typeof crop?.name === 'string' && typeof crop.camera === 'object' && crop.camera) : [];
+}
+
+export const saveCrops = (key: string | null, crops: readonly SavedCrop[]): void =>
+  saveBookmarks(key, { ...loadBookmarks(key), crops } as ViewBookmarks);
+
 export function saveBookmarks(key: string | null, bookmarks: ViewBookmarks): void {
   if (!key) return;
   const table = read<ViewBookmarks>(BOOKMARKS_KEY);
+  const crops = loadCrops(key); // kept: the camera bar and a handed-over session write slots only
   delete table[key]; // re-inserted last, so eviction takes the oldest write
-  table[key] = bookmarks;
+  table[key] = { ...(crops.length ? { crops } : {}), ...bookmarks };
   const keys = Object.keys(table);
   if (keys.length > LIMIT) keys.slice(0, keys.length - LIMIT).forEach((old) => delete table[old]);
   write(table, BOOKMARKS_KEY);
