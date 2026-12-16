@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +44,66 @@ function open(value: unknown = two) {
   const click = (name: string) => fireEvent.click(view.getByRole('button', { name }));
   return { view, node, history, raw, click, items: () => JSON.parse(raw()), names: () => JSON.parse(raw()).map((item: any) => item.name) };
 }
+
+describe('list item pane', () => {
+  it('shows the visible fields and writes a slider drag as one step', async () => {
+    const { view, click, history, items } = open();
+    await click('Ay');
+    const pane = within(view.getByRole('region', { name: 'Selected item' }));
+    const slider = pane.getByRole('slider');
+    await fireEvent.input(slider, { target: { value: '1.2' } });
+    await fireEvent.input(slider, { target: { value: '1.6' } });
+    expect(items()[0].radius).toBe(1.6);
+    expect(history).toHaveBeenCalledTimes(1);
+    await fireEvent.mouseUp(window);
+    await fireEvent.input(slider, { target: { value: '0.2' } });
+    expect(history).toHaveBeenCalledTimes(2);
+    await click('Bee');
+    expect(within(view.getByRole('region', { name: 'Selected item' })).queryByRole('slider')).toBeNull();
+  });
+
+  it('records again after an undo lands in the middle of a gesture', async () => {
+    const { view, node, click, history, raw } = open();
+    await click('Ay');
+    const before = raw(), slider = within(view.getByRole('region', { name: 'Selected item' })).getByRole('slider');
+    await fireEvent.input(slider, { target: { value: '1.2' } });
+    node.setParameter('objects', before);
+    await fireEvent.input(slider, { target: { value: '1.3' } });
+    expect(history).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes a select, a colour as hex and a vector, and resets a field', async () => {
+    const { view, click, history, items } = open();
+    await click('Ay');
+    await fireEvent.change(view.getByLabelText('Shape'), { target: { value: 'box' } });
+    expect(items()[0].shape).toBe('box');
+    expect(history).toHaveBeenCalledTimes(1);
+    await fireEvent.input(view.getByLabelText('Color'), { target: { value: '#00ff00' } });
+    expect(items()[0].tint).toBe('#00ff00');
+    await fireEvent.change(view.getByLabelText('Y'), { target: { value: '0.5' } });
+    expect(items()[0].at).toEqual([0, 0.5, 0]);
+    expect(history).toHaveBeenCalledTimes(3);
+    await click('Reset Tint');
+    expect(items()[0].tint).toBe('#ff0000');
+    expect(history).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows a fixed entry as its published parameters', async () => {
+    const { view, node, click, history } = open();
+    await click('Scene');
+    expect(selectedId()).toBe('fixed:scene');
+    await fireEvent.input(within(view.getByRole('region', { name: 'Scene' })).getByRole('slider'), { target: { value: '0.9' } });
+    expect(node.parameters.find(parameter => parameter.name === 'density')!.value).toBe(0.9);
+    expect(history).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the error in place of the fields when the text breaks', async () => {
+    editorSelection.set({ nodeId: 'pulse', prop: 'objects', itemId: 'a' });
+    const { view, raw } = open('[{');
+    expect(view.getAllByRole('alert')).toHaveLength(2);
+    expect(raw()).toBe('[{');
+  });
+});
 
 const selectedId = () => get(editorSelection)?.itemId ?? null;
 

@@ -5,7 +5,10 @@
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
   import type { EditorDeclaration } from '../../../packages/contracts/src/index.js';
+  import { publishedValues } from '../editorMode';
   import { readList, type ListView } from '../lists/listSession';
+  import { editorSelection } from '../stores/editorSelection';
+  import EditorListItemPane from './EditorListItemPane.svelte';
   import EditorListOutliner from './EditorListOutliner.svelte';
 
   export let graph: Graph;
@@ -18,7 +21,7 @@
   let seen = '';
   function refresh() {
     const next = (editor.lists ?? []).map(list => readList(graph, list));
-    const key = JSON.stringify(next.map(view => [view.missing, view.text]));
+    const key = JSON.stringify([next.map(view => [view.missing, view.text]), publishedValues(graph, editor)]);
     if (key !== seen) { seen = key; views = next; }
   }
   $: if (graph && editor && version >= 0) { seen = ''; refresh(); }
@@ -31,4 +34,7 @@
 
 {#each views as view (view.list.id)}
   <EditorListOutliner {graph} {view} {recordHistory} onWritten={refresh} />
+  {#if $editorSelection?.nodeId === view.list.node && $editorSelection.prop === view.list.prop}
+    <EditorListItemPane {graph} {editor} {view} itemId={$editorSelection.itemId} {recordHistory} onWritten={refresh} />
+  {/if}
 {/each}
