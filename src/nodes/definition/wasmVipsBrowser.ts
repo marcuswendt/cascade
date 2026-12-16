@@ -2,8 +2,10 @@ import type { KernelOverrides, PixelKernels } from '../../../packages/runtime/sr
 import type { Vips } from './wasmKernels.js';
 
 /**
- * Studio's libvips: wasm-vips fetched on the first image kernel call, never at
- * boot (5 MB of wasm, 2 MB gzip, ~35 ms to start). Neither the kernels (and
+ * Studio's libvips: wasm-vips fetched once a loaded graph has an image node
+ * (`preloadWasmKernels`, so the fetch overlaps the graph load and the first
+ * decodes) or on the first image kernel call, never at boot (5 MB of wasm,
+ * 2 MB gzip, ~35 ms to start). Neither the kernels (and
  * the JS kernels they fall back to) nor the library nor its wasm file are in
  * the first-paint bundle: this file is a thin proxy, and everything behind it
  * is a dynamic import that Vite emits as its own chunk. Any failure (no
@@ -34,8 +36,20 @@ async function loadWasmVips(): Promise<Vips> {
   }
 }
 
+let vips: Promise<Vips> | undefined;
+const vipsOnce = () => (vips ??= loadWasmVips());
 let implementation: Promise<KernelOverrides> | undefined;
-const kernels = () => (implementation ??= import('./wasmKernels.js').then((module) => module.createWasmKernels(loadWasmVips)));
+const kernels = () => (implementation ??= import('./wasmKernels.js').then((module) => module.createWasmKernels(vipsOnce)));
+
+/**
+ * Start fetching the kernels and wasm-vips now, ahead of the first kernel call.
+ * Called when an image node is created, which a graph load does before its
+ * first cook. Idempotent; a failure here is the same fallback as on first use.
+ */
+export function preloadWasmKernels(): void {
+  kernels().catch(() => {});
+  vipsOnce().catch(() => {});
+}
 
 /** One proxied kernel: the same signature, answered by the lazily loaded implementation. */
 const lazy = <K extends 'resample' | 'transform' | 'blur' | 'feather' | 'composite'>(name: K): PixelKernels[K] =>
