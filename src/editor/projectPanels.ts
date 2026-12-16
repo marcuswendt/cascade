@@ -3,6 +3,7 @@ import { mediaUrl } from './components/typePresentation';
 import { setStudioParameter } from './StudioParameterController';
 import type { ProjectPanelApi, ProjectPanelMeta, ProjectPanelModule } from '@/studio/panel';
 import { queueAgentDraft } from './agentDraft';
+import { withStoredProps } from '@/nodes/cookOverrides';
 export type { ProjectPanelApi, ProjectPanelMeta, ProjectPanelModule, ProjectValueRenderer, ProjectValueRendererInstance, ProjectValueRendererProps } from '@/studio/panel';
 
 export async function discoverProjectPanels(fetcher: typeof fetch = fetch): Promise<ProjectPanelMeta[]> {
@@ -103,7 +104,8 @@ export function createProjectPanelApi(options: {
       if (cookOptions.nodeId && !entry) {
         throw new Error(`Unknown node ${cookOptions.nodeId}`);
       }
-      await graph.scheduler.flush(entry ?? undefined);
+      // A panel exports what it cooks, so never at a preview's cheaper values.
+      await withStoredProps(() => graph.scheduler.flush(entry ?? undefined));
     },
     openAgent(prompt) {
       queueAgentDraft(prompt);

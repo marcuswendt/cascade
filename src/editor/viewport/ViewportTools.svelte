@@ -11,6 +11,7 @@
    */
   import { onMount } from 'svelte';
   import type { EditorDeclaration, Vec3Tuple } from '../../../packages/contracts/src/index.js';
+  import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import { viewportHookOf } from '@/nodes/viewportHooks';
   import { sharedContextStore } from '../dockview/renderer';
@@ -23,6 +24,7 @@
   import { drawOverlay, evaluateHook, focusBall, pickObject, type OverlayView } from './overlayScene';
   import { detectCameraRig, readCamera } from './paramCamera';
   import { pictureRect, type PictureRect } from './pictureRect';
+  import { createRefiner } from './refine';
   import { beginHandleDrag, handleParts, hitHandle, toolsOf, type HandlePart, type HandleTool, type HandleWrite } from './transformHandles';
   import { OVERLAY_MODES, parameterGesture, updateSettings, viewportAction, viewportSettings, type OverlayMode, type ViewportAction } from './viewportControls';
   import { bookmarkScope, loadBookmarks, viewKey } from './viewMemory';
@@ -99,13 +101,19 @@
 
   onMount(() => {
     const ctx = canvas.getContext('2d')!;
-    let request = 0, drawn = '', camera = '', movingUntil = 0, evaluated: unknown[] = [];
+    let request = 0, drawn = '', camera = '', movingUntil = 0, evaluated: unknown[] = [], stale = false;
+    const refiner = createRefiner();
+    const unwatchMode = studioMode.subscribe(() => refiner.stop());
+    let watched: Graph | undefined, unwatch: (() => void) | undefined;
 
     /** Run the hook again only when something it reads changed. */
     function refresh(target: Node | null, aspect: number) {
       const hook = viewportHookOf(target);
       const inputs = [hook, selectedId, Math.round(aspect * 1e4), ...(target?.parameters.map(p => p.value) ?? [])];
-      if (inputs.length === evaluated.length && inputs.every((value, i) => Object.is(value, evaluated[i]))) return false;
+      const differs = (value: unknown, i: number) => !Object.is(value, evaluated[i]);
+      if (inputs.length === evaluated.length && !inputs.some(differs)) return false;
+      const edited = inputs.length === evaluated.length && inputs.some((value, i) => i > 2 && differs(value, i));
+      stale = true;
       evaluated = inputs;
       let next: OverlayView | null = null;
       if (hook && target) {
@@ -114,18 +122,33 @@
         }
       }
       overlay = next;
-      return true;
+      return edited;
+    }
+
+    /** Runs each frame, and as an edit marks the node stale: before the Viewer cooks it, so a gesture never starts with a full cook. */
+    function sense() {
+      const now = performance.now(), target = live();
+      const edited = refresh(rect ? target : null, rect?.aspect ?? 1);
+      const nextCamera = overlay ? JSON.stringify([target?.id, overlay.camera]) : '';
+      const turned = !!camera && !!nextCamera && nextCamera !== camera;
+      if (turned) movingUntil = now + 500;
+      camera = nextCamera;
+      refiner.step(overlay ? target : null, overlay?.scene.refine, edited && (turned || !!drag), now);
     }
 
     function frame(now: number) {
       request = requestAnimationFrame(frame);
       rect = pictureRect(host);
       const target = live();
-      const changed = refresh(rect ? target : null, rect?.aspect ?? 1);
+      if (target?.graph !== watched) {
+        unwatch?.();
+        watched = target?.graph;
+        unwatch = watched?.scheduler.subscribe(() => { if (live()?.cookState === 'stale') sense(); });
+      }
+      sense();
+      const changed = stale;
+      stale = false;
       const settings = $viewportSettings;
-      const nextCamera = overlay ? JSON.stringify([target?.id, overlay.camera]) : '';
-      if (camera && nextCamera && nextCamera !== camera) movingUntil = now + 500;
-      camera = nextCamera;
       const shown = settings.overlay === 'always' || (settings.overlay === 'moving' && (now < movingUntil || !!drag));
       const ratio = window.devicePixelRatio || 1, width = host.clientWidth, height = host.clientHeight;
       const key = JSON.stringify([rect, shown, settings, hot, pivot, ratio, width, height, !!overlay]);
@@ -212,6 +235,9 @@
     window.addEventListener('keydown', key, true);
     return () => {
       cancelAnimationFrame(request);
+      unwatch?.();
+      unwatchMode();
+      refiner.destroy();
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);

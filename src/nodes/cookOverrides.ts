@@ -9,8 +9,32 @@ import type { Node } from './Node.js';
  */
 const overrides = new WeakMap<Node, Map<string, unknown>>();
 
+const releases = new Set<() => void>();
+let holds = 0;
+
+/** Register what puts a preview's substitutes back (and marks its node dirty). Returns its removal. */
+export function onNeedStoredProps(release: () => void): () => void {
+  releases.add(release);
+  return () => { releases.delete(release); };
+}
+
+/** Put every substitute back, for a save. */
+export function restoreStoredProps(): void {
+  for (const release of [...releases]) release();
+}
+
+/** Run something whose cooks are kept, such as an export: substitutes are put back first and refused until it ends. */
+export async function withStoredProps<T>(run: () => Promise<T>): Promise<T> {
+  holds += 1;
+  try {
+    restoreStoredProps();
+    return await run();
+  } finally { holds -= 1; }
+}
+
 /** Set one substitute, or clear it with `undefined`. True when that changes what the next cook reads. */
 export function setCookOverride(node: Node, name: string, value: unknown): boolean {
+  if (holds && value !== undefined) return false;
   const current = overrides.get(node);
   if (value === undefined) {
     const had = current?.delete(name) ?? false;
