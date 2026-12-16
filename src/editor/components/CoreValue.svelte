@@ -7,6 +7,7 @@
   import { scrub, type ScrubMeta, type ScrubOptions } from './scrub';
   import { evaluateArithmetic, nudgeValue } from './fieldMaths';
   import { NUMBER_PATTERN } from './numberFieldCommit';
+  import { choiceGroups } from '../editorGroups';
   import ScrubField from './ScrubField.svelte';
   import {
     colorCss,
@@ -307,8 +308,14 @@
       value={String(value ?? '')}
       on:change={(event) => selectChoice(event.currentTarget.value)}
     >
-      {#each choices as choice}
-        <option value={String(choice.value)}>{choice.label}</option>
+      {#each choiceGroups(choices as any[]) as item}
+        {#if item.group}
+          <optgroup label={item.group}>
+            {#each item.choices as choice}<option value={String(choice.value)}>{choice.label}</option>{/each}
+          </optgroup>
+        {:else}
+          <option value={String(item.choices[0].value)}>{item.choices[0].label}</option>
+        {/if}
       {/each}
     </select>
   {:else if effectiveType === 'bool'}

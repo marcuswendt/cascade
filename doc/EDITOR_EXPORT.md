@@ -232,6 +232,21 @@ anything else, or a file under `licensed/`, is refused.
   that frame. `fps` must be a positive number and `frames` a positive whole
   number. Without `playback`, the editor shows one frame and has no transport.
 
+### Rows: conditions, groups and inheritance
+
+- **`visibleWhen`** also compares with `ne`, `gt`, `gte`, `lt`, `lte` (numbers
+  only), and `any` needs one entry to hold; a list inside `any` must hold in full:
+  `{ "any": [{ "param": "fog", "gt": 0 }, [{ "param": "a", "equals": 1 }, { "param": "b", "ne": 2 }]] }`.
+- **`subgroup`** is a heading inside `group`: `"group": "Light", "subgroup": "Fog"`.
+- **`collapsed`** on the editor lists headings that start closed, until someone
+  opens them: `"collapsed": ["Light/Fog"]`. The browser remembers each toggle.
+- An option's **`group`** puts it under that heading in the Editor mode
+  dropdown: `{ "value": "a", "label": "A", "group": "Soft" }`.
+- **`inherits`** names the parameter that applies while this one is blank:
+  `{ "param": "radius", "blank": -1 }`. Typed props (number, text, bool) refuse
+  null when they cook, so declare a `blank` the prop can hold; the node must
+  treat it as unset. Editor mode does not draw inherited values yet.
+
 ### Optional keys read by Editor mode in Studio
 
 ```json

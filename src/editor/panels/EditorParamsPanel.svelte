@@ -18,6 +18,7 @@
     editorActive, editorSelection, eventShortcutKey, findShortcut, groupsForObject, presetChanges, publishedChoices, publishedParameterGroups,
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
+  import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
 
   export let panelId: string;
@@ -59,6 +60,13 @@
   }
   $: if (editor && version >= 0) syncValues();
   $: groups = version >= 0 ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
+  let groupState: GroupState = {};
+  $: editorId = editor?.id ?? '';
+  $: groupState = readGroupState(editorId);
+  function toggleGroup(key: string, open: boolean) {
+    groupState = { ...groupState, [key]: open };
+    writeGroupState(editorId, groupState);
+  }
   $: presets = (editor?.presets ?? []) as readonly EditorPreset[];
   $: storage = editor ? editorStorageFor(editor.storage, editor.id) : null;
   $: if (storage) refreshVersions(storage);
@@ -149,10 +157,13 @@
   {#if groups.length === 0}
     <p class="empty">No published parameters. Share a parameter from the Inspector in Studio to show it here.</p>
   {/if}
-  {#each groups as group (group.name)}
-    <section>
-      {#if group.name}<h3>{group.name}</h3>{/if}
-      {#each group.rows as row (row.published.id)}
+  {#each panelEntries(groups, groupState, editor?.collapsed) as entry (entry.key)}
+    {#if entry.kind === 'heading'}
+      <h3 class:sub={entry.sub}><button class="group" aria-expanded={entry.open} on:click={() => toggleGroup(entry.key, !entry.open)}>
+        <span aria-hidden="true">{entry.open ? '▾' : '▸'}</span> {entry.name} <span class="count">{entry.count}</span>
+      </button></h3>
+    {:else}
+        {@const row = entry.row}
         {#if row.node && row.parameter}
           {#key `${version}:${row.published.id}`}
             <ParameterRow
@@ -171,8 +182,7 @@
             ? 'is unavailable: its node did not load (the Log in Studio says why)'
             : 'is not in this graph'}</p>
         {/if}
-      {/each}
-    </section>
+    {/if}
   {/each}
   {#if storage}
     <section>
@@ -253,6 +263,28 @@
     padding: 2px 0;
     color: inherit;
     cursor: pointer;
+  }
+
+  .group {
+    width: 100%;
+    padding: 2px 0;
+    background: none;
+    border: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .count {
+    font-weight: 400;
+  }
+
+  h3.sub {
+    margin-top: 6px;
+    text-transform: none;
   }
 
   h3 {

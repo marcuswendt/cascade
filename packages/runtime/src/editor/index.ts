@@ -15,6 +15,7 @@ import {
   type JsonValue,
   type PublishedParameter,
   type SceneFile,
+  inheritanceOf,
   ruleHolds,
   validateEditorKeys,
 } from "@cascade/contracts";
@@ -379,6 +380,9 @@ export function coerceValue(
   const reject = (what: string) => ({ warning: `${label}: ${what}; kept the graph's value` });
   if (value === undefined) return {};
   const control = controlOf(parameter, current);
+  // A declared blank passes whatever the control; null, which no typed prop can cook, does not.
+  const blank = inheritanceOf(parameter)?.blank ?? null;
+  if (blank !== null && JSON.stringify(value) === JSON.stringify(blank)) return { value: blank };
   switch (control) {
     case "number":
     case "slider":

@@ -140,7 +140,7 @@ export interface PublishedRow<N = unknown, P = unknown> {
   readonly parameter: P | null;
 }
 
-type Choice = { value: unknown; label: string };
+type Choice = { value: unknown; label: string; group?: string };
 type LiveParameter = { name: string; value?: unknown; options?: { choices?: Choice[] } };
 
 /** The live parameter a published one sets, or null when the graph lacks it. */
