@@ -34,10 +34,16 @@
        focus   the selected nodes and their own wires
        faded   everything unrelated to a selection
        hover-  the same focus previewed on hover, stepping back less far */
-  --graph-wire-idle: var(--text-muted);
-  --graph-wire-width: 1.5px;
-  --graph-wire-width-focus: 2px;
-  --graph-wire-opacity-idle: 0.5;
+  /* Ink: what the graph is drawn in, bolder than the panel text roles it maps
+     to so a fitted graph still reads (Marcus, 16 Dec: "abit hard to read").
+     Colours resolve per theme through the roles they name. */
+  --graph-wire-idle: var(--text-secondary);
+  --graph-node-outline: var(--text-subtle);
+  --graph-comment: var(--text-muted);
+  --graph-node-opacity-stale: 0.62;
+  --graph-wire-width: 2px;
+  --graph-wire-width-focus: 2.75px;
+  --graph-wire-opacity-idle: 0.6;
   --graph-wire-opacity-focus: 1;
   --graph-wire-opacity-faded: 0.22;
   --graph-wire-opacity-hover-faded: 0.32;

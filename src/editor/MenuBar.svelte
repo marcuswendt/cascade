@@ -1,6 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { editorMenu } from './editorChrome';
+  import { editorMenu, modeSwitchAction } from './editorChrome';
+
+  const MODES = [['studio', 'Studio'], ['editor', 'Editor']] as const;
 
   export let documentName: string = 'Untitled';
   export let canUndo: boolean = false;
@@ -249,8 +251,16 @@
   </div>
 
   <div class="menu-right">
-    {#if editorMode && studioReachable}
-      <button class="menu-button open-studio" on:click={() => handleMenuItemClick('toggleEditorMode')}>Open Studio</button>
+    {#if studioReachable}
+      <div class="mode-switch" role="group" aria-label="Mode">
+        {#each MODES as [target, label]}
+          <button
+            class="mode-segment"
+            aria-pressed={(target === 'editor') === editorMode}
+            on:click={() => { const action = modeSwitchAction(target, editorMode, backToEditor); if (action) handleMenuItemClick(action); }}
+          >{label}</button>
+        {/each}
+      </div>
     {/if}
   </div>
 </div>
@@ -285,10 +295,42 @@
     gap: 8px;
   }
 
-  .open-studio {
+  /* Studio | Editor: one click either way, the current mode filled. */
+  .mode-switch {
+    display: flex;
     border: 1px solid var(--border-divider);
+    border-radius: 5px;
+    padding: 1px;
+    gap: 1px;
+  }
+
+  .mode-segment {
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    color: var(--text-secondary);
+    font-size: 12px;
     padding: 2px 10px;
     white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .mode-segment:hover:not([aria-pressed='true']) {
+    background: var(--surface-input);
+    color: var(--text-bright);
+  }
+
+  .mode-segment[aria-pressed='true'] {
+    background: var(--accent-alt);
+    color: var(--text-on-accent);
+    cursor: default;
+  }
+
+  @media (pointer: coarse) {
+    .mode-segment {
+      min-height: 26px;
+      padding: 2px 14px;
+    }
   }
 
   .menu-item {

@@ -920,8 +920,8 @@
 
   /**
    * Cross-origin switch (plan v3 step 6, src/editor/sessionHandover.ts). A frozen
-   * export shows "Open Studio" only once its configured Studio answers the probe;
-   * a Studio opened from one offers "Back to Editor" to the page it came from.
+   * export shows the Studio | Editor switch only once its configured Studio answers
+   * the probe; in a Studio opened from one, "Editor" hands back to the page it came from.
    * Loaded on demand: a served Studio that hands nothing over never fetches it.
    */
   const handover = () => import('./editor/sessionSwitch');
