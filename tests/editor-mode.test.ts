@@ -10,7 +10,7 @@ import {
   studioMode,
   urlWithMode,
 } from '@/editor/editorMode';
-import { editorProjectPanel } from '@/editor/editorPanelName';
+import { editorProjectPanel } from '@cascade/contracts';
 
 const studioGroups = [
   { id: 'g-graph', panelIds: ['graph-main'] },

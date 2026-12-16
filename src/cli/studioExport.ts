@@ -12,10 +12,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProjectModule, compileProjectPanel } from '../../server/src/compile.js';
 import type { ProjectRoot } from '../../server/src/project.js';
-import { editorProjectPanel } from '../editor/editorPanelName.js';
 import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
-import { studioOrigin, type EditorPanelDeclaration } from '../../packages/contracts/src/index.js';
+import { editorProjectPanel, studioOrigin, type EditorPanelDeclaration } from '../../packages/contracts/src/index.js';
 
 /** What src/editor/frozenStudio.ts answers Studio's server calls from. */
 export interface FrozenStudioManifest {

@@ -28,7 +28,7 @@
   import { ensureProjectStudioPreferences } from '../stores/nodePreview';
   import { prepareWorkspace } from './workspacePersistence';
   import type { StudioMode } from '../editorMode';
-  import { editorProjectPanel } from '../editorPanelName';
+  import { editorProjectPanel } from '@cascade/contracts';
   import { collectTracks } from '../panels/timeline/channels';
 
   const dispatch = createEventDispatcher();
