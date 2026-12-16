@@ -49,7 +49,7 @@
     overflow-y: auto;
     padding: 16px 20px 32px;
     box-sizing: border-box;
-    background: var(--bg-app, #111);
+    background: var(--surface-app);
     color: var(--text-secondary, #ccc);
   }
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
@@ -58,7 +58,7 @@
   ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
   li button { display: block; width: 100%; padding: 0; background: none; border: 1px solid var(--border-subtle, #333); border-radius: 4px; overflow: hidden; color: inherit; cursor: pointer; text-align: left; }
   li button:hover, li button:focus-visible { border-color: var(--border-strong, #888); }
-  img, .blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg-panel, #1a1a1a); }
+  img, .blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-panel); }
   .label { display: block; padding: 6px 8px; font-size: 11px; }
   .editor { font-size: 11px; padding: 4px 10px; background: none; border: 1px solid var(--border-subtle, #333); border-radius: 3px; color: var(--text-primary, #eee); cursor: pointer; }
   .empty { font-size: 11px; }
