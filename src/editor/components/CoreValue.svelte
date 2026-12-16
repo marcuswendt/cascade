@@ -65,7 +65,17 @@
     return effectiveType === 'int' ? Math.round(clamped) : clamped;
   }
   $: image = effectiveType === 'image' ? coerceImageRef(value) : null;
-  $: imageSrc = image ? mediaUrl(image.path, { width: mode === 'view' ? 1800 : 320, version }) : '';
+  let imageSrc = '';
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  $: showImage(image?.path, version);
+  /** A picture still on the GPU costs a readback to show here, so it waits until the cooks pause. */
+  function showImage(path: string | undefined, version: number) {
+    clearTimeout(settling);
+    const show = () => { imageSrc = path ? mediaUrl(path, { width: mode === 'view' ? 1800 : 320, version }) : ''; };
+    if (path && isStudioSurface(path)) settling = setTimeout(show, 200);
+    else show();
+  }
+  onDestroy(() => clearTimeout(settling));
   $: color = normalizeColorTuple(value);
 
   function commit(next: any) {

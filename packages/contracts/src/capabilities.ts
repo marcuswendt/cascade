@@ -89,9 +89,23 @@ export interface AssetCapability {
     metadata: { suggestedName?: string },
     options: { signal: CascadeAbortSignal },
   ): Promise<AssetRef>;
+  /**
+   * Store an `rgba8unorm` texture without reading it back. Only Studio's
+   * browser host provides it. The host copies the texture on the GPU before
+   * it returns, so the caller may draw into it again at once. Null when the
+   * host cannot keep it: read the pixels and store those instead.
+   */
+  keepTexture?(
+    texture: { readonly device: GPUDevice; readonly texture: GPUTexture },
+    metadata: { suggestedName?: string },
+    options: { signal: CascadeAbortSignal },
+  ): Promise<AssetRef | null>;
   /** The pixels behind a stored image while the host still holds them in
    *  memory, so a reader skips the read and the decode. */
   imagePixels?(ref: AssetRef | ImageRef): ImagePixels | undefined;
+  /** The same for an image the host holds on the GPU (`keepTexture`): read
+   *  back on the first call, the exact bytes of the texture. */
+  loadImagePixels?(ref: AssetRef | ImageRef): Promise<ImagePixels | undefined>;
   /**
    * Project paths matching a pattern, sorted in natural order (frame2 before
    * frame10). The pattern is a project-relative path whose last segment may

@@ -277,9 +277,9 @@ export async function uploadTexture(
 }
 
 /**
- * `writeImage` for the GPU: read an `rgba8unorm` texture back, store it
- * through the `assets` capability and return the `ImageRef` to set on an
- * `image` output. Needs `capabilities: ['gpu', 'assets']`. Bytes are written
+ * `writeImage` for the GPU: store an `rgba8unorm` texture through the
+ * `assets` capability (read back, unless the host keeps it on the GPU as
+ * Studio does) and return the `ImageRef` to set on an `image` output. Needs `capabilities: ['gpu', 'assets']`. Bytes are written
  * as they are; `space` only labels them (default `srgb`).
  */
 export async function writeTexture(
@@ -292,8 +292,13 @@ export async function writeTexture(
   const assets = (context.capabilities as { assets?: ImageAssets }).assets;
   if (!assets) throw new Error(`${context.nodeId ?? 'node'}: writeTexture stores through the assets capability. Declare capabilities: ['gpu', 'assets']`);
   const signal = context.signal as ReadbackSignal | undefined;
-  const pixels = await readTexture(gpu.device, texture, signal ? { signal } : {});
   const suggestedName = name ?? `${context.nodeId ?? 'gpu'}.png`;
+  if ((options.type ?? 'image/png') === 'image/png' && assets.keepTexture) {
+    const { width, height } = texture;
+    const stored = await assets.keepTexture({ device: gpu.device, texture }, { suggestedName }, { signal: context.signal });
+    if (stored) return { path: stored.path, size: [width, height], channels: 'rgba', depth: 'u8', space: options.space ?? 'srgb' };
+  }
+  const pixels = await readTexture(gpu.device, texture, signal ? { signal } : {});
   const data = new Uint8ClampedArray(pixels.data.buffer, pixels.data.byteOffset, pixels.data.byteLength);
   if ((options.type ?? 'image/png') === 'image/png' && assets.keepImage) {
     const stored = await assets.keepImage({ width: pixels.width, height: pixels.height, data }, { suggestedName }, { signal: context.signal });

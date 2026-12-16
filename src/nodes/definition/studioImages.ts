@@ -17,6 +17,9 @@
  * path finds no file — which is no worse than before, when the same port held
  * an `ImageBuffer` object no server could read either.
  *
+ * A GPU node's picture stays a texture (`KeptSurface`, studioTextures.ts): the
+ * Viewer draws it on a canvas and its pixels are read back once, when asked.
+ *
  * Bounded: each node keeps its last few images (a re-cook supersedes the one
  * before, but a downstream node may still be reading it) and the store drops
  * the oldest past a byte budget.
@@ -27,9 +30,21 @@ const STUDIO_IMAGE_ROOT = '.cascade-studio/';
 const PER_NAME = 3;
 const BUDGET_BYTES = 512 * 1024 * 1024;
 
-/** Pixels from the image library, or a written file's bytes (a page with no server: frozenStudio.ts). */
+/** A picture held on the GPU. `read` and `url` may be asked once each; the store remembers both. */
+export interface KeptSurface {
+  readonly width: number;
+  readonly height: number;
+  read(): Promise<ImagePixels>;
+  url(): string;
+  present(canvas: HTMLCanvasElement): void;
+  release(): void;
+}
+
+/** Pixels from the image library, a texture, or a written file's bytes (a page with no server: frozenStudio.ts). */
 interface Kept {
-  readonly pixels?: ImagePixels;
+  pixels?: ImagePixels;
+  reading?: Promise<ImagePixels>;
+  readonly surface?: KeptSurface;
   readonly file?: Uint8Array;
   readonly name: string;
   url?: string;
@@ -43,7 +58,8 @@ function clean(path: string): string {
   return path.replace(/^\.\//, '');
 }
 
-const size = (entry: Kept) => (entry.pixels?.data ?? entry.file!).byteLength;
+const size = ({ pixels, file, surface }: Kept) =>
+  (pixels?.data.byteLength ?? 0) + (file?.byteLength ?? 0) + (surface ? surface.width * surface.height * 4 : 0);
 
 function drop(path: string): void {
   const entry = kept.get(path);
@@ -51,11 +67,17 @@ function drop(path: string): void {
   kept.delete(path);
   bytes -= size(entry);
   if (entry.file && entry.url) URL.revokeObjectURL(entry.url);
+  entry.surface?.release();
 }
 
 /** Keep pixels under a fresh path. `name` groups a node's successive images. */
 export function keepStudioImage(pixels: ImagePixels, name = 'image.png'): string {
   return keep({ pixels, name });
+}
+
+/** Keep a texture under a fresh path; the store releases it when it drops the path. */
+export function keepStudioSurface(surface: KeptSurface, name = 'image.png'): string {
+  return keep({ surface, name });
 }
 
 /** Keep a written file's bytes under a fresh path, shown through a blob URL. */
@@ -90,6 +112,37 @@ export function studioImagePixels(path: string): ImagePixels | undefined {
   return kept.get(clean(path))?.pixels;
 }
 
+/** A kept image's pixels, read back from the GPU the first time when that is where they are. */
+export async function loadStudioPixels(path: string): Promise<ImagePixels | undefined> {
+  const entry = kept.get(clean(path));
+  return entry && pixelsOf(entry);
+}
+
+async function pixelsOf(entry: Kept): Promise<ImagePixels | undefined> {
+  if (entry.pixels || !entry.surface) return entry.pixels;
+  entry.reading ??= entry.surface.read().then((pixels) => {
+    if ([...kept.values()].includes(entry)) bytes += pixels.data.byteLength;
+    return (entry.pixels = pixels);
+  });
+  return entry.reading.catch((error) => {
+    entry.reading = undefined;
+    throw error;
+  });
+}
+
+/** Whether the Viewer can draw this path on a canvas (`presentStudioImage`). */
+export function isStudioSurface(path: string): boolean {
+  return !!kept.get(clean(path))?.surface;
+}
+
+/** Draw a texture the store holds; its size, or null when the path holds none. */
+export function presentStudioImage(path: string, canvas: HTMLCanvasElement): { width: number; height: number } | null {
+  const surface = kept.get(clean(path))?.surface;
+  if (!surface) return null;
+  surface.present(canvas);
+  return { width: surface.width, height: surface.height };
+}
+
 interface CanvasLike {
   width: number;
   height: number;
@@ -122,7 +175,7 @@ export async function studioImageBytes(path: string): Promise<Uint8Array | undef
   const entry = kept.get(clean(path));
   if (!entry) return undefined;
   if (entry.file) return entry.file;
-  const canvas = draw(entry.pixels!) as CanvasLike & {
+  const canvas = draw((await pixelsOf(entry))!) as CanvasLike & {
     toBlob?(callback: (blob: Blob | null) => void, type?: string): void;
     convertToBlob?(options: { type: string }): Promise<Blob>;
   };
@@ -137,6 +190,6 @@ export async function studioImageBytes(path: string): Promise<Uint8Array | undef
 export function studioImageUrl(path: string): string | undefined {
   const entry = kept.get(clean(path));
   if (!entry) return undefined;
-  entry.url ??= (draw(entry.pixels!) as CanvasLike & { toDataURL(type?: string): string }).toDataURL('image/png');
+  entry.url ??= entry.surface && !entry.pixels ? entry.surface.url() : (draw(entry.pixels!) as CanvasLike & { toDataURL(type?: string): string }).toDataURL('image/png');
   return entry.url;
 }

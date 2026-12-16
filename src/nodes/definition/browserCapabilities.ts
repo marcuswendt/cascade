@@ -1,7 +1,7 @@
 import type { AssetCapability } from '../../../packages/contracts/src/index.js';
 import type { KernelOverrides } from '../../../packages/runtime/src/builtins/image/kernelTypes.js';
 import { wasmKernels } from './wasmVipsBrowser.js';
-import { isStudioImage, keepStudioImage, studioImageBytes, studioImagePixels, studioImageUrl } from './studioImages.js';
+import { isStudioImage, keepStudioImage, keepStudioSurface, loadStudioPixels, studioImageBytes, studioImagePixels, studioImageUrl } from './studioImages.js';
 
 /**
  * A project file's raw bytes. Through the media route, which serves any
@@ -45,6 +45,17 @@ export const browserAssetCapability: AssetCapability = {
 
   imagePixels(ref) {
     return studioImagePixels(ref.path);
+  },
+
+  async loadImagePixels(ref) {
+    return loadStudioPixels(ref.path);
+  },
+
+  /** The adapter withholds this from a node whose picture a file reader takes (DefinitionNode.ts). */
+  async keepTexture({ device, texture }, metadata) {
+    const { keepOnGpu } = await import('./studioTextures.js');
+    const surface = await keepOnGpu(device, texture);
+    return surface && { path: keepStudioSurface(surface, metadata.suggestedName), mediaType: 'image/png' };
   },
 
   async resolveUrl(ref) {

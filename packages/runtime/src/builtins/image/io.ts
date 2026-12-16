@@ -176,7 +176,7 @@ async function decodeOncePerRun(context: ImageNodeContext, ref: { path: string }
 
 export async function readPixels(context: ImageNodeContext, ref: { path: string }): Promise<ImagePixels> {
   const assets = assetsOf(context);
-  const kept = assets.imagePixels?.(ref);
+  const kept = assets.imagePixels?.(ref) ?? await assets.loadImagePixels?.(ref);
   if (kept) return kept;
   return decodeOncePerRun(context, ref, assets);
 }

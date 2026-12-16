@@ -44,7 +44,7 @@ export async function executeNotBlank(
     throw new AssertionFailed(nodeId, "cascade.assert.NotBlank", "no image arrived", props.message);
   }
   const path = ref.path;
-  const kept = capabilities.assets.imagePixels?.({ path });
+  const kept = capabilities.assets.imagePixels?.({ path }) ?? await capabilities.assets.loadImagePixels?.({ path });
   const pixels: Pixels | null = kept
     ? { width: kept.width, height: kept.height, channels: 4, data: kept.data }
     : await decodeImage(await capabilities.assets.read({ path }, { signal }));

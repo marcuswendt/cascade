@@ -76,6 +76,14 @@ export interface ImageAssets {
   ): Promise<{ path: string; mediaType?: string }>;
   /** Optional: the pixels behind a stored image while the host holds them in memory. */
   imagePixels?(ref: { path: string }): ImagePixels | undefined;
+  /** Optional: store a texture the host copies on the GPU (see core `AssetCapability.keepTexture`). */
+  keepTexture?(
+    texture: { readonly device: GPUDevice; readonly texture: GPUTexture },
+    metadata: { suggestedName?: string },
+    options: { signal: unknown },
+  ): Promise<{ path: string } | null>;
+  /** Optional: the pixels behind an image the host holds on the GPU, read back on the first call. */
+  loadImagePixels?(ref: { path: string }): Promise<ImagePixels | undefined>;
 }
 
 /**
@@ -263,7 +271,8 @@ export async function readBytes(context: ImageNodeContext, ref: ImageSourceRef):
 /** Read and decode an image input, an asset, or a project file. */
 export async function readImage(context: ImageNodeContext, ref: ImageSourceRef): Promise<ImageBitmap> {
   // An image the host still holds in memory skips the read and the decode.
-  const pixels = assetsOf(context).imagePixels?.(refOf(ref));
+  const assets = assetsOf(context);
+  const pixels = assets.imagePixels?.(refOf(ref)) ?? await assets.loadImagePixels?.(refOf(ref));
   if (pixels) return pixelsBitmap(pixels);
   return decodeImage(await readBytes(context, ref));
 }

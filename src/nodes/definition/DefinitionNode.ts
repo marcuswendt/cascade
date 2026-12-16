@@ -75,6 +75,17 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
  * a fetch — the node already has a function by then, and that function is the
  * one that awaits this. One adapter, two arrival times.
  */
+/** Nodes that take a picture from the page's own store, so it needs no file behind it. */
+const pageReaders = new WeakSet<object>();
+
+/** Whether every node wired to this one's outputs reads its picture in the page. */
+function readInPage(node: Node): boolean {
+  return node.outputs.every(port => port.connections.every(({ to }) => {
+    const reader = node.graph?.nodes.get(to.nodeId);
+    return !!reader && pageReaders.has(reader);
+  }));
+}
+
 export function attachDefinition(
   node: Node,
   registration: DefinitionNodeRegistration,
@@ -82,6 +93,8 @@ export function attachDefinition(
 ): NodeFunction {
   const definition = registration.definition;
   const pendingTriggers = new Map<string, unknown>();
+  if (registration.moduleId.startsWith('cascade.image.')) pageReaders.add(node);
+  let watched: unknown;
   let triggerSequence = 0;
 
   // A declaration that says it contains things has to reach the host, or every
@@ -203,6 +216,14 @@ export function attachDefinition(
       const shortfall = gpuLimitShortfall(node.id, definition.gpuLimits, gpu);
       if (shortfall) throw new Error(shortfall);
       nodeCapabilities = { ...capabilities, gpu };
+      // A texture is only for the page: a legacy, Python or shell reader gets the file it always got.
+      const { keepTexture, ...files } = capabilities.assets ?? {};
+      if (keepTexture && !readInPage(node)) nodeCapabilities.assets = files as typeof capabilities.assets;
+      else if (keepTexture && watched !== gpu.device) {
+        // Its picture went with the device, so it is cooked again on the next one.
+        const device = watched = gpu.device;
+        void device.lost?.then(() => { if (watched === device) node.markDirty(); });
+      }
     }
 
     const seed = nodeSeed(graphSeed({ seed: node.documentSeed }), node.id);

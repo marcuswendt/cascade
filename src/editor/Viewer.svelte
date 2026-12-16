@@ -8,7 +8,7 @@
   import { coerceImageRef, normalizeType, typeColor } from '@/types/coreTypes';
   import CoreValue from './components/CoreValue.svelte';
   import { inferCascadeType, mediaUrl } from './components/typePresentation';
-  import { isStudioPath } from '@/nodes/definition/studioImages';
+  import { isStudioPath, isStudioSurface, presentStudioImage, studioImageBytes } from '@/nodes/definition/studioImages';
   import { rasterizeGeometry, type GeometryKind } from '@/utils/geometryRaster';
   import { geometryRasterKey, valueFingerprint } from './viewerKeys';
   import SceneViewport from './viewport/SceneViewport.svelte';
@@ -170,7 +170,7 @@
    * Pointing the same element at new bytes costs one request and no layout.
    */
   function refreshMountedImage() {
-    const mounted = container?.querySelector('img[data-cascade-src]') as HTMLImageElement | null;
+    const mounted = container?.querySelector<HTMLElement>('[data-cascade-src]');
     if (!mounted || mounted.dataset.cascadeSrc !== mountedSourceFor()) return;
     const refresh = (mounted as unknown as Record<string, unknown>)[REFRESH_KEY];
     if (typeof refresh === 'function' && mounted.dataset.cascadeVersion !== String(portsVersion)) {
@@ -431,6 +431,8 @@
   /** Reload the bytes behind an already-mounted image at a new cook version.
    *  Attached to the element by buildZoomableImage; read by renderImage. */
   const REFRESH_KEY = '__cascadeRefreshVersion';
+  /** Set on a canvas only: draw a later cook's texture where this one is. False when it is gone. */
+  const PRESENT_KEY = '__cascadePresent';
 
   function buildZoomableImage(wrapper: HTMLElement, source: string, version?: number) {
     wrapper.style.position = 'relative';
@@ -442,8 +444,11 @@
     // the zoom refetch and the "original" link on the first cook's bytes.
     let currentVersion = version;
 
-    const img = document.createElement('img');
-    img.alt = source;
+    // A picture still on the GPU is drawn on a canvas; everything else is an <img>.
+    const canvas = isStudioSurface(source) ? document.createElement('canvas') : null;
+    const picture = document.createElement('img');
+    const img: HTMLElement = canvas ?? picture;
+    picture.alt = source;
     img.draggable = false;
     img.dataset.cascadeSrc = source;
     img.dataset.cascadeVersion = String(version ?? 0);
@@ -496,7 +501,7 @@
     // whenever the node re-cooks, and losing your position mid-inspection —
     // which is what the viewer is for — made it unusable.
     // An inline source (an SVG) is new on every edit, so its output names it instead.
-    const viewKey = `${displayNode?.id ?? 'view'}:${source.startsWith('data:') ? activeOutput?.id : source}`;
+    const viewKey = `${displayNode?.id ?? 'view'}:${source.startsWith('data:') || canvas ? activeOutput?.id : source}`;
     const saved = viewState.get(viewKey);
     let userAdjusted = saved?.userAdjusted ?? false;
 
@@ -528,7 +533,7 @@
       const needed = Math.min(whole ? natural.width : 8192, Math.ceil(natural.width * scale * 1.2));
       if (natural.width && needed > loadedWidth * 1.25) {
         loadedWidth = needed;
-        if (!isStudioPath(source)) img.src = mediaUrl(source, { width: needed, version: currentVersion, exact: true });
+        if (!isStudioPath(source)) picture.src = mediaUrl(source, { width: needed, version: currentVersion, exact: true });
       }
     }
 
@@ -689,12 +694,18 @@
 
     const original = document.createElement('a');
     original.textContent = 'Original';
-    original.href = mediaUrl(source, { raw: true, version });
+    original.href = canvas ? '#' : mediaUrl(source, { raw: true, version });
     original.target = '_blank';
     original.rel = 'noopener';
     original.title = source;
     original.style.cssText = 'color:var(--syntax-variable);text-decoration:none;font-size:10px;';
     original.addEventListener('mousedown', (e) => e.stopPropagation());
+    if (canvas) original.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const tab = window.open('about:blank');
+      const png = await studioImageBytes(source);
+      if (tab && png) tab.location.href = URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }));
+    });
     bar.appendChild(original);
 
     /**
@@ -710,12 +721,11 @@
       img.dataset.cascadeVersion = String(next);
       // An image kept in the page never changes under its path, and may already be dropped.
       if (isStudioPath(source)) return;
-      img.src = mediaUrl(source, { width: loadedWidth || displayWidth(), version: next, exact: true });
+      picture.src = mediaUrl(source, { width: loadedWidth || displayWidth(), version: next, exact: true });
       original.href = mediaUrl(source, { raw: true, version: next });
     };
 
-    img.addEventListener('load', () => {
-      const size = { width: img.naturalWidth, height: img.naturalHeight };
+    const arrived = (size: { width: number; height: number }) => {
       whole = size.width < loadedWidth || isStudioPath(source) || /^(data|blob):/.test(source);
       if (natural.width) {
         // Another copy, or a cook at another size: the picture stays where it is on screen.
@@ -739,7 +749,8 @@
       } else {
         fit();
       }
-    });
+    };
+    picture.addEventListener('load', () => arrived({ width: picture.naturalWidth, height: picture.naturalHeight }));
 
     // The panel is laid out by dockview and is frequently not at its final size
     // when the first image lands — which is how a render ended up pinned small
@@ -756,7 +767,21 @@
     observer.observe(wrapper);
 
     loadedWidth = displayWidth();
-    img.src = mediaUrl(source, { width: loadedWidth, version, exact: true });
+    if (!canvas) {
+      picture.src = mediaUrl(source, { width: loadedWidth, version, exact: true });
+      return;
+    }
+    const present = (next: string) => {
+      const size = presentStudioImage(next, canvas);
+      if (!size) return false;
+      source = next;
+      canvas.dataset.cascadeSrc = original.title = next;
+      arrived(size);
+      return true;
+    };
+    canvas.dataset.cascadeOutput = activeOutput?.id;
+    (canvas as unknown as Record<string, unknown>)[PRESENT_KEY] = present;
+    present(source);
   }
 
   // Render image viewer
@@ -776,7 +801,7 @@
      * trigger a render is the durable fix: a render with nothing to change
      * should cost nothing, however it was reached.
      */
-    const mounted = container.querySelector('img[data-cascade-src]') as HTMLImageElement | null;
+    const mounted = container.querySelector<HTMLElement>('[data-cascade-src]');
     const wanted = mountedSourceFor();
     if (mounted && wanted && mounted.dataset.cascadeSrc === wanted) {
       /**
@@ -790,6 +815,8 @@
       refreshMountedImage();
       return;
     }
+    const present = (mounted as unknown as Record<string, unknown> | null)?.[PRESENT_KEY];
+    if (typeof present === 'function' && wanted && mounted?.dataset.cascadeOutput === activeOutput?.id && present(wanted)) return;
 
     container.innerHTML = '';
 
