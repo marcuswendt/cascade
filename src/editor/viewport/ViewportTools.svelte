@@ -139,10 +139,10 @@
     function frame(now: number) {
       request = requestAnimationFrame(frame);
       rect = pictureRect(host);
-      const target = live();
-      if (target?.graph !== watched) {
+      const target = live(), graph = $sharedContextStore?.graph;
+      if (graph !== watched) {
         unwatch?.();
-        watched = target?.graph;
+        watched = graph;
         unwatch = watched?.scheduler.subscribe(() => { if (live()?.cookState === 'stale') sense(); });
       }
       sense();
