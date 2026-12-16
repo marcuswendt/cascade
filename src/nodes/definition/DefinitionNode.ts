@@ -64,6 +64,17 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
   };
 }
 
+const isTexture = (port: { readonly kind?: string; readonly type?: string }): boolean =>
+  port.kind === 'data' && port.type === 'texture';
+
+/** The graph's texture wires, loaded by the first node that has some. Null once the graph closed. */
+async function texturesOf(graph: GraphHost<Node> | undefined): Promise<GraphHost<Node>['textures']> {
+  if (!graph || graph.textures !== undefined) return graph?.textures;
+  const { GraphTextures } = await import('./graphTextures.js');
+  // Another node may have made it during the import, or the graph closed.
+  return graph.textures === undefined ? (graph.textures = new GraphTextures(graph)) : graph.textures;
+}
+
 /**
  * Build a node's ports, parameters and triggers from a definition literal, and
  * return the cook that runs its `execute` with a real NodeExecutionContext.
@@ -150,7 +161,18 @@ export function attachDefinition(
   const hasTriggerInputs = Object.values(definition.inputs ?? {})
     .some(input => input.kind === 'trigger');
   let executePromise: ReturnType<DefinitionNodeRegistration['loadExecute']> | undefined;
-  return async () => {
+  const makesTextures = Object.values(definition.outputs ?? {}).some(isTexture);
+  const wiresTextures = makesTextures || Object.values(definition.inputs ?? {}).some(isTexture);
+  // Its bypass is a cook (below), so a clean node already has the right outputs.
+  if (makesTextures) node.executeBypass = () => {};
+  return async (_node?: Node, graph?: GraphHost<Node>) => {
+    const textures = wiresTextures ? await texturesOf(graph) : graph?.textures;
+    if (wiresTextures && textures === null) return; // a closed graph: nobody reads this cook
+    if (makesTextures && node.bypass && textures) {
+      pendingTriggers.clear();
+      textures.bypass(node, definition);
+      return;
+    }
     // Runtime trigger branches are dormant until an event reaches them. Studio
     // must not turn loading or an ordinary cook into an implicit trigger.
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
@@ -205,6 +227,9 @@ export function attachDefinition(
       nodeCapabilities = { ...capabilities, gpu };
     }
 
+    const wired = textures?.begin(node, definition, wiresTextures ? nodeCapabilities.gpu : undefined, inputValues, outputs);
+    if (wired?.gpu) nodeCapabilities = { ...nodeCapabilities, gpu: wired.gpu };
+
     const seed = nodeSeed(graphSeed({ seed: node.documentSeed }), node.id);
     const context = {
       nodeId: node.id,
@@ -221,7 +246,12 @@ export function attachDefinition(
       seed,
       random: seededRandom(seed),
     } as unknown as NodeExecutionContext<NodeDefinition>;
-    await execute(context);
+    try {
+      await execute(context);
+      wired?.finish();
+    } finally {
+      wired?.end();
+    }
   };
 }
 

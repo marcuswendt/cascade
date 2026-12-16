@@ -8,6 +8,7 @@
 import type { AssetManager } from '../engine/AssetManager.js';
 import type { PackageManager } from '../engine/PackageManager.js';
 import type { Connection } from '../types/node.types.js';
+import type { GraphTextures } from './definition/graphTextures.js';
 
 /** Finding nodes by id: all the expression binding and the validator need. */
 export interface NodeLookup<N> {
@@ -22,6 +23,7 @@ export interface NodeCookScheduler<N> {
   markStale(node: N, origin?: 'self' | 'upstream'): void;
   markDownstreamStale(node: N): void;
   flush(entryNode?: N): Promise<void>;
+  subscribe?(listener: (status: { readonly phase: string }) => void): () => void;
 }
 
 /** What a node, the scheduler and node classes call on their graph. */
@@ -31,6 +33,8 @@ export interface GraphHost<N> extends NodeLookup<N> {
   seed?: number;
   cookingNodes: Set<N>;
   readonly scheduler: NodeCookScheduler<N>;
+  /** The textures on this graph's wires, made by the first cook that needs them. Null once the graph closed. */
+  textures?: GraphTextures | null;
   generateUniqueNodeId(baseId: string, excludeElementId?: string): string;
   nodeByPath(path: string): N | null;
   renameElement(oldId: string, newId: string): boolean;
