@@ -40,7 +40,8 @@ export const SWEEP_USAGE = `cascade sweep <graph> <node>.<prop>=<a,b,c> [<node>.
                    (default <project>/.cascade/sweeps/<graph>-<time>)
   --frame <n>      Cook a timeline graph at this frame
   --final          Full size: leave the node's size alone (default: preview, see --size)
-  --no-cache       Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild)
+  --no-cache       Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild;
+                   not the Python stage cache: CASCADE_STAGE_CACHE=off)
   --size <px>      Preview: scale the node's size so its long edge is this (default ${DEFAULT_PREVIEW})
   --cell <px>      Sheet cell width (default 360; 0 = each image at its own size)
   --columns <n>    Sheet columns (default: the last swept prop's value count)

@@ -7,7 +7,8 @@
  *   - the stage code: a hash of the project's stage sources (`StageSources`)
  *   - the parameters: the call's arguments, with every input file replaced by
  *     a hash of its bytes, so a path that now holds different pixels is a
- *     different input
+ *     different input (not an output argument: `out`, or one named in
+ *     `exec.stages.cache.outputs`, is the file the stage writes)
  *   - the input hashes themselves, listed per argument
  *   - the Cascade version
  *
@@ -149,6 +150,15 @@ export interface StageKey {
   readonly inputs: Readonly<Record<string, string>>;
 }
 
+/**
+ * Top-level arguments that are always files the stage writes, declared or not.
+ * Hashed as inputs, a stage's own `out` file made every first rerun a miss
+ * (pebble-form: 302 ms, Round 11). A hit still needs the file unchanged.
+ */
+const OUTPUT_ARGUMENTS = ['out'];
+
+const outputNames = (outputs: readonly string[]) => new Set([...OUTPUT_ARGUMENTS, ...outputs]);
+
 /** The core cache key for one call. Pure apart from reading input files. */
 export function stageCacheKey(
   project: ProjectRoot,
@@ -158,7 +168,7 @@ export function stageCacheKey(
   outputs: readonly string[] = [],
 ): StageKey {
   const inputs: Record<string, string> = {};
-  const params = replaceFiles(project, args, '', new Set(outputs), (where, _relative, digest) => {
+  const params = replaceFiles(project, args, '', outputNames(outputs), (where, _relative, digest) => {
     inputs[where] = digest.slice(0, 16);
   });
   const cascade = cascadeVersion();
@@ -203,9 +213,10 @@ function readEntry(project: ProjectRoot, stage: string, key: string): { result: 
   return { result: entry.result };
 }
 
-function writeEntry(project: ProjectRoot, stage: string, key: string, result: unknown): void {
+/** The result's files plus the output arguments' files, as a hit must find them. */
+function writeEntry(project: ProjectRoot, stage: string, key: string, result: unknown, written: Record<string, unknown>): void {
   const file = entryPath(project, stage, key);
-  const entry: StoredEntry = { format: CACHE_FORMAT, stage, key, result, outputs: resultFiles(project, result) };
+  const entry: StoredEntry = { format: CACHE_FORMAT, stage, key, result, outputs: { ...resultFiles(project, written), ...resultFiles(project, result) } };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // Atomic: an interrupted write never leaves half an entry.
   writeFileAtomicSync(file, JSON.stringify(entry));
@@ -284,7 +295,8 @@ export async function callStage(
   const answer = await invoke({ key: identity.key, code, cache: mode.bypass ? 'off' : 'use' });
   if (mode.use) {
     try {
-      writeEntry(project, stage, identity.key, answer.result);
+      const names = outputNames(config.cache.outputs);
+      writeEntry(project, stage, identity.key, answer.result, Object.fromEntries(Object.entries(args).filter(([name]) => names.has(name))));
     } catch {
       // Caching is an optimisation; failing to store is not a failed stage.
     }

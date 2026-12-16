@@ -22,6 +22,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { narrowRelated } from './related-tests.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const push = process.argv.includes('--push');
@@ -204,10 +205,22 @@ const steps = [
       // The `e2e` project (real CLI renders) only when the CLI or an e2e test
       // changed; vitest.config.ts applies the same rule when no project is named.
       const cli = files.some((file) => /^(src\/cli|tests\/e2e)\//.test(file));
+      // A leaf runtime builtin is reached by every test through the registry
+      // barrels; scripts/related-tests.mjs picks the tests that import it or
+      // name its node types instead (look.ts: 78 test files -> 9, 2026-12-16).
+      // Anything it is unsure of stays with `vitest related`.
+      const narrowed = narrowRelated(root, files);
+      for (const note of narrowed.notes) console.log(`[verify] ${note}`);
+      // The same projects as below: a studio test only when studio code
+      // changed, an e2e test only when the CLI did.
+      const tests = narrowed.tests.filter((test) => (studio || !/^tests\/(components|workflows)\//.test(test)) && (cli || !/^tests\/e2e\//.test(test)));
+      if (narrowed.related.length < files.length) console.log(`[verify] ${files.length - narrowed.related.length} builtin file(s): ${tests.length} test file(s) picked by import and node type`);
+      const targets = [...narrowed.related, ...tests];
+      if (!targets.length) return console.log('[verify] no tests import or name the changed builtins');
       // The timing tests (tests/performance) are the `perf` project, which only
       // `verify --perf` runs: they fail when another session loads the machine
       // (a Graph.ts push failed one at load 52, 2026-11-09).
-      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...files]);
+      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...targets]);
     },
   },
   {

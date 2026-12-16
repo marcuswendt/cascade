@@ -182,6 +182,42 @@ describe('callStage', () => {
     expect(keyed.inputs).toEqual({});
   });
 
+  /** Round 11: pebble-form's `out` names the PNG it writes. Hashed as an
+   *  input, the file it had just written changed the key, so the second cook
+   *  was a miss (302 ms of Python) and only the third a hit. */
+  it('hits on the second cook of a stage whose `out` prop names the file it writes, undeclared', async () => {
+    const { root, project, config } = fixture(null);
+    expect(config.cache.outputs).toEqual([]);
+    const { calls, invoke } = stage(root, 'renders/form-7.png');
+    const traces: string[] = [];
+    const args = { seed: 7, out: 'renders/form-7.png' };
+    await callStage(project, config, 'pebble_form', args, invoke, { onTrace: (t) => traces.push(t.cache) });
+    expect(fs.existsSync(path.join(root, 'renders', 'form-7.png'))).toBe(true);
+    const second = await callStage(project, config, 'pebble_form', args, invoke, { onTrace: (t) => traces.push(t.cache) });
+    expect(traces).toEqual(['miss', 'hit']);
+    expect(calls).toHaveLength(1);
+    expect(second.trace.inputs).toEqual({});
+  });
+
+  it('misses when the `out` file was changed or deleted since, even if the result does not name it', async () => {
+    const { root, project, config } = fixture(null);
+    const calls: number[] = [];
+    const invoke = async () => {
+      calls.push(1);
+      fs.writeFileSync(path.join(root, 'form.png'), `drawn-${calls.length}`);
+      return { result: { ok: true } };
+    };
+    const args = { out: 'form.png' };
+    await callStage(project, config, 'pebble_form', args, invoke);
+    fs.writeFileSync(path.join(root, 'form.png'), 'edited by hand');
+    const edited = await callStage(project, config, 'pebble_form', args, invoke);
+    expect(edited.trace).toMatchObject({ cache: 'miss', why: 'output changed: form.png' });
+    fs.rmSync(path.join(root, 'form.png'));
+    const deleted = await callStage(project, config, 'pebble_form', args, invoke);
+    expect(deleted.trace).toMatchObject({ cache: 'miss', why: 'output changed: form.png' });
+    expect(calls).toHaveLength(3);
+  });
+
   it('rejects a malformed cache declaration by name', () => {
     const { project, root } = fixture();
     fs.writeFileSync(path.join(root, 'cascade.json'), JSON.stringify({ exec: { stages: { entrypoint: 'runtime/node_cli.py', cache: 'yes' } } }));
