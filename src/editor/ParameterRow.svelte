@@ -198,6 +198,7 @@
   .compact :global(.port-editor > .value) { flex: 1; min-width: 0; margin: 0; }
   .compact :global(.port-editor .dot) { display: none; }
   .compact :global(:is(input[type='text'], input[type='number'], select)) { padding-top: 2px; padding-bottom: 2px; font-size: 11px; }
+  .compact :global(.slider) { min-width: 0; }
   .compact :global(.number-input) { width: 54px; }
   .compact :global(.expression-view) { min-height: 22px; padding: 1px 6px; }
   .compact .key-toggle { position: absolute; right: 0; background: var(--bg-panel); }
