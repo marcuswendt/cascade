@@ -101,7 +101,7 @@ export function stepParameter(editor: Section, id: string, delta: -1 | 1): Secti
 }
 
 /** `editor.groups` in drawn order with `name` moved before `before` (or to the end of the named groups). */
-export function placeGroup(editor: Section, name: string, before?: string): Section {
+function placeGroup(editor: Section, name: string, before?: string): Section {
   if (!name || name === before) return editor;
   const drawn = publishedParameterGroups(editor).map(group => group.name).filter(Boolean);
   const names = [...drawn, ...(editor.groups ?? []).filter(group => !drawn.includes(group))].filter(group => group !== name);
@@ -114,7 +114,7 @@ export function placeGroup(editor: Section, name: string, before?: string): Sect
  * Move a subgroup's parameters, keeping their subgroup name: before another
  * subgroup of `group`, or to the end of `group` (which may be another group).
  */
-export function placeSubgroup(editor: Section, from: string, group: string, before?: string): Section {
+function placeSubgroup(editor: Section, from: string, group: string, before?: string): Section {
   const source = splitKey(from);
   if (!source.subgroup) return editor;
   const members = groupOrder(editor, source.group).filter(parameter => parameter.subgroup === source.subgroup);
@@ -127,7 +127,7 @@ export function placeSubgroup(editor: Section, from: string, group: string, befo
 }
 
 /** The folder for a heading key with `patch` applied; a folder left with only its `group` is dropped. */
-export function patchFolder(editor: Section, key: string, patch: Fields): Section {
+function patchFolder(editor: Section, key: string, patch: Fields): Section {
   const folders = Array.isArray(editor.folders) ? editor.folders : [];
   const index = folders.findIndex(folder => folder?.group === key);
   const folder = patched(index >= 0 ? folders[index]! : ({ group: key } as EditorFolder), patch);

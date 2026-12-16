@@ -16,20 +16,20 @@ afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursiv
 
 describe('Build panel round trip through cascade export', () => {
   it('ships the tabs, folders and rows the drops wrote', async () => {
-    const start = { id: 'e', ...ROUND_TRIP.editor, parameters: ROUND_TRIP.parameters } as never;
-    const editor = ROUND_TRIP.drops.reduce((section, step) => dropEdit(section, step.drag, step.at), start) as any;
+    const start: any = { id: 'e', ...ROUND_TRIP.editor, parameters: ROUND_TRIP.parameters };
+    const editor: any = ROUND_TRIP.drops.reduce((section: any, step: any) => dropEdit(section, step.drag, step.at), start);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-builder-'));
     roots.push(root);
     fs.mkdirSync(path.join(root, 'nodes', 'Shape'), { recursive: true });
     fs.writeFileSync(path.join(root, 'nodes', 'Shape', 'index.ts'), shapeModule());
     fs.writeFileSync(path.join(root, 'g.cascade'), JSON.stringify({ version: '0.2', nodes: [{ id: 'shape', module: 'project.Shape' }], connections: [], editor }));
     const prepared = await prepareExport(path.join(root, 'g.cascade'));
-    const shipped = prepared.document.editor!;
+    const shipped: any = prepared.document.editor!;
     expect(prepared.plan.warnings).toEqual([]);
     expect(shipped.folders).toEqual([{ group: 'Mist', toggle: 'fog' }]);
     expect(shipped.tabs).toEqual(['Main']);
     expect(shipped.parameters).toEqual(editor.parameters);
-    expect(shipped.parameters.filter(item => item.row === 'Pos').map(item => item.id)).toEqual(['sx', 'sy']);
-    expect(shipped.parameters.find(item => item.id === 'fog')!.tab).toBe('Main');
+    expect(shipped.parameters.filter((item: any) => item.row === 'Pos').map((item: any) => item.id)).toEqual(['sx', 'sy']);
+    expect(shipped.parameters.find((item: any) => item.id === 'fog')!.tab).toBe('Main');
   }, 60_000);
 });

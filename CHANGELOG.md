@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- The Editor panel has a Build panel toggle (off by default). Drag rows onto headings, tabs, X/Y/Z lines and folder switches, or use the keyboard menu, and the panel writes the same `editor` keys by hand-editing would: one undo step per drop, other fields kept. No new contract keys. doc/EDITOR_EXPORT.md.
+
 ## 0.25.0 — 2026-12-16
 
 ### Added
