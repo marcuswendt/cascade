@@ -70,6 +70,21 @@ A drag is one undo step. Esc during a drag puts the values back.
 | T / R / E / Q | Move, rotate, scale handles, or none |
 | F | Frame the selected object, or everything |
 | G | Centre it and orbit about it, until Home |
+| I | HUD: camera values and navigation hints |
+
+## Gate, HUD and crops
+
+**Gate** dims the picture outside the largest centred frame of a ratio. It is
+paint over the Viewer: no node value changes and no export has it. **HUD** is off
+by default and lets pointer input through. Both are kept in the browser.
+
+**Crops** saves the camera props and the gate under a name, beside the node's
+1-9 bookmarks in the browser. Saving under a used name replaces it. Applying one
+is one undo step for the camera; undo leaves the gate alone. A locked camera
+refuses it. It needs `yaw` and `pitch` props. A graph can declare crops with
+[`editor.crops`](EDITOR_EXPORT.md); those cannot be renamed or deleted.
+
+## Focus
 
 Keys work when the Viewer has focus, and anywhere in Editor mode. They do
 nothing in a text field, and a shortcut declared in `editor.shortcuts` wins.

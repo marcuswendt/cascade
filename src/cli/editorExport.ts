@@ -223,6 +223,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     ...(editor.freeze ? { freeze: editor.freeze.filter((item) => selected.has(item.node)).map((item) => ({ node: item.node, output: item.output, snapshot: '' })) } : {}),
     ...(editor.panel ? { panel: { module: '', ...(editor.panel.placement ? { placement: editor.panel.placement } : {}) } } : {}),
     ...(editor.inspect === false ? { inspect: false } : {}),
+    ...(editor.crops ? { crops: editor.crops } : {}),
     ...(editor.peek ? { peek: editor.peek } : {}),
     ...(editor.draft ? { draft: editor.draft } : {}),
     ...(editor.playback ? { playback: { fps: editor.playback.fps, frames: editor.playback.frames } } : {}),

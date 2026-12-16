@@ -18,10 +18,12 @@ export interface ViewportSettings {
   readonly tool: HandleTool;
   /** The crop gate as `w:h`, or null for none. */
   readonly gate: string | null;
+  /** Camera values and navigation hints over the picture. */
+  readonly hud: boolean;
 }
 
 const SETTINGS_KEY = 'cascade.viewport.tools.v1';
-const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null };
+const DEFAULTS: ViewportSettings = { overlay: 'moving', wireOnly: false, grid: true, axes: true, tool: 'move', gate: null, hud: false };
 
 export function readSettings(text: string | null): ViewportSettings {
   let stored: Partial<ViewportSettings> = {};
@@ -31,7 +33,7 @@ export function readSettings(text: string | null): ViewportSettings {
     overlay: OVERLAY_MODES.includes(stored.overlay!) ? stored.overlay! : DEFAULTS.overlay,
     wireOnly: flag('wireOnly'), grid: flag('grid'), axes: flag('axes'),
     tool: (['move', 'rotate', 'scale', 'off'] as const).includes(stored.tool!) ? stored.tool! : DEFAULTS.tool,
-    gate: readGate(stored.gate),
+    gate: readGate(stored.gate), hud: stored.hud === true,
   };
 }
 
@@ -47,9 +49,9 @@ export function updateSettings(change: Partial<ViewportSettings>): void {
   });
 }
 
-export type ViewportAction = 'overlay' | 'move' | 'rotate' | 'scale' | 'off' | 'frame' | 'pivot' | 'deselect';
+export type ViewportAction = 'overlay' | 'move' | 'rotate' | 'scale' | 'off' | 'frame' | 'pivot' | 'hud' | 'deselect';
 const KEYS: Readonly<Record<string, ViewportAction>> = {
-  w: 'overlay', t: 'move', r: 'rotate', e: 'scale', q: 'off', f: 'frame', g: 'pivot', escape: 'deselect',
+  w: 'overlay', t: 'move', r: 'rotate', e: 'scale', q: 'off', f: 'frame', g: 'pivot', i: 'hud', escape: 'deselect',
 };
 const TEXT_FIELD = 'input, textarea, select, [contenteditable="true"]';
 

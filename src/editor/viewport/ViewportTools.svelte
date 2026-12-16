@@ -52,6 +52,9 @@
   $: tools = toolsOf(selected);
   $: canFrame = !!overlay && (!!overlay.scene.frame || (!overlay.scene.camera && !!detectCameraRig(live()?.parameters ?? [])));
 
+  const cameraOf = (target: Node | null) => { const rig = target && detectCameraRig(target.parameters); return rig ? readCamera(rig, target.parameters) : null; };
+  $: camera = overlay && cameraOf(live());
+
   let pivotNode: string | undefined;
   $: if (node?.id !== pivotNode) { pivotNode = node?.id; pivot = null; }
 
@@ -72,7 +75,8 @@
       if (drag) { drag.write(drag.before); drag = null; return true; }
       if (!selectedId) return false;
       editorSelection.set(null);
-    } else if (action === 'frame' || action === 'pivot') aim(action);
+    } else if (action === 'hud') updateSettings({ hud: !$viewportSettings.hud });
+    else if (action === 'frame' || action === 'pivot') aim(action);
     else updateSettings({ tool: action });
     return true;
   }
@@ -235,7 +239,7 @@
       <button on:click={() => aim('frame')} title="Frame the selected object, or everything (F)">Frame</button>
       {#if !overlay.scene.camera}<button class:on={!!pivot} on:click={() => aim('pivot')} title="Centre the selected object and orbit about it (G)">Pivot</button>{/if}
     {/if}
-    <CropTools />
+    {#if node}<CropTools {live} nodeId={node.id} {camera} />{/if}
   </div>
 {/if}
 
