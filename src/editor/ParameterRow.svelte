@@ -14,6 +14,7 @@
   import Diamond from '@lucide/svelte/icons/diamond';
   import { keyState } from './keyframeGesture';
   import { normalizeType } from '@/types/coreTypes';
+  import { isDriven, withValue, type RowInheritance } from './inheritedRows';
   import { keyParameterAt, parameterDragSourceFor, parameterGesturesFor } from './parameterRowActions';
 
   export let node: Node;
@@ -32,9 +33,17 @@
   /** Draws a non-numeric row as a select of these (published options), whatever the prop declares. */
   export let choices: { value: unknown; label: string }[] | undefined = undefined;
 
+  /** A published `inherits` row: what it shows while blank and what a revert writes. */
+  export let inherited: RowInheritance | undefined = undefined;
+  export let onRevert: (blank: any) => void = () => {};
+
   let keyTick = 0;
   let scrubLabel: HTMLElement | null = null;
-  const context = { node: () => node, keyed: () => { keyTick += 1; onKeyed(); } };
+  const context = {
+    node: () => node,
+    keyed: () => { keyTick += 1; onKeyed(); },
+    keying: () => { if (inheriting && numeric) onChange(inherited?.value); },
+  };
   const gestures = parameterGesturesFor(context);
   const dragSource = parameterDragSourceFor(context);
 
@@ -42,7 +51,10 @@
    *  unified, which is what lets the row offer a key or an expression. */
   $: bound = (node?.props?.[parameter.name] as Prop | undefined) ?? null;
   $: numeric = !!bound && (bound.type === 'number' || bound.type === 'int');
-  $: shown = bound && range ? withRange(bound, range) : bound;
+  $: inheriting = !!inherited?.blank && !isDriven(bound);
+  $: ranged = bound && range ? withRange(bound, range) : bound;
+  $: shown = ranged && inheriting ? withValue(ranged, inherited?.value) : ranged;
+  $: value = inheriting ? inherited?.value : parameter.value;
   $: title = label ?? parameter.options?.label ?? parameter.name;
   $: fieldId = `param-${node?.id}-${parameter.name}`;
 
@@ -59,6 +71,7 @@
   }
 
   function key() {
+    context.keying();
     if (keyParameterAt(node, parameter.name)) context.keyed();
   }
 
@@ -72,12 +85,10 @@
     context.keyed();
   }
 
-  function asPort() {
-    return { name: title, dataType: parameter.dataType, value: parameter.value, connections: [], options: choices ? { ...parameter.options, choices } : parameter.options ?? {} };
-  }
+  $: port = { name: title, dataType: parameter.dataType, value, connections: [], options: choices ? { ...parameter.options, choices } : parameter.options ?? {} };
 </script>
 
-<div class="parameter" use:gestures={parameter.name}>
+<div class="parameter" class:inheriting use:gestures={parameter.name}>
   {#if parameter.options?.action}
     <div class="parameter-action-value">
       <button class="parameter-action" on:click={() => onAction?.(parameter.options.action, node.id)}>{title}</button>
@@ -125,13 +136,18 @@
   {:else if shown}
     {#key `${parameter.name}-${shown.expression ?? ''}-${keyTick}`}
       <ExpressionInput prop={shown} propKey={parameter.name} {node} onValueChange={onChange}>
-        <PortEditor port={asPort()} {node} direction="input" onChange={onChange} />
+        <PortEditor {port} {node} direction="input" onChange={onChange} />
       </ExpressionInput>
     {/key}
   {:else}
-    <PortEditor port={asPort()} {node} direction="input" onChange={onChange} />
+    <PortEditor {port} {node} direction="input" onChange={onChange} />
   {/if}
   <slot />
+  {#if inheriting}
+    <p class="inherit">inherits {inherited?.from}</p>
+  {:else if inherited?.revert !== undefined}
+    <p class="inherit"><button aria-label={`Revert ${title} to inherit ${inherited.from}`} on:click={() => onRevert(inherited?.revert)}>Revert</button></p>
+  {/if}
 </div>
 
 <style>
@@ -140,6 +156,27 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 6px;
     align-items: start;
+  }
+
+  .parameter.inheriting > :global(:not(.inherit)) {
+    opacity: 0.55;
+  }
+
+  .inherit {
+    grid-column: 1 / -1;
+    margin: 2px 0 4px;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .inherit button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   .parameter-action-value {

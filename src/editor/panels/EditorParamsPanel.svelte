@@ -19,6 +19,7 @@
     publishedRange, publishedRows, publishedValues, shortcutChanges, themeStyle, visibleGroups,
   } from '../editorMode';
   import { panelEntries, readGroupState, writeGroupState, type GroupState } from '../editorGroups';
+  import { inheritedRows, liveEffectiveValues, type RowInheritance } from '../inheritedRows';
   import { editorSceneHost, editorStorageFor } from '../editorStorage';
 
   export let panelId: string;
@@ -43,20 +44,25 @@
     }, 400);
     const release = () => { recorded = false; };
     window.addEventListener('mouseup', release);
+    // Keyboard edits have no mouseup: leaving a field, or a pick in a dropdown, ends the gesture.
+    const chosen = (event: Event) => { if ((event.target as HTMLElement).matches('select, input[type="checkbox"]')) release(); };
+    window.addEventListener('focusout', release);
+    window.addEventListener('change', chosen);
     window.addEventListener('keydown', onKey);
-    return () => { clearInterval(timer); window.removeEventListener('mouseup', release); window.removeEventListener('keydown', onKey); };
+    return () => { clearInterval(timer); window.removeEventListener('mouseup', release); window.removeEventListener('focusout', release); window.removeEventListener('change', chosen); window.removeEventListener('keydown', onKey); };
   });
 
   $: editor = graph?.editor as EditorDeclaration | undefined;
   $: objects = editor?.objects ?? [];
   $: picked = objects.find(object => object.id === $editorSelection);
-  /** Published values by id for `visibleWhen`: re-read on every write and on the
+  /** Effective published values by id for `visibleWhen`, and the `inherits` rows: re-read on every write and on the
    *  tick (an undo), and swapped only when they differ, so rows are not redrawn mid-scrub. */
   let values: Record<string, unknown> = {};
+  let inherited: Record<string, RowInheritance> = {};
   let valuesKey = '';
   function syncValues() {
-    const next = publishedValues(graph, editor), key = JSON.stringify(next);
-    if (key !== valuesKey) { valuesKey = key; values = next; }
+    const own = publishedValues(graph, editor), rows = inheritedRows(graph, editor, own), key = JSON.stringify([own, rows]);
+    if (key !== valuesKey) { valuesKey = key; inherited = rows; values = liveEffectiveValues(graph, editor, own); }
   }
   $: if (editor && version >= 0) syncValues();
   $: groups = version >= 0 ? publishedRows(graph, visibleGroups(groupsForObject(publishedParameterGroups(editor), picked), values)) : [];
@@ -121,6 +127,13 @@
     syncValues();
   }
 
+  /** Its own undo step, whatever edit came just before or after. */
+  function revert(published: PublishedParameter, blank: unknown) {
+    recorded = false;
+    write(published, blank);
+    recorded = false;
+  }
+
   function applyPreset(preset: EditorPreset) {
     if (graph) applyChanges(presetChanges(graph, graph.editor, preset));
     editorActive.update(active => ({ ...active, preset: preset.id }));
@@ -174,6 +187,9 @@
               choices={publishedChoices(row.published)}
               onChange={(value) => write(row.published, value)}
               onRecordHistory={recordOnce}
+              onKeyed={syncValues}
+              inherited={inherited[row.published.id]}
+              onRevert={(blank) => revert(row.published, blank)}
             />
           {/key}
           {#if row.published.help}<p class="help">{row.published.help}</p>{/if}

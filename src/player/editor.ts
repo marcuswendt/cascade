@@ -10,6 +10,7 @@
  * IndexedDB when allowed); nothing is fetched except the site's own files.
  */
 import {
+  effectiveValues,
   isScene,
   sceneFromGeometry,
   type CascadeDocument,

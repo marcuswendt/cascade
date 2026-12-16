@@ -242,7 +242,7 @@ export function shortcutChanges(
   const published = editor?.parameters?.find(parameter => parameter.id === shortcut.param);
   const parameter = published && liveParameter(graph, published);
   if (!published || !parameter) return [];
-  const current = parameter.value;
+  const current = published.inherits ? liveEffectiveValues(graph, editor, publishedValues(graph, editor))[published.id] : parameter.value;
   let value: unknown = shortcut.set;
   if (shortcut.toggle) value = !current;
   else if (shortcut.cycle !== undefined) {

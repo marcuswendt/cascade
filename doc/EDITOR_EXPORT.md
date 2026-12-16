@@ -245,7 +245,13 @@ anything else, or a file under `licensed/`, is refused.
 - **`inherits`** names the parameter that applies while this one is blank:
   `{ "param": "radius", "blank": -1 }`. Typed props (number, text, bool) refuse
   null when they cook, so declare a `blank` the prop can hold; the node must
-  treat it as unset. Editor mode does not draw inherited values yet.
+  treat it as unset. Editor mode draws a blank row dimmed, with the inherited
+  value and "inherits Radius". Scrubbing, typing, picking, keying or a shortcut
+  starts from that value and writes an override; Revert writes the blank back.
+  A number, bool, vec2 or color without a `blank` has no Revert. A prop driven
+  by an expression or keys is never blank in Editor mode. `visibleWhen` reads
+  the inherited value there and on the exported page, which shows the row's own
+  stored value.
 
 ### Optional keys read by Editor mode in Studio
 
