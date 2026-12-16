@@ -827,7 +827,7 @@ class DockviewStore {
   }
 
   /** What entering Editor mode changed, so leaving undoes exactly that. */
-  private _editorMode: { hidden: string[]; added: string[] } | null = null;
+  private _editorMode: { hidden: string[]; added: string[]; headers: Map<string, boolean>; active: string[]; folded: string | null; sizes: Map<string, { width: number; height: number }> } | null = null;
 
   get inEditorMode(): boolean { return this._editorMode !== null; }
 
@@ -847,7 +847,15 @@ class DockviewStore {
     const viewerId = api.panels.find(panel => panel.id === 'viewer-main')?.id
       ?? api.panels.find(panel => (panel.params as CascadePanelParams | undefined)?.type === 'viewer')?.id;
     const groups = api.groups.map(group => ({ id: group.id, panelIds: group.panels.map(panel => panel.id) }));
-    const plan = editorLayoutPlan(groups, { ...options, viewerId });    const record = { hidden: [] as string[], added: [] as string[] };
+    const plan = editorLayoutPlan(groups, { ...options, viewerId });
+    const viewerGroup = api.getPanel(plan.viewer)?.group;
+    const record = {
+      hidden: [] as string[], added: [] as string[], headers: new Map<string, boolean>(),
+      // Each group's front panel, the dock's own active one last.
+      active: [...api.groups.map(group => group.activePanel?.id), api.activePanel?.id].filter(id => id !== undefined),
+      folded: viewerGroup && isGroupFolded(viewerGroup.id) ? viewerGroup.id : null,
+      sizes: new Map(api.groups.map(group => [group.id, { width: group.api.width, height: group.api.height }])),
+    };
     this._editorMode = record;
     this.unfoldGroupContainingPanel(plan.viewer);
     for (const panel of plan.add) {
@@ -862,6 +870,13 @@ class DockviewStore {
       record.hidden.push(id);
     }
     for (const panel of plan.add) if (panel.width) api.getPanel(panel.id)?.group.api.setSize({ width: panel.width });
+    // No tab strip: its tabs, add, fold, lock and close controls all lead back into Studio.
+    for (const id of [plan.viewer, ...record.added]) {
+      const group = api.getPanel(id)?.group;
+      if (!group || record.headers.has(group.id)) continue;
+      record.headers.set(group.id, group.header.hidden);
+      group.header.hidden = true;
+    }
     api.getPanel(plan.viewer)?.api.setActive();
   }
 
@@ -869,8 +884,16 @@ class DockviewStore {
   exitEditorMode(): void {
     const api = this._api;
     const record = this._editorMode;
-    if (!api || !record) return;    for (const id of record.hidden) api.getGroup(id)?.api.setVisible(true);
+    if (!api || !record) return;
+    for (const id of record.hidden) api.getGroup(id)?.api.setVisible(true);
     for (const id of record.added) this.removePanel(id);
+    for (const [id, hidden] of record.headers) {
+      const header = api.getGroup(id)?.panels[0]?.group.header;
+      if (header) header.hidden = hidden;
+    }
+    for (const [id, size] of record.sizes) api.getGroup(id)?.api.setSize(size);
+    for (const id of record.active) api.getPanel(id)?.api.setActive();
+    if (record.folded) this.foldGroup(record.folded);
     this._editorMode = null;
   }
 

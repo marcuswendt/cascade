@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { studioMode } from './editorMode';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -1229,7 +1230,7 @@
 </script>
 
 <div class="viewer-wrapper" bind:this={wrapperEl}>
-  {#if outputPorts.length > 1}
+  {#if outputPorts.length > 1 && $studioMode === 'studio'}
     <div class="output-switcher" aria-label="Node outputs">
       {#each outputPorts as output (output.id)}
         <button

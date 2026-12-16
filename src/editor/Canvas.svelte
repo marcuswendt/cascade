@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { get } from 'svelte/store';
+  import { studioMode } from './editorMode';
   import { captureGroupDrag, moveGroupDrag, findDropGroup, type GroupDrag } from './groupDrag';
   import { canStartConnection, resolveConnection } from './connectionDirection';
   import { focusInTextField, collectClipboardSelection, buildClipboardPayload, pasteClipboardData } from './canvas/clipboardOps';
@@ -2811,6 +2813,7 @@
   }
   
   function handleKeyDown(e: KeyboardEvent) {
+    if (get(studioMode) === 'editor') return; // still mounted, but hidden
     // Don't intercept space when typing in an input field
     const activeEl = document.activeElement;
     const isTyping = activeEl instanceof HTMLInputElement ||

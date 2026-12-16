@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { editorMenu } from './editorChrome';
 
   export let documentName: string = 'Untitled';
   export let canUndo: boolean = false;
@@ -10,6 +11,8 @@
   export let studioReachable: boolean = true;
   /** A Studio opened from an exported editor can hand the session back to it. */
   export let backToEditor = false;
+  /** A frozen export has no server to open from, save to or rename on. */
+  export let frozen = false;
 
   const dispatch = createEventDispatcher();
 
@@ -80,7 +83,9 @@
   // File shortcuts use Alt to avoid conflicting with browser shortcuts.
   const fileModKey = '⌥';
 
-  $: fileMenuItems = [
+  $: forMode = <T extends { type?: string; action?: string }>(items: T[]): T[] => (editorMode ? editorMenu(items, frozen) : items);
+
+  $: fileMenuItems = forMode([
     { label: 'New Project', action: 'new', shortcut: `${fileModKey}N` },
     { label: 'Open...', action: 'open', shortcut: `${fileModKey}O` },
     { type: 'separator' },
@@ -95,9 +100,9 @@
     { label: 'Settings...', action: 'settings', shortcut: '⌘,' },
     { type: 'separator' },
     { label: 'About Cascade', action: 'about' }
-  ];
+  ]);
 
-  $: editMenuItems = [
+  $: editMenuItems = forMode([
     { label: 'Undo', action: 'undo', shortcut: '⌘Z', disabled: !canUndo },
     { label: 'Redo', action: 'redo', shortcut: '⇧⌘Z', disabled: !canRedo },
     { type: 'separator' },
@@ -105,10 +110,10 @@
     { label: 'Deselect All', action: 'deselectAll', shortcut: '⇧⌘A' },
     { type: 'separator' },
     { label: 'Delete Selected', action: 'delete', shortcut: '⌫' }
-  ];
+  ]);
 
-  $: viewMenuItems = [
-    ...(studioReachable ? [{ label: editorMode ? 'Open Studio' : 'Editor mode', action: 'toggleEditorMode' }, { type: 'separator' }] : []),
+  $: viewMenuItems = forMode([
+    ...(studioReachable ? [{ label: 'Editor mode', action: 'toggleEditorMode' }, { type: 'separator' }] : []),
     ...(backToEditor ? [{ label: 'Back to Editor', action: 'backToEditor' }, { type: 'separator' }] : []),
     { label: 'Clean Up Layout', action: 'cleanUpLayout', shortcut: '⇧L' },
     { label: 'Center on Nodes', action: 'centerOnNodes', shortcut: 'H' },
@@ -124,7 +129,7 @@
     { label: 'Focus Log', action: 'focusLog', shortcut: '⌘4' },
     { label: 'Focus Agent', action: 'focusAgent', shortcut: '⌘5' },
     { label: 'Focus Timeline', action: 'focusTimeline', shortcut: '⌘7' }
-  ];
+  ]);
 </script>
 
 <svelte:window on:click={handleClickOutside} />
@@ -186,6 +191,7 @@
       </div>
 
     <!-- Create Menu - always shown, opens NodePanel directly -->
+    {#if !editorMode}
     <div class="menu-item">
       <button
         class="menu-button"
@@ -195,6 +201,7 @@
         Create
       </button>
     </div>
+    {/if}
 
       <!-- View Menu -->
       <div class="menu-item" class:active={activeMenu === 'view'}>
@@ -234,14 +241,16 @@
         on:keydown={handleNameKeydown}
       />
     {:else}
-      <button class="document-name" on:click={startEditingName} title="Click to rename">
+      <button class="document-name" disabled={editorMode && frozen} on:click={startEditingName} title="Click to rename">
         {documentName}
       </button>
     {/if}
   </div>
 
   <div class="menu-right">
-    <!-- Placeholder for window controls or additional actions -->
+    {#if editorMode && studioReachable}
+      <button class="menu-button open-studio" on:click={() => handleMenuItemClick('toggleEditorMode')}>Open Studio</button>
+    {/if}
   </div>
 </div>
 
@@ -273,6 +282,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .open-studio {
+    border: 1px solid var(--border-divider);
+    padding: 2px 10px;
+    white-space: nowrap;
   }
 
   .menu-item {

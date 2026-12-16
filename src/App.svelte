@@ -7,6 +7,7 @@
   import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
+  import { editorKeyAllowed } from './editor/editorChrome';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
   import { setCurrentFrame } from './editor/stores/frameStore';
@@ -81,6 +82,8 @@
     if (next === mode || frozenStudio()) return;
     mode = next;
     studioMode.set(next);
+    activeLibrary = activeCategory = nodePanelFixedPosition = null;
+    colorPaletteOpen = false;
     editorSelection.set(null);
     history.replaceState(history.state, '', urlWithMode(window.location.href, next));
   }
@@ -1303,6 +1306,7 @@
     
     // Keyboard shortcuts
     function handleKeyDown(e: KeyboardEvent) {
+      if (mode === 'editor' && !editorKeyAllowed(e, !!frozenStudio())) return;
     // C — the node colour palette. This key was the cook toggle; cook moved to
     // K, which is free and still has a button on every node. Colour earns the
     // shorter key: it is the grouping you reach for while reading a graph.
@@ -1639,7 +1643,7 @@
   });
 </script>
 
-<div class="app" class:presentation-mode={presentationMode}>
+<div class="app" class:editor-mode={mode === 'editor'} class:presentation-mode={presentationMode}>
   {#if buildIsStale}
     <div class="build-stale" role="status">
       <span>Cascade updated. This tab is running the previous build.</span>
@@ -1667,6 +1671,7 @@
       editorMode={mode === 'editor'}
       {studioReachable}
       backToEditor={!!returnTo && !frozenStudio()}
+      frozen={!!frozenStudio()}
       on:action={(e) => handleMenuAction(e.detail)}
       on:openNodePanel={(e) => {
         activeLibrary = 'core';
