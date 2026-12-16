@@ -100,7 +100,10 @@ const LIMIT = 750;
 // 2026-12-16 scripted buttons and linked controls, expires 2027-01-31: raised 117,100 → 117,520 (+420)
 // for editor.buttons / editor.links (evaluator, checks, Studio panel and exported page); measured 117,512
 // (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 117520;
+// 2026-12-16 Canvas Step 0a, expires 2027-01-31: raised 117,520 → 117,761 (+241) for @cascade/canvas
+// (the scan now includes packages/canvas/src; CanvasHost, Studio host, package index and types);
+// measured 117,761 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 117761;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
