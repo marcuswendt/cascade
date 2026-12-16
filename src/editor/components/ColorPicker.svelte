@@ -187,8 +187,28 @@
     });
   }
   
-  // Create outer ring canvas (cached - never changes)
-  function createOuterRingCanvas(size: number): HTMLCanvasElement {
+  // The RGB wheel's hue at an angle in degrees: red to green to blue around the ring.
+  function rgbRingColor(angle: number): { r: number; g: number; b: number } {
+    const a = angle / 360;
+    if (a < 1/3) { const t = a * 3; return { r: 1 - t, g: t, b: 0 }; }
+    if (a < 2/3) { const t = (a - 1/3) * 3; return { r: 0, g: 1 - t, b: t }; }
+    const t = (a - 2/3) * 3;
+    return { r: t, g: 0, b: 1 - t };
+  }
+
+  // The RGB wheel's inner disc: the ring colour blended with blue by distance
+  // (0 at the centre, 1 at the edge), then towards white at the centre.
+  function rgbDiscColor(angle: number, distance: number): { r: number; g: number; b: number } {
+    const ring = rgbRingColor(angle);
+    const blend = (c: number) => c * distance + (1 - distance);
+    return { r: blend(ring.r * (1 - distance)), g: blend(ring.g * (1 - distance)), b: blend(ring.b * (1 - distance) + distance) };
+  }
+
+  // Paint one wheel layer: colour(angle, distance, innerRadius, outerRadius) per pixel, null leaves it clear.
+  function createWheelLayer(
+    size: number,
+    colour: (angle: number, distance: number, innerRadius: number, outerRadius: number) => { r: number; g: number; b: number } | null,
+  ): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -196,166 +216,63 @@
     const center = size / 2;
     const outerRadius = center - 2;
     const innerRadius = outerRadius - 9;
-
     const imageData = ctx.createImageData(size, size);
     const data = imageData.data;
-
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const dx = x - center;
         const dy = y - center;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance <= outerRadius && distance > innerRadius) {
-          const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-          const rgb = hsvToRgb(angle, 1, 1);
-          const index = (y * size + x) * 4;
-          data[index] = Math.round(rgb.r * 255);
-          data[index + 1] = Math.round(rgb.g * 255);
-          data[index + 2] = Math.round(rgb.b * 255);
-          data[index + 3] = 255;
-        }
+        const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        const rgb = colour(angle, Math.sqrt(dx * dx + dy * dy), innerRadius, outerRadius);
+        if (!rgb) continue;
+        const index = (y * size + x) * 4;
+        data[index] = Math.round(rgb.r * 255);
+        data[index + 1] = Math.round(rgb.g * 255);
+        data[index + 2] = Math.round(rgb.b * 255);
+        data[index + 3] = 255;
       }
     }
     ctx.putImageData(imageData, 0, 0);
     return canvas;
+  }
+
+  // Create outer ring canvas (cached - never changes)
+  function createOuterRingCanvas(size: number): HTMLCanvasElement {
+    return createWheelLayer(size, (angle, distance, inner, outer) =>
+      distance <= outer && distance > inner ? hsvToRgb(angle, 1, 1) : null);
   }
 
   // Create inner circle canvas (cached per brightness/mode)
   function createInnerCircleCanvas(size: number, brightnessVal: number, mode: 'hsv' | 'rgb'): HTMLCanvasElement {
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    const center = size / 2;
-    const outerRadius = center - 2;
-    const innerRadius = outerRadius - 9;
-
-    const imageData = ctx.createImageData(size, size);
-    const data = imageData.data;
-
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const dx = x - center;
-        const dy = y - center;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance <= innerRadius) {
-          const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-          const index = (y * size + x) * 4;
-
-          if (mode === 'rgb') {
-            const normalizedAngle = angle / 360;
-            let r = 0, g = 0, b = 0;
-
-            if (normalizedAngle < 1/3) {
-              const t = normalizedAngle * 3;
-              r = 1 - t; g = t; b = 0;
-            } else if (normalizedAngle < 2/3) {
-              const t = (normalizedAngle - 1/3) * 3;
-              r = 0; g = 1 - t; b = t;
-            } else {
-              const t = (normalizedAngle - 2/3) * 3;
-              r = t; g = 0; b = 1 - t;
-            }
-
-            const blueFactor = distance / innerRadius;
-            const invBlueFactor = 1 - blueFactor;
-            r = r * invBlueFactor;
-            g = g * invBlueFactor;
-            b = b * invBlueFactor + blueFactor;
-
-            const saturationFactor = distance / innerRadius;
-            r = r * saturationFactor + (1 - saturationFactor);
-            g = g * saturationFactor + (1 - saturationFactor);
-            b = b * saturationFactor + (1 - saturationFactor);
-
-            data[index] = Math.round(r * 255);
-            data[index + 1] = Math.round(g * 255);
-            data[index + 2] = Math.round(b * 255);
-            data[index + 3] = 255;
-          } else {
-            const s = distance / innerRadius;
-            const rgb = hsvToRgb(angle, s, brightnessVal);
-            data[index] = Math.round(rgb.r * 255);
-            data[index + 1] = Math.round(rgb.g * 255);
-            data[index + 2] = Math.round(rgb.b * 255);
-            data[index + 3] = 255;
-          }
-        }
-      }
-    }
-    ctx.putImageData(imageData, 0, 0);
-    return canvas;
+    return createWheelLayer(size, (angle, distance, inner) => {
+      if (distance > inner) return null;
+      return mode === 'rgb' ? rgbDiscColor(angle, distance / inner) : hsvToRgb(angle, distance / inner, brightnessVal);
+    });
   }
 
-  // Draw indicators only (fast operation)
+  // Draw indicators only (fast operation): a ring marker for the hue and a disc marker for the colour.
   function drawIndicators(ctx: CanvasRenderingContext2D, size: number) {
     const center = size / 2;
     const outerRadius = center - 2;
     const innerRadius = outerRadius - 9;
-
-    if (colorMode === 'rgb') {
-      const currentAngle = Math.atan2(green - red, red - blue) * 180 / Math.PI + 90;
-      const normalizedAngle = (currentAngle + 360) % 360;
-
-      const outerIndicatorX = center + Math.cos((normalizedAngle - 90) * Math.PI / 180) * (outerRadius - 4.5);
-      const outerIndicatorY = center + Math.sin((normalizedAngle - 90) * Math.PI / 180) * (outerRadius - 4.5);
-
+    const angle = colorMode === 'rgb' ? (Math.atan2(green - red, red - blue) * 180 / Math.PI + 90 + 360) % 360 : hue;
+    const distance = colorMode === 'rgb' ? Math.sqrt(red * red + green * green + blue * blue) / Math.sqrt(3) : saturation;
+    const marker = (radius: number, dot: number) => {
+      const x = center + Math.cos((angle - 90) * Math.PI / 180) * radius;
+      const y = center + Math.sin((angle - 90) * Math.PI / 180) * radius;
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(outerIndicatorX, outerIndicatorY, 4, 0, Math.PI * 2);
+      ctx.arc(x, y, dot, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(outerIndicatorX, outerIndicatorY, 5, 0, Math.PI * 2);
+      ctx.arc(x, y, dot + 1, 0, Math.PI * 2);
       ctx.stroke();
-
-      const rgbDistance = Math.sqrt(red * red + green * green + blue * blue) / Math.sqrt(3);
-      const indicatorX = center + Math.cos((normalizedAngle - 90) * Math.PI / 180) * (rgbDistance * innerRadius);
-      const indicatorY = center + Math.sin((normalizedAngle - 90) * Math.PI / 180) * (rgbDistance * innerRadius);
-
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(indicatorX, indicatorY, 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(indicatorX, indicatorY, 7, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      const outerIndicatorX = center + Math.cos((hue - 90) * Math.PI / 180) * (outerRadius - 4.5);
-      const outerIndicatorY = center + Math.sin((hue - 90) * Math.PI / 180) * (outerRadius - 4.5);
-
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(outerIndicatorX, outerIndicatorY, 4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(outerIndicatorX, outerIndicatorY, 5, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const indicatorX = center + Math.cos((hue - 90) * Math.PI / 180) * (saturation * innerRadius);
-      const indicatorY = center + Math.sin((hue - 90) * Math.PI / 180) * (saturation * innerRadius);
-
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(indicatorX, indicatorY, 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(indicatorX, indicatorY, 7, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    };
+    marker(outerRadius - 4.5, 4);
+    marker(distance * innerRadius, 6);
   }
 
   // Draw color wheel (optimized with caching)
@@ -412,65 +329,11 @@
     if (colorMode === 'rgb') {
       if (distance <= outerRadius && distance > innerRadius) {
         // Clicked on outer ring - set RGB based on angle
-        const normalizedAngle = angle / 360;
-        let r = 0, g = 0, b = 0;
-        
-        if (normalizedAngle < 1/3) {
-          const t = normalizedAngle * 3;
-          r = 1 - t;
-          g = t;
-          b = 0;
-        } else if (normalizedAngle < 2/3) {
-          const t = (normalizedAngle - 1/3) * 3;
-          r = 0;
-          g = 1 - t;
-          b = t;
-        } else {
-          const t = (normalizedAngle - 2/3) * 3;
-          r = t;
-          g = 0;
-          b = 1 - t;
-        }
-        
-        red = r;
-        green = g;
-        blue = b;
+        ({ r: red, g: green, b: blue } = rgbRingColor(angle));
         updateFromRgb();
       } else if (distance <= innerRadius) {
         // Clicked on inner circle - set RGB based on angle and distance
-        const normalizedAngle = angle / 360;
-        let r = 0, g = 0, b = 0;
-        
-        if (normalizedAngle < 1/3) {
-          const t = normalizedAngle * 3;
-          r = 1 - t;
-          g = t;
-          b = 0;
-        } else if (normalizedAngle < 2/3) {
-          const t = (normalizedAngle - 1/3) * 3;
-          r = 0;
-          g = 1 - t;
-          b = t;
-        } else {
-          const t = (normalizedAngle - 2/3) * 3;
-          r = t;
-          g = 0;
-          b = 1 - t;
-        }
-        
-        // Blend with blue based on distance
-        const blueFactor = distance / innerRadius;
-        const invBlueFactor = 1 - blueFactor;
-        r = r * invBlueFactor;
-        g = g * invBlueFactor;
-        b = b * invBlueFactor + blueFactor;
-        
-        // Blend towards white at center
-        const saturationFactor = distance / innerRadius;
-        r = r * saturationFactor + (1 - saturationFactor);
-        g = g * saturationFactor + (1 - saturationFactor);
-        b = b * saturationFactor + (1 - saturationFactor);
-        
+        const { r, g, b } = rgbDiscColor(angle, distance / innerRadius);
         red = Math.max(0, Math.min(1, r));
         green = Math.max(0, Math.min(1, g));
         blue = Math.max(0, Math.min(1, b));

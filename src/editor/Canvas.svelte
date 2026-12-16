@@ -628,15 +628,22 @@
 
   // Filter annotations to only show those in current network level (uses same logic as nodes)
   $: annotations = getVisibleElements(graph.annotations, currentNetwork);
-  
+
+  /** A pointer position in canvas (graph) coordinates under the current pan and zoom. */
+  function toCanvasPoint(pointer: { clientX: number; clientY: number }): { x: number; y: number } {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (pointer.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
+      y: (pointer.clientY - rect.top - internalTransform.y) / internalTransform.zoom,
+    };
+  }
+
   function handleMouseDown(e: MouseEvent) {
     if (!canvas) return;
     
     // Handle Ctrl+Click on connections early to prevent default behavior
     if (e.button === 0 && (e.ctrlKey || e.metaKey) && !(e.target as HTMLElement).closest('.node, .annotation')) {
-      const rect = canvas.getBoundingClientRect();
-      const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x: mouseX, y: mouseY } = toCanvasPoint(e);
       
       const hovered = findConnectionAtPoint(mouseX, mouseY);
       if (hovered) {
@@ -689,9 +696,7 @@
         return;
       }
       // Start drawing a line
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const y = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x, y } = toCanvasPoint(e);
       
       const id = `line_${Date.now().toString(36)}`;
       const annotation: any = {
@@ -705,15 +710,7 @@
         }
       };
       recordHistory();
-      graph.addAnnotation(annotation);
-      // Set parent after annotation is added
-      if (currentNetwork) {
-        const addedAnnotation = graph.getAnnotation(id);
-        if (addedAnnotation) {
-          addChildToNetwork(currentNetwork, addedAnnotation);
-        }
-      }
-      graph.annotations = [...graph.annotations];
+      addAnnotationToNetwork(annotation);
       drawingLine = { annotationId: id, startPos: { x, y } };
       e.stopPropagation();
     } else if (e.button === 0 && activeTool === 'polyline') {
@@ -722,9 +719,7 @@
         return;
       }
       // Start drawing a polyline
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const y = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x, y } = toCanvasPoint(e);
       
       const id = `polyline_${Date.now().toString(36)}`;
       const annotation: any = {
@@ -738,15 +733,7 @@
         }
       };
       recordHistory();
-      graph.addAnnotation(annotation);
-      // Set parent after annotation is added
-      if (currentNetwork) {
-        const addedAnnotation = graph.getAnnotation(id);
-        if (addedAnnotation) {
-          addChildToNetwork(currentNetwork, addedAnnotation);
-        }
-      }
-      graph.annotations = [...graph.annotations];
+      addAnnotationToNetwork(annotation);
       drawingPolyline = { annotationId: id, points: [{ x, y }] };
       e.stopPropagation();
     }
@@ -808,9 +795,7 @@
       const resizing = resizingAnnotation; // Capture for type narrowing
       const annotation = graph.getAnnotation(resizing.annotationId);
       if (annotation) {
-        const rect = canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-        const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+        const { x: mouseX, y: mouseY } = toCanvasPoint(e);
         
         const deltaX = mouseX - resizing.startPos.x;
         const deltaY = mouseY - resizing.startPos.y;
@@ -850,9 +835,7 @@
       const drawing = drawingLine; // Capture for type narrowing
       const annotation = graph.getAnnotation(drawing.annotationId);
       if (annotation) {
-        const rect = canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-        const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+        const { x: mouseX, y: mouseY } = toCanvasPoint(e);
         
         // Create new annotation object instead of mutating
         graph.annotations = graph.annotations.map((ann): CanvasAnnotation =>
@@ -868,9 +851,7 @@
       const drawing = drawingPolyline; // Capture for type narrowing
       const annotation = graph.getAnnotation(drawing.annotationId);
       if (annotation) {
-        const rect = canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-        const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+        const { x: mouseX, y: mouseY } = toCanvasPoint(e);
         
         // Add point if mouse moved significantly (smoothing)
         const lastPoint = drawing.points[drawing.points.length - 1];
@@ -892,11 +873,7 @@
     
     // Update mouse position for connection preview
     if (connectingFrom) {
-      const rect = canvas.getBoundingClientRect();
-      mousePosition = {
-        x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-        y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-      };
+      mousePosition = toCanvasPoint(e);
     }
     
     // Connection hover, for the scissors icon. The hit test measures every
@@ -905,9 +882,7 @@
     // and 2.9 ms of every mousemove at 180 wires.
     const isCtrlPressed = e.ctrlKey || e.metaKey; // from the event: more reliable than tracking
     if (isCtrlPressed && !isPanning && !connectingFrom && !draggingNode && !draggingAnnotation && !isSelecting) {
-      const rect = canvas.getBoundingClientRect();
-      const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x: mouseX, y: mouseY } = toCanvasPoint(e);
       const hovered = findConnectionAtPoint(mouseX, mouseY);
       hoveredConnection = hovered
         ? { connectionId: hovered.id, position: { x: mouseX, y: mouseY } }
@@ -1091,9 +1066,7 @@
     
     // Finish selection
     if (isSelecting && selectionStart) {
-      const rect = canvas.getBoundingClientRect();
-      const endX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const endY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x: endX, y: endY } = toCanvasPoint(e);
       
       // Calculate selection rectangle bounds
       const minX = Math.min(selectionStart.x, endX);
@@ -1239,9 +1212,7 @@
     e.stopPropagation();
     const annotation = graph.getAnnotation(annotationId);
     if (annotation) {
-      const rect = canvas.getBoundingClientRect();
-      const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x: mouseX, y: mouseY } = toCanvasPoint(e);
       
       // Create independent copies of size and position to prevent any reference sharing
       const currentSize = annotation.size || { width: 200, height: 150 };
@@ -1590,9 +1561,7 @@
   function handleCanvasClick(e: MouseEvent) {
     // Keyboard-initiated clicks may not produce the normal pointer sequence.
     if ((e.ctrlKey || e.metaKey) && e.target && !(e.target as HTMLElement).closest('.node, .annotation')) {
-      const rect = canvas.getBoundingClientRect();
-      const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x: mouseX, y: mouseY } = toCanvasPoint(e);
 
       const hovered = findConnectionAtPoint(mouseX, mouseY);
       if (hovered) {
@@ -1621,9 +1590,7 @@
       dispatch('nodeSelect', { node: null });
     } else if (['text', 'image', 'group'].includes(activeTool)) {
       // Create annotation
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-      const y = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+      const { x, y } = toCanvasPoint(e);
       
       createAnnotation(activeTool, x, y);
       // Reset to select tool after creating
@@ -1632,21 +1599,29 @@
     }
   }
   
+  /** Add an annotation and parent it to the open network (addAnnotation creates a new instance). */
+  function addAnnotationToNetwork(annotation: any) {
+    graph.addAnnotation(annotation);
+    const added = currentNetwork ? graph.getAnnotation(annotation.id) : undefined;
+    if (currentNetwork && added) addChildToNetwork(currentNetwork, added);
+    graph.annotations = [...graph.annotations];
+  }
+
+  /** Open a new annotation for editing and focus its field once it renders. */
+  function startEditingAnnotation(id: string, selectText: boolean) {
+    editingAnnotation = id;
+    setTimeout(() => {
+      const input = canvas?.querySelector(`[data-annotation-id="${id}"]`)?.querySelector('input, textarea') as HTMLInputElement | null;
+      input?.focus();
+      if (selectText) input?.select();
+    }, 10);
+  }
+
   function createAnnotation(type: string, x: number, y: number) {
     const id = `${type}_${Date.now().toString(36)}`;
 
     // Record history before creating annotation
     recordHistory();
-
-    // Helper to set parent after annotation is added (addAnnotation creates new instance)
-    const setAnnotationParentAfterAdd = (annotationId: string) => {
-      if (currentNetwork) {
-        const addedAnnotation = graph.getAnnotation(annotationId);
-        if (addedAnnotation) {
-          addChildToNetwork(currentNetwork, addedAnnotation);
-        }
-      }
-    };
 
     if (type === 'image') {
       // Create file input for image
@@ -1666,9 +1641,7 @@
               position: { x, y },
               size: { width: 200, height: 150 }
             };
-            graph.addAnnotation(annotation);
-            setAnnotationParentAfterAdd(id);
-            graph.annotations = [...graph.annotations];
+            addAnnotationToNetwork(annotation);
           };
           reader.readAsDataURL(file);
         }
@@ -1682,22 +1655,8 @@
         position: { x, y },
         containedElements: []
       };
-      graph.addAnnotation(annotation);
-      setAnnotationParentAfterAdd(id);
-      graph.annotations = [...graph.annotations];
-      // Start editing immediately
-      editingAnnotation = id;
-      setTimeout(() => {
-        if (!canvas) return;
-        const el = canvas.querySelector(`[data-annotation-id="${id}"]`) as HTMLElement;
-        if (el) {
-          const input = el.querySelector('input, textarea') as HTMLInputElement;
-          if (input) {
-            input.focus();
-            input.select();
-          }
-        }
-      }, 10);
+      addAnnotationToNetwork(annotation);
+      startEditingAnnotation(id, true);
     } else if (type === 'text') {
       // Text annotation with default style
       // Default width: ~90 characters at 14px font (average char width ~6px) = ~540px
@@ -1718,21 +1677,8 @@
           borderRadius: 0
         }
       };
-      graph.addAnnotation(annotation);
-      setAnnotationParentAfterAdd(id);
-      graph.annotations = [...graph.annotations];
-      // Start editing immediately
-      editingAnnotation = id;
-      setTimeout(() => {
-        if (!canvas) return;
-        const el = canvas.querySelector(`[data-annotation-id="${id}"]`) as HTMLElement;
-        if (el) {
-          const input = el.querySelector('input, textarea') as HTMLInputElement;
-          if (input) {
-            input.focus();
-          }
-        }
-      }, 10);
+      addAnnotationToNetwork(annotation);
+      startEditingAnnotation(id, false);
     }
   }
 
@@ -1785,9 +1731,7 @@
         selectedAnnotation = annotationId;
         dispatch('annotationSelect', { annotationId });
         
-        const rect = canvas.getBoundingClientRect();
-        const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-        const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+        const { x: mouseX, y: mouseY } = toCanvasPoint(e);
         
         const offset = {
           x: mouseX - annotation.position.x,
@@ -1856,9 +1800,7 @@
     }
     
     
-    const rect = canvas.getBoundingClientRect();
-    const mouseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-    const mouseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+    const { x: mouseX, y: mouseY } = toCanvasPoint(e);
     
     const annotation = graph.getAnnotation(annotationId);
     if (!annotation) return;
@@ -2046,9 +1988,7 @@
     const files = Array.from(e.dataTransfer?.files || []);
     if (files.length === 0) return;
     
-    const rect = canvas.getBoundingClientRect();
-    const baseX = (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom;
-    const baseY = (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom;
+    const { x: baseX, y: baseY } = toCanvasPoint(e);
 
     // Cascade offset for multiple files
     const cascadeOffset = 30;
@@ -2072,17 +2012,8 @@
             size: { width: 200, height: 150 },
             caption: file.name
           };
-          graph.addAnnotation(annotation);
+          addAnnotationToNetwork(annotation);
 
-          // Set parent after annotation is added (addAnnotation creates a new instance)
-          if (currentNetwork) {
-            const addedAnnotation = graph.getAnnotation(id);
-            if (addedAnnotation) {
-              addChildToNetwork(currentNetwork, addedAnnotation);
-            }
-          }
-          graph.annotations = [...graph.annotations];
-          
           // Also add to asset manager
           graph.assetManager.cache.set(file.name, {
             id: file.name,
@@ -2237,144 +2168,62 @@
     selectedNodes = [];
   }
 
-  // Helper function to calculate the center of visible nodes in current network
-  function getNodesCenter(): { x: number; y: number } | null {
-
-    // Calculate bounding box of visible nodes and annotations
-    // Approximate node size: 120px width, 80px height (can be adjusted)
+  // Bounding box of the visible nodes and annotations in the current network,
+  // or null when it is empty. Node size is approximate (preview cards are larger).
+  function getContentBounds(): { minX: number; minY: number; maxX: number; maxY: number } | null {
     const nodeWidth = $nodePreviews ? 240 : 120;
     const nodeHeight = $nodePreviews ? 180 : 80;
-
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
+    const include = (x0: number, y0: number, x1 = x0, y1 = y0) => {
+      minX = Math.min(minX, x0, x1);
+      minY = Math.min(minY, y0, y1);
+      maxX = Math.max(maxX, x0, x1);
+      maxY = Math.max(maxY, y0, y1);
+    };
 
-    // Include visible nodes in bounding box
-    visibleNodes.forEach(node => {
-      minX = Math.min(minX, node.position.x);
-      minY = Math.min(minY, node.position.y);
-      maxX = Math.max(maxX, node.position.x + nodeWidth);
-      maxY = Math.max(maxY, node.position.y + nodeHeight);
-    });
+    visibleNodes.forEach(node => include(node.position.x, node.position.y, node.position.x + nodeWidth, node.position.y + nodeHeight));
 
-    // Include visible annotations in bounding box
     annotations.forEach(annotation => {
+      const { x, y } = annotation.position;
       if (annotation.type === 'Line') {
-        // Line: use position and endPosition
-        const startX = annotation.position.x;
-        const startY = annotation.position.y;
-        const endX = annotation.endPosition?.x ?? annotation.position.x;
-        const endY = annotation.endPosition?.y ?? annotation.position.y;
-        minX = Math.min(minX, startX, endX);
-        minY = Math.min(minY, startY, endY);
-        maxX = Math.max(maxX, startX, endX);
-        maxY = Math.max(maxY, startY, endY);
-
+        include(x, y, annotation.endPosition?.x ?? x, annotation.endPosition?.y ?? y);
       } else if (annotation.type === 'Polyline') {
-        // Polyline: use all points
-        if (annotation.points && annotation.points.length > 0) {
-          annotation.points.forEach(point => {
-            minX = Math.min(minX, point.x);
-            minY = Math.min(minY, point.y);
-            maxX = Math.max(maxX, point.x);
-            maxY = Math.max(maxY, point.y);
-          });
-        } else {
-          // Fallback to position if no points
-          minX = Math.min(minX, annotation.position.x);
-          minY = Math.min(minY, annotation.position.y);
-          maxX = Math.max(maxX, annotation.position.x);
-          maxY = Math.max(maxY, annotation.position.y);
-        }
+        if (annotation.points && annotation.points.length > 0) annotation.points.forEach(point => include(point.x, point.y));
+        else include(x, y);
       } else {
         // text, image, group: use position and size
         const width = annotation.size?.width || (annotation.type === 'Text' ? 540 : annotation.type === 'Image' ? 200 : 300);
         const height = annotation.size?.height || (annotation.type === 'Text' ? 60 : annotation.type === 'Image' ? 150 : 200);
-
-        minX = Math.min(minX, annotation.position.x);
-        minY = Math.min(minY, annotation.position.y);
-        maxX = Math.max(maxX, annotation.position.x + width);
-        maxY = Math.max(maxY, annotation.position.y + height);
+        include(x, y, x + width, y + height);
       }
     });
 
-    // If no content found, return null
-    if (minX === Infinity) return null;
+    return minX === Infinity ? null : { minX, minY, maxX, maxY };
+  }
 
-    // Calculate center of bounding box
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    
-    return { x: centerX, y: centerY };
+  // Helper function to calculate the center of visible nodes in current network
+  function getNodesCenter(): { x: number; y: number } | null {
+    const bounds = getContentBounds();
+    return bounds && { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
   }
 
   // Function to center canvas on visible nodes in current network
   export function centerOnNodes() {
     if (!canvas) return;
 
-    const center = getNodesCenter();
-    if (!center) return;
-
-    const centerX = center.x;
-    const centerY = center.y;
+    const bounds = getContentBounds();
+    if (!bounds) return;
+    const { minX, minY, maxX, maxY } = bounds;
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
 
     // Get viewport dimensions
     const rect = canvas.getBoundingClientRect();
     const viewportWidth = rect.width;
     const viewportHeight = rect.height;
-
-    // Calculate bounding box of visible nodes and annotations
-    const nodeWidth = $nodePreviews ? 240 : 120;
-    const nodeHeight = $nodePreviews ? 180 : 80;
-
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-
-    // Include visible nodes in bounding box
-    visibleNodes.forEach(node => {
-      minX = Math.min(minX, node.position.x);
-      minY = Math.min(minY, node.position.y);
-      maxX = Math.max(maxX, node.position.x + nodeWidth);
-      maxY = Math.max(maxY, node.position.y + nodeHeight);
-    });
-
-    // Include visible annotations in bounding box
-    annotations.forEach(annotation => {
-      if (annotation.type === 'Line') {
-        const startX = annotation.position.x;
-        const startY = annotation.position.y;
-        const endX = annotation.endPosition?.x ?? annotation.position.x;
-        const endY = annotation.endPosition?.y ?? annotation.position.y;
-        minX = Math.min(minX, startX, endX);
-        minY = Math.min(minY, startY, endY);
-        maxX = Math.max(maxX, startX, endX);
-        maxY = Math.max(maxY, startY, endY);
-      } else if (annotation.type === 'Polyline') {
-        if (annotation.points && annotation.points.length > 0) {
-          annotation.points.forEach(point => {
-            minX = Math.min(minX, point.x);
-            minY = Math.min(minY, point.y);
-            maxX = Math.max(maxX, point.x);
-            maxY = Math.max(maxY, point.y);
-          });
-        } else {
-          minX = Math.min(minX, annotation.position.x);
-          minY = Math.min(minY, annotation.position.y);
-          maxX = Math.max(maxX, annotation.position.x);
-          maxY = Math.max(maxY, annotation.position.y);
-        }
-      } else {
-        const width = annotation.size?.width || (annotation.type === 'Text' ? 540 : annotation.type === 'Image' ? 200 : 300);
-        const height = annotation.size?.height || (annotation.type === 'Text' ? 60 : annotation.type === 'Image' ? 150 : 200);
-        minX = Math.min(minX, annotation.position.x);
-        minY = Math.min(minY, annotation.position.y);
-        maxX = Math.max(maxX, annotation.position.x + width);
-        maxY = Math.max(maxY, annotation.position.y + height);
-      }
-    });
 
     // Calculate bounding box dimensions
     const bboxWidth = maxX - minX;
@@ -2705,11 +2554,7 @@
       ? { nodeId, portId, portType }
       : { nodeId, portId, portType, variadicBase };
     connectingPosition = pos;
-    const rect = canvas.getBoundingClientRect();
-    mousePosition = {
-      x: (e.clientX - rect.left - internalTransform.x) / internalTransform.zoom,
-      y: (e.clientY - rect.top - internalTransform.y) / internalTransform.zoom
-    };
+    mousePosition = toCanvasPoint(e);
   }
 
   function handlePortMouseDown(nodeId: string, portId: string, portType: 'input' | 'output', e: MouseEvent) {
