@@ -99,17 +99,9 @@ export class GraphTextures implements GraphTextureStore<Node> {
     };
   }
 
-  /** A bypassed node: textures pass through, other outputs take the input of the same name and type. */
-  bypass(node: Node, definition: NodeDefinition): void {
-    const inputs = Object.fromEntries(node.inputs.map((port) => [port.name, port.value]));
-    const textures = bypassTextures(definition, inputs);
-    for (const [name, output] of Object.entries(definition.outputs ?? {})) {
-      if (output.kind !== 'data') continue;
-      const input = definition.inputs?.[name];
-      const same = input?.kind === 'data' && !input.variadic && input.type === output.type;
-      node.outputs.find((port) => port.name === name)
-        ?.setValue(textures.has(name) ? textures.get(name) : same ? inputs[name] : undefined);
-    }
+  /** What a bypassed node puts on its texture outputs. */
+  bypass(node: Node, definition: NodeDefinition): ReadonlyMap<string, unknown> {
+    return bypassTextures(definition, Object.fromEntries(node.inputs.map((port) => [port.name, port.value])));
   }
 
   /** Recycle or free what nothing in the graph holds any more. */

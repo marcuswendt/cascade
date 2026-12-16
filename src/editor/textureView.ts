@@ -266,6 +266,7 @@ export class TextureView {
     this.container.appendChild(wrapper);
     this.frame = this.build(wrapper);
     this.frame.bar.style.flexWrap = 'wrap';
+    this.frame.bar.style.background = 'var(--surface-void)'; // a texture is any colour, and this bar holds numbers to read
     this.frame.bar.style.marginRight = '8px';
     // Two quick clicks on the bar are two choices, not the picture's double-click to fit.
     this.frame.bar.addEventListener('dblclick', (event) => event.stopPropagation());

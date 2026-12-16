@@ -86,6 +86,17 @@ async function texturesOf(graph: GraphHost<Node> | undefined): Promise<GraphHost
   return graph.textures === undefined ? (graph.textures = new GraphTextures(graph)) : graph.textures;
 }
 
+/** A bypassed node: textures by the graph's rule, any other output takes the input of the same name and type. */
+function passThrough(node: Node, definition: NodeDefinition, textures?: ReadonlyMap<string, unknown>): void {
+  for (const [name, output] of Object.entries(definition.outputs ?? {})) {
+    if (output.kind !== 'data') continue;
+    const input = definition.inputs?.[name];
+    const same = input?.kind === 'data' && !input.variadic && input.type === output.type;
+    const from = same ? node.inputs.find(port => port.name === name)?.value : undefined;
+    node.outputs.find(port => port.name === name)?.setValue(textures?.has(name) ? textures.get(name) : from);
+  }
+}
+
 /**
  * Build a node's ports, parameters and triggers from a definition literal, and
  * return the cook that runs its `execute` with a real NodeExecutionContext.
@@ -177,13 +188,13 @@ export function attachDefinition(
   const makesTextures = Object.values(definition.outputs ?? {}).some(isTexture);
   const wiresTextures = makesTextures || Object.values(definition.inputs ?? {}).some(isTexture);
   // Its bypass is a cook (below), so a clean node already has the right outputs.
-  if (makesTextures) node.executeBypass = () => {};
+  node.executeBypass = () => {};
   return async (_node?: Node, graph?: GraphHost<Node>) => {
     const textures = wiresTextures ? await texturesOf(graph) : graph?.textures;
     if (wiresTextures && textures === null) return; // a closed graph: nobody reads this cook
-    if (makesTextures && node.bypass && textures) {
+    if (node.bypass) {
       pendingTriggers.clear();
-      textures.bypass(node, definition);
+      passThrough(node, definition, makesTextures ? textures?.bypass(node, definition) : undefined);
       return;
     }
     // Runtime trigger branches are dormant until an event reaches them. Studio

@@ -1535,14 +1535,8 @@
       // Behavior Toggle Shortcuts (v1.2)
       const behaviorTarget = e.target as HTMLElement;
       if (behaviorTarget.tagName !== 'INPUT' && behaviorTarget.tagName !== 'TEXTAREA' && graph && selectedNode) {
-        // B - Toggle bypass
-        if (e.key === 'b' || e.key === 'B') {
-          if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-            e.preventDefault();
-            selectedNode.setBypass(!selectedNode.bypass);
-          }
-        }
-        
+        // B (bypass) is the Canvas's: handled here as well, one press toggled it twice.
+
         // K - Toggle cook (was C)
         if (e.key === 'k' || e.key === 'K') {
           if (!e.metaKey && !e.ctrlKey) {

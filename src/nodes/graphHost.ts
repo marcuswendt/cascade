@@ -28,7 +28,7 @@ export interface GraphTextureStore<N> {
     inputs: Readonly<Record<string, unknown>>,
     outputs: Record<string, { set?: (value: unknown) => void }>,
   ): GraphTextureCook;
-  bypass(node: N, definition: NodeDefinition): void;
+  bypass(node: N, definition: NodeDefinition): ReadonlyMap<string, unknown>;
   collect(): void;
   dispose(): void;
 }

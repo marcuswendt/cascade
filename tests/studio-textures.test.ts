@@ -267,15 +267,17 @@ describe('bypass in Studio', () => {
     expect(maker.error).toBeNull();
   });
 
-  // Not what bypass should do: what it does today. Recorded so a fix is a choice.
-  it('still cooks every other node as if bypass were off', async () => {
+  it('passes the input through any other node as well, without running it', async () => {
     const graph = new Graph();
     const double = add(graph, 'Double');
     await settle(graph);
     const before = cooks[double.id]!;
     double.setBypass(true);
     await settle(graph);
-    expect(cooks[double.id]).toBe(before + 1);
+    expect(cooks[double.id]).toBe(before);
+    expect(out(double, 'value').value).toBe(2);
+    double.setBypass(false);
+    await settle(graph);
     expect(out(double, 'value').value).toBe(4);
   });
 });

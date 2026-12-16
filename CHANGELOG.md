@@ -19,6 +19,7 @@ Notable changes to Cascade. Newest first.
 ### Fixed
 
 - A graph of many project nodes opens fully wired. Studio stopped its load cook while modules were still compiling, so most nodes came up with no inputs and the viewer stayed empty.
+- Bypass works in Studio on every definition node: it passes the input of the same name and type on, and an output with none is empty. It used to run the node anyway, and the B key switched it on and off again in one press.
 
 ## 0.24.0 — 2026-12-02
 
