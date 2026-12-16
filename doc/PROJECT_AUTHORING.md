@@ -678,11 +678,43 @@ RGBA8 pixels. The same node runs in Studio (browser WebGPU) and headless
 [headless GPU rendering](HEADLESS_GPU.md) for CLI/agent commands, restrictions
 and tests.
 
-This is the first GPU capability stage. Texture connections are not available:
-GPU nodes still publish images, so an image must be encoded or read back before
-another node receives it. Do not model a current graph as a chain of portable
-texture handles, and do not keep a device or pipeline in module-level mutable
-state.
+Do not keep a device or pipeline in module-level mutable state.
+
+#### Texture wires
+
+A portable node that declares `gpu` may have `texture` inputs and outputs. The
+wire carries the live `GPUTexture` at full precision: no PNG, no readback.
+
+```ts
+import { outputTexture, TextureUsage } from 'cascade/gpu';
+
+export const definition = {
+  apiVersion: 1, runsOn: 'portable', capabilities: ['gpu'],
+  inputs: { source: { kind: 'data', type: 'texture' } },
+  outputs: { color: { kind: 'data', type: 'texture' } },
+} as const satisfies NodeDefinition;
+
+export async function execute(context: NodeExecutionContext<typeof definition>) {
+  const source = context.inputs.source; // { texture, width, height, layers, format } or undefined
+  if (!source) return;
+  const color = outputTexture(context, 'color', {
+    width: source.width, height: source.height, format: 'rgba16float', usage: TextureUsage.STORAGE_BINDING,
+  });
+  // draw or compute from source.texture into color.texture, and submit before returning
+  context.outputs.color.set(color);
+}
+```
+
+- `outputTexture` takes `width`, `height`, `format` (default `rgba16float`), `layers`, `usage` (default a render
+  target; every one can also be sampled and copied) and `mipLevelCount`. Its contents are undefined until written.
+- The graph owns the textures. Never destroy one, and never write into an input. An input stays valid and unchanged
+  until the cook ends; do not keep it for a later cook.
+- A recook gives a new handle, so only what comes after an edit cooks again. Memory is reused when the spec matches.
+- An unset texture output is `undefined` downstream. A bypassed node passes on its input texture: the one with the
+  output's name, else the first connected.
+- Every node cooks if the node asked for depends on it: there are no lazy inputs.
+- A texture is never written to a disk cache or a scene file. After a device loss its maker cooks again.
+- To save or send one to a node that reads images, end the chain in a node with an `image` output (`writeTexture`).
 
 Some portable operations have genuinely useful browser and server
 implementations. Keep one literal definition and one module ID; let the host's

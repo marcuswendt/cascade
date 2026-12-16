@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- `texture` ports work between portable nodes that declare `gpu`: the wire carries a live GPU texture at full precision (`outputTexture` in `cascade/gpu`), only what follows an edit cooks again, and bypass passes the input texture on. doc/PROJECT_AUTHORING.md, "Texture wires".
+
 ## 0.24.0 — 2026-12-02
 
 ### Added
