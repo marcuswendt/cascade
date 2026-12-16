@@ -170,8 +170,30 @@ export interface ImagePixels {
 }
 
 declare const textureHandleBrand: unique symbol;
+/**
+ * The value on a `texture` wire: a real GPU texture on the graph's one device,
+ * owned by the graph on its maker's behalf. Made with `outputTexture`; passed
+ * on as it is, never copied, destroyed or written to a file.
+ */
 export interface TextureHandle {
   readonly [textureHandleBrand]: true;
+  readonly texture: GPUTexture;
+  readonly width: number;
+  readonly height: number;
+  readonly layers: number;
+  readonly format: GPUTextureFormat;
+}
+/** What `outputTexture` makes. */
+export interface TextureSpec {
+  readonly width: number;
+  readonly height: number;
+  /** Array layers, 1 unless told otherwise. */
+  readonly layers?: number;
+  /** `rgba16float` unless told otherwise. */
+  readonly format?: GPUTextureFormat;
+  /** `GPUTextureUsage` flags, RENDER_ATTACHMENT unless told otherwise. TEXTURE_BINDING and COPY_SRC are always added. */
+  readonly usage?: number;
+  readonly mipLevelCount?: number;
 }
 export type Point =
   readonly [number, number] | readonly [number, number, number];

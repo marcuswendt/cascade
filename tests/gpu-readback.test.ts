@@ -6,10 +6,12 @@ describe('portable GPU contract', () => {
   it.each(['portable', 'server', 'browser'])('allows gpu on %s', (runsOn) => {
     expect(validateNodeDefinition({ apiVersion: 1, runsOn, capabilities: ['gpu'] })).toEqual([]);
   });
-  it.each(['portable', 'server'])('keeps graph texture transport unavailable on %s', (runsOn) => {
-    expect(validateNodeDefinition({ apiVersion: 1, runsOn, capabilities: ['gpu'],
-      outputs: { texture: { kind: 'data', type: 'texture' } } }).map((item) => item.code))
-      .toContain('definition/texture-not-portable');
+  it('allows texture ports on a portable node that declares gpu, and not on a server node', () => {
+    const codes = (runsOn: string, capabilities: string[]) => validateNodeDefinition({ apiVersion: 1, runsOn, capabilities,
+      outputs: { texture: { kind: 'data', type: 'texture' } } }).map((item) => item.code);
+    expect(codes('portable', ['gpu'])).toEqual([]);
+    expect(codes('portable', [])).toContain('definition/texture-needs-gpu');
+    expect(codes('server', ['gpu'])).toContain('definition/texture-not-portable');
   });
 });
 

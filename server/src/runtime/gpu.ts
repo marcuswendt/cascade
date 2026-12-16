@@ -258,6 +258,26 @@ export function renderTarget(
   return slot.texture;
 }
 
+/** The value on a `texture` wire; the same shape as `TextureHandle` in the contracts. */
+interface WiredTexture { readonly texture: GPUTexture; readonly width: number; readonly height: number; readonly layers: number; readonly format: GPUTextureFormat }
+
+/**
+ * A texture to write in this cook and `set` on the `texture` output `name`.
+ * `rgba16float`, one layer and RENDER_ATTACHMENT unless told otherwise;
+ * TEXTURE_BINDING and COPY_SRC are always added. The graph owns it: never
+ * destroy it or keep it for a later cook. Its contents are undefined until
+ * written, because memory is recycled between cooks and nodes.
+ */
+export function outputTexture<H extends WiredTexture = WiredTexture>(
+  context: { readonly nodeId?: string; readonly capabilities: { readonly gpu: { outputTexture?(name: string, spec: never): H } } },
+  name: string,
+  spec: { width: number; height: number; layers?: number; format?: GPUTextureFormat; usage?: number; mipLevelCount?: number },
+): H {
+  const { gpu } = context.capabilities;
+  if (!gpu?.outputTexture) throw new Error(`${context.nodeId ?? 'node'}: outputTexture needs capabilities: ['gpu'] and a texture port in the definition`);
+  return gpu.outputTexture(name, spec as never);
+}
+
 /**
  * `readImage` for the GPU: upload RGBA bytes into a node-owned texture (the
  * `renderTarget` slot for `key`, kept between cooks, replaced on a size

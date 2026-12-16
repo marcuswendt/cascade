@@ -1,4 +1,4 @@
-import type { AssetRef, ImagePixels, ImageRef, JsonValue } from "./values.js";
+import type { AssetRef, ImagePixels, ImageRef, JsonValue, TextureHandle, TextureSpec } from "./values.js";
 
 export interface CascadeAbortSignal {
   readonly aborted: boolean;
@@ -146,12 +146,11 @@ export interface PythonCapability {
  * anything a graph author would recognise. So a shared device is not a
  * preference, it is the precondition for a chain of GPU nodes at all.
  *
- * **The capability carries a device/cache contract, not graph textures.** Ports
- * still pass `image`; what this buys is
- * one device instead of one per node module, an owner for `device.lost`, and
+ * **What it carries:**
+ * one device instead of one per node module, an owner for `device.lost`,
  * somewhere legitimate to keep a pipeline — which is what lets the
- * `architecture/ambient-state` rule stay strict. The texture store, the
- * generation-stamped handles remain future work. Explicit RGBA8 readback is a
+ * `architecture/ambient-state` rule stay strict — and, for a node with
+ * `texture` ports, the textures it passes on. Explicit RGBA8 readback is a
  * helper in `cascade/gpu`, shared by browser and native hosts without encoding.
  *
  * The `GPUDevice` type comes from `@webgpu/types`, added to this package's
@@ -202,6 +201,12 @@ export interface GpuCapability {
    * forbidding the only available way to hold a pipeline.
    */
   cache<T>(key: string, create: (device: GPUDevice) => T, destroy?: (value: T) => void): T;
+  /**
+   * A texture for this cook to write and set on a `texture` output. Present
+   * while a node with `texture` ports cooks; call it through `outputTexture`
+   * in `cascade/gpu`, which applies the defaults and explains an absence.
+   */
+  outputTexture?(name: string, spec: TextureSpec): TextureHandle;
 }
 export interface ShellRunResult {
   readonly stdout: string;
