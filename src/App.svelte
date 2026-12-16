@@ -4,7 +4,7 @@
   import MenuBar from './editor/MenuBar.svelte';
   import NodePanel from './editor/NodePanel.svelte';
   import { dockviewStore } from './editor/dockview/dockview-store.svelte';
-  import { editorSelection, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
+  import { editorSelection, editorViewOutput, modeFromSearch, studioMode, urlWithMode, type StudioMode } from './editor/editorMode';
   import { setEditorSceneHost } from './editor/editorStorage';
   import { frozenStudio, frozenStudioReady } from './editor/frozenStudio';
   import { editorKeyAllowed } from './editor/editorChrome';
@@ -107,8 +107,7 @@
   // Editor mode has no graph canvas to click, so the viewer shows the node the
   // editor declares as its view output (or its first output) until one is picked.
   $: if (mode === 'editor' && graph && !selectedNode && !selectedAnnotation) {
-    const outputs = graph.editor?.outputs ?? [];
-    const target = outputs.find((o: { view?: boolean }) => o.view) ?? outputs[0];
+    const target = editorViewOutput(graph.editor);
     const viewNode = target ? graph.getNode(target.node) : null;
     if (viewNode) selectedNode = viewNode;
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { studioMode } from './editorMode';
+  import { editorViewOutput, studioMode } from './editorMode';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -129,7 +129,10 @@
       activeOutputId = preferred?.id ?? outputPorts[0]?.id ?? null;
     }
   }
-  $: activeOutput = outputPorts.find((port: any) => port.id === activeOutputId) ?? null;
+  // Editor mode has no output switcher, so there the declared view output is the one shown.
+  $: viewOutput = $studioMode === 'editor' ? editorViewOutput(graph?.editor) : undefined;
+  $: activeOutput = (viewOutput?.node === displayNode?.id && outputPorts.find((port: any) => port.name === viewOutput?.port))
+    || (outputPorts.find((port: any) => port.id === activeOutputId) ?? null);
   $: activeOutputType = activeOutput
     ? (normalizeType(activeOutput.dataType) === 'any' ? inferCascadeType(activeOutput.value) : normalizeType(activeOutput.dataType))
     : 'any';
@@ -489,7 +492,8 @@
     // Zoom and pan survive a re-render of the same image. The viewer rebuilds
     // whenever the node re-cooks, and losing your position mid-inspection —
     // which is what the viewer is for — made it unusable.
-    const viewKey = `${displayNode?.id ?? 'view'}:${source}`;
+    // An inline source (an SVG) is new on every edit, so its output names it instead.
+    const viewKey = `${displayNode?.id ?? 'view'}:${source.startsWith('data:') ? activeOutput?.id : source}`;
     const saved = viewState.get(viewKey);
     let userAdjusted = saved?.userAdjusted ?? false;
 
@@ -657,7 +661,8 @@
     });
 
     wrapper.addEventListener('keydown', (e) => {
-      if (e.altKey) return;
+      // A chord is the browser's, Studio's or an `editor.shortcuts` entry.
+      if (e.altKey || e.metaKey || e.ctrlKey) return;
       const step = e.shiftKey ? 200 : 40;
       let handled = true;
       if (e.key === 'h' || e.key === 'H') fit();
@@ -791,9 +796,7 @@
         if (outputPort?.value instanceof HTMLImageElement) {
           image = outputPort.value;
         } else {
-          imageSrc = (GEOMETRY_KINDS.has(activeOutputType) ? geometryUrl : null)
-            ?? imagePathFromValue(outputPort?.value)
-            ?? findImagePath(displayNode);
+          imageSrc = wanted;
         }
       }
     }

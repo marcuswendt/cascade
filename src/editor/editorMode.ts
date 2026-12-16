@@ -99,6 +99,11 @@ export function editorProjectPanel(panel: EditorPanelDeclaration | undefined): s
   return match?.[1];
 }
 
+/** The output Editor mode's viewer shows: the one marked `view`, else the first. */
+export function editorViewOutput(editor: EditorDeclaration | undefined) {
+  return editor?.outputs?.find(output => output.view) ?? editor?.outputs?.[0];
+}
+
 export interface PublishedGroup {
   readonly name: string;
   readonly parameters: readonly PublishedParameter[];
