@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FrozenStudioManifest } from '@/cli/studioExport';
-import { frozenAnswer, frozenStudio, installFrozenStudio } from '@/editor/frozenStudio';
+import { frozenStudio, installFrozenStudio } from '@/editor/frozenStudio';
+import { frozenAnswer } from '@/editor/frozenAnswer';
 import { setProjectPanelCompiler } from '@/editor/projectPanelCompiler';
 import { discoverProjectPanels, loadProjectPanel } from '@/editor/projectPanels';
 import { loadProjectModule, setEmbeddedCompiler, setProjectModuleCompiler } from '@/engine/nodeModuleLoader';

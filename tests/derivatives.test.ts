@@ -176,7 +176,7 @@ describe('brand derivatives: exports, node writes and cascade open', () => {
     expect(manifest.compiled.tint).toMatch(/VALUE = 10/);
 
     // The frozen page answers /api/derivatives from the record, with no link to a parent graph it does not ship.
-    const { frozenAnswer } = await import('@/editor/frozenStudio');
+    const { frozenAnswer } = await import('@/editor/frozenAnswer');
     expect(frozenAnswer(manifest, 'GET', new URL('http://frozen.test/api/derivatives')).body).toEqual({
       derivatives: [shown], current: 'brand' });
     expect(shown.graph).toBe(manifest.graph.file);
