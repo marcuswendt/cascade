@@ -103,9 +103,9 @@
     } else selectedNode = (studioPick ? graph?.getNode(studioPick) : null) ?? selectedNode;
     history.replaceState(history.state, '', urlWithMode(window.location.href, next, defaultMode));
   }
-  let studioPick: string |  /** The brand derivative this app was opened as (`?derivative=<id>`), or null. */
+  let studioPick: string | null = null;
+  /** The brand derivative this app was opened as (`?derivative=<id>`), or null. */
   let derivative: { id: string; studioMode: string; parent: string; parentGraph?: string; graph: string } | null = null;
- null = null;
   let activeLibrary: string | null = null;
   let activeCategory: string | null = null;
   let selectedNode: Node | null = null;
