@@ -117,7 +117,10 @@ const LIMIT = 750;
 // 2026-12-17 canvas Link module, expires 2027-01-31: raised 118,753 → 118,966 (+213) for Links on line
 // annotations (contracts link.ts, canvas link.ts, the label and marks in LineAnnotationUI, Graph read/write);
 // measured 118,966 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 118966;
+// 2026-12-17 node version pins, expires 2027-01-31: raised 118,966 → 119,076 (+110) for name@N
+// resolution (runtime nodeVersions.ts, server nodeVersions.ts resolver, definition `version`, the
+// ProjectRoot/compile/CLI call sites); measured 119,076 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 119076;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

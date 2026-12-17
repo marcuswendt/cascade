@@ -15,7 +15,7 @@ import { MISSING_VERSION, VERSION_MISMATCH, parseModuleVersion } from '@cascade/
 /** A module's declared `version`, or undefined when it has none or no definition. */
 export type VersionOf = (file: string) => number | undefined;
 
-export class NodeVersionError extends Error {
+class NodeVersionError extends Error {
   constructor(readonly code: string, message: string) {
     super(`${code}: ${message}`);
   }
