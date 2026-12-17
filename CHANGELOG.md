@@ -2,6 +2,18 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.6 — 2026-12-17
+
+### Added
+
+- Brand derivatives. A folder with `derivative.json` (id, name, `parent`, `parentGraph`, `studioMode`, `graph`, `libs`) inside a project is a fork of a project graph with its own `nodes/`, which is searched before the project's (a pin resolves to the first layer that has that version). `cascade <derivative folder>` opens its graph in the project above it; in Studio, `?derivative=<id>` opens a derivative as its own variation with its parent linked, and `GET /api/derivatives` lists them. doc/PROJECT_AUTHORING.md, "Brand derivatives".
+- Library pins. `lib/<name>@N/` imports resolve to the frozen folder, or to `lib/<name>/` when its `lib.json` declares version N; a derivative's `libs` pins its nodes' unpinned `lib/<name>/` imports. Applied in the Studio compile, `cascade run` and both export builds.
+
+### Changed
+
+- A graph's project root is the nearest folder at or above it holding `cascade.json` (the graph's own folder when there is none), for `run`, `check`, `look`, `sweep`, `lock`, `ladder`, `open`, `share` and exports. A graph in a project subfolder now loads the project's `nodes/`, libraries and cache. `cascade render` still writes `renders/` beside the graph.
+- Saving a symlinked graph writes through the link (CLI and Studio) instead of replacing it with a copy.
+
 ## 0.26.5 — 2026-12-17
 
 ### Added

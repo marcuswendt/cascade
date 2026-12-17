@@ -446,6 +446,17 @@ A graph that must keep an older behaviour of a project node (a brand derivative 
 - `<name>@N` resolves to `nodes/<name>@N/` when it exists, else to `nodes/<name>/` when that is version N. Anything else fails `check`, `run` and the Studio load with `node/missing-version`, listing the versions there are. A pin never falls back to another version.
 - One graph can hold several versions side by side; each is its own module (`project.pulse-volume@2` and `project.pulse-volume` cook independently).
 
+#### Brand derivatives
+
+A derivative is a fork of a project graph that lives inside the project, keeps a link to its parent, and owns its own graph and nodes (`derivatives/ibm-quantum/` in commons).
+
+- **The project root.** A graph's project is the nearest folder at or above it that holds `cascade.json`; with none, the graph's own folder. So a graph in any subfolder loads the project's `nodes/`, `lib/`, credentials and `.cascade-cache/`. Locks and ladders go in the project's `locks/` and `ladders/`. `cascade render` still writes `renders/` beside the graph.
+- **`derivative.json`** marks the folder: `id` (default: the folder name), `name`, `parent` (required, `gradient-volumes@1`), `parentGraph` (the parent's graph, project-relative), `studioMode` (the name Studio shows, default `name`), `graph` (its own `.cascade` file in the folder, default `<id>.cascade`) and `libs` (lib pins, below). Other fields (`pins`, `looks`, `notes`) are kept and ignored. Studio lists a project's derivatives at `derivatives/<id>/` (`GET /api/derivatives`).
+- **`nodes/` precedence.** A graph inside a derivative resolves `project.<name>` from the derivative's `nodes/` first, then the project's. For a pin (`project.gain@1`) the first layer that has that version wins, frozen folder or current; a derivative can override a core node by name without touching the core.
+- **Lib pins.** A project library is `lib/<name>/`, imported by relative path. Its version is `lib/<name>/lib.json` `{ "version": 2 }` (1 without the file); an older version is frozen in `lib/<name>@N/`. An import into `lib/<name>@N/…` resolves to the frozen folder, else to `lib/<name>/` when it declares N, else fails naming the versions there are. A derivative's `"libs": { "pulse-stages": 1 }` applies that pin to the unpinned `lib/pulse-stages/…` imports of files in the derivative folder. The Studio compile, `cascade run` and both export builds apply the same rules.
+- **Studio mode.** `cascade derivatives/ibm-quantum` opens Studio on the derivative's graph within the project. In a running Studio, `?derivative=<id>` opens it as its own variation: its graph (unless `?graph=` names another), node requests resolved from its `nodes/` first, and its parent linked in the corner.
+- **Symlinked graphs.** Saving a graph that is a symlink (CLI or Studio) writes through the link to its target, so a derivative graph linked elsewhere stays one file.
+
 #### Prefer the vector types
 
 Anything with an x and a y is **one** `vec2`, not two floats. `vec3` and `vec4` likewise, with `vec2i`, `vec3i` and `vec4i` for integer counts and pixel sizes. Positions, offsets, sizes, scales, resolutions and colours with alpha are single ports.
