@@ -12,7 +12,7 @@
   import { onMount, onDestroy, tick, createEventDispatcher, setContext } from 'svelte';
   import { PortGeometry, PORT_GEOMETRY_CONTEXT } from './portGeometry';
   import type { Graph, CanvasAnnotation, Annotation, Node, Connection } from './types';
-  import { CANVAS_HOST_CONTEXT, getCanvasHost, type CanvasHost } from './host';
+  import { CANVAS_HOST_CONTEXT, getCanvasHost, isEditKey, nodeRendererFor, themeStyle, type CanvasHost } from './host';
   import { annotationRegistry as defaultAnnotationRegistry } from './annotations';
   import DefaultNodeUI from './NodeUI.svelte';
   import ConnectionsLayer from './canvas/ConnectionsLayer.svelte';
@@ -31,8 +31,6 @@
   const recordSnapshotImmediate = host.recordHistory;
   const readCascadeClipboard = host.clipboard.read;
   const writeCascadeClipboard = host.clipboard.write;
-  // A custom node renderer takes NodeUI's props and dispatches its events.
-  const NodeUI: typeof DefaultNodeUI = host.renderers.node ?? DefaultNodeUI;
   const annotationRegistry = host.renderers.annotations ?? defaultAnnotationRegistry;
 
   export let activeTool = 'select';
@@ -40,6 +38,17 @@
   export let graph: Graph = host.createGraph();
   export let selectedAnnotation: string | null = null;
   export let transform: { x: number; y: number; zoom: number } | undefined = undefined;
+  /** Look, pan, zoom and select only: nothing that changes the document. */
+  export let readOnly = false;
+  /** A node's body: its type's renderer, else the host's, else NodeUI. Takes NodeUI's props and events. */
+  function nodeBody(node: Node): typeof DefaultNodeUI {
+    return nodeRendererFor(host.renderers, node.type, DefaultNodeUI);
+  }
+  /** Theme tokens on the root (see CanvasTheme.tokens); `setTheme` replaces them. */
+  let themeTokens = host.theme.tokens;
+  export function setTheme(tokens: Record<string, string> | undefined) {
+    themeTokens = tokens;
+  }
 
   const studioGraph = host.createController(() => graph);
 
@@ -640,6 +649,8 @@
 
   function handleMouseDown(e: MouseEvent) {
     if (!canvas) return;
+    // Read-only: pan and marquee-select only; no tool draws, no Ctrl-click cuts a wire.
+    if (readOnly && e.button === 0 && !spacePressed && activeTool !== 'hand' && (activeTool !== 'select' || e.ctrlKey || e.metaKey)) return;
     
     // Handle Ctrl+Click on connections early to prevent default behavior
     if (e.button === 0 && (e.ctrlKey || e.metaKey) && !(e.target as HTMLElement).closest('.node, .annotation')) {
@@ -1209,6 +1220,7 @@
   }
   
   function handleResizeHandleMouseDown(annotationId: string, handle: 'se' | 'sw' | 'ne' | 'nw' | 'e' | 'w' | 'n' | 's', e: MouseEvent) {
+    if (readOnly) return;
     e.stopPropagation();
     const annotation = graph.getAnnotation(annotationId);
     if (annotation) {
@@ -1236,6 +1248,7 @@
   }
   
   async function handleNodeMouseDown(nodeId: string, e: MouseEvent) {
+    if (readOnly) return;
     // Don't start drag if clicking on a port, or on the middle or right
     // button. Right-click was previously let through, and since mousedown
     // fires before contextmenu it recorded a history entry and put the node
@@ -1461,6 +1474,7 @@
   }
   
   function handleNodeEdit(e: CustomEvent<{ node: Node }>) {
+    if (readOnly) return;
     // The host opens the node's code panel.
     dispatch('nodeEdit', { node: e.detail.node });
   }
@@ -1491,6 +1505,7 @@
   }
   
   function handleBypassToggle(nodeId: string, e: MouseEvent) {
+    if (readOnly) return;
     const node = graph.getNode(nodeId);
     if (node) {
       node.setBypass(!node.bypass);
@@ -1499,6 +1514,7 @@
   }
   
   function handleCookToggle(nodeId: string, e: MouseEvent) {
+    if (readOnly) return;
     const node = graph.getNode(nodeId);
     if (!node) return;
 
@@ -1533,6 +1549,7 @@
   }
 
   function handleVariadicDisconnect(connectionId: string) {
+    if (readOnly) return;
     recordHistory();
     studioGraph.disconnect(connectionId);
   }
@@ -1704,6 +1721,7 @@
   }
   
   function handleAnnotationMouseDown(annotationId: string, e: MouseEvent) {
+    if (readOnly) return;
     e.stopPropagation();
     if (activeTool === 'select' && !editingAnnotation && e.button === 0) {
       // Don't start drag if clicking on input/button/resize handle
@@ -1747,6 +1765,7 @@
   }
   
   function handleAnnotationMouseDownForText(annotationId: string, e: MouseEvent, width: number, height: number) {
+    if (readOnly) return;
     if (!(e.target as HTMLElement).closest('input, textarea, button')) {
       handleAnnotationMouseDown(annotationId, e);
     }
@@ -1841,11 +1860,13 @@
   }
   
   function handleAnnotationDoubleClick(annotationId: string, e: MouseEvent) {
+    if (readOnly) return;
     e.stopPropagation();
     editingAnnotation = annotationId;
   }
   
   function handleAnnotationDelete(annotationId: string, skipHistoryRecord = false) {
+    if (readOnly) return;
     if (!skipHistoryRecord) {
       recordHistory();
     }
@@ -1861,6 +1882,7 @@
   }
 
   async function handleCut() {
+    if (readOnly) return;
     if (focusInTextField()) return;
 
     const selection = collectClipboardSelection(graph, selectedNodes, selectedAnnotations, selectedAnnotation);
@@ -1907,6 +1929,7 @@
   }
 
   async function handlePaste() {
+    if (readOnly) return;
     if (focusInTextField()) return;
 
     try {
@@ -1976,6 +1999,7 @@
   }
   
   function handleDrop(e: DragEvent) {
+    if (readOnly) { e.preventDefault(); return; }
     if (!isFileDrag(e)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -2045,6 +2069,7 @@
   }
   
   function handleCanvasDoubleClick(e: MouseEvent) {
+    if (readOnly) return;
     // Don't open panel if double-clicking on a node
     if (!(e.target as HTMLElement).closest('.node')) {
       e.preventDefault();
@@ -2480,6 +2505,7 @@
   }
 
   function handleContextMenu(e: MouseEvent) {
+    if (readOnly) { e.preventDefault(); return; }
     // Prevent default context menu
     e.preventDefault();
 
@@ -2548,6 +2574,7 @@
   }
 
   function handlePortMouseDown(nodeId: string, portId: string, portType: 'input' | 'output', e: MouseEvent) {
+    if (readOnly) return;
     e.stopPropagation();
 
     const element = graph.getElement(nodeId);
@@ -2602,6 +2629,7 @@
   }
 
   function handlePortClick(nodeId: string, portId: string, portType: 'input' | 'output', e: MouseEvent) {
+    if (readOnly) return;
     e.stopPropagation();
     
     // `let`, because completing a BACKWARDS click-connection swaps which of the
@@ -2817,6 +2845,7 @@
     if (e.key === 'Control' || e.key === 'Meta' || e.ctrlKey || e.metaKey) {
       ctrlPressed = true;
     }
+    if (readOnly && isEditKey(e)) return;
     
     // Canvas keyboard shortcuts
     // + / - - Zoom in/out. Bare keys, with the ⌘ forms kept as aliases, so the
@@ -3057,6 +3086,8 @@
 <div 
   class="canvas"
   data-panel-scope="graph"
+  class:read-only={readOnly}
+  style={themeStyle(themeTokens)}
   role="application"
   aria-label="Graph canvas"
   tabindex="0"
@@ -3225,7 +3256,8 @@
     on:mouseout={handleNodeHoverOut}
   >
     {#each nodes as node (node.id)}
-      <NodeUI
+      <svelte:component
+        this={nodeBody(node)}
         {node}
         {cookRevision}
         selected={selectedNodes.includes(node.id)}

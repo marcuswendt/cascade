@@ -22,23 +22,75 @@ export type AnyComponent = Component<any> | any;
 /** Where a node's module runs, shown as a badge on the node. */
 export type RunsOn = 'portable' | 'server' | 'browser';
 
-/** Port and wire colours. */
+/** Port and wire colours, and the tokens the canvas is drawn with. */
 export interface CanvasTheme {
   getPortColor(port: unknown): string;
   /** Colours by data type; `any` and `inactive` are read for wires. */
   dataTypeColors: Record<string, string>;
+  /**
+   * CSS custom properties set on the canvas root, named as in Studio's
+   * theme.css without the leading `--` (`surface-void`, `text-bright`,
+   * `graph-node-opacity-stale`). Unset tokens inherit from the page, so a host
+   * that loads theme.css (Studio) passes none.
+   */
+  tokens?: Record<string, string>;
+}
+
+/** The inline style that sets theme tokens as CSS custom properties. */
+export function themeStyle(tokens: Record<string, string> | undefined): string {
+  if (!tokens) return '';
+  return Object.entries(tokens)
+    .filter(([name, value]) => /^[a-z0-9-]+$/i.test(name) && !/[;{}]/.test(value))
+    .map(([name, value]) => `--${name}: ${value}`)
+    .join('; ');
 }
 
 /** Swappable pieces of the canvas's presentation. */
 export interface CanvasRenderers {
   /** The node body; defaults to the package's NodeUI. */
   node?: AnyComponent;
+  /**
+   * Node bodies by node type (`cascade.core.Thread`, `project.Card`). A type
+   * not listed draws with `node`. A renderer takes NodeUI's props and
+   * dispatches its events.
+   */
+  nodes?: Record<string, AnyComponent>;
   /** A port value preview inside a node body. */
   preview: AnyComponent;
   /** An icon by name: props { name, size, strokeWidth }. */
   icon: AnyComponent;
   /** Annotation components by annotation type; defaults to the package's registry. */
   annotations?: Map<string, AnyComponent>;
+}
+
+/** The body for a node of `type`: its own renderer, else the host's default, else `fallback`. */
+export function nodeRendererFor(renderers: CanvasRenderers, type: string | undefined, fallback: AnyComponent): AnyComponent {
+  return (type && renderers.nodes?.[type]) || renderers.node || fallback;
+}
+
+/**
+ * Keys that change the document, which a read-only canvas ignores: delete,
+ * cut, paste, duplicate, collapse or extract a subnet, and the bare C (cook)
+ * and B (bypass) toggles. Navigation, zoom, select and copy still work.
+ */
+export function isEditKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.key === 'Delete' || e.key === 'Backspace') return true;
+  if (mod) return ['x', 'v', 'd', 'g', 'G'].includes(e.key);
+  return !e.altKey && (e.key === 'c' || e.key === 'b');
+}
+
+/** The host with `renderers` and `theme` overridden for one mount, others kept. */
+export function withOverrides(
+  host: CanvasHost,
+  options: { renderers?: Partial<CanvasRenderers>; theme?: Partial<CanvasTheme> },
+): CanvasHost {
+  if (!options.renderers && !options.theme) return host;
+  return {
+    ...host,
+    renderers: { ...host.renderers, ...options.renderers },
+    theme: { ...host.theme, ...options.theme },
+  };
 }
 
 /** Loading and compiling node modules for a freshly added node. */

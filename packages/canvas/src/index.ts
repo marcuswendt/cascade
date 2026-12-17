@@ -12,7 +12,11 @@ export {
   CANVAS_HOST_CONTEXT,
   defaultCanvasHost,
   getCanvasHost,
+  isEditKey,
+  nodeRendererFor,
   setDefaultCanvasHost,
+  themeStyle,
+  withOverrides,
   type AnyComponent,
   type CanvasHost,
   type CanvasNodeBadge,
@@ -22,5 +26,6 @@ export {
   type CanvasTheme,
   type RunsOn,
 } from './host';
+export { mountCanvas, type MountCanvasOptions, type MountedCanvas } from './mount';
 export type { CanvasTypes } from './types';
 export { clampToViewport } from './menuPlacement';
