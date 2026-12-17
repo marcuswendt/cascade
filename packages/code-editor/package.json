@@ -1,0 +1,35 @@
+{
+  "name": "@field/cascade-code-editor",
+  "version": "0.26.6",
+  "description": "Monaco TypeScript editor for Cascade Studio's code panel. Optional: install it beside @field/cascade and the code panel uses it; without it Studio shows a plain editor",
+  "license": "MIT",
+  "author": "FIELD.IO <marcus@field.io>",
+  "homepage": "https://cascade.field.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcuswendt/cascade.git",
+    "directory": "packages/code-editor"
+  },
+  "keywords": [
+    "cascade",
+    "monaco"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "monaco-editor": "^0.56.0"
+  }
+}
