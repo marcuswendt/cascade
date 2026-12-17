@@ -31,6 +31,9 @@ export const VENDOR_PACKAGES: Readonly<Record<string, VendorPackage>> = Object.f
   'wasm-vips': { pkg: 'wasm-vips', dir: 'lib', entry: 'vips-es6.js' },
 });
 
+/** What a browser loads from wasm-vips's lib/: the module (also its pthread worker) and the wasm. */
+export const WASM_VIPS_BROWSER_FILES: readonly string[] = Object.freeze(['vips-es6.js', 'vips.wasm']);
+
 export interface VendorRoots {
   /** The project Studio has open. */
   readonly projectRoot?: string;

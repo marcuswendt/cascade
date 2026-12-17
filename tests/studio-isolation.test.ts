@@ -18,6 +18,7 @@ import type { Server } from 'node:http';
 import { ProjectRoot } from '../server/src/project.js';
 import { startServer } from '../server/src/index.js';
 import { CompressionCache, compressedStatic, isolationFromEnv, isolationHeaders } from '../server/src/studioStatic.js';
+import { resolveVendorDir } from '../server/src/vendorAssets.js';
 
 const roots: string[] = [];
 const servers: Server[] = [];
@@ -133,15 +134,15 @@ describe('compressed files', () => {
     expect(escape.status).toBe(404);
   });
 
-  // dist/ exists only after a build; the budget is the measured 1.61 MB brotli of the 5.15 MB vips wasm.
-  const assets = path.join(DIST, 'assets');
-  const vips = fs.existsSync(assets) ? fs.readdirSync(assets).find((name) => /vips.*\.wasm$/.test(name)) : undefined;
-  it.skipIf(!vips)('the built vips wasm goes out at under 1.8 MB over the wire', async () => {
+  // wasm-vips is an optional peer the server serves from node_modules (vendorAssets.ts), here the
+  // checkout's own devDependency; the budget is the measured 1.61 MB brotli of the 5.15 MB wasm.
+  const vipsDir = resolveVendorDir('wasm-vips', { installRoot: path.resolve(import.meta.dirname, '..') });
+  it.skipIf(!vipsDir)('the vips wasm goes out from /vendor/wasm-vips/ at under 1.8 MB over the wire', async () => {
     const root = temp();
     fs.writeFileSync(path.join(root, 'index.cascade'), '{"nodes":[]}');
     // What the server's background warm-up does, done here up front (it is off under vitest).
     const cacheDir = path.join(temp(), 'cache');
-    await new CompressionCache(cacheDir).compress(path.join(assets, vips!));
+    await new CompressionCache(cacheDir).compress(path.join(vipsDir!, 'vips.wasm'));
     const previous = process.env.CASCADE_COMPRESS_CACHE;
     process.env.CASCADE_COMPRESS_CACHE = cacheDir;
     try {
@@ -149,7 +150,7 @@ describe('compressed files', () => {
       const server = startServer(new ProjectRoot(root), { port });
       servers.push(server);
       await server.binding.ready;
-      const response = await fetch(`http://127.0.0.1:${port}/assets/${vips}`, { headers: { 'accept-encoding': 'br' } });
+      const response = await fetch(`http://127.0.0.1:${port}/vendor/wasm-vips/vips.wasm`, { headers: { 'accept-encoding': 'br' } });
       expect(response.headers.get('content-type')).toBe('application/wasm');
       expect(response.headers.get('content-encoding')).toBe('br');
       expect(Number(response.headers.get('content-length'))).toBeLessThan(1_800_000);

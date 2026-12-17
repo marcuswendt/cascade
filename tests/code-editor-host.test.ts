@@ -9,7 +9,7 @@ import {
   resetCodeEditorModule,
   type CodeEditorOptions,
 } from '../src/editor/codeEditorHost';
-import { resolveVendorDir, vendorFile } from '../server/src/vendorAssets';
+import { resolveVendorDir, vendorFile, WASM_VIPS_BROWSER_FILES } from '../server/src/vendorAssets';
 
 const options = (overrides: Partial<CodeEditorOptions> = {}): CodeEditorOptions => ({
   value: 'export function execute() {}',
@@ -95,6 +95,30 @@ describe('vendor assets', () => {
     fs.mkdirSync(path.join(repo, 'packages', 'code-editor', 'dist'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'packages', 'code-editor', 'dist', 'index.js'), '');
     expect(resolveVendorDir('code-editor', { installRoot: repo })).toBe(fs.realpathSync(path.join(repo, 'packages', 'code-editor', 'dist')));
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  it('finds wasm-vips (an optional peer) in the project or beside a global install, never in the repository folder', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-vendor-'));
+    const install = path.join(base, 'global', 'node_modules', '@field', 'cascade');
+    fs.mkdirSync(path.join(install, 'packages', 'wasm-vips', 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(install, 'packages', 'wasm-vips', 'lib', 'vips-es6.js'), '');
+    const project = path.join(base, 'project');
+    fs.mkdirSync(project);
+    const roots = { projectRoot: project, installRoot: install };
+    expect(resolveVendorDir('wasm-vips', roots)).toBeNull();
+    expect(vendorFile('/vendor/wasm-vips/vips.wasm', roots)).toBeNull();
+
+    const global = path.join(base, 'global', 'node_modules', 'wasm-vips', 'lib');
+    fs.mkdirSync(global, { recursive: true });
+    for (const name of WASM_VIPS_BROWSER_FILES) fs.writeFileSync(path.join(global, name), name);
+    expect(resolveVendorDir('wasm-vips', roots)).toBe(fs.realpathSync(global));
+    expect(vendorFile('/vendor/wasm-vips/vips.wasm', roots)).toBe(path.join(fs.realpathSync(global), 'vips.wasm'));
+
+    const local = path.join(project, 'node_modules', 'wasm-vips', 'lib');
+    fs.mkdirSync(local, { recursive: true });
+    fs.writeFileSync(path.join(local, 'vips-es6.js'), '');
+    expect(resolveVendorDir('wasm-vips', roots)).toBe(fs.realpathSync(local));
     fs.rmSync(base, { recursive: true, force: true });
   });
 });

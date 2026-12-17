@@ -35,9 +35,8 @@ const installRequired = installArg === '--install=required';
  * else unlisted fails the check, dynamic or not.
  */
 const ALLOWED_UNLISTED = new Map([
-  // Browser-only band kernels: the Studio bundle provides it; the Node path
-  // throws before importing (no cross-origin isolation) and falls back to sharp.
-  ['wasm-vips', 'browser-only, behind a try in loadWasmVips'],
+  // Empty: wasm-vips, the last entry, is now an optional peer (package.json)
+  // that Studio loads from /vendor/wasm-vips/ at run time, never a bare import.
 ]);
 
 /** What cascadeRuntimePlugin (server/src/compile.ts) resolves for shipped runtime .ts. */
@@ -121,6 +120,16 @@ try {
     process.exit(1);
   }
   console.log(`[check-pack] ${sources.length} packed JS/TS files: every bare import is a builtin, ${manifest.name} itself or a declared dependency`);
+
+  // Optional browser packages Studio serves from node_modules (server/src/vendorAssets.ts) must not ride
+  // along in the tarball, nor the .br/.gz copies builds used to write beside every file.
+  const vendored = walk(packageRoot).map((file) => relative(packageRoot, file)).filter((file) => /(?:^|\/)vips[^/]*\.wasm$|\.(?:br|gz)$/.test(file));
+  if (vendored.length) {
+    console.error(`[check-pack] the packed tarball carries files that belong to optional packages or the serve-time compression cache:`);
+    for (const file of vendored) console.error(`  ${file}`);
+    console.error('[check-pack] Rebuild from clean (rm -rf dist; npm run build).');
+    process.exit(1);
+  }
 
   if (installArg) {
     const consumer = join(temporary, 'consumer');

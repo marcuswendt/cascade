@@ -205,6 +205,14 @@
   "overrides": {
     "dompurify": "$dompurify"
   },
+  "peerDependencies": {
+    "wasm-vips": "0.0.19"
+  },
+  "peerDependenciesMeta": {
+    "wasm-vips": {
+      "optional": true
+    }
+  },
   "optionalDependencies": {
     "@napi-rs/canvas": "^1.0.8",
     "webgpu": "0.6.0"

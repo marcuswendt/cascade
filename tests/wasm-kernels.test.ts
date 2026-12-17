@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { jsKernels } from '../packages/runtime/src/builtins/image/kernelsJs.js';
 import { createWasmKernels } from '../src/nodes/definition/wasmKernels.js';
-import { isolatedForSharedMemory } from '../src/nodes/definition/wasmVipsBrowser.js';
+import { isolatedForSharedMemory, startWasmVips, WASM_VIPS_INSTALL_HINT, wasmVipsUrl } from '../src/nodes/definition/wasmVipsBrowser.js';
 import { CASES, H, W, base, composite, diff, layer, ramp, transform, type Kernels } from './kernelCases.js';
 import { loadVipsInNode } from './wasmVipsNode.js';
 
@@ -78,6 +78,21 @@ describe('the isolation guard in the browser loader', () => {
     expect(isolatedForSharedMemory({ crossOriginIsolated: true })).toBe(true);
     expect(isolatedForSharedMemory({ crossOriginIsolated: false })).toBe(false);
     expect(isolatedForSharedMemory({})).toBe(false);
+  });
+
+  it('loads wasm-vips from /vendor/wasm-vips/ and, when it is not there, says how to install it', async () => {
+    expect(wasmVipsUrl()).toMatch(/\/vendor\/wasm-vips\/vips-es6\.js$/);
+    const scope = globalThis as { crossOriginIsolated?: boolean };
+    const previous = scope.crossOriginIsolated;
+    scope.crossOriginIsolated = true;
+    try {
+      // Under vitest the URL is file:///vendor/..., which is not there: the same as a server without the package.
+      await expect(startWasmVips()).rejects.toThrow(WASM_VIPS_INSTALL_HINT);
+    } finally {
+      if (previous === undefined) delete scope.crossOriginIsolated;
+      else scope.crossOriginIsolated = previous;
+    }
+    expect(WASM_VIPS_INSTALL_HINT).toBe('wasm-vips not installed: run npm install wasm-vips@0.0.19');
   });
 });
 

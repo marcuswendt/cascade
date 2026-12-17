@@ -21,7 +21,7 @@ import { createSessionRouter } from './routes/session.js';
 import { ProjectRoot } from './project.js';
 import { buildId } from './build.js';
 import { CompressionCache, compressedStatic, isolationFromEnv, isolationHeaders, sendCompressed, type StudioIsolation } from './studioStatic.js';
-import { resolveVendorDir, sendPlain, vendorAssets } from './vendorAssets.js';
+import { resolveVendorDir, sendPlain, vendorAssets, WASM_VIPS_BROWSER_FILES } from './vendorAssets.js';
 import { bindWithFallback, DEFAULT_FALLBACK_HOSTS, type BindingController } from './hostBinding.js';
 
 export { createDirectShellCapability } from './shell/service.js';
@@ -229,7 +229,10 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
   // Not under vitest: tests start many servers and need the CPU.
   if (!process.env.VITEST) {
     binding.ready.then(() => {
-      const roots = [CASCADE_DIST, ...['code-editor', 'wasm-vips'].map((name) => resolveVendorDir(name, vendorRoots)).filter((dir): dir is string => dir !== null)];
+      const editor = resolveVendorDir('code-editor', vendorRoots);
+      const vips = resolveVendorDir('wasm-vips', vendorRoots);
+      // Of wasm-vips's lib/ only what Studio loads: not the heif / jxl / resvg side modules or the node build.
+      const roots = [CASCADE_DIST, ...(editor ? [editor] : []), ...(vips ? WASM_VIPS_BROWSER_FILES.map((name) => path.join(vips, name)) : [])];
       setTimeout(() => { void compression.warm(roots); }, 1000).unref();
     }, () => {});
   }

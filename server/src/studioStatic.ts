@@ -211,7 +211,7 @@ export class CompressionCache {
     this.compressed += 1;
   }
 
-  /** Queues every compressible file under `roots`, largest first, and prunes stale entries. Resolves when done. */
+  /** Queues every compressible file under `roots` (folders, or single files), largest first, and prunes stale entries. Resolves when done. */
   warm(roots: readonly string[]): Promise<void> {
     if (!this.dir) return Promise.resolve();
     const files: Array<[string, number]> = [];
@@ -226,7 +226,12 @@ export class CompressionCache {
         }
       }
     };
-    for (const root of roots) walk(root);
+    for (const root of roots) {
+      let stat: fs.Stats;
+      try { stat = fs.statSync(root); } catch { continue; }
+      if (stat.isDirectory()) walk(root);
+      else if (COMPRESSIBLE.test(root) && stat.size >= MIN_BYTES) files.push([root, stat.size]);
+    }
     files.sort((a, b) => b[1] - a[1]);
     for (const [file] of files) this.enqueue(file);
     this.prune();

@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProjectModule, compileProjectPanel } from '../../server/src/compile.js';
 import type { ProjectRoot } from '../../server/src/project.js';
+import { resolveVendorDir, WASM_VIPS_BROWSER_FILES } from '../../server/src/vendorAssets.js';
 import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
 import { editorProjectPanel, studioOrigin, type EditorPanelDeclaration } from '../../packages/contracts/src/index.js';
@@ -141,6 +142,12 @@ export async function exportStudio(file: string, outOption: string, studio = STU
       plan = { ...plan, warnings: [...plan.warnings, ...baked.warnings] };
     }
     await fs.writeFile(path.join(staging, FROZEN_MANIFEST), JSON.stringify(manifest));
+    // wasm-vips is an optional peer the Studio server serves from node_modules (vendorAssets.ts): copy what the
+    // browser loads to the same /vendor/wasm-vips/ path, or say the export cooks on the JS kernels.
+    const vips = resolveVendorDir('wasm-vips', { projectRoot: project.root, installRoot: path.resolve(studio, '..') });
+    if (!vips) {
+      plan = { ...plan, warnings: [...plan.warnings, 'wasm-vips not installed: the export cooks images on the slower JS kernels (npm install wasm-vips@0.0.19, then export again)'] };
+    }
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     // Scanned before the Studio build goes in: that is Cascade's own code, the same for every export, and it
     // names file:// and .env itself. What comes from the project is the graph, the modules and the page.
@@ -149,6 +156,11 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     // serve time), but a dist/ from an older build may still hold them, so they stay filtered out.
     await fs.cp(path.join(studio, 'assets'), path.join(staging, 'assets'), { recursive: true, filter: (source) => !/\.(br|gz)$/.test(source) });
     if (base) await rebaseAssets(path.join(staging, 'assets'), base);
+    // Like the Studio build, third-party code copied in after the leak scan.
+    if (vips) {
+      await fs.mkdir(path.join(staging, 'vendor', 'wasm-vips'), { recursive: true });
+      for (const name of WASM_VIPS_BROWSER_FILES) await fs.copyFile(path.join(vips, name), path.join(staging, 'vendor', 'wasm-vips', name));
+    }
     await fs.rm(out, { recursive: true, force: true });
     await fs.rename(staging, out);
     await fs.chmod(out, 0o755);

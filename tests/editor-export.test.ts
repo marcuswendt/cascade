@@ -327,6 +327,19 @@ describe('cascade export boundary', () => {
     for (const text of ['Light/Fog', 'inherits:{param:', 'visibleWhen:{any:', 'subgroup:']) expect(bundle, text).toContain(text);
   }, 60_000);
 
+  it('copies wasm-vips into the --studio export when it is installed, and warns when it is not', async () => {
+    const files = { 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), 'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '', 'g.cascade': exportGraph({}) };
+    const bare = project(files);
+    const { plan } = await exportStudio(path.join(bare, 'g.cascade'), path.join(bare, 'out'), path.join(bare, 'studio'));
+    expect(plan.warnings.join()).toContain('wasm-vips not installed');
+    expect(fs.existsSync(path.join(bare, 'out', 'vendor'))).toBe(false);
+
+    const root = project({ ...files, 'node_modules/wasm-vips/lib/vips-es6.js': 'export default function Vips() {}', 'node_modules/wasm-vips/lib/vips.wasm': 'wasm', 'node_modules/wasm-vips/lib/vips-heif.wasm': 'heif' });
+    const installed = await exportStudio(path.join(root, 'g.cascade'), path.join(root, 'out'), path.join(root, 'studio'));
+    expect(installed.plan.warnings.join()).not.toContain('wasm-vips');
+    expect(fs.readdirSync(path.join(root, 'out', 'vendor', 'wasm-vips')).sort()).toEqual(['vips-es6.js', 'vips.wasm']);
+  }, 60_000);
+
   describe('editor.panel in the --studio export', () => {
     const panelProject = (module: string, code = "export const title = 'Knobs';\nexport function mount() { return 'declared-panel'; }") => {
       const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), 'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '',
