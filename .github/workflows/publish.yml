@@ -1,4 +1,4 @@
-# Publishes @field/cascade to npm when a v* tag is pushed.
+# Publishes @field/cascade and @field/cascade-code-editor to npm when a v* tag is pushed.
 #
 # Auth is npm trusted publishing (OIDC): npmjs.com → @field/cascade → Settings →
 # Trusted Publisher links marcuswendt/cascade and this file (publish.yml). No
@@ -53,16 +53,20 @@ jobs:
 
       - run: npm ci
 
-      - name: Skip if this version is already on npm
-        id: published
-        run: |
-          name=$(node -p "require('./package.json').name")
-          version=$(node -p "require('./package.json').version")
-          if npm view "$name@$version" version >/dev/null 2>&1; then
-            echo "$name@$version is already on npm; nothing to do"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+      # @field/cascade-code-editor has no prepack; build its dist/ first.
+      - run: npm run build:code-editor
 
+      # Each package is published only when its version is not on npm yet, so a
+      # tag that bumps one package leaves the other alone. Each package needs its
+      # own Trusted Publisher on npmjs.com pointing at this file.
       - name: Publish
-        if: steps.published.outputs.skip != 'true'
-        run: npm publish --provenance --access public
+        run: |
+          for dir in . packages/code-editor; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm; skipped"
+            else
+              npm publish "./$dir" --provenance --access public
+            fi
+          done
