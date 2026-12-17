@@ -15,6 +15,7 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { build, type Plugin } from 'esbuild';
+import { libPinsPlugin } from '../../server/src/libPins.js';
 import ts from 'typescript';
 import type {
   CascadeDocument,
@@ -318,7 +319,7 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
       throw new Error(`${out} exists and is not a previous export. Choose a new directory.`);
   }
 
-  const plugins: Plugin[] = [await staticRuntimePlugin(project.root), sveltePlugin(project.root)];
+  const plugins: Plugin[] = [libPinsPlugin(project.root), await staticRuntimePlugin(project.root), sveltePlugin(project.root)];
   const editorEntry = await playerFile('editor');
   const imports = modules.map((item, index) => `import { execute as execute${index} } from ${JSON.stringify(item.file)};`).join('\n');
   const registrations = modules.map((item, index) => `{ kind:'definition-v1', moduleId:${JSON.stringify(item.id)}, definition:${JSON.stringify(item.definition)}, loadExecute:async()=>execute${index} }`).join(',');

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { builtinModules } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'esbuild';
+import { libPinsPlugin } from '../../server/src/libPins.js';
 import ts from 'typescript';
 import type { CascadeDocument, NodeDefinition } from '../../packages/contracts/src/index.js';
 import { createRuntime } from '../../packages/runtime/src/index.js';
@@ -103,7 +104,7 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
 
   const playerApp = await playerFile('app');
   const playerEmbed = await playerFile('embed');
-  const plugins = [await staticRuntimePlugin(project.root)];
+  const plugins = [libPinsPlugin(project.root), await staticRuntimePlugin(project.root)];
   const imports = modules.map((item, index) => `import { execute as execute${index} } from ${JSON.stringify(item.file)};`).join('\n');
   const registrationSource = modules.map((item, index) => `{ kind:'definition-v1', moduleId:${JSON.stringify(item.id)}, definition:${JSON.stringify(item.definition)}, loadExecute:async()=>execute${index} }`).join(',');
   const assetSource = sources.map(item => `${JSON.stringify(item.name)}:new URL(${JSON.stringify(`./assets/${item.name.split('/').map(encodeURIComponent).join('/')}`)},import.meta.url).href`).join(',');

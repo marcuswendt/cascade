@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { derivativeOfGraph, listDerivatives, projectRootOf } from '../server/src/derivatives';
 import { ProjectRoot } from '../server/src/project';
+import { compileProjectModule } from '../server/src/compile';
+import { libPinsPlugin, libVersion, resolveLibTarget } from '../server/src/libPins';
+import { staticRuntimePlugin } from '@/cli/webBuild';
+import { build } from 'esbuild';
 import fs from 'node:fs';
 import os from 'node:os';
 import { projectModuleFile, runDeterministicProjectGraph } from '@/cli/projectRuntime';
@@ -35,7 +39,7 @@ describe('brand derivatives: project root and own nodes/', () => {
     // A pin the derivative cannot answer falls to the project's layer.
     expect(project.nodeModuleDir('gain@2')).toBe(path.join('nodes', 'gain'));
     expect(() => project.nodeModuleDir('gain@3')).toThrow(/node\/missing-version.*@1, @2/);
-    expect(await project.listNodeModules()).toEqual(['gain', 'tint']);
+    expect(await project.listNodeModules()).toEqual(['gain', 'level', 'tint']);
   });
 
   it('a graph at the project root sees only the project nodes/', () => {
@@ -70,5 +74,51 @@ describe('brand derivatives: project root and own nodes/', () => {
     // Compiled modules land in the project's cache, not the derivative folder.
     expect(fs.existsSync(path.join(copy, '.cascade-cache', 'nodes'))).toBe(true);
     expect(fs.existsSync(path.join(copy, 'derivatives', 'brand', '.cascade-cache'))).toBe(false);
+  }, 60_000);
+});
+
+describe('brand derivatives: lib pins', () => {
+  const LIB = path.join(FIXTURE, 'lib');
+
+  it('maps lib/<name>@N to the frozen folder, or to lib/<name>/ when it is version N', () => {
+    expect(libVersion(FIXTURE, 'stages')).toBe(2);
+    expect(libVersion(FIXTURE, 'nope')).toBeNull();
+    expect(resolveLibTarget(FIXTURE, path.join(LIB, 'stages@1', 'value'))).toBe(path.join(LIB, 'stages@1', 'value'));
+    expect(resolveLibTarget(FIXTURE, path.join(LIB, 'stages@2', 'value'))).toBe(path.join(LIB, 'stages', 'value'));
+    expect(() => resolveLibTarget(FIXTURE, path.join(LIB, 'stages@3', 'value'))).toThrow(/no version 3 of lib\/stages: it has @1, @2/);
+    expect(resolveLibTarget(FIXTURE, path.join(LIB, 'stages', 'value'))).toBe(path.join(LIB, 'stages', 'value'));
+    // A derivative pin applies to unpinned imports only.
+    expect(resolveLibTarget(FIXTURE, path.join(LIB, 'stages', 'value'), { stages: 1 })).toBe(path.join(LIB, 'stages@1', 'value'));
+    expect(resolveLibTarget(FIXTURE, path.join(LIB, 'stages@2', 'value'), { stages: 1 })).toBe(path.join(LIB, 'stages', 'value'));
+    expect(resolveLibTarget(FIXTURE, path.join(FIXTURE, 'nodes', 'gain'), { stages: 1 })).toBe(path.join(FIXTURE, 'nodes', 'gain'));
+  });
+
+  it('the Studio compile applies the derivative pin to its nodes, not to project nodes', async () => {
+    const tint = await compileProjectModule(ProjectRoot.forGraph(GRAPH), 'tint');
+    expect(tint.ok).toBe(true);
+    expect(tint.code).toMatch(/VALUE = 10/);
+    const level = await compileProjectModule(ProjectRoot.forGraph(GRAPH), 'level');
+    expect(level.code).toMatch(/VALUE = 20/);
+  });
+
+  it('export builds resolve pins inside the project confinement', async () => {
+    const entry = path.join(FIXTURE, 'derivatives', 'brand', 'nodes', 'tint', 'index.ts');
+    const result = await build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', logLevel: 'silent',
+      plugins: [libPinsPlugin(FIXTURE), await staticRuntimePlugin(FIXTURE)] });
+    expect(result.outputFiles[0]!.text).toMatch(/VALUE = 10/);
+  });
+
+  it('cascade run cooks pinned and current lib imports', async () => {
+    const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-derivative-libs-')));
+    fs.cpSync(FIXTURE, copy, { recursive: true });
+    const cook = async (file: string, node: string) => {
+      let value: unknown;
+      await runDeterministicProjectGraph(file, JSON.parse(fs.readFileSync(file, 'utf8')), undefined, undefined, async (graph) => {
+        value = graph.getOutput(node, 'result');
+      });
+      return value;
+    };
+    expect(await cook(path.join(copy, 'derivatives', 'brand', 'brand.cascade'), 't')).toBe(10);
+    expect(await cook(path.join(copy, 'core.cascade'), 'l')).toBe(20);
   }, 60_000);
 });

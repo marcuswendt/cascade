@@ -16,6 +16,7 @@ import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeHost } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
 import { derivativeOfGraph, nodeLayersOf, projectRootOf } from '../../server/src/derivatives.js';
+import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
@@ -943,7 +944,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     target: 'node20',
     format: 'esm',
     sourcemap: 'inline',
-    plugins: [cliImageModule()],
+    plugins: [libPinsPlugin(projectRoot), cliImageModule()],
   });
   await writeFileAtomic(output, built.outputFiles[0].contents);
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)

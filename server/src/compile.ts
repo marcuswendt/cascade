@@ -16,6 +16,7 @@
  * Both must export `execute(node, graph)` — see project.ts's scaffold.
  */
 import * as esbuild from 'esbuild';
+import { libPinsPlugin } from './libPins.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -99,7 +100,7 @@ export interface CompileResult {
 
 function commonOptions(project: ProjectRoot): esbuild.BuildOptions {
   return { bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false,
-    logLevel: 'silent', plugins: [cascadeRuntimePlugin(project)] };
+    logLevel: 'silent', plugins: [libPinsPlugin(project.root), cascadeRuntimePlugin(project)] };
 }
 
 export async function compileProjectModule(project: ProjectRoot, moduleName: string): Promise<CompileResult> {
