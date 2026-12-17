@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { moduleDirectory, rewriteRelativeImports } from './moduleImports';
-  import { monaco } from './monaco';
+  import { createHostedCodeEditor, type CodeEditorHandle } from './codeEditorHost';
   import { compileAndExecute } from './utils/compileNodeCode';
   import type { Node } from '@/nodes/Node';
   import type { Graph } from '@/nodes/Graph';
@@ -158,7 +158,9 @@ declare const graph: any;
 
   // State
   let container: HTMLDivElement;
-  let editor: monaco.editor.IStandaloneCodeEditor | null = null;
+  let editor: CodeEditorHandle | null = null;
+  /** Set when the code panel is the plain textarea: the install hint, shown under the toolbar. */
+  let editorHint: string | null = null;
   let status: 'idle' | 'editing' | 'compiling' | 'success' | 'error' = 'idle';
   let errorMessage = '';
   let isDestroyed = false;
@@ -195,13 +197,13 @@ declare const graph: any;
   $: canShowHistory = sourceType === 'embedded' && historyCount > 0;
 
   $: if (editor) {
-    editor.updateOptions({ fontSize: $settingsStore.editor.fontSize });
+    editor.setFontSize($settingsStore.editor.fontSize);
   }
 
   // Monaco's theme is global rather than per-instance, so this also covers the
   // diff editor in the history panel.
   $: if (editor) {
-    monaco.editor.setTheme(monacoThemeFor($resolvedTheme));
+    editor.setTheme(monacoThemeFor($resolvedTheme));
   }
 
   /** The folder name under `nodes/` for a project module, or null. */
@@ -278,79 +280,38 @@ declare const graph: any;
     if (!container || isDestroyed) return;
 
     try {
-      // Configure Monaco TypeScript environment with node types
-      monaco.typescript.typescriptDefaults.setCompilerOptions({
-        target: monaco.typescript.ScriptTarget.ES2020,
-        allowNonTsExtensions: true,
-        moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
-        module: monaco.typescript.ModuleKind.ESNext,
-        noEmit: true,
-        esModuleInterop: true,
-        jsx: monaco.typescript.JsxEmit.None,
-        reactNamespace: "React",
-        allowJs: true,
-        typeRoots: ["node_modules/@types"]
-      });
-
-      // Add node type definitions to Monaco
-      monaco.typescript.typescriptDefaults.setExtraLibs([
-        {
-          content: NODE_TYPES_DEFINITION,
-          filePath: 'file:///node-context.d.ts'
-        }
-      ]);
-
-      editor = monaco.editor.create(container, {
+      const hosted = await createHostedCodeEditor(container, {
         value: projectSource ?? node.code ?? getDefaultNodeCode(node.type),
-        language: 'typescript',
-        theme: monacoThemeFor($resolvedTheme),
-        minimap: { enabled: false },
+        readOnly: isReadOnly,
         fontSize: $settingsStore.editor.fontSize,
-        automaticLayout: true,
-        readOnly: isReadOnly
+        theme: monacoThemeFor($resolvedTheme),
+        extraLib: { content: NODE_TYPES_DEFINITION, filePath: 'file:///node-context.d.ts' },
+        // Shift+Enter compiles (only if not read-only).
+        onCompile: () => {
+          if (!isDestroyed && editor && !isReadOnly) compileNode();
+        },
+        // Escape closes the package search, else the editor.
+        onEscape: () => {
+          if (isDestroyed) return;
+          if (packageSearchOpen) packageSearchOpen = false;
+          else onClose();
+        },
+        // Cmd/Ctrl+K opens package search.
+        onPackageSearch: () => {
+          if (!isDestroyed && !isReadOnly) packageSearchOpen = true;
+        },
+        onChange: () => {
+          if (!isDestroyed && !isReadOnly) status = 'editing';
+        },
       });
-
-      // Shift+Enter to compile (only if not read-only)
-      editor.addCommand(
-        monaco.KeyMod.Shift | monaco.KeyCode.Enter,
-        () => {
-          if (!isDestroyed && editor && !isReadOnly) {
-            compileNode();
-          }
-        }
-      );
-
-      // Escape to close
-      editor.addCommand(
-        monaco.KeyCode.Escape,
-        () => {
-          if (!isDestroyed) {
-            if (packageSearchOpen) {
-              packageSearchOpen = false;
-            } else {
-              onClose();
-            }
-          }
-        }
-      );
-
-      // ⌘K / Ctrl+K to open package search
-      editor.addCommand(
-        monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK,
-        () => {
-          if (!isDestroyed && !isReadOnly) {
-            packageSearchOpen = true;
-          }
-        }
-      );
-
-      editor.onDidChangeModelContent(() => {
-        if (!isDestroyed && !isReadOnly) {
-          status = 'editing';
-        }
-      });
+      if (isDestroyed) {
+        hosted.handle.dispose();
+        return;
+      }
+      editor = hosted.handle;
+      editorHint = hosted.fallback;
     } catch (error) {
-      console.error('Error creating Monaco editor:', error);
+      console.error('Error creating the code editor:', error);
       errorMessage = 'Failed to initialize editor';
       status = 'error';
     }
@@ -362,7 +323,7 @@ declare const graph: any;
       try {
         editor.dispose();
       } catch (error) {
-        console.warn('Error disposing Monaco editor:', error);
+        console.warn('Error disposing the code editor:', error);
       }
       editor = null;
     }
@@ -482,32 +443,7 @@ export function execute(node, graph) {
     if (!editor || isReadOnly) return;
 
     const packageName = e.detail.packageName;
-    const model = editor.getModel();
-    if (!model) return;
-
-    const selection = editor.getSelection();
-    if (!selection) return;
-
-    const requireCode = `const ${packageName.replace(/[^a-zA-Z0-9]/g, '_')} = await node.require('${packageName}');\n`;
-
-    if (selection.isEmpty()) {
-      editor.executeEdits('insert-package', [{
-        range: new monaco.Range(selection.startLineNumber, selection.startColumn, selection.startLineNumber, selection.startColumn),
-        text: requireCode
-      }]);
-    } else {
-      editor.executeEdits('insert-package', [{
-        range: selection,
-        text: requireCode
-      }]);
-    }
-
-    const newPosition = {
-      lineNumber: selection.startLineNumber,
-      column: selection.startColumn + requireCode.length
-    };
-    editor.setPosition(newPosition);
-    editor.focus();
+    editor.insertText(`const ${packageName.replace(/[^a-zA-Z0-9]/g, '_')} = await node.require('${packageName}');\n`);
   }
 
   /** A built-in is read-only, so editing one starts by taking a copy. The copy
@@ -707,7 +643,10 @@ export function execute(node, graph) {
     </div>
   </div>
 
-  <!-- Monaco Editor -->
+  <!-- Monaco (@field/cascade-code-editor) or the plain textarea -->
+  {#if editorHint}
+    <div class="editor-hint">{editorHint}</div>
+  {/if}
   <div class="editor-container" bind:this={container}></div>
 
   <!-- Action Bar -->
@@ -874,6 +813,13 @@ export function execute(node, graph) {
   .editor-container {
     flex: 1;
     min-height: 0;
+  }
+
+  .editor-hint {
+    padding: 4px 12px;
+    font-size: 11px;
+    opacity: 0.7;
+    border-bottom: 1px solid var(--border-color, rgba(127, 127, 127, 0.2));
   }
 
   /* Action Bar */

@@ -21,6 +21,7 @@ import { createSessionRouter } from './routes/session.js';
 import { ProjectRoot } from './project.js';
 import { buildId } from './build.js';
 import { isolationFromEnv, isolationHeaders, precompressed, type StudioIsolation } from './studioStatic.js';
+import { vendorAssets } from './vendorAssets.js';
 import { bindWithFallback, DEFAULT_FALLBACK_HOSTS, type BindingController } from './hostBinding.js';
 
 export { createDirectShellCapability } from './shell/service.js';
@@ -174,6 +175,12 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
   app.get('/api/build', (_req, res) => {
     res.json({ id: buildId(CASCADE_DIST) });
   });
+
+  // Optional browser packages found at serve time (vendorAssets.ts): the
+  // Monaco code editor and wasm-vips. The Vite dev server mounts the same
+  // handler (vite.config.ts).
+  const vendorRoots = { projectRoot: project.root, installRoot: path.resolve(CASCADE_DIST, '..') };
+  app.use(vendorAssets(() => vendorRoots));
 
   // Serves the built Cascade UI itself — "cascade ." is meant to be one
   // self-contained command, not "run the server, then separately go start

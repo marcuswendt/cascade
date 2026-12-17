@@ -44,7 +44,8 @@
   "workspaces": [
     "packages/contracts",
     "packages/runtime",
-    "packages/kit"
+    "packages/kit",
+    "packages/code-editor"
   ],
   "bin": {
     "cascade": "./dist/cli/index.js"
@@ -169,7 +170,8 @@
     "test:player": "node scripts/smoke-player.mjs",
     "build:node-reference": "tsx scripts/build-node-reference.mjs",
     "site:versions": "node site/build-versions.mjs",
-    "site:deploy": "node site/build-versions.mjs && vercel deploy --prod --yes --cwd site"
+    "site:deploy": "node site/build-versions.mjs && vercel deploy --prod --yes --cwd site",
+    "build:code-editor": "npm run build --workspace @field/cascade-code-editor"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
@@ -192,7 +194,6 @@
     "dompurify": "^3.4.14",
     "jsdom": "^29.1.1",
     "marked": "^18.0.11",
-    "monaco-editor": "^0.56.0",
     "svelte": "^5.0.0",
     "svelte-check": "^4.7.6",
     "tsx": "^4.23.12",

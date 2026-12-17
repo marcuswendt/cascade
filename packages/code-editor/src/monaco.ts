@@ -84,18 +84,8 @@ import 'monaco-esm/languages/definitions/typescript/register.js';
 import 'monaco-esm/languages/definitions/javascript/register.js';
 import * as typescript from 'monaco-esm/languages/features/typescript/register.js';
 import * as api from 'monaco-esm/editor/editor.api.js';
-import EditorWorker from 'monaco-esm/editor/editor.worker.js?worker';
-import TypeScriptWorker from 'monaco-esm/language/typescript/ts.worker.js?worker';
+import './workers';
 
 type Monaco = typeof import('monaco-editor');
-
-/** The language workers: TypeScript for TypeScript and JavaScript, the plain editor worker for anything else. */
-export function workerFor(label: string): Worker {
-  return label === 'typescript' || label === 'javascript' ? new TypeScriptWorker() : new EditorWorker();
-}
-
-(globalThis as typeof globalThis & { MonacoEnvironment?: { getWorker(moduleId: string, label: string): Worker } }).MonacoEnvironment = {
-  getWorker: (_moduleId, label) => workerFor(label),
-};
 
 export const monaco = { ...(api as unknown as Monaco), typescript: typescript as unknown as Monaco['typescript'] } as Monaco;

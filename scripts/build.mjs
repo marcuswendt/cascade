@@ -52,6 +52,18 @@ function packagesFresh() {
   });
 }
 
+/**
+ * @field/cascade-code-editor (Monaco) is a separate package, not part of the
+ * core build output: Studio loads it from /vendor/code-editor/ when installed.
+ * Built here so a checkout serves it from packages/code-editor/dist; skipped
+ * when that is newer than its sources (Monaco takes a while), or with --cli.
+ */
+function codeEditorFresh() {
+  const dir = resolve(root, 'packages', 'code-editor');
+  const built = mtimes(join(dir, 'dist'), 'oldest');
+  return built !== null && [join(dir, 'src'), join(dir, 'package.json'), join(dir, 'vite.config.ts')].every((input) => (mtimes(input, 'newest') ?? 0) < built);
+}
+
 const skipPackages = cliOnly && !force && packagesFresh();
 if (skipPackages) console.log('[build] packages/*/dist is newer than src: package build skipped (--force rebuilds)');
 
@@ -64,6 +76,7 @@ const run = (command, args) => (staging) => execFileSync(command, args, {
 const steps = [
   ...(skipPackages ? [] : [{ name: 'packages (contracts, runtime, kit)', run: run(npm, ['run', 'build:workspaces']) }]),
   ...(cliOnly ? [] : [{ name: 'studio (vite)', run: run(process.execPath, [resolve(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build']) }]),
+  ...(cliOnly || (!force && codeEditorFresh()) ? [] : [{ name: 'code editor (@field/cascade-code-editor)', run: run(npm, ['run', 'build:code-editor']) }]),
   ...(cliOnly ? [] : [{ name: 'precompress (brotli, gzip)', run: (staging) => execFileSync(process.execPath, [resolve(root, 'scripts', 'precompress.mjs'), staging], { cwd: root, stdio: 'inherit' }) }]),
   { name: 'copy package builds', run: run(process.execPath, [resolve(root, 'scripts', 'copy-package-builds.mjs')]) },
   { name: 'cli, shims and player', run: run(process.execPath, [resolve(root, 'scripts', 'build-cli.mjs')]) },

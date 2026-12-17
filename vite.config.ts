@@ -2,11 +2,21 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { vendorAssets } from './server/src/vendorAssets';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [
+    svelte(),
+    // /vendor/<name>/: the optional code editor and wasm-vips, found the way the Studio server finds them.
+    {
+      name: 'cascade-vendor-assets',
+      configureServer(server) {
+        server.middlewares.use(vendorAssets(() => ({ projectRoot: process.cwd(), installRoot: __dirname })));
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
