@@ -1,5 +1,6 @@
 /**
- * Studio is served cross-origin isolated and its big files precompressed.
+ * Studio is served cross-origin isolated and its big files compressed (at
+ * serve time, cached on disk: studioStatic.ts).
  *
  * Without COOP + COEP wasm-vips refuses to load and every Studio cook runs on
  * the JS kernels (8 MP, six nodes, cold: 7.88 s against 2.67 s isolated).
@@ -16,7 +17,7 @@ import zlib from 'node:zlib';
 import type { Server } from 'node:http';
 import { ProjectRoot } from '../server/src/project.js';
 import { startServer } from '../server/src/index.js';
-import { isolationFromEnv, isolationHeaders, precompressed } from '../server/src/studioStatic.js';
+import { CompressionCache, compressedStatic, isolationFromEnv, isolationHeaders } from '../server/src/studioStatic.js';
 
 const roots: string[] = [];
 const servers: Server[] = [];
@@ -84,45 +85,48 @@ describe('isolation headers', () => {
   });
 });
 
-describe('precompressed files', () => {
-  it('serve brotli, then gzip, under the original type, and plain without Accept-Encoding', async () => {
-    // Under a dot directory, like an install in ~/.field-io: a bare sendFile would 404 it.
+describe('compressed files', () => {
+  it('serve brotli, then gzip, under the original type, from the cache once warm, and plain before', async () => {
+    // Under a dot directory, like an install in ~/.field-io.
     const root = path.join(temp(), '.studio');
     fs.mkdirSync(root);
     const body = Buffer.from('wasm'.repeat(5000));
     fs.writeFileSync(path.join(root, 'vips.wasm'), body);
-    fs.writeFileSync(path.join(root, 'vips.wasm.br'), zlib.brotliCompressSync(body));
-    fs.writeFileSync(path.join(root, 'vips.wasm.gz'), zlib.gzipSync(body));
-    fs.writeFileSync(path.join(root, 'only-gz.js'), 'a'.repeat(4000));
-    fs.writeFileSync(path.join(root, 'only-gz.js.gz'), zlib.gzipSync('a'.repeat(4000)));
-    fs.writeFileSync(path.join(root, 'plain.css'), 'b'.repeat(4000));
+    fs.writeFileSync(path.join(root, 'small.js'), 'a'.repeat(100));
+    const cache = new CompressionCache(path.join(temp(), 'cache'));
     const app = express();
-    app.use(precompressed(root, () => 'public, max-age=1'));
+    app.use(compressedStatic(root, cache, () => 'public, max-age=1'));
     app.use(express.static(root));
     const base = await listen(app);
+
+    // Cold: served as is, and compression is queued.
+    const cold = await fetch(`${base}/vips.wasm`, { headers: { 'accept-encoding': 'br, gzip' } });
+    expect(cold.headers.get('content-encoding')).toBeNull();
+    expect(Buffer.from(await cold.arrayBuffer()).equals(body)).toBe(true);
+    await cache.idle();
+    expect(cache.compressed).toBe(1);
 
     // fetch decodes content-encoding, so look at the wire with the encoding header it sent.
     const br = await fetch(`${base}/vips.wasm`, { headers: { 'accept-encoding': 'br, gzip' } });
     expect(br.headers.get('content-encoding')).toBe('br');
     expect(br.headers.get('content-type')).toBe('application/wasm');
     expect(br.headers.get('vary')).toMatch(/Accept-Encoding/i);
-    expect(Number(br.headers.get('content-length'))).toBe(fs.statSync(path.join(root, 'vips.wasm.br')).size);
+    expect(Number(br.headers.get('content-length'))).toBe(zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } }).length);
     expect(Buffer.from(await br.arrayBuffer()).equals(body)).toBe(true);
 
     const gz = await fetch(`${base}/vips.wasm`, { headers: { 'accept-encoding': 'gzip' } });
     expect(gz.headers.get('content-encoding')).toBe('gzip');
     expect(gz.headers.get('content-type')).toBe('application/wasm');
 
-    const fallback = await fetch(`${base}/only-gz.js`, { headers: { 'accept-encoding': 'br, gzip' } });
-    expect(fallback.headers.get('content-encoding')).toBe('gzip');
-    expect(fallback.headers.get('content-type')).toMatch(/javascript/);
-
     const plain = await fetch(`${base}/vips.wasm`, { headers: { 'accept-encoding': 'identity' } });
     expect(plain.headers.get('content-encoding')).toBeNull();
     expect(Number(plain.headers.get('content-length'))).toBe(body.length);
 
-    const noSibling = await fetch(`${base}/plain.css`, { headers: { 'accept-encoding': 'br, gzip' } });
-    expect(noSibling.headers.get('content-encoding')).toBeNull();
+    // Under 1 KB is never compressed.
+    const small = await fetch(`${base}/small.js`, { headers: { 'accept-encoding': 'br, gzip' } });
+    expect(small.headers.get('content-encoding')).toBeNull();
+    await cache.idle();
+    expect(cache.compressed).toBe(1);
 
     // A path that climbs out of the root is not served from a sibling.
     const escape = await fetch(`${base}/..%2f..%2fetc/passwd.js`, { headers: { 'accept-encoding': 'br' } });
@@ -135,16 +139,26 @@ describe('precompressed files', () => {
   it.skipIf(!vips)('the built vips wasm goes out at under 1.8 MB over the wire', async () => {
     const root = temp();
     fs.writeFileSync(path.join(root, 'index.cascade'), '{"nodes":[]}');
-    const port = nextPort++;
-    const server = startServer(new ProjectRoot(root), { port });
-    servers.push(server);
-    await server.binding.ready;
-    const response = await fetch(`http://127.0.0.1:${port}/assets/${vips}`, { headers: { 'accept-encoding': 'br' } });
-    expect(response.headers.get('content-type')).toBe('application/wasm');
-    expect(response.headers.get('content-encoding')).toBe('br');
-    expect(Number(response.headers.get('content-length'))).toBeLessThan(1_800_000);
-    expect(response.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
-    const bytes = Buffer.from(await response.arrayBuffer());
-    expect(bytes.subarray(0, 4).toString('hex')).toBe('0061736d');
-  });
+    // What the server's background warm-up does, done here up front (it is off under vitest).
+    const cacheDir = path.join(temp(), 'cache');
+    await new CompressionCache(cacheDir).compress(path.join(assets, vips!));
+    const previous = process.env.CASCADE_COMPRESS_CACHE;
+    process.env.CASCADE_COMPRESS_CACHE = cacheDir;
+    try {
+      const port = nextPort++;
+      const server = startServer(new ProjectRoot(root), { port });
+      servers.push(server);
+      await server.binding.ready;
+      const response = await fetch(`http://127.0.0.1:${port}/assets/${vips}`, { headers: { 'accept-encoding': 'br' } });
+      expect(response.headers.get('content-type')).toBe('application/wasm');
+      expect(response.headers.get('content-encoding')).toBe('br');
+      expect(Number(response.headers.get('content-length'))).toBeLessThan(1_800_000);
+      expect(response.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      expect(bytes.subarray(0, 4).toString('hex')).toBe('0061736d');
+    } finally {
+      if (previous === undefined) delete process.env.CASCADE_COMPRESS_CACHE;
+      else process.env.CASCADE_COMPRESS_CACHE = previous;
+    }
+  }, 60_000);
 });

@@ -95,7 +95,7 @@ export function vendorFile(urlPath: string, roots: VendorRoots): string | null {
 export type VendorServe = (req: IncomingMessage, res: ServerResponse, file: string, type: string | undefined) => void;
 
 /** Plain streaming (the Studio server swaps in its compressing sender). */
-const sendPlain: VendorServe = (req, res, file, type) => {
+export const sendPlain: VendorServe = (req, res, file, type) => {
   if (type) res.setHeader('Content-Type', type);
   res.setHeader('Content-Length', String(fs.statSync(file).size));
   if (req.method === 'HEAD') { res.end(); return; }

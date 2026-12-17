@@ -145,7 +145,8 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     // Scanned before the Studio build goes in: that is Cascade's own code, the same for every export, and it
     // names file:// and .env itself. What comes from the project is the graph, the modules and the page.
     await scanForLeaks(staging, project.root);
-    // The precompressed copies are for Studio's own server; a static host compresses for itself.
+    // A static host compresses for itself. Builds no longer write .br/.gz (Studio's server compresses at
+    // serve time), but a dist/ from an older build may still hold them, so they stay filtered out.
     await fs.cp(path.join(studio, 'assets'), path.join(staging, 'assets'), { recursive: true, filter: (source) => !/\.(br|gz)$/.test(source) });
     if (base) await rebaseAssets(path.join(staging, 'assets'), base);
     await fs.rm(out, { recursive: true, force: true });

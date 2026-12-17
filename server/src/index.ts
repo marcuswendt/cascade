@@ -20,8 +20,8 @@ import { createMediaRouter } from './routes/media.js';
 import { createSessionRouter } from './routes/session.js';
 import { ProjectRoot } from './project.js';
 import { buildId } from './build.js';
-import { isolationFromEnv, isolationHeaders, precompressed, type StudioIsolation } from './studioStatic.js';
-import { vendorAssets } from './vendorAssets.js';
+import { CompressionCache, compressedStatic, isolationFromEnv, isolationHeaders, sendCompressed, type StudioIsolation } from './studioStatic.js';
+import { resolveVendorDir, sendPlain, vendorAssets } from './vendorAssets.js';
 import { bindWithFallback, DEFAULT_FALLBACK_HOSTS, type BindingController } from './hostBinding.js';
 
 export { createDirectShellCapability } from './shell/service.js';
@@ -180,7 +180,12 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
   // Monaco code editor and wasm-vips. The Vite dev server mounts the same
   // handler (vite.config.ts).
   const vendorRoots = { projectRoot: project.root, installRoot: path.resolve(CASCADE_DIST, '..') };
-  app.use(vendorAssets(() => vendorRoots));
+  // Brotli/gzip at serve time, cached on disk by content (studioStatic.ts):
+  // the 5 MB vips wasm is 1.6 MB brotli. Warmed in the background once bound.
+  const compression = new CompressionCache();
+  app.use(vendorAssets(() => vendorRoots, (req, res, file, type) => {
+    if (!sendCompressed(compression, req, res, file, type)) sendPlain(req, res, file, type);
+  }));
 
   // Serves the built Cascade UI itself — "cascade ." is meant to be one
   // self-contained command, not "run the server, then separately go start
@@ -193,9 +198,8 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     // reload can hand back the previous build's bundle. So: never store it.
     const cacheControl = (filePath: string) =>
       filePath.endsWith('index.html') ? 'no-store' : 'public, max-age=31536000, immutable';
-    // Brotli/gzip siblings written at build time go first (the 5 MB vips wasm
-    // is 1.6 MB brotli); anything without one is served as is.
-    app.use(precompressed(CASCADE_DIST, cacheControl));
+    // The cached compressed copy goes first; anything without one yet is served as is.
+    app.use(compressedStatic(CASCADE_DIST, compression, cacheControl));
     app.use(express.static(CASCADE_DIST, {
       setHeaders(res, filePath) {
         res.setHeader('Cache-Control', cacheControl(filePath));
@@ -222,6 +226,14 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
     fallbackHosts,
     ...(opts.hostRetryMs === undefined ? {} : { retryMs: opts.hostRetryMs }),
   });
+  // Not under vitest: tests start many servers and need the CPU.
+  if (!process.env.VITEST) {
+    binding.ready.then(() => {
+      const roots = [CASCADE_DIST, ...['code-editor', 'wasm-vips'].map((name) => resolveVendorDir(name, vendorRoots)).filter((dir): dir is string => dir !== null)];
+      setTimeout(() => { void compression.warm(roots); }, 1000).unref();
+    }, () => {});
+  }
+  server.on('close', () => compression.stop());
   binding.ready.then((state) => {
     console.log(`🚀 Cascade running on ${scheme}://${state.host}:${PORT}${state.fallback ? ` (fallback; preferred ${HOST} unavailable)` : ''}`);
     console.log(`📁 Project: ${project.root}${project.isGitRepo ? ' (git)' : ' (not a git repo yet)'}`);
