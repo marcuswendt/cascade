@@ -6,6 +6,6 @@ export const definition = {
   outputs: { result: { kind: "data", type: "float" } }
 } as const;
 
-export function execute(node) {
+export function execute(node: any) {
   node.out("result").setValue(7);
 }

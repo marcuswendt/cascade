@@ -15,6 +15,7 @@ import { validateNodeModuleArchitecture } from '../../packages/runtime/src/defin
 import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeHost } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
+import { derivativeOfGraph, nodeLayersOf, projectRootOf } from '../../server/src/derivatives.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
@@ -734,8 +735,9 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
   if (!document || typeof document !== 'object' || !Array.isArray(document.nodes)) {
     throw new Error('Graph document must contain a nodes array');
   }
-  const graphProject = ProjectRoot.forGraph(file);
-  const projectRoot = graphProject.root;
+  // Not a ProjectRoot: a graph whose folder does not exist yet still validates.
+  const projectRoot = projectRootOf(path.resolve(file));
+  const nodeLayers = nodeLayersOf(derivativeOfGraph(projectRoot, path.resolve(file)));
   const registrations: DefinitionNodeRegistration[] = [];
   const deterministic = new Set<string>();
   const seen = new Set<string>();
@@ -758,7 +760,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
       registrations.push(headless);
       continue;
     }
-    const resolved = await projectModuleFile(projectRoot, node, id, graphProject.nodeLayers);
+    const resolved = await projectModuleFile(projectRoot, node, id, nodeLayers);
     const moduleFile = resolved.file;
     if (!moduleFile) {
       unresolved.push(unresolvedModule(id, node, resolved.tried, projectRoot));

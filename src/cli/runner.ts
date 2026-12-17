@@ -6,6 +6,7 @@ import { rewriteAliasedGraph } from './nodeAliases.js';
 import { setEmbeddedCompiler, setProjectModuleCompiler } from '../engine/nodeModuleLoader.js';
 import { compileEmbedded, compileProjectModule } from '../../server/src/compile.js';
 import { ProjectRoot } from '../../server/src/project.js';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import { cascadeVersion, formatStageTrace } from '../../server/src/stageCache.js';
 import { graphSeed } from '../../packages/runtime/src/seed.js';
 import { installProjectStages } from './projectStages.js';
@@ -136,8 +137,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
   }
 
   // Create environment-specific managers
-  const graphProject = ProjectRoot.forGraph(file);
-  const projectRoot = graphProject.root;
+  const projectRoot = projectRootOf(path.resolve(file));
 
   if (validateOnly || checkOnly) {
     if (options.fix && await rewriteAliasedGraph(path.resolve(file), moduleDefinitions)) {

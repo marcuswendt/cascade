@@ -214,7 +214,8 @@ describe('one node body, two hosts', () => {
 
     // The editor engine: the player's asset store, the same compiled module.
     const { LocalEngine } = await import('@/player/editorEngine');
-    const compiled = await import(`${pathToFileURL(path.join(root, '.cascade-cache', 'nodes', 'Tint.mjs')).href}?engine`);
+    const compiledName = fs.readdirSync(path.join(root, '.cascade-cache', 'nodes')).find((name) => /^Tint-[0-9a-f]{8}\.mjs$/.test(name))!;
+    const compiled = await import(`${pathToFileURL(path.join(root, '.cascade-cache', 'nodes', compiledName)).href}?engine`);
     const prepared = await prepareExport(file);
     const engine = await LocalEngine.create({
       document: prepared.document,
