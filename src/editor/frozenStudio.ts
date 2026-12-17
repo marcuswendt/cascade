@@ -40,6 +40,11 @@ export function frozenAnswer(manifest: FrozenStudioManifest, method: string, url
     const code = own(manifest.embedded, String((JSON.parse(body ?? '{}') as { code?: unknown }).code ?? ''));
     return code === undefined ? { status: 404, body: { error: 'This embedded module is not in this export' } } : { status: 200, body: code };
   }
+  // The derivative it was exported in, so the page shows that mode. Its parent graph is not in the export: no link.
+  if (route === '/api/derivatives' && get) {
+    const stamp = manifest.derivative;
+    return { status: 200, body: { derivatives: stamp ? [{ id: stamp.id, name: stamp.name, studioMode: stamp.studioMode, parent: stamp.parent, graph: manifest.graph.file }] : [], current: stamp?.id ?? null } };
+  }
   if (route === '/api/panels') return { status: 200, body: { panels: manifest.panel ? [manifest.panel.meta] : [] } };
   if (route === '/api/project/capability') return { status: 200, body: { capability: 'frozen' } };
   if (route === '/api/project') return get

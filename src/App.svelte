@@ -926,7 +926,7 @@
       const listed = Array.isArray(graphs) ? graphs.map((g: unknown) => typeof g === 'string' ? g : (g as { file?: string })?.file) : [];
       // `?derivative=<id>` opens a brand derivative as its own variation: its
       // graph, its nodes/ first (src/engine/derivativeScope.ts), its parent linked.
-      const derivativeId = currentDerivative();
+      const derivativeId = currentDerivative() ?? frozenStudio()?.derivative?.id ?? null;
       if (derivativeId) {
         const badge = await import('./editor/DerivativeBadge.svelte');
         DerivativeBadge = badge.default;

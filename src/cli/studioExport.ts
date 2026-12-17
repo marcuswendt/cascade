@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileProjectModule, compileProjectPanel } from '../../server/src/compile.js';
 import type { ProjectRoot } from '../../server/src/project.js';
+import type { DerivativeStamp } from '../../server/src/derivatives.js';
 import { resolveVendorDir, WASM_VIPS_BROWSER_FILES } from '../../server/src/vendorAssets.js';
 import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
@@ -32,6 +33,8 @@ export interface FrozenStudioManifest {
   /** The graph's own panel (`editor.panel`): what `GET /api/panels` lists for it, and its compiled ESM. */
   readonly panel?: { readonly meta: Awaited<ReturnType<ProjectRoot['panelMeta']>>; readonly code: string };
   readonly project: { readonly name: string };
+  /** The brand derivative active when it was exported (the graph sits in its folder): Studio shows its mode. Absent: none. */
+  readonly derivative?: DerivativeStamp;
   /** The Studio "Open Studio" hands the session to (`--studio-url`, else `editor.studio.url`). Absent: no link. */
   readonly studioUrl?: string;
   /** The mode the page opens on without `?mode=` (`--mode`). Absent: Editor. */
@@ -129,6 +132,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     graph: { file: plan.graph, document: { ...document, editor, nodes: document.nodes.map((node) => (node.module && Object.prototype.hasOwnProperty.call(compiled, node.module.replace(/^project\./, '')) ? { ...node, source: 'project' } : node)) } },
     nodes, compiled, embedded: {},
     project: { name: path.basename(project.root) },
+    ...(plan.derivative ? { derivative: plan.derivative } : {}),
     ...(studioUrl ? { studioUrl } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
   };

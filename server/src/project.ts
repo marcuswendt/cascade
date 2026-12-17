@@ -476,14 +476,30 @@ export class ProjectRoot {
     return fs.readFile(full, 'utf-8');
   }
 
-  async writeNodeModuleFile(moduleName: string, relativeFile: string, content: string): Promise<void> {
-    const full = this.resolve(path.join('nodes', moduleName, relativeFile));
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, content, 'utf-8');
+  /**
+   * Where a write to `moduleName` lands: the folder a read resolves to when the module
+   * exists (so an edit saves the file that was opened), else the first node layer, which
+   * for a derivative is its own `nodes/`. A new module never lands in the parent's.
+   */
+  writableNodeModuleDir(moduleName: string): string {
+    const resolved = this.nodeModuleDir(moduleName);
+    if (fssync.existsSync(path.join(this.root, resolved, 'index.ts'))) return resolved;
+    return path.join(this.nodeLayers[0], moduleName);
   }
 
-  async ensureNodeModuleScaffold(moduleName: string): Promise<void> {
-    const dir = this.resolve(path.join('nodes', moduleName));
+  /** Writes through `writableNodeModuleDir`; returns the project-relative folder written to. */
+  async writeNodeModuleFile(moduleName: string, relativeFile: string, content: string): Promise<string> {
+    const folder = this.writableNodeModuleDir(moduleName);
+    const full = this.resolve(path.join(folder, relativeFile));
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, content, 'utf-8');
+    return folder;
+  }
+
+  /** Creates `<layer>/<moduleName>/index.ts` unless the module exists; returns its project-relative folder. */
+  async ensureNodeModuleScaffold(moduleName: string): Promise<string> {
+    const folder = this.writableNodeModuleDir(moduleName);
+    const dir = this.resolve(folder);
     await fs.mkdir(dir, { recursive: true });
     const indexPath = path.join(dir, 'index.ts');
     if (!fssync.existsSync(indexPath)) {
@@ -496,6 +512,7 @@ export class ProjectRoot {
         'utf-8'
       );
     }
+    return folder;
   }
 }
 

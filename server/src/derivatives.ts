@@ -33,6 +33,20 @@ export interface Derivative {
   readonly libs: Readonly<Record<string, number>>;
 }
 
+/** What an export records of the derivative it was made in: who it is and what it came from, no paths. */
+export interface DerivativeStamp {
+  readonly id: string;
+  readonly name: string;
+  readonly studioMode: string;
+  readonly parent: string;
+  readonly parentGraph?: string;
+}
+
+export function derivativeStamp(derivative: Derivative): DerivativeStamp {
+  const { id, name, studioMode, parent, parentGraph } = derivative;
+  return { id, name, studioMode, parent, ...(parentGraph ? { parentGraph } : {}) };
+}
+
 /** The nearest folder at or above `graphFile` holding cascade.json, else the graph's folder. */
 export function projectRootOf(graphFile: string): string {
   const start = path.dirname(path.resolve(graphFile));

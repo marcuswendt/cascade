@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { moduleDirectory, rewriteRelativeImports } from './moduleImports';
+  import { withDerivative } from '@/engine/derivativeScope';
   import { createHostedCodeEditor, type CodeEditorHandle } from './codeEditorHost';
   import { compileAndExecute } from './utils/compileNodeCode';
   import type { Node } from '@/nodes/Node';
@@ -229,14 +230,14 @@ declare const graph: any;
     const name = projectModuleName();
     if (!name) return;
     try {
-      const response = await fetch(`/api/nodes/${encodeURIComponent(name)}/index.ts`);
+      const response = await fetch(withDerivative(`/api/nodes/${encodeURIComponent(name)}/index.ts`));
       if (response.ok) projectSource = await response.text();
     } catch {
       // Leave projectSource null: the editor then shows whatever the node
       // carries, and Compile is blocked for project modules regardless.
     }
     try {
-      const resolved = await fetch(`/api/nodes/${encodeURIComponent(name)}/path`);
+      const resolved = await fetch(withDerivative(`/api/nodes/${encodeURIComponent(name)}/path`));
       if (resolved.ok) displayPath = (await resolved.json()).path ?? displayPath;
     } catch {
       // A missing path is cosmetic.
@@ -335,7 +336,7 @@ declare const graph: any;
     if (!name || !editor) return;
     status = 'compiling';
     try {
-      const response = await fetch(`/api/nodes/${encodeURIComponent(name)}/index.ts`, {
+      const response = await fetch(withDerivative(`/api/nodes/${encodeURIComponent(name)}/index.ts`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: editor.getValue() }),
@@ -485,7 +486,7 @@ export function execute(node, graph) {
     let code = projectSource;
     if (code === null) {
       try {
-        const response = await fetch(`/api/nodes/${encodeURIComponent(name)}/index.ts`);
+        const response = await fetch(withDerivative(`/api/nodes/${encodeURIComponent(name)}/index.ts`));
         if (!response.ok) throw new Error(await response.text());
         code = await response.text();
       } catch (error) {
@@ -530,17 +531,20 @@ export function execute(node, graph) {
     const editorCode = editor?.getValue() ?? node.code ?? '';
     // Mirror of the embed case, and wrong for longer: embedded code is compiled
     // from the project root, and it is about to live in nodes/<name>/ where a
-    // root-relative specifier points at nothing.
-    const code = rewriteRelativeImports(editorCode, '', moduleDirectory(name));
+    // root-relative specifier points at nothing. In derivative mode the folder is
+    // the derivative's nodes/<name>/, which the scaffold reports.
+    let code = editorCode;
     try {
-      const scaffold = await fetch('/api/nodes', {
+      const scaffold = await fetch(withDerivative('/api/nodes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
       if (!scaffold.ok) throw new Error(await scaffold.text());
+      const folder = (await scaffold.json().catch(() => null))?.folder;
+      code = rewriteRelativeImports(editorCode, '', typeof folder === 'string' ? folder : moduleDirectory(name));
 
-      const write = await fetch(`/api/nodes/${encodeURIComponent(name)}/index.ts`, {
+      const write = await fetch(withDerivative(`/api/nodes/${encodeURIComponent(name)}/index.ts`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: code }),

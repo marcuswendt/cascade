@@ -7,6 +7,7 @@
  * Marcus's "Claude writes everything" direction).
  */
 import { Router } from 'express';
+import path from 'node:path';
 import type { ProjectRoot } from '../project.js';
 import { PathSafetyError } from '../pathSafety.js';
 import { autoCommit } from '../git.js';
@@ -30,6 +31,8 @@ function handleError(res: import('express').Response, err: unknown) {
 /** A boot asks for every module in one request; this bounds what one request
  *  may make the server compile. */
 const MAX_BATCH_MODULES = 500;
+
+const posix = (folder: string) => folder.split(path.sep).join('/');
 
 type ModuleFacts = { runsOn: 'portable' | 'server' | 'browser'; icon: string | null };
 
@@ -220,10 +223,11 @@ export function createNodesRouter(project: ProjectRoot): Router {
         res.status(400).json({ error: 'body must be { content: string }' });
         return;
       }
-      await project.writeNodeModuleFile(req.params.moduleName, rel, content);
+      // `?derivative=<id>`: an existing module saves where it resolves, a new one in the derivative's nodes/.
+      const folder = posix(await project.forDerivative(req.query.derivative).writeNodeModuleFile(req.params.moduleName, rel, content));
       forget(req.params.moduleName);
-      const { committed } = await autoCommit(project.root, `Update node ${req.params.moduleName}/${rel}`, [`nodes/${req.params.moduleName}`]);
-      res.json({ ok: true, committed });
+      const { committed } = await autoCommit(project.root, `Update node ${req.params.moduleName}/${rel}`, [folder]);
+      res.json({ ok: true, folder, committed });
     } catch (err) {
       handleError(res, err);
     }
@@ -238,10 +242,10 @@ export function createNodesRouter(project: ProjectRoot): Router {
         res.status(400).json({ error: 'body must include { name: string }' });
         return;
       }
-      await project.ensureNodeModuleScaffold(name);
+      const folder = posix(await project.forDerivative(req.query.derivative).ensureNodeModuleScaffold(name));
       forget(name);
-      const { committed } = await autoCommit(project.root, `Scaffold node ${name}`, [`nodes/${name}`]);
-      res.json({ ok: true, name, committed });
+      const { committed } = await autoCommit(project.root, `Scaffold node ${name}`, [folder]);
+      res.json({ ok: true, name, folder, committed });
     } catch (err) {
       handleError(res, err);
     }

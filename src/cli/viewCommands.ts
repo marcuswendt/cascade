@@ -12,7 +12,7 @@
  */
 
 import fs from 'node:fs';
-import { projectRootOf } from '../../server/src/derivatives.js';
+import { derivativeOfGraph, projectRootOf } from '../../server/src/derivatives.js';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { buildDeepLinkUrl } from '../utils/deepLink.js';
@@ -166,9 +166,15 @@ export async function openGraph(file: string, options: OpenOptions): Promise<Ope
   }
   if (!status.url) throw new Error(`Studio for ${project} is not listening yet; see ${status.logFile}`);
 
-  const url = buildDeepLinkUrl(status.url, { graph: path.relative(project, graph).split(path.sep).join('/'), node: options.node ?? lock?.node, frame: options.frame, lock: lock?.id });
+  const url = openUrl(status.url, project, graph, { node: options.node ?? lock?.node, frame: options.frame, lock: lock?.id });
   if (options.browser) spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
   return { graph, project, url, started, opened: options.browser };
+}
+
+/** The Studio URL for `graph` in `project`; a graph inside a brand derivative carries `derivative=<id>`. */
+export function openUrl(base: string, project: string, graph: string, link: { node?: string; frame?: number; lock?: string } = {}): string {
+  const derivative = derivativeOfGraph(project, graph)?.id;
+  return buildDeepLinkUrl(base, { graph: path.relative(project, graph).split(path.sep).join('/'), ...(derivative ? { derivative } : {}), ...link });
 }
 
 export const VIEW_USAGE = `Usage:
@@ -177,6 +183,7 @@ export const VIEW_USAGE = `Usage:
 
 params  Published parameters and each node's stored props, in chain order. Does not cook.
 open    Start Studio for the graph's folder if it is not running and open it on that graph.
+        A graph inside a brand derivative opens in its derivative mode (derivative=<id> in the URL).
         --node selects that node (a subnet path like /sub/blur works), centres the canvas on it and shows it in the viewer.
         --frame seeks the timeline to that frame. Studio ignores an unknown node or an out-of-range frame.
         --lock <id> opens on the node a lock was made from (the lock must come from this graph); --node overrides the node.

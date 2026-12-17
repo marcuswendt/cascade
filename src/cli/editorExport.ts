@@ -40,6 +40,7 @@ import {
 } from '../../packages/runtime/src/editor/index.js';
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
+import { derivativeStamp, type DerivativeStamp } from '../../server/src/derivatives.js';
 import { moduleId, projectModuleFile } from './projectRuntime.js';
 import { canonicalFuturePath, exists, inside, playerFile, staticRuntimePlugin } from './webBuild.js';
 
@@ -85,6 +86,8 @@ export interface ExportPlan {
   readonly version: 1;
   readonly editor: Readonly<{ id: string; title?: string; graphVersion: string }>;
   readonly graph: string;
+  /** The brand derivative the graph was exported from (a graph inside its folder); absent for a project graph. */
+  readonly derivative?: DerivativeStamp;
   readonly nodes: readonly PlanNode[];
   /** Nodes in the graph that do not ship. */
   readonly excluded: readonly string[];
@@ -154,7 +157,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     const id = moduleId(node as never);
     const builtin = builtinNodeRegistration(id);
     if (builtin) { definitions.set(node.id, builtin.definition); continue; }
-    const resolved = await projectModuleFile(project.root, node as never, id);
+    const resolved = await projectModuleFile(project.root, node as never, id, project.nodeLayers);
     if (!resolved.file) { notExportable.push(`${node.id} (${id}: no project module found)`); continue; }
     const sourceFile = project.resolve(path.relative(project.root, resolved.file));
     const code = await fs.readFile(sourceFile, 'utf8');
@@ -269,6 +272,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     version: 1,
     editor: { id: editor.id, ...(editor.title ? { title: editor.title } : {}), graphVersion },
     graph: path.basename(graphFile),
+    ...(project.derivative ? { derivative: derivativeStamp(project.derivative) } : {}),
     nodes: planNodes,
     excluded: source.nodes.filter((node) => !selected.has(node.id)).map((node) => node.id),
     parameters: (editor.parameters ?? []).map((item) => `${item.id} → ${item.node}.${item.prop}`),
@@ -285,6 +289,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
 export function formatPlan(plan: ExportPlan): string {
   const lines: string[] = [];
   lines.push(`Editor ${plan.editor.title ?? plan.editor.id} (${plan.editor.id}, ${plan.editor.graphVersion}) from ${plan.graph}`);
+  if (plan.derivative) lines.push(`Derivative ${plan.derivative.studioMode} (${plan.derivative.id}), from ${plan.derivative.parent}`);
   lines.push('', `Nodes shipped (${plan.nodes.length}):`);
   for (const node of plan.nodes) lines.push(`  ${node.id}  ${node.module}${node.kind === 'frozen' ? '  [frozen snapshot]' : ''}${node.props.length ? `  props: ${node.props.join(', ')}` : ''}`);
   lines.push('', `Not shipped (${plan.excluded.length}): ${plan.excluded.join(', ') || 'none'}`);

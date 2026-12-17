@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectRoot } from './project.js';
+import { listDerivatives } from './derivatives.js';
 import { createDebouncer, systemClock, systemWatch, type WatcherSeams, type WatchHandle } from './watchSeam.js';
 
 export type NodeChangeListener = (moduleName: string) => void;
@@ -77,6 +78,12 @@ export function createNodeWatcher(project: ProjectRoot, seams: WatcherSeams = {}
   }
 
   watch(project.resolve('nodes'), 'project');
+  // Each derivative's own nodes/ (derivatives.ts), so a save in derivative mode reloads like any other.
+  try {
+    for (const derivative of listDerivatives(project.root)) watch(project.resolve(path.join(derivative.folder, 'nodes')), 'project');
+  } catch (error) {
+    console.warn('[node watch] could not list derivatives', error);
+  }
   // A shared library reached through the project's `shared/` link is edited
   // just as often, and a project that re-exports one of its nodes has to see
   // that change too. realpath because fs.watch does not follow the link.
