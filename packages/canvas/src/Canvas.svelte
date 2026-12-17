@@ -8,6 +8,7 @@
   import { pickDropPort, connectDroppedWire } from './canvas/connectionDrop';
   import { collectFanInSources, connectFanInSources } from './canvas/variadicFanIn';
   import { computeGraphFocus, wireRole, nodeEmphasis } from './graphFocus';
+  import { annotationBox, elementBoxes } from './link';
   import { onMount, onDestroy, tick, createEventDispatcher, setContext } from 'svelte';
   import { PortGeometry, PORT_GEOMETRY_CONTEXT } from './portGeometry';
   import type { Graph, CanvasAnnotation, Annotation, Node, Connection } from './types';
@@ -625,6 +626,8 @@
 
   // Filter annotations to only show those in current network level (uses same logic as nodes)
   $: annotations = getVisibleElements(graph.annotations, currentNetwork);
+  // What a linked line end follows (./link): nodes move through nodePositions, annotations through this list.
+  $: linkBoxes = elementBoxes(nodePositions, annotations, $nodePreviews ? { width: 240, height: 180 } : { width: 120, height: 80 });
 
   /** A pointer position in canvas (graph) coordinates under the current pan and zoom. */
   function toCanvasPoint(pointer: { clientX: number; clientY: number }): { x: number; y: number } {
@@ -2184,18 +2187,8 @@
     visibleNodes.forEach(node => include(node.position.x, node.position.y, node.position.x + nodeWidth, node.position.y + nodeHeight));
 
     annotations.forEach(annotation => {
-      const { x, y } = annotation.position;
-      if (annotation.type === 'Line') {
-        include(x, y, annotation.endPosition?.x ?? x, annotation.endPosition?.y ?? y);
-      } else if (annotation.type === 'Polyline') {
-        if (annotation.points && annotation.points.length > 0) annotation.points.forEach(point => include(point.x, point.y));
-        else include(x, y);
-      } else {
-        // text, image, group: use position and size
-        const width = annotation.size?.width || (annotation.type === 'Text' ? 540 : annotation.type === 'Image' ? 200 : 300);
-        const height = annotation.size?.height || (annotation.type === 'Text' ? 60 : annotation.type === 'Image' ? 150 : 200);
-        include(x, y, x + width, y + height);
-      }
+      const box = annotationBox(annotation);
+      include(box.x, box.y, box.x + box.width, box.y + box.height);
     });
 
     return minX === Infinity ? null : { minX, minY, maxX, maxY };
@@ -3180,6 +3173,7 @@
           {isEditing}
           {isDragging}
           isDropTarget={dropTargets.has(annotation.id)}
+          {...(annotation.type === 'Line' ? { elementBoxes: linkBoxes } : {})}
           on:click={(e: CustomEvent<{id: string; event: MouseEvent}>) => handleAnnotationClick(e.detail.id, e.detail.event)}
           on:dblclick={(e: CustomEvent<{id: string; event: MouseEvent}>) => handleAnnotationDoubleClick(e.detail.id, e.detail.event)}
           on:mousedown={(e: CustomEvent<{id: string; event: MouseEvent; width?: number; height?: number}>) => {

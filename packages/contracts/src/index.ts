@@ -14,6 +14,7 @@ export * from "./editorScripts.js";
 export * from "./editorSession.js";
 export * from "./editorShared.js";
 export * from "./geometry.js";
+export * from "./link.js";
 export * from "./particles.js";
 export * from "./scene.js";
 export * from "./series.js";

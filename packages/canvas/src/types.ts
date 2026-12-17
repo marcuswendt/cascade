@@ -29,3 +29,19 @@ export type CanvasAnnotation = Bound<'canvasAnnotation'>;
 export type Connection = Bound<'connection'>;
 /** The host's mutation surface for the document (Studio: StudioGraphController). */
 export type CanvasController = Bound<'controller'>;
+
+/**
+ * The Link module on a line annotation. Mirrors `CascadeDocumentLink` in
+ * packages/contracts/src/link.ts (the saved form), which the canvas cannot
+ * import; tests/canvas-link.test.ts checks the two stay the same shape.
+ */
+export type LinkMark = 'open' | 'picked' | 'dropped';
+export interface LineLink {
+  /** Element id (node or annotation) the start follows; drawn `position` when unset. */
+  readonly from?: string;
+  /** Element id the end follows; drawn `endPosition` when unset. */
+  readonly to?: string;
+  readonly label?: string;
+  /** `open` when absent. */
+  readonly mark?: LinkMark;
+}

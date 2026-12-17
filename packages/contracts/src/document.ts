@@ -1,4 +1,5 @@
 import type { EditorDeclaration } from "./editor.js";
+import type { CascadeDocumentLink } from "./link.js";
 import type { SerializableValue } from "./values.js";
 
 export interface CascadeDocumentNode {
@@ -27,7 +28,8 @@ export interface CascadeDocumentNode {
   readonly params?: readonly Readonly<{ name: string; value?: unknown }>[] | Readonly<Record<string, unknown>>;
 }
 
-export interface CascadeDocumentAnnotation {
+/** An annotation; a `Line` may also carry a Link (`from`, `to`, `label`, `mark`; see `link.ts`). */
+export interface CascadeDocumentAnnotation extends CascadeDocumentLink {
   readonly id: string;
   readonly type: string;
   readonly parent?: string;

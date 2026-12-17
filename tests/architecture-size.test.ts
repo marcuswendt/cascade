@@ -114,7 +114,10 @@ const LIMIT = 750;
 // 2026-12-16 Viewer Fill, expires 2027-01-31: raised 118,201 → 118,493 (+292) for Fill and Original
 // (fillFrame.ts, FillView.svelte, the frame inside the picture in pictureRect, the cook key on the
 // frame cache); measured 118,493 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 118753;
+// 2026-12-17 canvas Link module, expires 2027-01-31: raised 118,753 → 118,966 (+213) for Links on line
+// annotations (contracts link.ts, canvas link.ts, the label and marks in LineAnnotationUI, Graph read/write);
+// measured 118,966 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 118966;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

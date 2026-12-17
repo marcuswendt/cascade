@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.2 — 2026-12-17
+
+### Added
+
+- Line annotations carry an optional Link: `from` and `to` (node or annotation ids), a `label` drawn at the line's middle, and a `mark` of `open` (the default, left out of the file), `picked` (accent colour, heavier) or `dropped` (dashed, faded, label struck through). A linked end follows its element's edge as it moves; an unlinked end, or one naming an element not on this level, keeps the drawn position. Pasting re-points a link at the copied element. Graphs without Links load and save unchanged. The saved shape is `CascadeDocumentLink` in `packages/contracts/src/link.ts`.
+
 ## 0.26.1 — 2026-12-16
 
 ### Changed

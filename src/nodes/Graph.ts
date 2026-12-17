@@ -28,6 +28,7 @@ import { moduleNodeFunction } from './definition/projectDefinition.js';
 import { normalizeColor, isColorValue } from '../utils/colorUtils.js';
 import { canConnect, normalizeType } from '../types/coreTypes.js';
 import { bundleSchemasCompatible, unknownFieldMessage } from '../../packages/contracts/src/bundle.js';
+import { pickLink } from '../../packages/contracts/src/link.js';
 import { parseBundleFieldPath, remoteBundlePath } from '../../packages/runtime/src/expressions/bundlePaths.js';
 import { CookScheduler } from './CookScheduler.js';
 
@@ -91,7 +92,7 @@ export type CanvasAnnotation = Annotation & {
   src?: string;
   endPosition?: { x: number; y: number };
   points?: { x: number; y: number }[];
-};
+} & Pick<LineAnnotation, 'from' | 'to' | 'label' | 'mark'>;
 
 export class Graph implements GraphHost<Node> {
   private _elements: Node[] = [];
@@ -1032,6 +1033,7 @@ export class Graph implements GraphHost<Node> {
           if (annData.endPosition) {
             (annotationInstance as LineAnnotation).endPosition = annData.endPosition;
           }
+          (annotationInstance as LineAnnotation).readLink(annData);
           break;
         case 'Polyline':
           annotationInstance = new PolylineAnnotation(annData.id, this);
@@ -1377,6 +1379,7 @@ export class Graph implements GraphHost<Node> {
         if (ann.size) serialized.size = ann.size;
         if (annAny.points) serialized.points = annAny.points.map((p: { x: number; y: number }) => [p.x, p.y]);
         if (annAny.endPosition) serialized.endPosition = [annAny.endPosition.x, annAny.endPosition.y];
+        if (ann instanceof LineAnnotation) Object.assign(serialized, pickLink(annAny));
         if (ann.style) serialized.style = ann.style;
         if (ann.caption !== undefined) serialized.caption = ann.caption;
         if (ann.containedElements) serialized.containedElements = [...ann.containedElements];
@@ -2034,6 +2037,7 @@ export class Graph implements GraphHost<Node> {
                 ? { x: annData.endPosition[0] || 0, y: annData.endPosition[1] || 0 }
                 : { x: annData.endPosition.x || 0, y: annData.endPosition.y || 0 };
             }
+            (annotation as LineAnnotation).readLink(annData);
             break;
           case 'Polyline':
             annotation = new PolylineAnnotation(annData.id, graph);

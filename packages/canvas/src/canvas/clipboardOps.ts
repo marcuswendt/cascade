@@ -163,6 +163,9 @@ export async function pasteClipboardData(ctx: PasteContext, clipboardData: any):
       parent: undefined,
       position: translate(Array.isArray(position) ? { x: position[0], y: position[1] } : position),
       endPosition: annotationData.endPosition ? translate(annotationData.endPosition) : undefined,
+      // A link to a copied element follows the copy; to anything else, the original.
+      from: annotationData.from && (nodeIdMap.get(annotationData.from) || annotationIdMap.get(annotationData.from) || annotationData.from),
+      to: annotationData.to && (nodeIdMap.get(annotationData.to) || annotationIdMap.get(annotationData.to) || annotationData.to),
       points: annotationData.points?.map(translate),
       containedElements: annotationData.containedElements?.flatMap((id: string) => {
         const mapped = nodeIdMap.get(id) || annotationIdMap.get(id);
