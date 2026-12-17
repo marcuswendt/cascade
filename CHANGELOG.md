@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.3 — 2026-12-17
+
+### Added
+
+- Node version pins. A definition takes `version` (a positive integer, 1 when left out), and a graph can name `project.<name>@<N>`: `nodes/<name>@<N>/` (a frozen copy) when it exists, else `nodes/<name>/` when that is version N. A missing version fails `check`, `run`, export and the Studio load with `node/missing-version`, listing the versions there are; a frozen copy declaring another version is `node/version-mismatch`. A bare name is the current version, so graphs without pins load and save unchanged. For brand derivatives that keep `pulse-volume@N` while the core moves on. doc/PROJECT_AUTHORING.md, "Version a node and pin it".
+
 ## 0.26.2 — 2026-12-17
 
 ### Added

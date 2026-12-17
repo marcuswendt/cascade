@@ -437,6 +437,15 @@ The graph file is not rewritten on load. `cascade check <graph> --fix` (MCP `che
 
 Prop spellings have core-wide aliases: a prop `dpi` also accepts `ppi`, and `enabled` also accepts `go` and `approve`, wherever a definition declares the convention name and not the old one (warning `node/deprecated-prop-alias`; `check --fix` renames them). Name a new prop `dpi` or `enabled`, not the old spelling.
 
+#### Version a node and pin it
+
+A graph that must keep an older behaviour of a project node (a brand derivative built on `pulse-volume`) pins it: `"module": "project.pulse-volume@2"`. A bare `project.pulse-volume` always means the current version, so graphs without pins load and save exactly as before.
+
+- The definition's `version` (a positive integer, `version: 3`) is the current version of `nodes/<name>/`; a definition without one is version 1.
+- An older version lives frozen in its own folder, `nodes/<name>@<N>/index.ts`: copy the folder before changing the node and raising `version`. If that copy declares a `version`, it must be N (`node/version-mismatch` otherwise).
+- `<name>@N` resolves to `nodes/<name>@N/` when it exists, else to `nodes/<name>/` when that is version N. Anything else fails `check`, `run` and the Studio load with `node/missing-version`, listing the versions there are. A pin never falls back to another version.
+- One graph can hold several versions side by side; each is its own module (`project.pulse-volume@2` and `project.pulse-volume` cook independently).
+
 #### Prefer the vector types
 
 Anything with an x and a y is **one** `vec2`, not two floats. `vec3` and `vec4` likewise, with `vec2i`, `vec3i` and `vec4i` for integer counts and pixel sizes. Positions, offsets, sizes, scales, resolutions and colours with alpha are single ports.
