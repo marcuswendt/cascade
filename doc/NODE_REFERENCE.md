@@ -21,7 +21,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
-- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
+- **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
@@ -700,6 +700,34 @@ Runs on `portable`. Category `data`. Tags: choose, select, branch, route.
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `output` | `any` |  |  |  |
+
+### `cascade.core.Thread`
+
+Thread — One line of work: In is what it is given, Out is what it produced. The work happens outside the graph; its results are recorded in `out` and passed on.
+
+Runs on `portable`. Category `data`. Tags: thread, agent, task, work, canvas, board, in, out.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `in` | `any` |  |  | In: what the thread is given (briefs, references, another thread's Out). One wire per item. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `thread` | `string` | `""` |  | Id of the thread doing the work (in Cairn, the agent's thread id). Empty for a thread not yet started. |
+| `title` | `string` | `""` |  | What the thread is for, in a few words; a canvas shows it on the node. |
+| `out` | `any` | `[]` |  | The thread's results, recorded by whoever does the work. A list; a single value is passed on as a list of one. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `out` | `array` |  |  | Out: what the thread produced, in order (the `out` prop). |
+| `given` | `array` |  |  | The In values as a list, unconnected entries dropped. |
+| `thread` | `string` |  |  | The `thread` id, for a host that follows it. |
 
 ### `cascade.core.Time`
 

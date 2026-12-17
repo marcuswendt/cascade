@@ -12,6 +12,7 @@ import {
   previousRegistration,
   subnetRegistration,
 } from "./structural.js";
+import { threadRegistration } from "./thread.js";
 import { timeRegistration } from "./time.js";
 
 export {
@@ -32,6 +33,7 @@ export {
   selectRegistration,
   subnetRegistration,
   switchRegistration,
+  threadRegistration,
   timeRegistration,
 };
 
@@ -54,6 +56,7 @@ export const coreNodeRegistrations: readonly DefinitionNodeRegistration[] = Obje
   previousRegistration,
   frozenRegistration,
   cacheRegistration,
+  threadRegistration,
 ]);
 
 const registrationsById = new Map(

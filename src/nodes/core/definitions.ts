@@ -31,6 +31,7 @@ import {
   randomRegistration,
   remapRegistration,
   selectRegistration,
+  threadRegistration,
   timeRegistration,
 } from '../../../packages/runtime/src/builtins/core/index.js';
 import { registerDefinitionNodes } from '../definition/DefinitionNode.js';
@@ -50,4 +51,5 @@ registerDefinitionNodes([
   remapRegistration,
   mergeRegistration,
   selectRegistration,
+  threadRegistration,
 ]);
