@@ -88,6 +88,17 @@ Offline image rendering uses Skia through `@napi-rs/canvas`, an optional depende
 npm install -g @napi-rs/canvas
 ```
 
+Two Studio extras are separate installs, so the CLI package stays small. Studio finds each at serve time in the project, beside the Cascade install or in the global `node_modules`, and works without them:
+
+- The Monaco code editor is its own package, `@field/cascade-code-editor` (served from `/vendor/code-editor/`). Without it, code panels open as a plain text area.
+- `wasm-vips` is an optional peer (served from `/vendor/wasm-vips/`). Without it, Studio's image kernels run on the slower JS kernels and the browser console says so.
+
+```bash
+npm install -g @field/cascade-code-editor wasm-vips@0.0.19
+```
+
+Studio compresses what it serves (brotli or gzip) on first start and caches the result on disk by content, in `CASCADE_COMPRESS_CACHE` or `~/.cache/cascade/compressed` (`$XDG_CACHE_HOME` when set); `CASCADE_COMPRESS_CACHE=off` turns it off. A file not compressed yet goes out as is.
+
 Inside a project, `cascade` is aliased to this package, so a node importing `cascade/contracts` or `cascade/runtime` resolves here rather than to the unrelated `cascade` package on npm.
 
 ## Develop Cascade
@@ -422,7 +433,8 @@ The root `cascade` package is the distribution and CLI owner. The two internal w
 
 Studio builds with Vite 8 and the Svelte plugin 7. It uses Dockview 8 through
 the public `dockview` package. Monaco and its native editor/TypeScript workers
-load only when a code panel opens. All rendered Markdown passes through one
+are built in the `@field/cascade-code-editor` workspace (packages/code-editor)
+and load from `/vendor/code-editor/` only when a code panel opens. All rendered Markdown passes through one
 Marked and DOMPurify boundary before entering the DOM.
 
 ## Subnets and `.cascade` files

@@ -13,6 +13,10 @@ Notable changes to Cascade. Newest first.
 
 - A graph's project root is the nearest folder at or above it holding `cascade.json` (the graph's own folder when there is none), for `run`, `check`, `look`, `sweep`, `lock`, `ladder`, `open`, `share` and exports. A graph in a project subfolder now loads the project's `nodes/`, libraries and cache. `cascade render` still writes `renders/` beside the graph.
 - Saving a symlinked graph writes through the link (CLI and Studio) instead of replacing it with a copy.
+- A smaller npm package. The Monaco code editor is its own package, `@field/cascade-code-editor` (TypeScript language only), which Studio loads from `/vendor/code-editor/` when it is installed; without it code panels are a plain text area. Install it with `npm install -g @field/cascade-code-editor` (or in the project).
+- `wasm-vips` is an optional peer dependency instead of a bundled one. Studio serves it from `/vendor/wasm-vips/` when installed (project, beside the Cascade install, or global) and `export --studio` copies it in; without it the image kernels fall back to the JS kernels and the console prints the install command, `npm install wasm-vips@0.0.19`.
+- Studio compresses at serve time instead of shipping a `.br` and `.gz` beside every built file. Brotli and gzip are made in the background after the server binds and cached on disk by content in `CASCADE_COMPRESS_CACHE` or `~/.cache/cascade/compressed` (`off` disables); a file not cached yet is served uncompressed.
+- The Studio derivative badge and the wasm-vips loader load lazily, keeping first paint under its bundle budget.
 
 ### Fixed
 
