@@ -14,7 +14,8 @@
  * quiet machine.
  *
  * Full: packages build -> types (src + tests, server) -> package types ->
- * node reference -> svelte-check -> vitest -> package tests -> Studio bundle
+ * node reference -> svelte-check -> vitest -> package tests -> packed imports
+ * (scripts/check-pack.mjs, on the current dist/) -> Studio bundle
  * budget. Prints each step's time and the load average, since timings on a
  * shared machine mean little without it.
  */
@@ -256,6 +257,9 @@ const steps = [
       for (const name of ['contracts', 'runtime', 'kit']) run(node, ['--test', 'test/*.test.mjs'], { cwd: path.join(root, 'packages', name) });
     },
   },
+  // Every bare import in the packed tarball resolves from an install (0.26.4
+  // shipped a CLI importing an unpublished workspace package). Reads dist/.
+  { name: 'packed imports', run: () => run(node, ['scripts/check-pack.mjs']), skip: fast },
   { name: 'Studio bundle budget', run: () => run(node, ['scripts/bundle-budget.mjs']), skip: fast },
   {
     name: 'svelte-check (finished)',

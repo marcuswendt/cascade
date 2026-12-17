@@ -14,6 +14,10 @@ Notable changes to Cascade. Newest first.
 - A graph's project root is the nearest folder at or above it holding `cascade.json` (the graph's own folder when there is none), for `run`, `check`, `look`, `sweep`, `lock`, `ladder`, `open`, `share` and exports. A graph in a project subfolder now loads the project's `nodes/`, libraries and cache. `cascade render` still writes `renders/` beside the graph.
 - Saving a symlinked graph writes through the link (CLI and Studio) instead of replacing it with a copy.
 
+### Fixed
+
+- The installed CLI works again. The published 0.26.4 shipped `dist/cli` importing the unpublished workspace package `@cascade/runtime/node-versions`, so every `cascade` command failed with ERR_MODULE_NOT_FOUND after a fresh `npm install`. The CLI build now bundles every `@cascade/*` workspace import (resolved through each package's `exports`, and a build error when one has no source), and `scripts/check-pack.mjs` (in `prepack` and `npm run verify`) fails a tarball with any import that is not a builtin, the package itself or a declared dependency; under `prepack` and `npm run check:pack` it also installs the tarball offline and runs `cascade --version` and `cascade check`.
+
 ## 0.26.5 — 2026-12-17
 
 ### Added

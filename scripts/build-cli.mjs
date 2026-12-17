@@ -1,8 +1,39 @@
 import { build } from 'esbuild';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+
+// Workspace packages (@cascade/*) are not published, so nothing that ships may
+// import them by name: `packages: 'external'` would leave the import in place
+// and every installed CLI fails with ERR_MODULE_NOT_FOUND (0.26.4 shipped
+// `@cascade/runtime/node-versions` that way, from a hand-kept alias list that
+// had missed it). This resolves every @cascade/<pkg>[/subpath] to its source
+// through the package's own `exports`, and fails the build on one it cannot map.
+const workspaceSources = new Map();
+for (const directory of readdirSync(resolve('packages'))) {
+  const manifestPath = resolve('packages', directory, 'package.json');
+  if (!existsSync(manifestPath)) continue;
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  if (!manifest.name?.startsWith('@cascade/')) continue;
+  for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
+    const entry = typeof target === 'string' ? target : target.default;
+    const source = resolve('packages', directory, entry.replace(/^\.\/dist\//, './src/').replace(/\.js$/, '.ts'));
+    workspaceSources.set(manifest.name + subpath.slice(1), source);
+  }
+}
+const bundleWorkspacePackages = {
+  name: 'bundle-workspace-packages',
+  setup(builder) {
+    builder.onResolve({ filter: /^@cascade\// }, ({ path }) => {
+      const source = workspaceSources.get(path);
+      if (!source || !existsSync(source)) {
+        return { errors: [{ text: `${path} is a workspace package with no source export to bundle; add it to that package's "exports"` }] };
+      }
+      return { path: source };
+    });
+  },
+};
 
 // CASCADE_DIST_DIR is set by scripts/build.mjs, which builds into a staging
 // directory and swaps it in only when every step succeeded.
@@ -30,14 +61,7 @@ await build({
   splitting: true,
   bundle: true,
   packages: 'external',
-  alias: {
-    '@cascade/contracts': resolve('packages', 'contracts', 'src', 'index.ts'),
-    '@cascade/runtime/animation': resolve('packages', 'runtime', 'src', 'animation', 'index.ts'),
-    '@cascade/runtime/camera': resolve('packages', 'runtime', 'src', 'camera', 'index.ts'),
-    '@cascade/runtime/definition/extract': resolve('packages', 'runtime', 'src', 'definition', 'extract.ts'),
-    '@cascade/runtime/expressions': resolve('packages', 'runtime', 'src', 'expressions', 'index.ts'),
-    '@cascade/runtime/params': resolve('packages', 'runtime', 'src', 'params', 'index.ts'),
-  },
+  plugins: [bundleWorkspacePackages],
   platform: 'node',
   target: 'node20',
   format: 'esm',
@@ -73,6 +97,7 @@ await build({
   target: 'es2022',
   format: 'esm',
   packages: 'external',
+  plugins: [bundleWorkspacePackages],
   sourcemap: true
 });
 
@@ -115,6 +140,7 @@ for (const shim of ['io', 'image', 'net', 'gpu']) {
     target: 'es2022',
     format: 'esm',
     packages: 'external',
+    plugins: [bundleWorkspacePackages],
     sourcemap: true
   });
 }
@@ -127,7 +153,7 @@ await build({
   target: 'es2022',
   format: 'esm',
   packages: 'external',
-  alias: { '@cascade/contracts': resolve('packages', 'contracts', 'src', 'index.ts') },
+  plugins: [bundleWorkspacePackages],
   sourcemap: true
 });
 
