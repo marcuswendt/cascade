@@ -42,7 +42,8 @@ export function projectModulesOf(document: unknown): string[] {
  */
 export function missingProjectModules(document: unknown, available: readonly string[]): string[] {
   const have = new Set(available);
-  return projectModulesOf(document).filter((id) => !have.has(id.slice('project.'.length)));
+  // A pin (`pulse-volume@2`) may be served by the current folder; the server names a missing version itself.
+  return projectModulesOf(document).filter((id) => !have.has(id.slice('project.'.length)) && !have.has(id.slice('project.'.length).replace(/@\d+$/, '')));
 }
 
 /**

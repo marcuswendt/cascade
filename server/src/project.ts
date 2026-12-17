@@ -18,6 +18,7 @@ import fssync from 'fs';
 import path from 'path';
 import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './pathSafety.js';
 import { readProjectManifest } from './projectConfig.js';
+import { nodeModuleDir } from './nodeVersions.js';
 import { ShellService } from './shell/service.js';
 import { createRequire } from 'node:module';
 import type * as TS from 'typescript';
@@ -414,8 +415,19 @@ export class ProjectRoot {
     }
   }
 
+  /** The folder a module name resolves to: `pulse-volume@2` may be `nodes/pulse-volume` (server/src/nodeVersions.ts). */
+  nodeModuleDir(moduleName: string): string {
+    this.resolve(path.join('nodes', moduleName));
+    return nodeModuleDir(this.root, moduleName, (file) => {
+      try {
+        const version = this.definitionOf(moduleName, fssync.readFileSync(file, 'utf-8'))?.version;
+        return typeof version === 'number' ? version : undefined;
+      } catch { return undefined; }
+    });
+  }
+
   async readNodeModuleFile(moduleName: string, relativeFile: string = 'index.ts'): Promise<string> {
-    const full = this.resolve(path.join('nodes', moduleName, relativeFile));
+    const full = this.resolve(path.join(this.nodeModuleDir(moduleName), relativeFile));
     return fs.readFile(full, 'utf-8');
   }
 

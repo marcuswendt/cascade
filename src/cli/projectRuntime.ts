@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { loadTypescript } from './typescriptLazy.js';
 import { build } from 'esbuild';
 import { CAPABILITIES_BY_ENVIRONMENT, type Diagnostic, type NodeDefinition } from '../../packages/contracts/src/index.js';
@@ -15,6 +15,7 @@ import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeHost } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
+import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
@@ -833,7 +834,12 @@ export async function projectModuleFile(
   }
   if (!id.startsWith('project.')) return { file: null, tried };
   const name = id.slice('project.'.length);
-  const candidate = path.resolve(root, 'nodes', name, 'index.ts');
+  // A pin (`project.pulse-volume@2`) resolves or throws `node/missing-version`: never a silent fallback.
+  const ts = await loadTypescript();
+  const candidate = path.resolve(root, nodeModuleDir(root, name, (file) => {
+    const extracted = extractNodeDefinition(readFileSync(file, 'utf8'), file, ts);
+    return extracted.ok ? extracted.definition.version : undefined;
+  }), 'index.ts');
   if (!within(root, candidate)) return { file: null, tried };
   tried.push(candidate);
   return { file: (await exists(candidate)) ? candidate : null, tried };

@@ -40,7 +40,7 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities gpuLimits source ioBound requires keys label description category tags replaces icon inputs outputs props",
+  "apiVersion runsOn container capabilities gpuLimits source ioBound requires keys label description category tags replaces version icon inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic min max step accept control options schema fields",
@@ -79,6 +79,7 @@ const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
   requires: "0.23.0",
   keys: "0.23.0",
   file: "0.23.0",
+  version: "0.26.3",
 };
 
 function unknownFields(
@@ -170,6 +171,8 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
     )
   )
     add("invalid-tags", "tags must be an array of non-empty strings", "tags");
+  if (value.version !== undefined && !(Number.isInteger(value.version) && (value.version as number) >= 1))
+    add("invalid-version", "version must be a positive integer (1, 2, 3...)", "version");
   if (value.replaces !== undefined) {
     const entries = Array.isArray(value.replaces) ? value.replaces : null;
     if (!entries) add("invalid-replaces", "replaces must be an array of { module, props?, set? }", "replaces");

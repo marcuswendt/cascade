@@ -107,7 +107,7 @@ export async function compileProjectModule(project: ProjectRoot, moduleName: str
     // Classification is also a preflight: server-only imports such as
     // cascade/shell must not be smuggled into an explicitly browser module.
     await project.moduleRunsOn(moduleName);
-    return await compileEntry(project, project.resolve(`nodes/${moduleName}/index.ts`));
+    return await compileEntry(project, project.resolve(path.join(project.nodeModuleDir(moduleName), 'index.ts')));
   } catch (err) {
     return { ok: false, code: '', errors: [errorMessage(err)] };
   }

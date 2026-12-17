@@ -353,6 +353,12 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * hidden from `help node` and this node lists it under "replaces".
    */
   readonly replaces?: readonly NodeReplacement[];
+  /**
+   * This module's version, a positive integer; 1 when left out. A graph pins
+   * it as `project.<name>@<version>`; a bare `project.<name>` is always the
+   * current version. Older versions live frozen in `nodes/<name>@<N>/`.
+   */
+  readonly version?: number;
   readonly icon?: string;
   readonly inputs?: Readonly<Record<string, InputDefinitionFor<E>>>;
   readonly outputs?: Readonly<Record<string, OutputDefinitionFor<E>>>;

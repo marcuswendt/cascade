@@ -180,7 +180,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
   // would otherwise claim it.
   router.get('/:moduleName/path', (req, res) => {
     try {
-      res.json({ path: project.resolve(`nodes/${req.params.moduleName}/index.ts`) });
+      res.json({ path: project.resolve(`${project.nodeModuleDir(req.params.moduleName)}/index.ts`) });
     } catch (err) {
       handleError(res, err);
     }
