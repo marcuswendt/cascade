@@ -12,33 +12,13 @@
  */
 
 /** The @field/cascade-code-editor API this build speaks (its `apiVersion`). */
-export const CODE_EDITOR_API_VERSION = 1;
+const CODE_EDITOR_API_VERSION = 1;
 
 export const CODE_EDITOR_INSTALL_HINT = 'Plain editor: npm install @field/cascade-code-editor for TypeScript highlighting and completion.';
 
-export type CodeEditorTheme = 'vs' | 'vs-dark';
+import type { CodeEditorHandle, CodeEditorOptions } from '../../packages/code-editor/src/api';
 
-export interface CodeEditorOptions {
-  value: string;
-  readOnly: boolean;
-  fontSize: number;
-  theme: CodeEditorTheme;
-  extraLib?: { content: string; filePath: string };
-  onChange(): void;
-  onCompile(): void;
-  onEscape(): void;
-  onPackageSearch(): void;
-}
-
-export interface CodeEditorHandle {
-  getValue(): string;
-  setValue(value: string): void;
-  insertText(text: string): void;
-  focus(): void;
-  setFontSize(px: number): void;
-  setTheme(theme: CodeEditorTheme): void;
-  dispose(): void;
-}
+export type { CodeEditorHandle, CodeEditorOptions, CodeEditorTheme } from '../../packages/code-editor/src/api';
 
 interface CodeEditorModule {
   apiVersion: number;
@@ -52,14 +32,14 @@ export interface HostedCodeEditor {
 }
 
 /** Where the server mounts the package. Relative to this module in a build (dist/assets/ -> /vendor/), absolute under the Vite dev server. */
-export function codeEditorUrl(): string {
+function codeEditorUrl(): string {
   return new URL(import.meta.env?.DEV ? '/vendor/code-editor/index.js' : '../vendor/code-editor/index.js', import.meta.url).href;
 }
 
 let loading: Promise<CodeEditorModule | string> | null = null;
 
 /** The package module, or the reason the plain editor is used instead. Loaded once per page. */
-export function loadCodeEditorModule(
+function loadCodeEditorModule(
   importer: (url: string) => Promise<unknown> = (url) => import(/* @vite-ignore */ url),
 ): Promise<CodeEditorModule | string> {
   loading ??= importer(codeEditorUrl()).then(
@@ -99,7 +79,7 @@ export async function createHostedCodeEditor(
 }
 
 /** A monospace textarea behind the same handle: Shift+Enter compiles, Escape closes, Cmd/Ctrl+K searches packages, Tab indents. */
-export function createPlainEditor(container: HTMLElement, options: CodeEditorOptions): CodeEditorHandle {
+function createPlainEditor(container: HTMLElement, options: CodeEditorOptions): CodeEditorHandle {
   const area = document.createElement('textarea');
   area.className = 'plain-code-editor';
   area.spellcheck = false;

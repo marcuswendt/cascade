@@ -52,7 +52,7 @@ export function isolationHeaders(mode: StudioIsolation): express.RequestHandler 
 }
 
 /** What is worth compressing (1 KB and up). */
-export const COMPRESSIBLE = /\.(?:wasm|js|mjs|css|svg|json)$/;
+const COMPRESSIBLE = /\.(?:wasm|js|mjs|css|svg|json)$/;
 
 const TYPES: Readonly<Record<string, string>> = {
   '.wasm': 'application/wasm',

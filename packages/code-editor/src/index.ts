@@ -10,36 +10,12 @@
  * to install this.
  */
 import { monaco } from './monaco';
+import type { CodeEditorHandle, CodeEditorOptions } from './api';
 
-/** Bumped when CodeEditorOptions or CodeEditorHandle change shape; Studio falls back to its plain editor on a mismatch. */
+export type { CodeEditorHandle, CodeEditorOptions, CodeEditorTheme } from './api';
+
+/** Bumped when CodeEditorOptions or CodeEditorHandle (api.ts) change shape; Studio falls back to its plain editor on a mismatch. */
 export const apiVersion = 1;
-
-export interface CodeEditorOptions {
-  value: string;
-  readOnly: boolean;
-  fontSize: number;
-  theme: 'vs' | 'vs-dark';
-  /** A declaration file for completion (`declare namespace Cascade { ... }`). */
-  extraLib?: { content: string; filePath: string };
-  onChange(): void;
-  /** Shift+Enter. */
-  onCompile(): void;
-  /** Escape. */
-  onEscape(): void;
-  /** Cmd/Ctrl+K. */
-  onPackageSearch(): void;
-}
-
-export interface CodeEditorHandle {
-  getValue(): string;
-  setValue(value: string): void;
-  /** Replaces the selection (or inserts at the caret) and leaves the caret after the text. */
-  insertText(text: string): void;
-  focus(): void;
-  setFontSize(px: number): void;
-  setTheme(theme: 'vs' | 'vs-dark'): void;
-  dispose(): void;
-}
 
 /** Monaco's CSS is a file beside this module; linked once, on the first editor. */
 let styled = false;

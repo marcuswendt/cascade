@@ -125,7 +125,10 @@ const LIMIT = 750;
 // (Marcus's standing yes above).
 // 2026-12-17 Gallery preset tiers, expires 2027-01-31: raised 119,313 → 119,362 (+49) for the preset
 // tier fields and isCorePreset, galleryTiers, and the core/Experiments grid in GalleryView; measured 119,362.
-const SOURCE_LINES_CEILING = 119710;
+// 2026-12-17 slim package, expires 2027-01-31: raised 119,710 → 120,201 (+491) for the code editor package
+// (packages/code-editor, codeEditorHost.ts), serve-time compression (studioStatic.ts CompressionCache) and
+// the vendor lookup for optional wasm-vips (vendorAssets.ts); measured 120,201 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 120201;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

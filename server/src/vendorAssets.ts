@@ -26,7 +26,7 @@ export interface VendorPackage {
   readonly repo?: string;
 }
 
-export const VENDOR_PACKAGES: Readonly<Record<string, VendorPackage>> = Object.freeze({
+const VENDOR_PACKAGES: Readonly<Record<string, VendorPackage>> = Object.freeze({
   'code-editor': { pkg: '@field/cascade-code-editor', dir: 'dist', entry: 'index.js', repo: 'code-editor' },
   'wasm-vips': { pkg: 'wasm-vips', dir: 'lib', entry: 'vips-es6.js' },
 });
@@ -42,7 +42,7 @@ export interface VendorRoots {
 }
 
 /** Every folder a package could sit in, most specific first. */
-export function vendorCandidates(spec: VendorPackage, roots: VendorRoots): string[] {
+function vendorCandidates(spec: VendorPackage, roots: VendorRoots): string[] {
   const out: string[] = [];
   const parts = spec.pkg.split('/');
   if (roots.projectRoot) {
