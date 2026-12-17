@@ -2,6 +2,13 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.4 — 2026-12-17
+
+### Added
+
+- `cascade.core.Thread`: one line of work on a canvas. In (`in`, variadic) is what the thread is given; Out (`out`) is what it produced, recorded in the `out` prop by whoever does the work and passed on as a list, so one thread's Out wires into the next one's In. `thread` names the thread (in Cairn, the agent's thread id), `title` is what a canvas shows, and `given` passes In on as a list. doc/NODE_REFERENCE.md.
+- `@cascade/canvas` (packages/canvas) takes node bodies by type (`renderers.nodes`, any type not listed draws as before), theme tokens (`theme.tokens`, theme.css names set on the canvas root), a `readOnly` canvas (pan, zoom, select and copy; no drags, wiring, deletes, pastes or tool drawing) and `mountCanvas(el, { host, graph, renderers, theme, readOnly })` returning `fitView`, `focus`, `setTheme` and `destroy`, for hosts that are not Svelte apps. Studio passes none of these and draws as before.
+
 ## 0.26.3 — 2026-12-17
 
 ### Added
