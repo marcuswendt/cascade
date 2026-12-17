@@ -479,6 +479,21 @@ export interface EditorPreset {
   readonly values: Readonly<Record<string, JsonValue>>;
   /** Parameters the preset leaves as they are (colour, pen) instead of resetting them. */
   readonly keep?: readonly string[];
+  /**
+   * Gallery tier. A core preset is drawn as a large tile ahead of the rest,
+   * which follow under Experiments. `pinned: true`, `tier: "core"` and
+   * `status: "core"` (a commons look's field) all mean core.
+   */
+  readonly tier?: EditorPresetTier;
+  readonly pinned?: boolean;
+  readonly status?: EditorPresetTier;
+}
+
+export type EditorPresetTier = "core" | "experiment";
+
+/** True when a preset is declared core by any of `pinned`, `tier` or `status`. */
+export function isCorePreset(preset: EditorPreset): boolean {
+  return preset.pinned === true || preset.tier === "core" || preset.status === "core";
 }
 
 export interface FrozenSource {

@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.5 — 2026-12-17
+
+### Added
+
+- Gallery preset tiers. A preset in `editor.presets` can be declared core with `pinned: true`, `tier: "core"` or `status: "core"` (the field `looks/pulse/*.json` uses in commons). Gallery mode (`?mode=gallery`) draws core presets first as large tiles, in declared order, then the rest in a smaller grid labelled Experiments, keeping their `appliesPresets` groups. Graphs without the field load, save and draw unchanged. doc/EDITOR_EXPORT.md, "Gallery".
+
 ## 0.26.4 — 2026-12-17
 
 ### Added

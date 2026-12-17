@@ -123,7 +123,9 @@ const LIMIT = 750;
 // 2026-12-17 Canvas Step 0, expires 2027-01-31: raised 119,076 → 119,313 (+237) for cascade.core.Thread and the
 // canvas seams (node renderers by type, theme tokens, readOnly, mountCanvas); measured 119,313
 // (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 119313;
+// 2026-12-17 Gallery preset tiers, expires 2027-01-31: raised 119,313 → 119,362 (+49) for the preset
+// tier fields and isCorePreset, galleryTiers, and the core/Experiments grid in GalleryView; measured 119,362.
+const SOURCE_LINES_CEILING = 119362;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

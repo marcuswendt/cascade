@@ -152,6 +152,12 @@ cascade export pulse-volume.cascade --studio --out site --base /volumes/ --mode 
   Editor mode comes back to the grid. When a published parameter
   `appliesPresets` and its options have a `group`, the grid follows those
   groups; presets it does not choose follow under More.
+- **Tiers.** A preset declared core (`"pinned": true`, `"tier": "core"`
+  or `"status": "core"`, the field a commons look carries) is drawn first,
+  as a large tile, in declared order. Every other preset follows in a
+  smaller grid labelled Experiments, grouped as above. `"tier":
+  "experiment"` is the same as leaving the field out. A graph with no core
+  preset draws exactly as before.
 - With `--mode gallery` the export cooks each preset headless (as `cascade
   run` does, so a GPU graph needs Dawn) and writes a 480 px JPEG of the view
   output to `gallery/`. A preset that does not cook prints a warning and
@@ -258,7 +264,9 @@ anything else, or a file under `licensed/`, is refused.
   that must all hold.
 - **Presets** set the values they name and reset everything else to the graph's
   value, except the ids listed in `keep`. The editor also offers "Graph
-  defaults".
+  defaults". An optional `pinned: true`, `tier: "core" | "experiment"` or
+  `status: "core" | "experiment"` places a preset in the Gallery's tiers
+  (see Gallery above); it changes nothing else.
 - **`panel`** is optional project code for the editor. It exports
   `mount(target, api)` and may return a disposer. The `api` has `get`, `set`,
   `values`, `subscribe` and `output`. A Svelte component works if the project
