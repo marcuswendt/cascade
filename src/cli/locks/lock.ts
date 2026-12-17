@@ -153,8 +153,8 @@ export interface CreateLockOptions {
 
 export async function createLock(options: CreateLockOptions): Promise<{ lock: LockFile; file: string }> {
   const graphFile = path.resolve(options.graph);
-  const root = path.dirname(graphFile);
-  const project = new ProjectRoot(root);
+  const project = ProjectRoot.forGraph(graphFile);
+  const root = project.root;
   const id = lockId(options.name);
   await checkLockId(root, id, options.supersedes);
 

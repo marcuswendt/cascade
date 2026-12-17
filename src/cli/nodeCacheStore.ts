@@ -12,6 +12,7 @@
  * place, and a hard link would change the cached value with it.
  */
 import { createHash } from 'node:crypto';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import { digestHex } from '../../server/src/hash.js';
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -102,7 +103,7 @@ async function bytesIn(directory: string): Promise<number> {
 export function createNodeCacheStore(graphFile: string, options: { limitBytes?: number } = {}): RuntimeCacheStore {
   const limit = options.limitBytes ?? AUTO_CACHE_LIMIT_BYTES;
   const graph = path.resolve(graphFile);
-  const base = path.dirname(graph);
+  const base = projectRootOf(graph);
   const root = cacheRoot(graph);
   const known = new Map<string, string>();
   /** Bytes of automatic entries on disk: counted once, then kept by write and trim. */

@@ -3,7 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { derivativeOfGraph, listDerivatives, projectRootOf } from '../server/src/derivatives';
 import { ProjectRoot } from '../server/src/project';
-import { projectModuleFile } from '@/cli/projectRuntime';
+import fs from 'node:fs';
+import os from 'node:os';
+import { projectModuleFile, runDeterministicProjectGraph } from '@/cli/projectRuntime';
 
 const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'derivative-project');
 const GRAPH = path.join(FIXTURE, 'derivatives', 'brand', 'brand.cascade');
@@ -55,4 +57,18 @@ describe('brand derivatives: project root and own nodes/', () => {
     const tint = await projectModuleFile(project.root, { id: 't' } as never, 'project.tint', project.nodeLayers);
     expect(tint.file).toBe(path.join(FIXTURE, 'derivatives', 'brand', 'nodes', 'tint', 'index.ts'));
   });
+
+  it('cascade run cooks a derivative graph from the project root, its own nodes first', async () => {
+    const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-derivative-')));
+    fs.cpSync(FIXTURE, copy, { recursive: true });
+    const file = path.join(copy, 'derivatives', 'brand', 'brand.cascade');
+    let gain: unknown;
+    await runDeterministicProjectGraph(file, JSON.parse(fs.readFileSync(file, 'utf8')), undefined, undefined, async (graph) => {
+      gain = graph.getOutput('g', 'result');
+    });
+    expect(gain).toBe(1);
+    // Compiled modules land in the project's cache, not the derivative folder.
+    expect(fs.existsSync(path.join(copy, '.cascade-cache', 'nodes'))).toBe(true);
+    expect(fs.existsSync(path.join(copy, 'derivatives', 'brand', '.cascade-cache'))).toBe(false);
+  }, 60_000);
 });

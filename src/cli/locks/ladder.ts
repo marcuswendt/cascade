@@ -103,8 +103,8 @@ export interface LadderOptions {
 
 export async function createLadder(options: LadderOptions): Promise<{ ladder: LadderFile; file: string }> {
   const graphFile = path.resolve(options.graph);
-  const root = path.dirname(graphFile);
-  const project = new ProjectRoot(root);
+  const project = ProjectRoot.forGraph(graphFile);
+  const root = project.root;
   const id = lockId(options.name);
   const ladderFile = path.join(root, LADDERS_DIR, `${id}.json`);
   if (await exists(ladderFile) || await exists(path.join(root, LADDERS_DIR, id))) {

@@ -10,6 +10,7 @@
  * Nothing here cooks, reads a file's contents or calls the network.
  */
 import fs from 'node:fs';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import path from 'node:path';
 import type { NodeDefinition } from '../../packages/contracts/src/index.js';
 import { builtinNodeRegistration } from '../../packages/runtime/src/builtins/index.js';
@@ -191,7 +192,7 @@ export function assertPreflight(
   registrations: readonly DefinitionNodeRegistration[],
   host: PreflightHost = HEADLESS_HOST,
 ): void {
-  const issues = preflightIssues(path.dirname(path.resolve(file)), document, registrations, host);
+  const issues = preflightIssues(projectRootOf(path.resolve(file)), document, registrations, host);
   for (const issue of issues.filter((item) => item.severity === 'warning')) console.warn(issue.message);
   const errors = issues.filter((item) => item.severity === 'error');
   if (!errors.length) return;

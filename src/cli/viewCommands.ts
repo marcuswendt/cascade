@@ -12,6 +12,7 @@
  */
 
 import fs from 'node:fs';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { buildDeepLinkUrl } from '../utils/deepLink.js';
@@ -135,7 +136,7 @@ export interface OpenOptions {
 /** The node and id a lock names, checked against the graph it is opened on. */
 export async function resolveOpenLock(graph: string, lockId: string): Promise<{ id: string; node: string }> {
   const { readLock } = await import('./locks/lock.js');
-  const project = path.dirname(graph);
+  const project = projectRootOf(graph);
   const { lock } = await readLock(project, lockId);
   if (path.resolve(project, lock.graph.file) !== graph) {
     throw new Error(`Lock ${lock.id} was made from ${lock.graph.file}, not ${path.basename(graph)}; open that graph instead`);
@@ -147,7 +148,7 @@ export async function openGraph(file: string, options: OpenOptions): Promise<Ope
   const graph = path.resolve(file);
   if (!graph.endsWith('.cascade')) throw new Error(`A graph file ends in .cascade: ${file}`);
   if (!fs.existsSync(graph)) throw new Error(`No graph at ${graph}`);
-  const project = path.dirname(graph);
+  const project = projectRootOf(graph);
   const lock = options.lock ? await resolveOpenLock(graph, options.lock) : undefined;
 
   const { servicePaths } = await import('../../server/src/serve/files.js');
@@ -165,7 +166,7 @@ export async function openGraph(file: string, options: OpenOptions): Promise<Ope
   }
   if (!status.url) throw new Error(`Studio for ${project} is not listening yet; see ${status.logFile}`);
 
-  const url = buildDeepLinkUrl(status.url, { graph: path.basename(graph), node: options.node ?? lock?.node, frame: options.frame, lock: lock?.id });
+  const url = buildDeepLinkUrl(status.url, { graph: path.relative(project, graph).split(path.sep).join('/'), node: options.node ?? lock?.node, frame: options.frame, lock: lock?.id });
   if (options.browser) spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
   return { graph, project, url, started, opened: options.browser };
 }

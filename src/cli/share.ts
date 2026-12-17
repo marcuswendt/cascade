@@ -14,6 +14,7 @@
  * Authentication, as `cascade export --deploy vercel` does.
  */
 import fs from 'node:fs/promises';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import os from 'node:os';
 import path from 'node:path';
 import { deployVercel, exportEditor, scanForLeaks, vercelConfig, type Deployer } from './editorExport.js';
@@ -77,7 +78,7 @@ export async function share(target: string, options: ShareOptions = {}): Promise
     if (isGraph) {
       const { plan } = await exportEditor(source, { out: site, log });
       name = shareSlug(options.name ?? plan.editor.id);
-      projectRoot = path.dirname(source);
+      projectRoot = projectRootOf(source);
     } else {
       if (!(await fs.stat(path.join(source, 'index.html')).catch(() => undefined))?.isFile())
         throw new Error(`${target} has no index.html to share`);

@@ -6,6 +6,7 @@
  * `cascade check --fix` uses.
  */
 import fs from 'node:fs/promises';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadTypescript } from './typescriptLazy.js';
@@ -78,7 +79,7 @@ async function buildTable(root: string, document: any): Promise<AliasTable> {
 
 export async function resolveGraphAliases(file: string, document: any, lookup: Lookup): Promise<ResolvedGraph> {
   if (!document || !Array.isArray(document.nodes)) return { document, warnings: [], changed: false };
-  const root = path.dirname(path.resolve(file));
+  const root = projectRootOf(path.resolve(file));
   const table = await buildTable(root, document);
   const exists = (id: string) => {
     if (builtinDefinition(id)) return true;

@@ -18,6 +18,7 @@
  * shared between cells and with the last `cascade run`.
  */
 import fs from 'node:fs/promises';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import path from 'node:path';
 import { ProjectRoot } from '../../server/src/project.js';
 import { cookCells } from './locks/cook.js';
@@ -269,7 +270,7 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   const graphFile = path.resolve(options.graph);
   // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
   const outputBase = process.cwd();
-  process.chdir(path.dirname(graphFile));
+  process.chdir(projectRootOf(graphFile));
   try { return await sweepIn({ ...options, ...(options.out ? { out: path.resolve(options.out) } : {}) }, graphFile, startupMs, started); }
   finally { process.chdir(outputBase); }
 }

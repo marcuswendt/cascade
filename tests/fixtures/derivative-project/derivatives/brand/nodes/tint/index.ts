@@ -7,5 +7,5 @@ export const definition = {
 } as const;
 
 export function execute(node: any) {
-  node.out("result").setValue(7);
+  node.outputs.result.set(7);
 }

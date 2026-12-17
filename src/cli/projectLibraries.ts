@@ -4,6 +4,7 @@
  * `cascade.json` `libraries`. Standard libraries are always on.
  */
 import fs from 'node:fs/promises';
+import { projectRootOf } from '../../server/src/derivatives.js';
 import path from 'node:path';
 import { parseDeclaredLibraries, undeclaredLibraryErrors } from '../../packages/runtime/src/libraries.js';
 
@@ -24,6 +25,6 @@ export async function assertLibrariesDeclared(file: string, document: any): Prom
     .map((node: any) => ({ id: typeof node?.id === 'string' ? node.id : undefined, module: typeof node?.module === 'string' ? node.module : typeof node?.type === 'string' ? node.type : '' }))
     .filter((node: { module: string }) => node.module.startsWith('cascade.'));
   if (!used.length) return;
-  const errors = undeclaredLibraryErrors(used, await declaredLibraries(path.dirname(path.resolve(file))));
+  const errors = undeclaredLibraryErrors(used, await declaredLibraries(projectRootOf(path.resolve(file))));
   if (errors.length) throw new Error(errors.join('\n'));
 }
