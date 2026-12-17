@@ -13,6 +13,8 @@
  * in this codebase, while staying a direct, unambiguous folder lookup.
  */
 
+import { withDerivative } from './derivativeScope.js';
+
 export type NodeModuleExecute = (node: unknown, graph: unknown) => unknown | Promise<unknown>;
 
 export interface LoadedModule {
@@ -135,7 +137,7 @@ async function flushCompiles(): Promise<void> {
   if (!batch || batch.size === 0) return;
   const query = [...batch.keys()].map(name => `module=${encodeURIComponent(name)}`).join('&');
   try {
-    const res = await fetch(`/api/nodes/compiled?${query}`);
+    const res = await fetch(withDerivative(`/api/nodes/compiled?${query}`));
     if (!res.ok) throw new Error(await res.text());
     const body = await res.json() as { modules?: Record<string, { code?: string; error?: string }> };
     for (const [name, { waiters }] of batch) {
@@ -182,7 +184,7 @@ export function loadEmbeddedModule(code: string): Promise<LoadedModule> {
       moduleCache.set(cacheKey, cached);
       return cached;
     }
-    cached = fetch('/api/nodes/compile-embedded', {
+    cached = fetch(withDerivative('/api/nodes/compile-embedded'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),

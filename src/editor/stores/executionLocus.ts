@@ -11,6 +11,7 @@
  * the module calls the exec bridge); this just caches the map for the UI.
  */
 import { writable } from 'svelte/store';
+import { withDerivative } from '@/engine/derivativeScope';
 
 export type RunsOn = 'portable' | 'server' | 'browser';
 
@@ -30,7 +31,7 @@ export function loadExecutionLocus(force = false): Promise<void> {
   if (inFlight && !force) return inFlight;
   inFlight = (async () => {
     try {
-      const response = await fetch('/api/nodes');
+      const response = await fetch(withDerivative('/api/nodes'));
       if (!response.ok) return;
       const data = await response.json();
       if (Array.isArray(data?.modules)) projectNodeModules.set(data.modules);

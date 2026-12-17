@@ -1,4 +1,5 @@
 import express from 'express';
+import { listDerivatives } from './derivatives.js';
 import { createServer } from 'http';
 import { createServer as createSecureServer } from 'https';
 import path from 'path';
@@ -151,6 +152,11 @@ export function startServer(project: ProjectRoot, opts: StartServerOptions = {})
   app.use('/api/graph', createGraphRouter(project));
   app.use('/api/assets', createAssetsRouter(project));
   app.use('/api/nodes', createNodesRouter(project));
+  // Brand derivatives (derivatives.ts): Studio lists them and opens one with ?derivative=<id>.
+  app.get('/api/derivatives', (_req, res) => {
+    try { res.json({ derivatives: listDerivatives(project.root), current: project.derivative?.id ?? null }); }
+    catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+  });
   app.use('/api/panels', createPanelsRouter(project));
   app.use('/api/media', createMediaRouter(project));
   // Reports a `.cascade` document changing on disk, so an external rewrite

@@ -10,6 +10,7 @@
   import { editorKeyAllowed } from './editor/editorChrome';
   import { cascade } from '@/engine/cascade';
   import { parseDeepLink, frameInRange } from './utils/deepLink';
+  import { currentDerivative, withDerivative } from './engine/derivativeScope';
   import { setCurrentFrame } from './editor/stores/frameStore';
   import { settingsDialogRequest, clearSettingsDialogRequest } from './editor/stores/uiEventStore';
   import { loadExecutionLocus } from './editor/stores/executionLocus';
@@ -102,7 +103,9 @@
     } else selectedNode = (studioPick ? graph?.getNode(studioPick) : null) ?? selectedNode;
     history.replaceState(history.state, '', urlWithMode(window.location.href, next, defaultMode));
   }
-  let studioPick: string | null = null;
+  let studioPick: string |  /** The brand derivative this app was opened as (`?derivative=<id>`), or null. */
+  let derivative: { id: string; studioMode: string; parent: string; parentGraph?: string; graph: string } | null = null;
+ null = null;
   let activeLibrary: string | null = null;
   let activeCategory: string | null = null;
   let selectedNode: Node | null = null;
@@ -920,7 +923,14 @@
       // server lists, and is ignored otherwise.
       const requested = new URLSearchParams(window.location.search).get('graph');
       const listed = Array.isArray(graphs) ? graphs.map((g: unknown) => typeof g === 'string' ? g : (g as { file?: string })?.file) : [];
-      const filename = requested && listed.includes(requested) ? requested : defaultFile;
+      // `?derivative=<id>` opens a brand derivative as its own variation: its
+      // graph, its nodes/ first (src/engine/derivativeScope.ts), its parent linked.
+      const derivativeId = currentDerivative();
+      if (derivativeId) {
+        const found = await fetch('/api/derivatives').then((r) => r.ok ? r.json() : null).catch(() => null);
+        derivative = found?.derivatives?.find((item: { id: string }) => item.id === derivativeId) ?? null;
+      }
+      const filename = requested && listed.includes(requested) ? requested : (derivative?.graph ?? defaultFile);
       if (!filename) return null;
 
       const response = await fetch(`/api/graph/${encodeURIComponent(filename)}`);
@@ -1052,7 +1062,7 @@
     projectMismatch = null;
     try {
       const [nodesResponse, graphResponse] = await Promise.all([
-        fetch('/api/nodes'),
+        fetch(withDerivative('/api/nodes')),
         fetch('/api/graph'),
       ]);
       if (!nodesResponse.ok) return;
@@ -1676,6 +1686,12 @@
 </script>
 
 <div class="app" class:editor-mode={mode === 'editor'} class:presentation-mode={presentationMode}>
+  {#if derivative}
+    <div class="derivative-mode" role="status">
+      <span>{derivative.studioMode}</span>
+      {#if derivative.parentGraph}<a href={`?graph=${encodeURIComponent(derivative.parentGraph)}`}>from {derivative.parent}</a>{:else}<span>from {derivative.parent}</span>{/if}
+    </div>
+  {/if}
   {#if buildIsStale}
     <div class="build-stale" role="status">
       <span>Cascade updated. This tab is running the previous build.</span>
@@ -1884,6 +1900,12 @@
   /* Same slot as the stale-build notice, and the same reasoning: a condition
      the whole document is subject to belongs above the document, not in a toast
      that has gone by the time the graph finishes cooking. */
+  .derivative-mode {
+    position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; gap: 8px;
+    padding: 4px 10px; border-radius: 6px; font-size: 12px;
+    background: var(--panel-bg, #1e1e1e); color: var(--text, #ddd); opacity: 0.9;
+  }
+  .derivative-mode a { color: inherit; }
   .project-mismatch {
     display: flex;
     align-items: center;

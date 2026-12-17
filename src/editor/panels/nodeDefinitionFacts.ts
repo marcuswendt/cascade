@@ -11,6 +11,7 @@
  * exists to make visible, so guessing here would hide it.
  */
 import type { Node, ParameterDeclaration } from '@/nodes/Node';
+import { withDerivative } from '@/engine/derivativeScope';
 import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { getNodeMetadata, isStandardLibraryNode, getLibraryIdFromType, typeToPackagePath } from '@/utils/nodeTypeUtils';
@@ -237,7 +238,7 @@ onNodeSourceInvalidated(invalidateDefinitionFacts);
 function fetchSource(folder: string): Promise<string> {
   let cached = sourceCache.get(folder);
   if (!cached) {
-    cached = fetch(`/api/nodes/${encodeURIComponent(folder)}/index.ts`).then(async (res) => {
+    cached = fetch(withDerivative(`/api/nodes/${encodeURIComponent(folder)}/index.ts`)).then(async (res) => {
       if (!res.ok) throw new Error((await res.text()) || `source unavailable (${res.status})`);
       return res.text();
     });
@@ -249,7 +250,7 @@ function fetchSource(folder: string): Promise<string> {
 function fetchPath(folder: string): Promise<string | null> {
   let cached = pathCache.get(folder);
   if (!cached) {
-    cached = fetch(`/api/nodes/${encodeURIComponent(folder)}/path`)
+    cached = fetch(withDerivative(`/api/nodes/${encodeURIComponent(folder)}/path`))
       .then(async (res) => (res.ok ? ((await res.json())?.path ?? null) : null))
       .catch(() => null);
     pathCache.set(folder, cached);

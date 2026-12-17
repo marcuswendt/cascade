@@ -52,7 +52,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
 
   function forget(moduleName: string): void {
     if (moduleName === ALL_MODULES) factsCache.clear();
-    else factsCache.delete(moduleName);
+    else for (const key of [...factsCache.keys()]) if (key.endsWith(`\0${moduleName}`)) factsCache.delete(key);
   }
 
   function ensureWatcher(): NodeWatcher {
@@ -63,14 +63,15 @@ export function createNodesRouter(project: ProjectRoot): Router {
     return watcher;
   }
 
-  function moduleFacts(name: string): Promise<ModuleFacts> {
-    let cached = factsCache.get(name);
+  function moduleFacts(scoped: ProjectRoot, name: string): Promise<ModuleFacts> {
+    const key = `${scoped.derivative?.id ?? ""}\0${name}`;
+    let cached = factsCache.get(key);
     if (!cached) {
-      cached = Promise.all([project.moduleRunsOn(name), project.moduleIcon(name)])
+      cached = Promise.all([scoped.moduleRunsOn(name), scoped.moduleIcon(name)])
         .then(([runsOn, icon]) => ({ runsOn, icon }));
-      factsCache.set(name, cached);
+      factsCache.set(key, cached);
       // A failure is not remembered: the next request tries again.
-      cached.catch(() => { if (factsCache.get(name) === cached) factsCache.delete(name); });
+      cached.catch(() => { if (factsCache.get(key) === cached) factsCache.delete(key); });
     }
     return cached;
   }
@@ -111,16 +112,17 @@ export function createNodesRouter(project: ProjectRoot): Router {
     });
   });
 
-  router.get('/', async (_req, res) => {
+  router.get('/', async (req, res) => {
     try {
       // The cache is only as good as its invalidation, so it starts the
       // watcher that feeds it. A headless `cascade run` never serves this.
       ensureWatcher();
-      const modules = await project.listNodeModules();
+      const scoped = project.forDerivative(req.query.derivative);
+      const modules = await scoped.listNodeModules();
       const runsOn: Record<string, 'portable' | 'server' | 'browser'> = {};
       const icons: Record<string, string> = {};
       await Promise.all(modules.map(async (name) => {
-        const facts = await moduleFacts(name);
+        const facts = await moduleFacts(scoped, name);
         runsOn[name] = facts.runsOn;
         if (facts.icon) icons[name] = facts.icon;
       }));
@@ -154,7 +156,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
     try {
       const modules: Record<string, { code: string } | { error: string }> = {};
       await Promise.all(names.map(async (name) => {
-        const result = await compileProjectModule(project, name);
+        const result = await compileProjectModule(project.forDerivative(req.query.derivative), name);
         modules[name] = result.ok ? { code: result.code } : { error: result.errors.join('\n') };
       }));
       res.set('Cache-Control', 'no-store').json({ modules });
@@ -167,7 +169,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
    * ProjectRoot.moduleRunsOn. */
   router.get('/:moduleName/runs-on', async (req, res) => {
     try {
-      res.json({ module: req.params.moduleName, runsOn: await project.moduleRunsOn(req.params.moduleName) });
+      res.json({ module: req.params.moduleName, runsOn: await project.forDerivative(req.query.derivative).moduleRunsOn(req.params.moduleName) });
     } catch (err) {
       handleError(res, err);
     }
@@ -180,7 +182,8 @@ export function createNodesRouter(project: ProjectRoot): Router {
   // would otherwise claim it.
   router.get('/:moduleName/path', (req, res) => {
     try {
-      res.json({ path: project.resolve(`${project.nodeModuleDir(req.params.moduleName)}/index.ts`) });
+      const scoped = project.forDerivative(req.query.derivative);
+      res.json({ path: scoped.resolve(`${scoped.nodeModuleDir(req.params.moduleName)}/index.ts`) });
     } catch (err) {
       handleError(res, err);
     }
@@ -188,7 +191,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
 
   router.get('/:moduleName/compiled', async (req, res) => {
     try {
-      const result = await compileProjectModule(project, req.params.moduleName);
+      const result = await compileProjectModule(project.forDerivative(req.query.derivative), req.params.moduleName);
       if (!result.ok) {
         res.status(422).json({ error: result.errors.join('\n') });
         return;
@@ -202,7 +205,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
   router.get('/:moduleName/{*file}', async (req, res) => {
     try {
       const rel = (req.params as any).file?.join('/') || 'index.ts';
-      const content = await project.readNodeModuleFile(req.params.moduleName, rel);
+      const content = await project.forDerivative(req.query.derivative).readNodeModuleFile(req.params.moduleName, rel);
       res.type('text/plain').send(content);
     } catch (err) {
       handleError(res, err);
@@ -254,7 +257,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
         res.status(400).json({ error: 'body must be { code: string }' });
         return;
       }
-      const result = await compileEmbedded(project, code);
+      const result = await compileEmbedded(project.forDerivative(req.query.derivative), code);
       if (!result.ok) {
         res.status(422).json({ error: result.errors.join('\n') });
         return;

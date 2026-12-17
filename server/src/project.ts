@@ -20,7 +20,7 @@ import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './p
 import { readProjectManifest } from './projectConfig.js';
 import { nodeModuleDir } from './nodeVersions.js';
 import { writeTargetOf } from './atomicWrite.js';
-import { derivativeOfGraph, nodeLayersOf, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
+import { derivativeOfGraph, listDerivatives, nodeLayersOf, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
 import { ShellService } from './shell/service.js';
 import { createRequire } from 'node:module';
 import type * as TS from 'typescript';
@@ -147,6 +147,21 @@ export class ProjectRoot {
     return new ProjectRoot(root, path.relative(root, file), derivativeOfGraph(root, file));
   }
 
+  private readonly derivativeViews = new Map<string, ProjectRoot>();
+
+  /** Studio's `?derivative=<id>`: this project seen from one derivative (its nodes/ first). No id, this root. */
+  forDerivative(id: unknown): ProjectRoot {
+    if (typeof id !== 'string' || !id || id === this.derivative?.id) return this;
+    let view = this.derivativeViews.get(id);
+    if (!view) {
+      const found = listDerivatives(this.root).find((item) => item.id === id);
+      if (!found) throw new PathSafetyError(`no derivative "${id}" in this project`);
+      view = new ProjectRoot(this.root, found.graph, found);
+      this.derivativeViews.set(id, view);
+    }
+    return view;
+  }
+
   /** Node folders searched in order: the derivative's `nodes/` first, then the project's. */
   get nodeLayers(): string[] {
     return nodeLayersOf(this.derivative);
@@ -239,6 +254,7 @@ export class ProjectRoot {
     return entries
       .filter((e) => e.isFile() && e.name.endsWith('.cascade'))
       .map((e) => e.name)
+      .concat(listDerivatives(this.root).map((item) => item.graph).filter((graph) => fssync.existsSync(path.join(this.root, graph))))
       .sort();
   }
 

@@ -122,3 +122,23 @@ describe('brand derivatives: lib pins', () => {
     expect(await cook(path.join(copy, 'core.cascade'), 'l')).toBe(20);
   }, 60_000);
 });
+
+describe('brand derivatives: Studio derivative mode', () => {
+  it('?derivative=<id> scopes node lookups to that derivative, and its graph is listed', async () => {
+    const project = ProjectRoot.fromArg(FIXTURE);
+    expect(project.forDerivative(undefined)).toBe(project);
+    const brand = project.forDerivative('brand');
+    expect(brand).toBe(project.forDerivative('brand'));
+    expect(brand.nodeModuleDir('tint')).toBe(path.join('derivatives', 'brand', 'nodes', 'tint'));
+    expect(() => project.forDerivative('nope')).toThrow(/no derivative "nope"/);
+    expect(await project.listGraphFiles()).toEqual(['core.cascade', 'derivatives/brand/brand.cascade']);
+  });
+
+  it('the browser loader adds the derivative to node requests', async () => {
+    const { currentDerivative, withDerivative } = await import('@/engine/derivativeScope');
+    expect(currentDerivative('?graph=a.cascade&derivative=brand')).toBe('brand');
+    expect(currentDerivative('?graph=a.cascade')).toBeNull();
+    expect(withDerivative('/api/nodes/compiled?module=a', 'brand')).toBe('/api/nodes/compiled?module=a&derivative=brand');
+    expect(withDerivative('/api/nodes', null)).toBe('/api/nodes');
+  });
+});

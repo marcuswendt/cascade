@@ -8,6 +8,7 @@
  * watches the files; this consumes what it reports.
  */
 import { invalidateProjectModule } from './nodeModuleLoader.js';
+import { withDerivative } from '@/engine/derivativeScope';
 
 /** Matches the server's sentinel for a change it cannot attribute to one module. */
 const ALL_MODULES = '*';
@@ -45,7 +46,7 @@ export interface NodeSourceWatchOptions {
 export function watchNodeSources(options: NodeSourceWatchOptions): () => void {
   if (typeof EventSource === 'undefined') return () => {};
 
-  const source = new EventSource('/api/nodes/events');
+  const source = new EventSource(withDerivative('/api/nodes/events'));
 
   source.addEventListener('module-changed', (event) => {
     let moduleName: string;
