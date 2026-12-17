@@ -10,8 +10,17 @@ import path from 'path';
 
 const execFileAsync = promisify(execFile);
 
+/** Variables that point git at a repository other than the one `cwd` is in.
+ * A git hook exports GIT_DIR (a pre-push running `verify` did), and with it
+ * set every command here would land in that repo instead of the project's:
+ * the derivative and boot tests' temp projects auto-committed into Cascade. */
+export const REPO_LOCATING_GIT_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE', 'GIT_PREFIX'];
+
 async function git(cwd: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
-  return execFileAsync('git', args, { cwd });
+  const env = { ...process.env };
+  for (const name of REPO_LOCATING_GIT_ENV) delete env[name];
+  return execFileAsync('git', args, { cwd, env });
 }
 
 /** Initializes a git repo in `root` if one doesn't already exist. Cascade

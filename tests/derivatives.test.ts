@@ -7,6 +7,7 @@ import { compileProjectModule } from '../server/src/compile';
 import { libPinsPlugin, libVersion, resolveLibTarget } from '../server/src/libPins';
 import { staticRuntimePlugin } from '@/cli/webBuild';
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import { projectModuleFile, runDeterministicProjectGraph } from '@/cli/projectRuntime';
@@ -148,6 +149,8 @@ describe('brand derivatives: exports, node writes and cascade open', () => {
   const copyFixture = () => {
     const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-derivative-gaps-')));
     fs.cpSync(FIXTURE, copy, { recursive: true });
+    // Its own repo, so the node write routes' auto-commit lands here and never in Cascade's.
+    execFileSync('git', ['init', '-q'], { cwd: copy });
     copies.push(copy);
     return copy;
   };
@@ -227,10 +230,29 @@ describe('brand derivatives: exports, node writes and cascade open', () => {
       // An unknown derivative is refused before anything is written.
       expect((await send('PUT', '/other/index.ts?derivative=nope', { content: 'x' })).status).toBe(400);
       expect(fs.existsSync(path.join(copy, 'nodes', 'other'))).toBe(false);
+      // Every write committed to the copy's own repo.
+      expect(execFileSync('git', ['log', '--format=%s'], { cwd: copy, encoding: 'utf8' })).toMatch(/Scaffold node plain/);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   }, 60_000);
+
+  it("auto-commit lands in the project it is given, even under a git hook's GIT_DIR", async () => {
+    const other = copyFixture();
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'base'], { cwd: other });
+    const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-derivative-gitdir-')));
+    copies.push(project);
+    fs.writeFileSync(path.join(project, 'a.txt'), 'a');
+    const { autoCommit } = await import('../server/src/git');
+    process.env.GIT_DIR = path.join(other, '.git');
+    try {
+      expect((await autoCommit(project, 'Save a', ['a.txt'])).committed).toBe(true);
+    } finally {
+      delete process.env.GIT_DIR;
+    }
+    expect(execFileSync('git', ['log', '--format=%s'], { cwd: other, encoding: 'utf8' }).trim()).toBe('base');
+    expect(execFileSync('git', ['log', '--format=%s'], { cwd: project, encoding: 'utf8' }).trim()).toBe('Save a');
+  });
 
   it('cascade open adds the derivative to the URL for a graph inside one', async () => {
     const { openUrl } = await import('@/cli/viewCommands');

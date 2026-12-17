@@ -11,6 +11,7 @@
  * only go down.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,6 +51,8 @@ function fixtureProject(): ProjectRoot {
   const broken = path.join(root, 'nodes', 'Broken');
   fs.mkdirSync(broken, { recursive: true });
   fs.writeFileSync(path.join(broken, 'index.ts'), 'export function execute( {\n');
+  // Its own repo, so the node write routes' auto-commit lands here and never in Cascade's.
+  execFileSync('git', ['init', '-q'], { cwd: root });
   return new ProjectRoot(root);
 }
 

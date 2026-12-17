@@ -4,6 +4,11 @@
  */
 
 import { vi } from 'vitest';
+import { REPO_LOCATING_GIT_ENV } from '../server/src/git';
+
+// Run from a git hook (the pre-push gate runs verify), GIT_DIR names Cascade's
+// own repo, and any git a test spawns in a temp project would write there.
+for (const name of REPO_LOCATING_GIT_ENV) delete process.env[name];
 
 // Mock localStorage for tests that use stores with persistence
 const localStorageMock = {
