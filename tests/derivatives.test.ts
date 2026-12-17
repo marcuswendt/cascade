@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { derivativeOfGraph, listDerivatives, projectRootOf } from '../server/src/derivatives';
@@ -140,5 +140,103 @@ describe('brand derivatives: Studio derivative mode', () => {
     expect(currentDerivative('?graph=a.cascade')).toBeNull();
     expect(withDerivative('/api/nodes/compiled?module=a', 'brand')).toBe('/api/nodes/compiled?module=a&derivative=brand');
     expect(withDerivative('/api/nodes', null)).toBe('/api/nodes');
+  });
+});
+
+describe('brand derivatives: exports, node writes and cascade open', () => {
+  const copies: string[] = [];
+  const copyFixture = () => {
+    const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-derivative-gaps-')));
+    fs.cpSync(FIXTURE, copy, { recursive: true });
+    copies.push(copy);
+    return copy;
+  };
+  afterAll(() => { for (const copy of copies) fs.rmSync(copy, { recursive: true, force: true }); });
+
+  it('a Studio export records the derivative it was made in, and ships its own nodes', async () => {
+    const copy = copyFixture();
+    const graph = path.join(copy, 'derivatives', 'brand', 'brand.cascade');
+    const document = JSON.parse(fs.readFileSync(graph, 'utf8'));
+    fs.writeFileSync(graph, JSON.stringify({ ...document, nodes: document.nodes.filter((node: { id: string }) => node.id === 't'),
+      editor: { id: 'brand', parameters: [], outputs: [{ id: 'v', node: 't', port: 'result', format: 'json', view: true }] } }));
+    fs.mkdirSync(path.join(copy, 'studio', 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(copy, 'studio', 'index.html'), '<html><head></head></html>');
+    fs.writeFileSync(path.join(copy, 'studio', 'assets', 'app.js'), '');
+    const { exportStudio } = await import('@/cli/studioExport');
+    const { formatPlan } = await import('@/cli/editorExport');
+    const { plan, manifest } = await exportStudio(graph, path.join(copy, 'out'), path.join(copy, 'studio'));
+    const stamp = { id: 'brand', name: 'Brand', studioMode: 'Brand Mode', parent: 'core@1', parentGraph: 'core.cascade' };
+    expect(plan.derivative).toEqual(stamp);
+    const shown = { id: 'brand', name: 'Brand', studioMode: 'Brand Mode', parent: 'core@1', graph: plan.graph };
+    expect(manifest.derivative).toEqual(shown);
+    expect(JSON.parse(fs.readFileSync(path.join(copy, 'out', 'frozen-studio.json'), 'utf8')).derivative).toEqual(shown);
+    expect(JSON.parse(fs.readFileSync(path.join(copy, 'out', 'export-manifest.json'), 'utf8')).derivative).toEqual(stamp);
+    expect(formatPlan(plan)).toContain('Derivative Brand Mode (brand), from core@1');
+    // tint lives only in the derivative's nodes/: found, and compiled with its lib pin.
+    expect(manifest.compiled.tint).toMatch(/VALUE = 10/);
+
+    // The frozen page answers /api/derivatives from the record, with no link to a parent graph it does not ship.
+    const { frozenAnswer } = await import('@/editor/frozenStudio');
+    expect(frozenAnswer(manifest, 'GET', new URL('http://frozen.test/api/derivatives')).body).toEqual({
+      derivatives: [shown], current: 'brand' });
+    expect(shown.graph).toBe(manifest.graph.file);
+    expect(frozenAnswer({ ...manifest, derivative: undefined }, 'GET', new URL('http://frozen.test/api/derivatives')).body).toEqual({ derivatives: [], current: null });
+  }, 60_000);
+
+  it('an export of a project graph records no derivative', async () => {
+    const copy = copyFixture();
+    const graph = path.join(copy, 'core.cascade');
+    const document = JSON.parse(fs.readFileSync(graph, 'utf8'));
+    fs.writeFileSync(graph, JSON.stringify({ ...document, editor: { id: 'core', parameters: [], outputs: [{ id: 'v', node: 'l', port: 'result', format: 'json', view: true }] } }));
+    const { prepareExport } = await import('@/cli/editorExport');
+    expect((await prepareExport(graph)).plan.derivative).toBeUndefined();
+  }, 60_000);
+
+  it('node write routes honour ?derivative=: an edit saves where the module resolves, a new module lands in the derivative', async () => {
+    const copy = copyFixture();
+    const { startServer } = await import('../server/src/index');
+    // The Host guard checks the port it was given, so take a free one first.
+    const probe = (await import('node:net')).createServer();
+    await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+    const port = (probe.address() as { port: number }).port;
+    await new Promise<void>((resolve) => probe.close(() => resolve()));
+    const server = startServer(new ProjectRoot(copy), { port });
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('no address');
+      const base = `http://127.0.0.1:${address.port}/api/nodes`;
+      const send = (method: string, url: string, body: unknown) => fetch(`${base}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(async (res) => ({ status: res.status, body: await res.json() }));
+      const read = (rel: string) => fs.readFileSync(path.join(copy, rel), 'utf8');
+
+      // tint exists only in the derivative: the edit lands there, and nodes/tint is never created.
+      expect(await send('PUT', '/tint/index.ts?derivative=brand', { content: '// brand tint\n' })).toMatchObject({ status: 200, body: { folder: 'derivatives/brand/nodes/tint' } });
+      expect(read('derivatives/brand/nodes/tint/index.ts')).toBe('// brand tint\n');
+      expect(fs.existsSync(path.join(copy, 'nodes', 'tint'))).toBe(false);
+      // gain is in both layers: the derivative's copy is the one the read showed, so it is the one saved.
+      expect((await send('PUT', '/gain/index.ts?derivative=brand', { content: '// brand gain\n' })).body.folder).toBe('derivatives/brand/nodes/gain');
+      expect(read('nodes/gain/index.ts')).not.toBe('// brand gain\n');
+      // Without the param, the project's own copy.
+      expect((await send('PUT', '/gain/index.ts', { content: '// core gain\n' })).body.folder).toBe('nodes/gain');
+      expect(read('derivatives/brand/nodes/gain/index.ts')).toBe('// brand gain\n');
+      // A new module scaffolds in the derivative's nodes/ with the param, the project's without.
+      expect((await send('POST', '?derivative=brand', { name: 'fresh' })).body).toMatchObject({ ok: true, folder: 'derivatives/brand/nodes/fresh' });
+      expect(fs.existsSync(path.join(copy, 'derivatives', 'brand', 'nodes', 'fresh', 'index.ts'))).toBe(true);
+      expect((await send('POST', '', { name: 'plain' })).body.folder).toBe('nodes/plain');
+      // An unknown derivative is refused before anything is written.
+      expect((await send('PUT', '/other/index.ts?derivative=nope', { content: 'x' })).status).toBe(400);
+      expect(fs.existsSync(path.join(copy, 'nodes', 'other'))).toBe(false);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 60_000);
+
+  it('cascade open adds the derivative to the URL for a graph inside one', async () => {
+    const { openUrl } = await import('@/cli/viewCommands');
+    const url = openUrl('http://127.0.0.1:5173', FIXTURE, GRAPH, { node: 't' });
+    expect(url).toBe('http://127.0.0.1:5173/?graph=derivatives%2Fbrand%2Fbrand.cascade&derivative=brand&node=t');
+    expect(new URL(url).searchParams.get('derivative')).toBe('brand');
+    expect(openUrl('http://h', FIXTURE, path.join(FIXTURE, 'core.cascade'))).toBe('http://h/?graph=core.cascade');
   });
 });

@@ -6,8 +6,7 @@
  * path (`/subnet1/blur2`) when the node sits inside a subnet. `lock` is a lock id:
  * `cascade open --lock` reads the lock and puts its node in `node`, so Studio
  * only carries `lock`. `derivative` is a brand derivative id: `cascade open` adds it for
- * a graph inside a derivative folder, and Studio resolves nodes from its `nodes/` first
- * (src/engine/derivativeScope.ts reads it).
+ * a graph inside a derivative folder; Studio reads it in src/engine/derivativeScope.ts, not here.
  */
 
 export interface DeepLink {
@@ -28,7 +27,6 @@ export function parseDeepLink(search: string): DeepLink {
   const graph = text('graph');
   const node = text('node');
   const lock = text('lock');
-  const derivative = text('derivative');
   const rawFrame = text('frame');
   const frame = rawFrame !== undefined && Number.isFinite(Number(rawFrame)) ? Number(rawFrame) : undefined;
   return {
@@ -36,7 +34,6 @@ export function parseDeepLink(search: string): DeepLink {
     ...(node !== undefined ? { node } : {}),
     ...(frame !== undefined ? { frame } : {}),
     ...(lock !== undefined ? { lock } : {}),
-    ...(derivative !== undefined ? { derivative } : {}),
   };
 }
 

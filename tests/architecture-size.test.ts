@@ -128,7 +128,11 @@ const LIMIT = 750;
 // 2026-12-17 slim package, expires 2027-01-31: raised 119,710 → 120,201 (+491) for the code editor package
 // (packages/code-editor, codeEditorHost.ts), serve-time compression (studioStatic.ts CompressionCache) and
 // the vendor lookup for optional wasm-vips (vendorAssets.ts); measured 120,201 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 120201;
+// 2026-12-17 derivative gaps, expires 2027-01-31: raised 120,201 → 120,274 (+73) for derivative-scoped node
+// writes (ProjectRoot.writableNodeModuleDir, routes/nodes.ts), the derivative stamp on exports and the frozen
+// /api/derivatives answer, derivative nodes/ in the node watcher and `derivative=` in `cascade open`;
+// measured 120,274 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 120274;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

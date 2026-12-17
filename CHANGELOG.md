@@ -8,6 +8,7 @@ Notable changes to Cascade. Newest first.
 
 - Brand derivatives. A folder with `derivative.json` (id, name, `parent`, `parentGraph`, `studioMode`, `graph`, `libs`) inside a project is a fork of a project graph with its own `nodes/`, which is searched before the project's (a pin resolves to the first layer that has that version). `cascade <derivative folder>` opens its graph in the project above it; in Studio, `?derivative=<id>` opens a derivative as its own variation with its parent linked, and `GET /api/derivatives` lists them. doc/PROJECT_AUTHORING.md, "Brand derivatives".
 - Library pins. `lib/<name>@N/` imports resolve to the frozen folder, or to `lib/<name>/` when its `lib.json` declares version N; a derivative's `libs` pins its nodes' unpinned `lib/<name>/` imports. Applied in the Studio compile, `cascade run` and both export builds.
+- Derivative mode reaches exports, node writes and `cascade open`. An export of a graph inside a derivative records it (`derivative`: id, name, `studioMode`, `parent`, `parentGraph`) in `export-manifest.json` and, for `--studio`, in `frozen-studio.json`, where the frozen page shows its mode badge; the plan prints a `Derivative` line. `PUT /api/nodes/<module>/<file>` and `POST /api/nodes` take `?derivative=<id>`: an existing module saves to the folder it resolves to (the file a read returned), a new one is created in the derivative's `nodes/`, never the parent's; the Studio code editor sends it. `cascade open` on a graph inside a derivative adds `derivative=<id>` to the URL. doc/PROJECT_AUTHORING.md, "Brand derivatives".
 
 ### Changed
 
@@ -20,6 +21,8 @@ Notable changes to Cascade. Newest first.
 
 ### Fixed
 
+- An export of a derivative graph looked for project modules only in the project's `nodes/`, so a node the derivative owns failed as "no project module found"; it now searches the derivative's `nodes/` first, as `run` and Studio do.
+- Studio's node watcher covers each derivative's `nodes/`, so a save in derivative mode reloads the module like any other.
 - The installed CLI works again. The published 0.26.4 shipped `dist/cli` importing the unpublished workspace package `@cascade/runtime/node-versions`, so every `cascade` command failed with ERR_MODULE_NOT_FOUND after a fresh `npm install`. The CLI build now bundles every `@cascade/*` workspace import (resolved through each package's `exports`, and a build error when one has no source), and `scripts/check-pack.mjs` (in `prepack` and `npm run verify`) fails a tarball with any import that is not a builtin, the package itself or a declared dependency; under `prepack` and `npm run check:pack` it also installs the tarball offline and runs `cascade --version` and `cascade check`.
 
 ## 0.26.5 — 2026-12-17
