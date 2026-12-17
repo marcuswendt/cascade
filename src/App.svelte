@@ -105,7 +105,8 @@
   }
   let studioPick: string | null = null;
   /** The brand derivative this app was opened as (`?derivative=<id>`), or null. */
-  let derivative: { id: string; studioMode: string; parent: string; parentGraph?: string; graph: string } | null = null;
+  let derivative: import('./editor/DerivativeBadge.svelte').Derivative | null = null;
+  let DerivativeBadge: any = null;
   let activeLibrary: string | null = null;
   let activeCategory: string | null = null;
   let selectedNode: Node | null = null;
@@ -927,8 +928,9 @@
       // graph, its nodes/ first (src/engine/derivativeScope.ts), its parent linked.
       const derivativeId = currentDerivative();
       if (derivativeId) {
-        const found = await fetch('/api/derivatives').then((r) => r.ok ? r.json() : null).catch(() => null);
-        derivative = found?.derivatives?.find((item: { id: string }) => item.id === derivativeId) ?? null;
+        const badge = await import('./editor/DerivativeBadge.svelte');
+        DerivativeBadge = badge.default;
+        derivative = await badge.lookupDerivative(derivativeId);
       }
       const filename = requested && listed.includes(requested) ? requested : (derivative?.graph ?? defaultFile);
       if (!filename) return null;
@@ -1686,11 +1688,8 @@
 </script>
 
 <div class="app" class:editor-mode={mode === 'editor'} class:presentation-mode={presentationMode}>
-  {#if derivative}
-    <div class="derivative-mode" role="status">
-      <span>{derivative.studioMode}</span>
-      {#if derivative.parentGraph}<a href={`?graph=${encodeURIComponent(derivative.parentGraph)}`}>from {derivative.parent}</a>{:else}<span>from {derivative.parent}</span>{/if}
-    </div>
+  {#if derivative && DerivativeBadge}
+    <svelte:component this={DerivativeBadge} {derivative} />
   {/if}
   {#if buildIsStale}
     <div class="build-stale" role="status">
@@ -1896,16 +1895,6 @@
   .build-stale button:hover {
     background: var(--banner-warn-hover);
   }
-
-  /* Same slot as the stale-build notice, and the same reasoning: a condition
-     the whole document is subject to belongs above the document, not in a toast
-     that has gone by the time the graph finishes cooking. */
-  .derivative-mode {
-    position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; gap: 8px;
-    padding: 4px 10px; border-radius: 6px; font-size: 12px;
-    background: var(--panel-bg, #1e1e1e); color: var(--text, #ddd); opacity: 0.9;
-  }
-  .derivative-mode a { color: inherit; }
   .project-mismatch {
     display: flex;
     align-items: center;

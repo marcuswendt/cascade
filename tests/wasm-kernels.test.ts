@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { jsKernels } from '../packages/runtime/src/builtins/image/kernelsJs.js';
 import { createWasmKernels } from '../src/nodes/definition/wasmKernels.js';
-import { isolatedForSharedMemory, startWasmVips, WASM_VIPS_INSTALL_HINT, wasmVipsUrl } from '../src/nodes/definition/wasmVipsBrowser.js';
+import { isolatedForSharedMemory, startWasmVips, WASM_VIPS_INSTALL_HINT, wasmVipsUrl } from '../src/nodes/definition/wasmVipsLoader.js';
 import { CASES, H, W, base, composite, diff, layer, ramp, transform, type Kernels } from './kernelCases.js';
 import { loadVipsInNode } from './wasmVipsNode.js';
 
