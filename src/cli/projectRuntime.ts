@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
@@ -108,7 +109,7 @@ interface PreparedGraph {
  * is not validating the run.
  */
 export function createProjectHost(file: string, registrations: DefinitionNodeRegistration[]): RuntimeHost {
-  const project = new ProjectRoot(path.dirname(path.resolve(file)));
+  const project = ProjectRoot.forGraph(file);
   const host = createNodeRuntimeHost({
     modules: resolver(registrations),
     shell: project.shell as never,
@@ -415,7 +416,7 @@ export async function runDeterministicProjectGraph(
       throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
     }
     // Whatever reads the outputs next may read them as files.
-    await settleProjectImages({ root: path.dirname(path.resolve(file)) });
+    await settleProjectImages({ root: ProjectRoot.forGraph(file).root });
     await afterRun?.(graph);
     return true;
   } finally {
@@ -473,7 +474,7 @@ export async function openProjectGraph(file: string, document: any, observe?: Gr
       });
       if (result.status !== 'completed')
         throw new Error(result.diagnostics.map((item) => item.message).join('\n') || `Graph ${result.status}`);
-      await settleProjectImages({ root: path.dirname(path.resolve(file)) });
+      await settleProjectImages({ root: ProjectRoot.forGraph(file).root });
       const outputs = new Map<string, ReadonlyMap<string, unknown>>();
       for (const node of graph.inspect().nodes) outputs.set(node.id, new Map(graph.getOutputs(node.id)));
       return { outputs, assets: (host as any).capabilities?.assets };
@@ -576,7 +577,7 @@ export async function renderDeterministicProjectFrames(
   if (!usesDeterministicHost(document, prepared)) return null;
   assertPreflight(file, document, prepared.registrations);
 
-  const project = new ProjectRoot(path.dirname(path.resolve(file)));
+  const project = ProjectRoot.forGraph(file);
   const host = createProjectHost(file, prepared.registrations);
   const runtime = createRuntime({
     host,
@@ -733,7 +734,8 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
   if (!document || typeof document !== 'object' || !Array.isArray(document.nodes)) {
     throw new Error('Graph document must contain a nodes array');
   }
-  const projectRoot = path.dirname(path.resolve(file));
+  const graphProject = ProjectRoot.forGraph(file);
+  const projectRoot = graphProject.root;
   const registrations: DefinitionNodeRegistration[] = [];
   const deterministic = new Set<string>();
   const seen = new Set<string>();
@@ -756,7 +758,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
       registrations.push(headless);
       continue;
     }
-    const resolved = await projectModuleFile(projectRoot, node, id);
+    const resolved = await projectModuleFile(projectRoot, node, id, graphProject.nodeLayers);
     const moduleFile = resolved.file;
     if (!moduleFile) {
       unresolved.push(unresolvedModule(id, node, resolved.tried, projectRoot));
@@ -822,6 +824,7 @@ export async function projectModuleFile(
   root: string,
   node: ProjectNode,
   id: string,
+  layers: readonly string[] = ['nodes'],
 ): Promise<{ file: string | null; tried: string[] }> {
   const tried: string[] = [];
   const source = node.source;
@@ -839,7 +842,7 @@ export async function projectModuleFile(
   const candidate = path.resolve(root, nodeModuleDir(root, name, (file) => {
     const extracted = extractNodeDefinition(readFileSync(file, 'utf8'), file, ts);
     return extracted.ok ? extracted.definition.version : undefined;
-  }), 'index.ts');
+  }, layers), 'index.ts');
   if (!within(root, candidate)) return { file: null, tried };
   tried.push(candidate);
   return { file: (await exists(candidate)) ? candidate : null, tried };
@@ -924,7 +927,7 @@ function unresolvedModule(id: string, node: ProjectNode, tried: readonly string[
 async function compileExecute(projectRoot: string, moduleFile: string) {
   const cache = path.join(projectRoot, '.cascade-cache', 'nodes');
   await fs.mkdir(cache, { recursive: true });
-  const output = path.join(cache, `${path.basename(path.dirname(moduleFile))}.mjs`);
+  const output = path.join(cache, `${path.basename(path.dirname(moduleFile))}-${createHash('sha1').update(moduleFile).digest('hex').slice(0, 8)}.mjs`);
   // Built beside the real name and renamed into place: `render --workers`
   // starts several processes that compile the same node at once, and one of
   // them importing another's half-written bundle fails as a syntax error.

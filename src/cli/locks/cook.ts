@@ -48,7 +48,7 @@ interface CookOptions { verbose?: boolean; traceRoot?: string; traceGraph?: stri
 
 /** The host a headless cook needs, set up once and taken down by `close`. */
 function installCookHost(graphFile: string, document: any, options: CookOptions) {
-  const project = new ProjectRoot(path.dirname(path.resolve(graphFile)));
+  const project = ProjectRoot.forGraph(graphFile);
   const trace = new RunTrace(options.traceGraph ?? path.resolve(graphFile), cascadeVersion(), graphSeed(document));
   setProjectModuleCompiler(async (folder) => (await compileProjectModule(project, folder)).code);
   setEmbeddedCompiler(async (code) => (await compileEmbedded(project, code)).code);

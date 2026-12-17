@@ -1,0 +1,9 @@
+{
+  "id": "brand",
+  "name": "Brand",
+  "studioMode": "Brand Mode",
+  "parent": "core@1",
+  "parentGraph": "core.cascade",
+  "graph": "brand.cascade",
+  "libs": { "stages": 1 }
+}

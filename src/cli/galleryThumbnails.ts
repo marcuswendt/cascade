@@ -25,7 +25,7 @@ export async function bakeGalleryThumbnails(graphFile: string, staging: string):
   if (!editor?.presets?.length || !view) return { thumbnails, warnings };
   const sharp = (await import('sharp')).default;
   await installHeadlessCanvas().catch(() => undefined);
-  const project = new ProjectRoot(path.dirname(path.resolve(graphFile)));
+  const project = ProjectRoot.forGraph(graphFile);
   await fs.mkdir(path.join(staging, 'gallery'), { recursive: true });
   for (const [index, preset] of editor.presets.entries()) {
     const removeIo = installProjectIo(project);

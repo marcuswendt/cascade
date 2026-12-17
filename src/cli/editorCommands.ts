@@ -168,7 +168,7 @@ async function freezeCommand(graph: string, flags: Flags): Promise<void> {
   const document = await readGraph(graph);
   if (!document.nodes.some((item) => item.id === node)) throw new Error(`No node ${node} in ${graph}`);
   const graphFile = path.resolve(graph);
-  const project = new ProjectRoot(path.dirname(graphFile));
+  const project = ProjectRoot.forGraph(graphFile);
   await installHeadlessCanvas().catch(() => undefined);
   const removeIo = installProjectIo(project);
   const { outputs } = await cookProjectGraph(graphFile, document, node).finally(removeIo);
@@ -241,7 +241,7 @@ async function sceneCommand(graph: string, flags: Flags): Promise<void> {
 export async function sceneDocument(graph: string, sceneFile: string): Promise<{ document: CascadeDocument; warnings: readonly string[] }> {
   const document = await readGraph(graph);
   const scene = parseScene(await fs.readFile(sceneFile, 'utf8'));
-  const project = new ProjectRoot(path.dirname(path.resolve(graph)));
+  const project = ProjectRoot.forGraph(graph);
   const located = new Map<string, JsonValue>();
   for (const [id, file] of Object.entries(scene.files ?? {})) {
     const found = await locateSceneFile(project, file);
@@ -295,7 +295,7 @@ async function runWithScene(graph: string, flags: Flags): Promise<void> {
     for (const warning of applied.warnings) console.warn(`Warning: ${warning}`);
   }
   await installHeadlessCanvas().catch(() => undefined);
-  const project = new ProjectRoot(path.dirname(graphFile));
+  const project = ProjectRoot.forGraph(graphFile);
   const removeIo = installProjectIo(project);
   const { outputs } = await cookProjectGraph(graphFile, document).finally(removeIo);
   for (const spec of flags.values.get('--write') ?? []) {

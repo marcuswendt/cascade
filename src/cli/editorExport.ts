@@ -130,7 +130,7 @@ export async function exportEditor(file: string, options: EditorExportOptions = 
 
 export async function prepareExport(file: string): Promise<Prepared> {
   const graphFile = path.resolve(file);
-  const project = new ProjectRoot(path.dirname(graphFile));
+  const project = ProjectRoot.forGraph(graphFile);
   const source = JSON.parse(await fs.readFile(graphFile, 'utf8')) as CascadeDocument;
   if (!Array.isArray(source.nodes)) throw new Error('Graph document must contain a nodes array');
   const editor = requireEditor(source);

@@ -310,7 +310,7 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
   const targetDefaults = Object.fromEntries(Object.entries(definitions.get(moduleId(nodeFor(target, target)))?.props ?? {}).map(([name, spec]) => [name, (spec as { default?: unknown }).default]));
   const previewSet = options.final ? {} : previewOverrides(nodeFor(target, target), targetDefaults, options.size, fixed, target);
 
-  const project = new ProjectRoot(path.dirname(graphFile));
+  const project = ProjectRoot.forGraph(graphFile);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const directory = path.resolve(options.out ?? path.join(project.root, '.cascade', 'sweeps', `${path.basename(graphFile).replace(/\.cascade$/, '')}-${stamp}`));
   await fs.mkdir(directory, { recursive: true });

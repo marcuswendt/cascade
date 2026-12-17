@@ -288,7 +288,7 @@ export async function parity(options: ParityOptions): Promise<ParityReport> {
   const file = path.resolve(options.file);
   const document = JSON.parse(await fs.readFile(file, 'utf8')) as Record<string, unknown>;
   if (options.seed !== undefined) document.seed = options.seed;
-  const project = new ProjectRoot(path.dirname(file));
+  const project = ProjectRoot.forGraph(file);
 
   const previousCache = process.env.CASCADE_STAGE_CACHE;
   process.env.CASCADE_STAGE_CACHE = 'off';

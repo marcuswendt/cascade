@@ -136,7 +136,8 @@ export async function runGraph(options: RunOptions): Promise<void> {
   }
 
   // Create environment-specific managers
-  const projectRoot = path.dirname(path.resolve(file));
+  const graphProject = ProjectRoot.forGraph(file);
+  const projectRoot = graphProject.root;
 
   if (validateOnly || checkOnly) {
     if (options.fix && await rewriteAliasedGraph(path.resolve(file), moduleDefinitions)) {
@@ -200,7 +201,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
     }
   };
   try {
-    project = new ProjectRoot(path.dirname(path.resolve(file)));
+    project = ProjectRoot.forGraph(file);
     setProjectModuleCompiler(async (folderName) => (await compileProjectModule(project!, folderName)).code);
     setEmbeddedCompiler(async (code) => (await compileEmbedded(project!, code)).code);
     // A node importing `cascade/stage` posts to the server in the page and

@@ -92,7 +92,7 @@ async function runLook(options: LookOptions): Promise<LookResult> {
   } catch (error) {
     throw new Error(`Cannot read ${graphFile}: ${error instanceof Error ? error.message : error}`);
   }
-  const project = new ProjectRoot(path.dirname(graphFile));
+  const project = ProjectRoot.forGraph(graphFile);
   // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
   const outputBase = process.cwd();
   process.chdir(project.root);

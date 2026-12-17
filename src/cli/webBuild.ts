@@ -31,7 +31,7 @@ const forbiddenModules = new Set(builtinModules.map(name => name.replace(/^node:
 /** Compile a trusted project without loading its executors or copying its directory. */
 export async function buildPlayer(file: string, options: PlayerBuildOptions): Promise<{ directory: string }> {
   if (!options.out) throw new Error('cascade build requires --out <new-directory>');
-  const project = new ProjectRoot(path.dirname(path.resolve(file)));
+  const project = ProjectRoot.forGraph(file);
   const out = path.resolve(project.root, options.out);
   if (await exists(out)) throw new Error(`Player output already exists: ${out}. Choose a new directory.`);
   const canonicalOut = await canonicalFuturePath(out);

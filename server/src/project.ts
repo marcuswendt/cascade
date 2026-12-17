@@ -19,6 +19,8 @@ import path from 'path';
 import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './pathSafety.js';
 import { readProjectManifest } from './projectConfig.js';
 import { nodeModuleDir } from './nodeVersions.js';
+import { writeTargetOf } from './atomicWrite.js';
+import { derivativeOfGraph, nodeLayersOf, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
 import { ShellService } from './shell/service.js';
 import { createRequire } from 'node:module';
 import type * as TS from 'typescript';
@@ -88,8 +90,12 @@ export class ProjectRoot {
    * resolveDefaultGraph() then picks one by convention. */
   readonly explicitGraph: string | null;
 
-  constructor(root: string, explicitGraph: string | null = null) {
+  /** The derivative this root serves (server/src/derivatives.ts), whose `nodes/` is searched first. */
+  readonly derivative: Derivative | null;
+
+  constructor(root: string, explicitGraph: string | null = null, derivative: Derivative | null = null) {
     this.root = path.resolve(root);
+    this.derivative = derivative;
     if (!fssync.existsSync(this.root) || !fssync.statSync(this.root).isDirectory()) {
       throw new Error(`Project root does not exist or is not a directory: ${this.root}`);
     }
@@ -115,6 +121,12 @@ export class ProjectRoot {
    * argument named a `.cascade` file, the graph inside it. */
   static fromArg(arg: string): ProjectRoot {
     const resolved = path.resolve(arg);
+    // A derivative folder opens on its own graph, in the project above it.
+    if (fssync.existsSync(path.join(resolved, DERIVATIVE_FILE)) && !fssync.existsSync(path.join(resolved, 'cascade.json'))) {
+      const root = projectRootOf(path.join(resolved, DERIVATIVE_FILE));
+      const derivative = readDerivative(root, path.relative(root, resolved));
+      return new ProjectRoot(root, derivative.graph, derivative);
+    }
     const isFile = fssync.existsSync(resolved) && fssync.statSync(resolved).isFile();
     if (isFile || resolved.endsWith('.cascade')) {
       if (!resolved.endsWith('.cascade')) {
@@ -123,9 +135,21 @@ export class ProjectRoot {
       if (!isFile) {
         throw new Error(`Graph file does not exist: ${resolved}`);
       }
-      return new ProjectRoot(path.dirname(resolved), path.basename(resolved));
+      return ProjectRoot.forGraph(resolved);
     }
     return new ProjectRoot(resolved);
+  }
+
+  /** The project a graph file belongs to: the nearest cascade.json above it, with the derivative it sits in. */
+  static forGraph(graphFile: string): ProjectRoot {
+    const file = path.resolve(graphFile);
+    const root = projectRootOf(file);
+    return new ProjectRoot(root, path.relative(root, file), derivativeOfGraph(root, file));
+  }
+
+  /** Node folders searched in order: the derivative's `nodes/` first, then the project's. */
+  get nodeLayers(): string[] {
+    return nodeLayersOf(this.derivative);
   }
 
   resolve(relativePath: string = ''): string {
@@ -231,15 +255,20 @@ export class ProjectRoot {
     if (!filename.endsWith('.cascade')) {
       throw new PathSafetyError(`not a .cascade file: ${filename}`);
     }
-    await fs.writeFile(full, content, 'utf-8');
+    // Through a symlink to its target (resolve() has already confined the target to the root).
+    await fs.writeFile(writeTargetOf(full), content, 'utf-8');
   }
 
   /** `nodes/<moduleName>/` folders — one per custom node type. */
   async listNodeModules(): Promise<string[]> {
-    const nodesDir = this.resolve('nodes');
-    if (!fssync.existsSync(nodesDir)) return [];
-    const entries = await fs.readdir(nodesDir, { withFileTypes: true });
-    return entries.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort();
+    const names = new Set<string>();
+    for (const layer of this.nodeLayers) {
+      const nodesDir = this.resolve(layer);
+      if (!fssync.existsSync(nodesDir)) continue;
+      for (const e of await fs.readdir(nodesDir, { withFileTypes: true }))
+        if (e.isDirectory() && !e.name.startsWith('.')) names.add(e.name);
+    }
+    return [...names].sort();
   }
 
   /** Project-owned browser panels. A project-local panel overrides a panel
@@ -423,7 +452,7 @@ export class ProjectRoot {
         const version = this.definitionOf(moduleName, fssync.readFileSync(file, 'utf-8'))?.version;
         return typeof version === 'number' ? version : undefined;
       } catch { return undefined; }
-    });
+    }, this.nodeLayers);
   }
 
   async readNodeModuleFile(moduleName: string, relativeFile: string = 'index.ts'): Promise<string> {
