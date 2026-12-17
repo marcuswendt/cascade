@@ -41,7 +41,7 @@ describe('cascade.core.Thread', () => {
   });
 
   it("chains in a run: one thread's Out is the next one's In", async () => {
-    const runtime = createRuntime({ host: createNodeRuntimeHost({}) });
+    const runtime = createRuntime({ host: createNodeRuntimeHost({ modules: { resolve: async () => null } }) });
     const graph = await runtime.load({
       version: '0.2',
       nodes: [

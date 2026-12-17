@@ -7,6 +7,8 @@ Notable changes to Cascade. Newest first.
 ### Added
 
 - Node version pins. A definition takes `version` (a positive integer, 1 when left out), and a graph can name `project.<name>@<N>`: `nodes/<name>@<N>/` (a frozen copy) when it exists, else `nodes/<name>/` when that is version N. A missing version fails `check`, `run`, export and the Studio load with `node/missing-version`, listing the versions there are; a frozen copy declaring another version is `node/version-mismatch`. A bare name is the current version, so graphs without pins load and save unchanged. For brand derivatives that keep `pulse-volume@N` while the core moves on. doc/PROJECT_AUTHORING.md, "Version a node and pin it".
+- `cascade.core.Thread`: one line of work on a canvas. In (`in`, variadic) is what the thread is given; Out (`out`) is what it produced, recorded in the `out` prop by whoever does the work and passed on as a list, so one thread's Out wires into the next one's In. `thread` names the thread (in Cairn, the agent's thread id), `title` is what a canvas shows, and `given` passes In on as a list. doc/NODE_REFERENCE.md.
+- `@cascade/canvas` (packages/canvas) takes node bodies by type (`renderers.nodes`, any type not listed draws as before), theme tokens (`theme.tokens`, theme.css names set on the canvas root), a `readOnly` canvas (pan, zoom, select and copy; no drags, wiring, deletes, pastes or tool drawing) and `mountCanvas(el, { host, graph, renderers, theme, readOnly })` returning `fitView`, `focus`, `setTheme` and `destroy`, for hosts that are not Svelte apps. Studio passes none of these and draws as before.
 
 ## 0.26.2 — 2026-12-17
 
