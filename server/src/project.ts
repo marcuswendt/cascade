@@ -111,7 +111,7 @@ export class ProjectRoot {
    * Open picks. */
   async resolveDefaultGraph(): Promise<string | null> {
     if (this.explicitGraph) return this.explicitGraph;
-    const graphs = await this.listGraphFiles();
+    const graphs = (await this.listGraphFiles()).filter((g) => !g.includes('/'));
     if (graphs.includes('index.cascade')) return 'index.cascade';
     if (graphs.length === 1) return graphs[0];
     return null;
@@ -247,15 +247,26 @@ export class ProjectRoot {
     }
   }
 
-  /** Sorted graph filenames directly in the project root. The caller chooses
-   * the active document when a project contains several graphs. */
+  /** Sorted graph paths (forward slashes, relative to the root): those directly
+   * in the project root, then those in subfolders, so
+   * `?graph=derivatives/x/graphs/y.cascade` opens. The walk skips dot-folders
+   * and `node_modules`, does not follow symlinks, and stops at depth 6. The
+   * caller chooses the active document when a project contains several. */
   async listGraphFiles(): Promise<string[]> {
-    const entries = await fs.readdir(this.root, { withFileTypes: true });
-    return entries
-      .filter((e) => e.isFile() && e.name.endsWith('.cascade'))
-      .map((e) => e.name)
-      .concat(listDerivatives(this.root).map((item) => item.graph).filter((graph) => fssync.existsSync(path.join(this.root, graph))))
-      .sort();
+    const found: string[] = [];
+    const walk = async (relative: string, depth: number): Promise<void> => {
+      const entries = await fs.readdir(relative ? this.resolve(relative) : this.root, { withFileTypes: true });
+      for (const e of entries) {
+        const name = relative ? `${relative}/${e.name}` : e.name;
+        if (e.isFile() && e.name.endsWith('.cascade')) found.push(name);
+        else if (e.isDirectory() && depth < 6 && !e.name.startsWith('.') && e.name !== 'node_modules') {
+          await walk(name, depth + 1).catch(() => {});
+        }
+      }
+    };
+    await walk('', 0);
+    const depthOf = (f: string) => f.split('/').length;
+    return found.sort((a, b) => depthOf(a) - depthOf(b) || (a < b ? -1 : a > b ? 1 : 0));
   }
 
   async readGraph(filename: string): Promise<string> {
