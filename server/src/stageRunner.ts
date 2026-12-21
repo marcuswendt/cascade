@@ -78,7 +78,7 @@ export interface StageRunOptions {
    * Until now: nowhere. `stderr` was read only on failure and `stdout` only for
    * its last line, so **a stage could log and nobody could ever read it** —
    * while the comment below promises that logging on the way through is
-   * supported. MW-OBSERVATORY-ART found this the hard way, by adding a
+   * supported. A sketch agent found this the hard way, by adding a
    * `[cache] served from cache` line to diagnose an invisible staleness bug and
    * then discovering the diagnostic was itself invisible.
    *

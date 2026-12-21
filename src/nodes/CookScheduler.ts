@@ -16,7 +16,7 @@ export interface CookStatus {
    * `run()` loops while `rerunRequested`, which is set both by a flush arriving
    * mid-run and by a node going stale during its own cook. So under sustained
    * invalidation the loop does not exit and `phase` stays `cooking`
-   * indefinitely — measured 2026-09-09 by MW-OBSERVATORY-ART as a cook that sat
+   * indefinitely — measured 2026-09-09 by a sketch agent as a cook that sat
    * in `cooking` for over sixty seconds while the graph re-invalidated at exact
    * eight-second intervals.
    *
@@ -417,7 +417,7 @@ export class CookScheduler implements NodeCookScheduler<Node> {
    * Marcus's rule for an auto-updating series, 2026-09-09: *"i want the series
    * to auto-update ... however the single live node has priority."* That cannot
    * be expressed in the interactive queue, which is one FIFO with no priority
-   * in it — measured by MW-OBSERVATORY-ART as 91 of 91 downstream cooks queued
+   * in it — measured by a sketch agent as 91 of 91 downstream cooks queued
    * behind their upstream with zero overlap and nothing ever superseded. A
    * series auto-updating through that queue would sit in front of the next
    * edit: twelve instances at ~220 ms each is 2.6 seconds between Marcus and

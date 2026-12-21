@@ -1,7 +1,7 @@
 /**
  * The `files` capability on the CLI host.
  *
- * Reported by MW-OBSERVATORY-ART on 2026-09-12: `FileCapability` is in the
+ * Reported by a sketch agent on 2026-09-12: `FileCapability` is in the
  * contract and `'files'` is valid for the server locus, but the CLI host
  * installed only `shell`, `assets` and `gpu` — so a node declaring `files` ran
  * with `undefined`, and the workaround that worked was an **undeclared**

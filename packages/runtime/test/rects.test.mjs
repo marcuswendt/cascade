@@ -18,7 +18,7 @@ import { executeFromRects, fromRectsRegistration } from "../dist/builtins/geo/in
  * **the flip**, because raster rects passed through unflipped come out of the
  * SVG writer mirrored, which looks plausible.
  *
- * The shape of the incoming value was measured by MW-OBSERVATORY-ART as the
+ * The shape of the incoming value was measured by a sketch agent as the
  * owner of the producing code, not remembered from the contract — and the two
  * disagree, which is why both are accepted.
  */
@@ -76,7 +76,7 @@ test("the producer's shape and the contract's shape give the same geometry", () 
 });
 
 test("the tag survives as a primitive string attribute", () => {
-  // The condition MW-OBSERVATORY-ART set, and the reason: a conversion that
+  // The condition a sketch agent set, and the reason: a conversion that
   // keeps the four numbers and drops the tag destroys the labelling, and it
   // shows up as unlabelled marks in a poster rather than as an error.
   const geometry = rectsToGeometry([

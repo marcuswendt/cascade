@@ -32,7 +32,7 @@
    *
    * A typo is not a gesture. Text that parses as neither a number nor a valid
    * expression is now rejected with the field intact and the parameter
-   * untouched — measured and diagnosed by MW-OBSERVATORY-ART from a browser
+   * untouched — measured and diagnosed by a sketch agent from a browser
    * session.
    *
    * Optional: without it the old behaviour stands and unparseable text reverts.

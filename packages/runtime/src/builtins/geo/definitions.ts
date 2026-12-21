@@ -277,7 +277,7 @@ export const renderDefinition = {
  *
  * The whole point is that this is the only place `rects` is understood.
  * `SvgExport`, `Render` and the viewport keep taking `geometry` and learn
- * nothing — which is the argument MW-OBSERVATORY-ART made as owner of the
+ * nothing — which is the argument a sketch agent made as owner of the
  * consuming code, against adding a second input to the exporter.
  *
  * There is deliberately **no implicit `rects` → `geometry` conversion** in the

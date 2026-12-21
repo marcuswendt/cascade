@@ -18,7 +18,7 @@ An export is an allowlist. Read this before sharing anything.
   literal files a shipped prop points at, and the files of frozen snapshots.
   Nothing else is copied: not the project directory, `.cascade-cache`,
   credentials or Python environments.
-- **Live data sources never ship.** A node that reads Observatory, a CLI, a
+- **Live data sources never ship.** A node that reads a private archive, a CLI, a
   cache, body data, the filesystem or a network is live. That means a
   `runsOn: 'server'` node, a node declaring `files`, `python` or `shell`, or a
   node declaring `source: 'live'`. Freeze it with `cascade freeze` into a
@@ -35,9 +35,11 @@ An export is an allowlist. Read this before sharing anything.
   read in their browser and never uploaded or bundled.
 - **The built site is scanned before it is written.** The export stops if the
   site contains Turso/libSQL URLs, tokens, API keys, private keys, JWTs,
-  `/Users/…`, `/home/…` or `~/` paths, Observatory endpoints, your home
-  directory, or the value of any secret-looking environment variable or
-  project `.env` entry.
+  `/Users/…`, `/home/…` or `~/` paths, your home directory, the value of any
+  secret-looking environment variable or project `.env` entry, or anything a
+  pattern in the project's cascade.json `"privatePatterns"` matches (regular
+  expressions, case-insensitive; list a private backend's hosts and API paths
+  there).
 - **The site makes no external calls.** It has no analytics. Its
   `vercel.json` sets a Content Security Policy that only allows its own
   origin, and it is marked noindex.
@@ -511,7 +513,7 @@ A scene is what someone saved in an editor (`*.scene.json`):
   "version": 1,
   "graph": { "id": "cloud-type", "version": "h77d97e88f213c05d" },
   "name": "Derya, cover v2",
-  "values": { "text": "CLOUD\nOBSERVATORY", "strength": 0.3, "seed": 11 },
+  "values": { "text": "CLOUD\nTYPE", "strength": 0.3, "seed": 11 },
   "files": {
     "font":  { "name": "HelveticaNowDisplay-Md.otf", "size": 81234, "sha256": "…" },
     "image": { "name": "sky.png", "mediaType": "image/png", "size": 50211, "sha256": "…", "data": "<base64>" }

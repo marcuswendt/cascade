@@ -6,8 +6,8 @@ import { iconByModule, projectNodeModules } from '@/editor/stores/executionLocus
 
 describe('node selector search', () => {
   it('keeps multi-character search keys away from canvas shortcuts', async () => {
-    projectNodeModules.set(['observatory-moment']);
-    iconByModule.set({ 'observatory-moment': 'Aperture' });
+    projectNodeModules.set(['harbour-tide']);
+    iconByModule.set({ 'harbour-tide': 'Aperture' });
     const canvasShortcut = vi.fn();
     window.addEventListener('keydown', canvasShortcut);
     const view = render(NodePanel, { props: { libraryId: 'all' } });
@@ -19,8 +19,8 @@ describe('node selector search', () => {
 
     expect(canvasShortcut).not.toHaveBeenCalled();
     expect(view.getByRole('button', { name: /Switch/ })).toBeTruthy();
-    await fireEvent.input(search, { target: { value: 'observatory' } });
-    expect(view.getByRole('button', { name: /Observatory Moment/ })).toBeTruthy();
+    await fireEvent.input(search, { target: { value: 'harbour' } });
+    expect(view.getByRole('button', { name: /Harbour Tide/ })).toBeTruthy();
     window.removeEventListener('keydown', canvasShortcut);
     projectNodeModules.set([]);
     iconByModule.set({});

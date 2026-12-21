@@ -478,6 +478,15 @@ describe('cascade export boundary', () => {
     fs.writeFileSync(path.join(root, 'site', 'a.js'), 'const ok=1');
     await expect(scanForLeaks(path.join(root, 'site'), root)).resolves.toBeUndefined();
   });
+
+  it('stops a site that names an endpoint the project declares private', async () => {
+    const root = project({ 'site/a.js': 'fetch("https://archive.example.org/api/moments")', 'cascade.json': JSON.stringify({ privatePatterns: ['archive\\.example\\.org'] }) });
+    await expect(scanForLeaks(path.join(root, 'site'), root)).rejects.toThrow(/private pattern \/archive\\\.example\\\.org\//);
+    fs.writeFileSync(path.join(root, 'cascade.json'), JSON.stringify({ privatePatterns: 'archive' }));
+    await expect(scanForLeaks(path.join(root, 'site'), root)).rejects.toThrow(/must be a list/);
+    fs.writeFileSync(path.join(root, 'cascade.json'), '{}');
+    await expect(scanForLeaks(path.join(root, 'site'), root)).resolves.toBeUndefined();
+  });
 });
 
 describe('Studio keeps the editor section', () => {

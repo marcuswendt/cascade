@@ -301,7 +301,7 @@ describe('CookScheduler', () => {
  * A run that keeps restarting is not the same thing as a run that is slow, and
  * from the outside they read identically.
  *
- * Measured 2026-09-09 by MW-OBSERVATORY-ART: a cook sat in `cooking` for over
+ * Measured 2026-09-09 by a sketch agent: a cook sat in `cooking` for over
  * sixty seconds while the graph re-invalidated at exact eight-second intervals.
  * That was reported as a cook with no timeout — but `Node.executionTimeout` is
  * 30 s and every individual node completed. `run()` loops while

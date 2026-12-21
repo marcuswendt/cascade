@@ -8,7 +8,7 @@ import type { ProjectRoot } from '../../server/src/project.js';
 /**
  * `files`, for the CLI host — because declaring it used to get you nothing.
  *
- * Reported by MW-OBSERVATORY-ART on 2026-09-12 while building a new sketch:
+ * Reported by a sketch agent on 2026-09-12 while building a new sketch:
  * `FileCapability` is in the contract, `'files'` is valid for the server locus,
  * and `createProjectHost` passed only `shell`, `assets` and `gpu` — so a node
  * with `capabilities: ['files']` ran with `undefined` under `cascade run`.
@@ -66,7 +66,7 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
    * refuses with *"path escapes root through a symbolic link"* — the same
    * algorithm, written first, and stricter: it also refuses absolute segments.
    *
-   * MW-OBSERVATORY-ART caught it by noticing their agent's symlink was already
+   * A sketch agent caught it by noticing their agent's symlink was already
    * being refused by a build that predated my change.
    *
    * So the duplicate is gone. A second implementation of a containment rule is

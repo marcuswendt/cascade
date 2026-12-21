@@ -171,7 +171,7 @@ describe('/api/exec security and project boundary', () => {
    * failure and `stdout` only for its last line, while `runProjectStage`'s own
    * comment promises that logging on the way through is supported.
    *
-   * Found by MW-OBSERVATORY-ART adding a diagnostic for an invisible cache hit
+   * Found by a sketch agent adding a diagnostic for an invisible cache hit
    * and discovering the diagnostic was itself invisible.
    */
   it('forwards what a successful stage printed, without its result', async () => {

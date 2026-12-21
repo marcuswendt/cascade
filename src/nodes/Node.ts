@@ -528,7 +528,7 @@ export class Node {
    * Each cook now owns its own map, holds it locally, and removes it **by
    * identity**, so an interleaving cannot make one cook drop another's.
    *
-   * Diagnosed by MW-OBSERVATORY-ART, 2026-09-08.
+   * Diagnosed by a sketch agent, 2026-09-08.
    */
   private stagingStack: Map<OutputPort, unknown>[] = [];
   executionTimeout: number = 30000;
@@ -1285,7 +1285,7 @@ export class Node {
    * saw its own write vanish, concluded the write had failed, and re-rendered
    * every series instance at the value it had just replaced — identical cache
    * keys, identical output, and nothing thrown or logged. Found by
-   * MW-OBSERVATORY-ART building the series panel.
+   * a sketch agent building the series panel.
    *
    * An expression the author wrote is a different matter and is NOT cleared
    * here: it legitimately wins, and deleting it to make a write stick would
@@ -1370,7 +1370,7 @@ export class Node {
   /**
    * Write a parameter and cook — unless the write would change nothing.
    *
-   * It marked the node dirty unconditionally, and MW-OBSERVATORY-ART found
+   * It marked the node dirty unconditionally, and a sketch agent found
    * what that costs a panel: the series panel re-writes its filter on every
    * load, so **mounting it cooked the whole document to arrive at values it
    * already held.** Every panel that restores state on mount hits this, and
@@ -2105,7 +2105,7 @@ export class Node {
    * cannot learn anything.
    *
    * So the fix belongs at the poll, and the poll needs a question only the node
-   * can answer. Measured 2026-09-08 by MW-OBSERVATORY-ART against a live sketch:
+   * can answer. Measured 2026-09-08 by a sketch agent against a live sketch:
    * selecting a failing node produced 93 errors in 10 s — 9.3/sec, median gap
    * 103.7 ms, identical stack every time — each one a full `scheduler.flush()`
    * re-running the failing execute and re-fetching its inputs over the network,

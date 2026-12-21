@@ -1,6 +1,6 @@
 # Production readiness
 
-Written 12 October 2026, after the Cloud Observatory weekend (cloud-plots, cloud-wall, cloud-type, cloud-volumes, the flipbooks and the morph animations). Every item below comes from something that went wrong or was worked around on that work. Sources: the git logs since 9 October of Cascade and the four projects, `cloud-plots/docs/RETROSPECTIVE-2026-10.md`, the projects' `PROCESS.md` files, this repo's `CHANGELOG.md` and the session notes kept alongside the work.
+Written 12 October 2026, after the cloud sketches weekend (cloud-plots, cloud-wall, cloud-type, cloud-volumes, the flipbooks and the morph animations). Every item below comes from something that went wrong or was worked around on that work. Sources: the git logs since 9 October of Cascade and the four projects, `cloud-plots/docs/RETROSPECTIVE-2026-10.md`, the projects' `PROCESS.md` files, this repo's `CHANGELOG.md` and the session notes kept alongside the work.
 
 ## What production ready means here
 

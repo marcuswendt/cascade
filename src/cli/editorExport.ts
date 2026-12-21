@@ -412,7 +412,6 @@ const LEAK_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['libSQL/Turso URL', /libsql:\/\/|\.turso\.io/i],
   ['local path', /\/Users\/[A-Za-z]|\/home\/[a-z][a-z0-9_-]*\/|[A-Z]:\\\\Users\\\\|file:\/\//],
   ['home-relative path', /["'`\s(]~\/[A-Za-z._-]/],
-  ['Observatory endpoint', /observatory\.field\.io|observatory-api|\/api\/observatory/i],
   ['bearer token', /Bearer\s+[A-Za-z0-9._~+/-]{16,}/],
   ['API key', /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|\bghp_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}/],
   ['JWT', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./],
@@ -420,9 +419,22 @@ const LEAK_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['env file reference', /(?:^|[^A-Za-z0-9_])\.env(?:\.local|\.production|\.development)?["'`]/],
 ];
 
-/** Fail on anything that looks like a credential, a local path or a backend. */
+/**
+ * A project's own private endpoints: cascade.json `"privatePatterns"`, a list of
+ * regular expressions (matched case-insensitively), so core names no project.
+ */
+async function projectPrivatePatterns(projectRoot: string): Promise<[string, RegExp][]> {
+  let raw: unknown;
+  try { raw = JSON.parse(await fs.readFile(path.join(projectRoot, 'cascade.json'), 'utf8')).privatePatterns; } catch { return []; }
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.some((item) => typeof item !== 'string')) throw new Error('cascade.json "privatePatterns" must be a list of regular expression strings');
+  return raw.map((source: string) => [`private pattern /${source}/ (cascade.json)`, new RegExp(source, 'i')]);
+}
+
+/** Fail on anything that looks like a credential, a local path, a backend or a pattern the project declares private. */
 export async function scanForLeaks(directory: string, projectRoot: string): Promise<void> {
   const secrets = await secretValues(projectRoot);
+  const patterns = [...LEAK_PATTERNS, ...(await projectPrivatePatterns(projectRoot))];
   const findings: string[] = [];
   for (const file of await filesUnder(directory)) {
     const name = path.relative(directory, file);
@@ -430,7 +442,7 @@ export async function scanForLeaks(directory: string, projectRoot: string): Prom
     if (/(^|\/)licensed\//.test(name)) { findings.push(`${name}: licensed file in the site`); continue; }
     if (!/\.(js|mjs|html|json|svg|txt|css|md|map|xml)$/i.test(name)) continue;
     const text = await fs.readFile(file, 'utf8');
-    for (const [label, pattern] of LEAK_PATTERNS) {
+    for (const [label, pattern] of patterns) {
       const match = pattern.exec(text);
       if (match) findings.push(`${name}: ${label} near "${excerpt(text, match.index)}"`);
     }

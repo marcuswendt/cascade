@@ -1,7 +1,7 @@
 /**
  * A node whose execute threw must not be cooked again until its inputs change.
  *
- * The fault this closes, measured 2026-09-08 by MW-OBSERVATORY-ART against a
+ * The fault this closes, measured 2026-09-08 by a sketch agent against a
  * live sketch: selecting a failing node put Studio into a permanent cook loop
  * at **9.3 errors per second** — 93 in 10 seconds, median gap 103.7 ms,
  * identical stack every time, stopping dead on deselect and restarting on

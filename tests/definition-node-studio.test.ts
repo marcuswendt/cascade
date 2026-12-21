@@ -123,7 +123,7 @@ const controlsDefinition = {
       ],
     },
     fit: { type: 'string', default: 'cover', control: 'select', options: ['cover', 'contain'] },
-    moment: { type: 'string', default: '', action: 'panel:observatory-moments' },
+    moment: { type: 'string', default: '', action: 'panel:harbour-tides' },
   },
   outputs: { engine: { kind: 'data', type: 'string' } },
 } as const satisfies NodeDefinition;
@@ -616,7 +616,7 @@ describe('definition-v1 nodes in Studio', () => {
   });
 
   it('carries a prop\'s action through, so the button survives conversion', async () => {
-    // Converting `observatory-moment` removed the Moment picker button from
+    // Converting a project's picker node removed the Moment picker button from
     // the node: the Inspector renders one from `parameter.options.action`, and
     // the adapter was not forwarding it. Nothing broke — the panel still opens
     // from the menu and reads the same prop — which is why no test caught it.
@@ -624,7 +624,7 @@ describe('definition-v1 nodes in Studio', () => {
     const node = graph.addNode('cascade.test.Controls', { x: 0, y: 0 });
 
     expect(node.parameters.find(parameter => parameter.name === 'moment')?.options.action)
-      .toBe('panel:observatory-moments');
+      .toBe('panel:harbour-tides');
     // And a prop that declares none does not grow one.
     expect(node.parameters.find(parameter => parameter.name === 'fit')?.options.action)
       .toBeUndefined();

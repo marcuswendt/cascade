@@ -57,7 +57,7 @@ export function setProjectModuleCompiler(compiler: ProjectModuleCompiler | null)
  * `source` names what failed, and it is the whole reason this parameter exists.
  *
  * The message used to be a bare *"node module has no execute export"* with
- * nothing identifying it, and MW-OBSERVATORY-ART lost real time to it: a graph
+ * nothing identifying it, and a sketch agent lost real time to it: a graph
  * generated into `.cascade-cache/` made `ProjectRoot.from` treat that directory
  * as the project root, so no node folder resolved, and **every node in the
  * graph failed with the same anonymous sentence**. It read as a repo full of

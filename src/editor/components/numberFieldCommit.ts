@@ -6,7 +6,7 @@
  * mounts a component, and the decision is logic rather than markup, so putting
  * it behind a DOM would only have made it harder to check.
  *
- * The two faults, measured by MW-OBSERVATORY-ART in a browser session:
+ * The two faults, measured by a sketch agent in a browser session:
  *
  *   - **A typo became an expression.** Anything that was not a number was
  *     committed as one, so typing `0.4` in front of an existing `1.215` gave

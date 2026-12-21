@@ -414,7 +414,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
    * a graph.
    *
    * Deleted 2026-09-12 on Marcus's confirmation, and on a measurement rather
-   * than on a grep. MW-OBSERVATORY-ART ran `check` and a headless
+   * than on a grep. A sketch agent ran `check` and a headless
    * `run --frames 1` over all nine graphs in six sketches: every one of them
    * either renders through the deterministic runtime or is refused by the
    * runtime's own `runtime/preflight-environment` for declaring

@@ -240,8 +240,8 @@ export type PropDefinition<T extends PropDataType> = {
    * Render this prop as a button that fires a named action, rather than as an
    * editable field.
    *
-   * It exists because converting a node removed a button. `observatory-moment`
-   * declared `action: 'panel:observatory-moments'` as a dynamic node, which the
+   * It exists because converting a node removed a button. A project's picker node
+   * declared `action: 'panel:<picker>'` as a dynamic node, which the
    * Inspector renders from `parameter.options.action`; the v1 adapter built its
    * options from `label`, `min`, `max`, `step` and `options` only, so the
    * Moment picker quietly became a two-step job through the panel menu instead

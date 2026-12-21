@@ -78,13 +78,13 @@ proof is separate from static validation:
 | FIELD Logo | Chrome: distinct 1024 × 1024 frames 1 and 20 | Original browser definitions |
 | Cloud Plots | 1050 × 1400 PNGs, 295-path SVG, numeric fields and 7,000 points | Cached photo; paid analyst disabled |
 | Cloud Posters | Chrome: 3024 × 4032 composite; inspected screenshot | Original 19 browser nodes; synthetic envelope and disabled server operations |
-| Cloud Volumes index | Dawn: nonblank 1098 × 1512 volume/page | Local fixture; Observatory disabled |
+| Cloud Volumes index | Dawn: nonblank 1098 × 1512 volume/page | Local fixture; live archive disabled |
 | Cloud Volumes measure | CPU: column, cell, volume/page | Local fixture |
 | Cloud Volumes dawn | Distinct 256 × 320 frames 1–2 | Apple M3 Max / Metal 3 |
 | Cloud Volumes series | Nonblank contact sheet; source density changes decoded pixels | Fixture-only series |
 | Cloud Volumes spread | Nonblank 4323 × 3024 spread; numbered/cache output agree | Materialized fixture series |
 
-These proofs do not certify live Observatory/provider integrations or
+These proofs do not certify live archive/provider integrations or
 browser/Skia pixel parity. Test outputs were kept in temporary projects, not
 written over authored deliverables.
 

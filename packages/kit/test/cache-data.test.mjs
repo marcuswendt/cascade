@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { createCache, decodeValue, encodeValue, hashText, hashValue } from '../dist/cache.js';
 import { addDays, eventsByDay, painter, readCairnSnapshot, spaceEvents } from '../dist/cairn.js';
-import { bestFrame, parseLocalTime, readMomentRecord, selectMomentImage } from '../dist/observatory.js';
 import { KIT_VERSION } from '../dist/index.js';
 
 test('cache values round-trip, typed arrays included', () => {
@@ -71,19 +70,6 @@ test('Cairn snapshot: painters, deduped events, errors that name the choices', a
   assert.throws(() => painter(spaces, 'Family'), /unknown space "Family" \(data\/spaces.json has FIELD\)/);
   assert.throws(() => painter(spaces, '_doc'), /unknown space/);
   assert.equal(addDays('2026-11-03', -3), '2026-10-31');
-});
-
-test('Observatory moment records and photo selection', async () => {
-  const fixture = { id: 'aoos', label: 'Lake Aoos', columns: { slices: 1, stops: 1, columns: [[[0.1, 0.2, 0.3]]] }, meanHue: 210, seam: 0.4, facts: {} };
-  const read = async (p) => { assert.equal(p, 'assets/moments/aoos.json'); return new TextEncoder().encode(JSON.stringify(fixture)); };
-  assert.deepEqual(await readMomentRecord(read, 'aoos'), fixture);
-  await assert.rejects(readMomentRecord(async () => new TextEncoder().encode('{}'), 'x'), /moment x carries no colour columns/);
-  const photos = [{ path: 'a.jpg', width: 4, height: 3 }, { path: 'b.jpg', width: 8, height: 6 }];
-  const m = selectMomentImage({ id: 'm' }, photos, 'b.jpg');
-  assert.deepEqual(m.selectedImage, { path: 'b.jpg', size: [8, 6], channels: 'rgb', depth: 'u8', space: 'srgb' });
-  assert.equal(selectMomentImage({ id: 'm' }, photos, 5), null);
-  assert.equal(bestFrame({ photos }).path, 'a.jpg');
-  assert.deepEqual(parseLocalTime('2025-12-08T09:17:17+01:00'), { year: 2025, month: 12, day: 8, hour: 9, minute: 17 });
 });
 
 test('KIT_VERSION matches package.json', async () => {

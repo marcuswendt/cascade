@@ -82,8 +82,9 @@ describe.skipIf(!sharp)('image codec', () => {
     }
   });
 
-  const phoneHeic = '/Users/marcus/Documents/Cascade/cloud-journal/data/dl/observatory-downloads/b9c09e4d-bd84-48f8-978b-c7c637a7819b/2026-08-04 08.54.13_e67c0603.heic';
-  it.skipIf(process.platform !== 'darwin' || !fs.existsSync(phoneHeic))('decodes a phone HEVC HEIC through sips on macOS', async () => {
+  /** A 4032 × 3024 phone HEIC on this machine; the test runs only when it is named. */
+  const phoneHeic = process.env.CASCADE_TEST_PHONE_HEIC ?? '';
+  it.skipIf(process.platform !== 'darwin' || !phoneHeic || !fs.existsSync(phoneHeic))('decodes a phone HEVC HEIC through sips on macOS', async () => {
     const pixels = await codec.decode(new Uint8Array(fs.readFileSync(phoneHeic)));
     expect([pixels.width, pixels.height]).toEqual([4032, 3024]);
   }, 60_000);

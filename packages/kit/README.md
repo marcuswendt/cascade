@@ -1,6 +1,6 @@
 # @field/cascade-kit
 
-Shared helpers for [Cascade](https://github.com/marcuswendt/cascade) sketch projects: OKLCH colour and palettes, seeded random and noise, paper, pen plots, frames to MP4, Cairn and Observatory data, a code-keyed disk cache, API key lookup, and borrowed nodes.
+Shared helpers for [Cascade](https://github.com/marcuswendt/cascade) sketch projects: OKLCH colour and palettes, seeded random and noise, paper, pen plots, frames to MP4, Cairn data, a code-keyed disk cache, API key lookup, and borrowed nodes.
 
 Pure ESM, Node 26 or newer, no runtime dependencies.
 
@@ -29,7 +29,6 @@ import { oklch } from '@field/cascade-kit/colour';
 | `@field/cascade-kit/pen` | pen plot paths and SVG |
 | `@field/cascade-kit/cache` | code-keyed disk cache |
 | `@field/cascade-kit/cairn` | Cairn data |
-| `@field/cascade-kit/observatory` | Observatory data |
 | `@field/cascade-kit/video` | frames to MP4 |
 | `@field/cascade-kit/nodes` | borrowed nodes |
 | `@field/cascade-kit/keys` | API keys: process env, then project `.env`, then a shared env file (`CASCADE_SHARED_ENV`) |

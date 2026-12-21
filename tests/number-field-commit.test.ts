@@ -1,7 +1,7 @@
 /**
  * What a number field does with the text in it.
  *
- * Both faults here were measured by MW-OBSERVATORY-ART in a browser session on
+ * Both faults here were measured by a sketch agent in a browser session on
  * 2026-09-09, and both were invisible to this repo: there is no harness that
  * mounts a Svelte component, so a leaf input's behaviour had no way to be
  * checked at all. Which is why the decision now lives in a function.

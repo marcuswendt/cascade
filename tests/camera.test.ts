@@ -171,7 +171,7 @@ describe('look-at is an override of the transform, not a second orientation', ()
    * `up` decides the roll and nothing else — yaw and pitch are fixed the moment
    * a direction is given. It was ignored outright in the first version, which
    * made the node's `up` input do nothing while looking as though it did; found
-   * because MW-OBSERVATORY-ART asked what this function assumes about `up`
+   * because a sketch agent asked what this function assumes about `up`
    * before wiring a sketch whose own up is a cross product.
    */
   it('honours the up vector as a roll', () => {

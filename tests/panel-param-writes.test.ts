@@ -1,7 +1,7 @@
 /**
  * A panel's write and a panel's read must be the same value.
  *
- * The fault, found by MW-OBSERVATORY-ART building the series panel on
+ * The fault, found by a sketch agent building the series panel on
  * 2026-09-09: it wrote a series-wide prop with `setParam`, re-read it
  * immediately with `getParam`, got the **old** value, concluded the write had
  * failed, and re-rendered every instance at the parameter it had just replaced
@@ -126,7 +126,7 @@ describe('a write under a keyframe channel', () => {
 /**
  * What a panel can read, and the shape of the hole it filled.
  *
- * MW-OBSERVATORY-ART's first finding from building the series panel, and the
+ * A sketch agent's first finding from building the series panel, and the
  * one whose absence distorted the whole sketch: **a panel could set parameters
  * and not read results.** So the panel reached its own outputs through two
  * extra nodes and a Python stage — a node whose only purpose was to write a
@@ -261,7 +261,7 @@ describe('the panel API', () => {
 /**
  * A write that changes nothing must not cook the graph.
  *
- * MW-OBSERVATORY-ART, after wiring the series panel to the new API: the panel
+ * A sketch agent, after wiring the series panel to the new API: the panel
  * re-writes its filter on every load, and `setParameter` marked the node dirty
  * whether or not the value changed — so **mounting the panel cooked the whole
  * document to arrive at values it already held.** Every panel that restores

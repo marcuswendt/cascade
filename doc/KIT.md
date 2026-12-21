@@ -51,7 +51,6 @@ entry `@field/cascade-kit` re-exports the all-host modules only.
 | `pen` | `plotSvg` (mm, numbered Inkscape layers, `%` guide layers, 0.1 mm pen), `dot`, `hatch`, `orderPaths`, `inkShade` (raster pen preview) | commons plotter-kit, cloud-plots `plotdoc` (Python) |
 | `video` | `framesToMp4` (H.264 yuv420p, faststart), `videoFrame`, `runFfmpeg` (PATH, then Homebrew) | commons frames-to-video and plotter-source, cloud-wall, cloud-plots, cloud-volumes, cloud-palette |
 | `cairn` | `readCairnSnapshot`, `painter`, `spaceEvents` (deduped across spaces), `eventsByDay`, `addDays` over the `data/spaces.json` + `data/events.json` snapshot | cairn-strata-hd, cairn-flow, cairn-stretch, cairn-swatch |
-| `observatory` | moment records (`readMomentRecord`), photo moments (`selectMomentImage`, `bestFrame`), `parseLocalTime` | cloud-volumes, cloud-shared, cloud-wall |
 | `cache` | `createCache`: a disk cache keyed on stage, inputs and the code's import closure, one log line per call | cairn-strata-hd river cache, after cloud-plots' stale-key lesson |
 | `nodes` | `cascade-kit nodes`: stubs for another project's nodes (below) | cloud-shared's symlink and hand-copied stubs |
 | `keys` | `resolveKey`, `requireKey`, `keyReport`, `parseEnvFile`, `sharedEnvPath`: API keys shared by default (below). Node only; Python twin `python/cascade_keys.py` | commons `mapsKey` and `_google_key`, the `.env` reads in nano-banana and fal-video |
@@ -61,7 +60,7 @@ runs under `cascade/io` in a node, in a dev script and in tests.
 
 Using it today: cairn-strata-hd (colour, random, cache, cairn), commons
 (colour, noise, paper, pen, video through `lib/plotter-kit.ts`) and
-cloud-volumes (observatory, colour). Their old copies are in each project's
+cloud-volumes (colour). Their old copies are in each project's
 `_archive/`.
 
 ## API keys: shared by default
@@ -129,7 +128,7 @@ script to catch them drifting. Instead:
 2. Generate the stubs (all of the provider's nodes, or name some):
 
    ```bash
-   npx cascade-kit nodes cloud-shared observatory-moment image-crop
+   npx cascade-kit nodes cloud-shared image-crop
    ```
 
    Each `nodes/<name>/index.ts` gets the provider's `export const definition`

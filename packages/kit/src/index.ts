@@ -9,5 +9,4 @@ export * from './paper.js';
 export * from './pen.js';
 export * from './cache.js';
 export * from './cairn.js';
-export * from './observatory.js';
 export { KIT_VERSION } from './version.js';

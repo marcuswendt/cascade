@@ -10,7 +10,7 @@ import { Graph } from '@/nodes/Graph';
  * `GPUPipelineError`, `GPUValidationError` and `DOMException` carry `message`
  * on the prototype and have **no enumerable own properties**, so anything that
  * serialises them produces `{}`. A WebGPU failure was invisible by
- * construction. Reported by MW-OBSERVATORY-ART as its own item rather than
+ * construction. Reported by a sketch agent as its own item rather than
  * waiting for the underlying cause, which was the right call: every GPU node
  * from here on depends on being able to read its own failures.
  */

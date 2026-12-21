@@ -26,9 +26,9 @@ const LIMIT = 750;
 // Raised 98,441 → 98,600 on 2026-11-26 for `cascade return` and `open --lock`
 // (Cairn creative bench asks 3 and lock=).
 // Raised 98,600 → 99,000 on 2026-11-26 for `cascade cache ls|clear`, `context.graphFile`
-// and the Cache node's upstream skip (Marcus, Cloud Observatory p47).
+// and the Cache node's upstream skip (Marcus, cloud-volumes p47).
 // Raised 99,000 → 99,400 on 2026-11-26 for `cascade.core.Cache` itself (key arithmetic,
-// the host store, the skip pre-pass; Marcus, Cloud Observatory p47).
+// the host store, the skip pre-pass; Marcus, cloud-volumes p47).
 // Raised 99,400 → 99,700 on 2026-11-26 for the channel nodes (Split, Merge, Invert,
 // Feather; general-purpose image editing).
 // Raised 99,700 → 100,300 on 2026-11-27 for the `anim` library (Keyframes, Ease, Wiggle,

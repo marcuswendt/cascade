@@ -13,7 +13,7 @@ import { Graph } from '@/nodes/Graph';
  * blocked behind it. `vec2` survived only by being shorter than the threshold,
  * which is why a ranged-vector change looked innocent and was.
  *
- * Diagnosed by MW-OBSERVATORY-ART, measured in the page: `cameraIsArray
+ * Diagnosed by a sketch agent, measured in the page: `cameraIsArray
  * false`, `resIsArray true`.
  */
 describe('loading a document with vector props', () => {

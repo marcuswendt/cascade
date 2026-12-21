@@ -274,7 +274,7 @@ test("checks a labelled select option, and accepts a bare one", () => {
         control: "select",
         options: [{ value: "off", label: "Off (pass through)" }],
       },
-      moment: { type: "string", default: "", action: "panel:observatory-moments" },
+      moment: { type: "string", default: "", action: "panel:harbour-tides" },
     },
   });
   assert.deepEqual(good, []);

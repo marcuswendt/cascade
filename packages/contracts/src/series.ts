@@ -40,7 +40,7 @@ export interface CascadeSeriesInstance {
    * The decision the plan says to make before anything is built. A set reorders
    * the moment a filter changes or data arrives, so a judgement pinned to a
    * position — a favourite, an override, a note — silently becomes a different
-   * picture. For the Observatory this is the moment's id; for a wedge, the
+   * picture. For a photo archive this is the moment's id; for a wedge, the
    * parameter tuple; for a hand-written list, whatever the author typed.
    */
   readonly id: string;

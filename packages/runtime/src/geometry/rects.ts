@@ -13,7 +13,7 @@ import { GeometryBuilder } from "./builder.js";
  *
  * ## Why a conversion and not a second input on `SvgExport`
  *
- * MW-OBSERVATORY-ART's argument, as the owner of the consuming code, and it is
+ * A sketch agent's argument, as the owner of the consuming code, and it is
  * the right one: a second input would make **every** geometry consumer learn
  * about `rects` separately — the SVG writer, then the renderer, then the
  * viewport — which is three type vocabularies again by another route. One
@@ -25,7 +25,7 @@ import { GeometryBuilder } from "./builder.js";
  * `packages/contracts` declares a rect as `{ x, y, width, height, tag? }`. The
  * only thing that actually produces rects — `cloud-plots`' Python
  * `node_cli.py` — emits `{ "rect": [x, y, w, h], "tag": "<name>" }`, measured
- * by MW-OBSERVATORY-ART rather than remembered. Both are accepted here.
+ * by a sketch agent rather than remembered. Both are accepted here.
  *
  * Being permissive is deliberate: the declared shape has no producer and the
  * produced shape has no declaration, so refusing either would mean the

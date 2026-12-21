@@ -2,8 +2,8 @@
  * The background lane: work that must never delay the thing being looked at.
  *
  * Marcus's rule for an auto-updating series, 2026-09-09: *"i want the series to
- * auto-update ... however the single live node has priority."* MW-OBSERVATORY-
- * ART then measured why that cannot live in the interactive queue — 91 of 91
+ * auto-update ... however the single live node has priority."* A sketch
+ * agent then measured why that cannot live in the interactive queue — 91 of 91
  * downstream cooks queued behind their upstream, zero overlap, nothing ever
  * superseded. One FIFO with no priority in it. A series auto-updating through
  * it would sit in front of the next edit, putting ~2.6 seconds between Marcus
@@ -270,7 +270,7 @@ describe('a cook signal', () => {
  * `background` option to the panel API's `cook()` that routed through
  * `scheduler.flush` and therefore returned `'preempted'` on every call.
  *
- * MW-OBSERVATORY-ART's read of that is the reason this exists: the comment did
+ * A sketch agent's read of that is the reason this exists: the comment did
  * not prevent the mistake, but it made the failure recognisable instantly
  * instead of a debugging session — and **where a trap is mechanically
  * checkable, it should be a test.** This is that. It asserts the trap rather
