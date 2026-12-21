@@ -329,6 +329,18 @@ Split a node when it does two of load, generate, style, render and export, or wh
 
 Before writing one, check whether you need one. A parameter can hold an expression, so anything time-based is usually a parameter rather than a node. See [Animate a parameter](#animate-a-parameter). A node earns its place when it produces geometry or pixels, or when several parameters share a computation. The built-in library is listed in `NODE_REFERENCE.md`, generated from the definitions themselves; read that before searching for what a node does.
 
+### Where a node lives
+
+Start local. A new node goes in the project, `<project>/nodes/<Name>/`; the project's `cascade.json` reads the shared library (`../commons`) so it can use what is already there. Search first: `cascade help node --search "<words>"`.
+
+| Tier | Holds | Bar |
+| --- | --- | --- |
+| Project (`<project>/nodes`) | Every new node, one-offs included | None; it is the default |
+| Commons | Operations repeated across several projects | A second project reuses it. Then: a general name (not the project's), full metadata (`description`, `category`, `tags`, prop and input descriptions), an example and a golden, move the node rather than copy it, and add a `cascade.json` node map so old ids still resolve |
+| Core | Essential datatypes and operations | Absolutely essential only |
+
+Commons is an essential library of high quality, not a dump for every project's nodes. When in doubt, keep the node in the project.
+
 There are two styles. Write **definition-v1** for anything new; the dynamic style is what existing project nodes use and it still cooks everywhere.
 
 | | Cooked by | Checked by |
