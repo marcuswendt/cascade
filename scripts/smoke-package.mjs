@@ -11,7 +11,7 @@ try {
   const packed = JSON.parse(execFileSync('npm', [
     'pack', '--json', '--ignore-scripts', '--pack-destination', temporary,
   ], { cwd: root, encoding: 'utf8' }));
-  const tarball = join(temporary, (Array.isArray(packed) ? packed[0] : packed).filename);
+  const tarball = join(temporary, (Array.isArray(packed) ? packed[0] : packed.filename ? packed : Object.values(packed)[0]).filename);
   const consumerRoot = join(temporary, 'consumer');
   writeFileSync(join(temporary, 'package.json'), JSON.stringify({ private: true }));
   execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefix', consumerRoot, `cascade@${tarball}`], {
