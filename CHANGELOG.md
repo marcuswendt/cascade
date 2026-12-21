@@ -2,6 +2,20 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.26.7 — 2026-12-21
+
+### Added
+
+- Studio lists graphs in subfolders. `listGraphFiles` walks a project to depth 6 (skipping dot-folders, `node_modules` and symlinks), so `?graph=derivatives/<id>/graphs/<name>.cascade` opens that graph instead of Untitled. Top-level graphs sort first, and the default graph is still chosen from the top level only.
+
+### Fixed
+
+- Studio's auto-commit ignores a git hook's `GIT_DIR` and the other repo-locating `GIT_*` variables, so a push gate can no longer commit a test project's changes into the repository being pushed.
+
+### Changed
+
+- The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.
+
 ## 0.26.6 — 2026-12-17
 
 ### Added

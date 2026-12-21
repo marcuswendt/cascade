@@ -108,7 +108,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.26.4, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.26.7, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
@@ -133,6 +133,10 @@
     <figure class="wide">
       <img src="/img/made-winter-skies.webp" width="2000" height="667" alt="Four tall soft-gradient skies side by side: blue and amber, rust, grey dusk, pale dawn" loading="lazy">
       <figcaption><strong>Winter Skies.</strong> Orkney, Hampstead, the Embankment and Norfolk: one sky model, a table of named looks, a still per look.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/made-sky-scale.webp" width="1226" height="1846" alt="Two colour charts titled Sky scale, locked lightness and natural brightness: eight sky families from zenith blue to airglow green and two greys, each in ten grades with hex values" loading="lazy">
+      <figcaption><strong>A colour scale from the sky.</strong> Eight families and two greys, ten grades each, computed from the physics of a sky (a blackbody sun, Rayleigh and Mie scattering, ozone) in OKLab. One set holds lightness the same in every family; the other keeps each family's natural brightness.</figcaption>
     </figure>
   </div>
   <p>And the interactive side: <a href="https://cloud-type.vercel.app">Cloud Type</a>, further down, is a graph exported as an editor anyone can use in a browser.</p>
@@ -344,14 +348,24 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.26.7 <span>21 Dec 2026</span></dt>
+    <dd><ul><li>Studio lists graphs in subfolders.</li><li>The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.</li></ul></dd>
+    <dt>0.26.6 <span>17 Dec 2026</span></dt>
+    <dd><ul><li>Brand derivatives.</li><li>Library pins.</li><li>Derivative mode reaches exports, node writes and <code>cascade open</code>.</li><li>A graph's project root is the nearest folder at or above it holding <code>cascade.json</code> (the graph's own folder when there is none), for <code>run</code>, <code>check</code>, <code>look</code>, <code>sweep</code>, <code>lock</code>, <code>ladder</code>, <code>open</code>, <code>share</code> and exports.</li></ul></dd>
+    <dt>0.26.5 <span>17 Dec 2026</span></dt>
+    <dd><ul><li>Gallery preset tiers.</li></ul></dd>
     <dt>0.26.4 <span>17 Dec 2026</span></dt>
-    <dd><ul><li>A Thread node: one line of work on a canvas, with what it is given and what it produced.</li><li>The canvas library takes node bodies by type, theme colours and a read-only mode.</li><li>Node version pins: a graph can name <code>project.name@N</code> to keep an older version of a node. Links on line annotations (0.26.2).</li></ul></dd>
+    <dd><ul><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></dd>
+    <dt>0.26.3 <span>17 Dec 2026</span></dt>
+    <dd><ul><li>Node version pins.</li><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></dd>
+    <dt>0.26.2 <span>17 Dec 2026</span></dt>
+    <dd><ul><li>Line annotations carry an optional Link: <code>from</code> and <code>to</code> (node or annotation ids), a <code>label</code> drawn at the line's middle, and a <code>mark</code> of <code>open</code> (the default, left out of the file), <code>picked</code> (accent colour, heavier)…</li></ul></dd>
     <dt>0.26.1 <span>16 Dec 2026</span></dt>
-    <dd><ul><li>Exports keep scripted buttons and linked controls; 0.26.0 dropped both.</li><li>A Studio | Editor switch at the top right of the menu bar: one click either way.</li><li>The node graph is bolder: heavier names and wires, clearer outlines.</li></ul></dd>
+    <dd><ul><li>A Studio | Editor switch at the top right of the menu bar, the current mode filled, in the same place in both modes: one click either way.</li><li>The node graph is bolder: node names 12px semibold, comments larger and darker, wires 2px and darker (2.75px in focus), node outlines a clear mid-grey, in both themes.</li></ul></dd>
     <dt>0.26.0 <span>16 Dec 2026</span></dt>
-    <dd><ul><li>Editor panels declare buttons (set, reset, randomise, step, copy) and links (mirror, offset, scale, expression) over their own published parameters.</li><li>A Build panel arranges the Editor panel by dragging rows onto headings, tabs, X/Y/Z lines and folder switches.</li><li><code>cascade export --studio --base /path/</code> serves a frozen Studio under a subpath.</li></ul></dd>
+    <dd><ul><li>Gallery mode: <code>?mode=gallery</code> shows the graph's presets as a grid of pictures over Editor mode; tapping one applies it and opens Editor mode.</li><li>The Viewer has Fill and Original for a node with <code>width</code> and <code>height</code> props and a camera in its own props.</li><li>Editor sections declare <code>buttons</code> (rows that set, reset, randomise, step or copy published parameters) and <code>links</code> (one parameter drives others: mirror, offset, scale or a small expression).</li><li><code>cascade export --studio --base /volumes/</code> writes the frozen Studio for a subpath of its host: page, lazy chunks, workers and fonts all load from under the base. doc/EDITOR_EXPORT.md.</li></ul></dd>
     <dt>0.25.0 <span>16 Dec 2026</span></dt>
-    <dd><ul><li><code>texture</code> ports carry a live GPU texture between nodes, and the Viewer draws a node's texture output; Studio shows about 60 pictures a second over Pulse Volume.</li><li>Viewport handles, objects and rig can write to other nodes; one drag over several nodes is one undo.</li><li>Bypass works on every definition node in Studio.</li><li>The Editor panel gets tabs, folder on/off switches, X/Y/Z on one row and <code>disabledWhen</code> (greyed out, not hidden).</li></ul></dd>
+    <dd><ul><li><code>texture</code> ports work between portable nodes that declare <code>gpu</code>: the wire carries a live GPU texture at full precision (<code>outputTexture</code> in <code>cascade/gpu</code>), only what follows an edit cooks again, and bypass passes the…</li><li>The Viewer draws a node's <code>texture</code> output, with channel, layer and range (Auto or 0 to 1) in its bar and the stored values under the pointer.</li><li>A viewport hook reads the nodes upstream (<code>inputs</code>), and its handles, objects, rig and refine can name another node to write to.</li><li>The Editor panel takes four optional layout keys: <code>editor.tabs</code> (a tab bar; a parameter's <code>tab</code>, else its folder's), <code>editor.folders</code> (a header on/off switch bound to a parameter, one undo step per flip, other rows…</li></ul></dd>
     <dt>0.24.0 <span>2 Dec 2026</span></dt>
     <dd><ul><li>The sketch kit ships inside the package: import <code>@field/cascade/kit/&lt;module&gt;</code>; Cascade Commons installs from npm alone.</li><li><code>cascade run --out</code> on a single frame, and <code>cascade render</code>, write <code>live.png</code> and <code>live.json</code> beside the frames during the cook, refreshed every 3 s from node events, so a long render can be watched.</li><li><code>cascade.core.Look</code>: a table of named looks (a JSON array of objects, one per look) and the look at <code>index</code>, as a bundle.</li><li>Export Batch takes a <code>label</code> input and a <code>{label}</code> name token (the label, else <code>{name}</code>).</li></ul></dd>
     <dt>0.23.0 <span>28 Nov 2026</span></dt>
