@@ -40,7 +40,7 @@ jobs:
           cache: npm
 
       # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install -g npm@latest
+      - run: npm install -g npm@11
 
       - name: Tag matches package.json
         if: startsWith(github.ref, 'refs/tags/')
