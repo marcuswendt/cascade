@@ -38,13 +38,23 @@ describe('loading a document with vector props', () => {
     expect(node.props.bounds.value).toEqual([1, 2, 3, 4]);
   });
 
-  it('still normalises the shapes that can only be colours', () => {
-    // An object with r/g/b, and a hex string, are unambiguous — those are the
-    // legacy forms the coercion exists for and they keep working.
+  it('still normalises the shape that can only be a colour', () => {
     expect(loaded({ tint: { r: 1, g: 0.5, b: 0 } }).props.tint.value)
       .toMatchObject({ r: 1, g: 0.5, b: 0 });
-    expect(loaded({ tint: '#ff8000' }).props.tint.value)
-      .toMatchObject({ r: expect.any(Number), g: expect.any(Number), b: expect.any(Number) });
+  });
+
+  it('keeps a hex string a string until the prop is declared a colour', () => {
+    // pen-paper declares `paper: { type: 'string' }` and fills with it; a
+    // project module's definition arrives after the load, so coercing here
+    // handed it `{r,g,b}`, `fillStyle` refused it and the exported Studio's
+    // sheet came out black where the CLI cook was white.
+    const node = loaded({ paper: '#ffffff', tint: '#ff8000' });
+    expect(node.props.paper.value).toBe('#ffffff');
+    // A dynamic node declaring the prop a colour still gets the colour object.
+    node.param('tint', { r: 0, g: 0, b: 0 }, { type: 'color' });
+    expect(node.props.tint.value).toEqual({ r: 1, g: 128 / 255, b: 0 });
+    node.param('paper', '', { type: 'string' });
+    expect(node.props.paper.value).toBe('#ffffff');
   });
 
   /**

@@ -1896,15 +1896,20 @@ export class Graph implements GraphHost<Node> {
            * and the value falls through to here.
            *
            * So the rule is about ambiguity rather than about types. An object
-           * with `r`/`g`/`b`, or a colour string, can only be a colour. An
-           * array of three numbers is a colour *or* a vector and nothing here
-           * can tell — and colours are written to disk as arrays by the
-           * serialiser above, so leaving one alone round-trips correctly. It is
-           * coerced only where the prop is already declared a colour.
+           * with `r`/`g`/`b` can only be a colour. An array of three numbers
+           * is a colour *or* a vector, and a '#ffffff' string is a colour *or*
+           * a `string` prop's text (pen-paper's `paper`, which as an object
+           * filled an exported Studio's sheet black), and nothing here can
+           * tell. Colours are written to disk as arrays by the serialiser
+           * above, so leaving either alone round-trips correctly. They are
+           * coerced only where the prop is already declared a colour; a
+           * string on a colour declared later is coerced by
+           * `Node.bindParameterProp`.
            */
           let normalizedValue = value;
           const declaredColor = node.props[key]?.type === 'color';
-          if (isColorValue(value) && (declaredColor || !Array.isArray(value))) {
+          const onlyColour = isColorValue(value) && typeof value === 'object' && !Array.isArray(value);
+          if (isColorValue(value) && (declaredColor || onlyColour)) {
             const normalized = normalizeColor(value);
             // Store as ColorObject internally (normalizeColor already handles array/object/string formats)
             normalizedValue = normalized.a !== undefined && normalized.a !== 1.0

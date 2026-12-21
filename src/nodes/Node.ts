@@ -1246,6 +1246,13 @@ export class Node {
     prop.hidden = true;
     const control = paramControlType(parameter.dataType);
     if (control) prop.type = control;
+    // A colour string from a document becomes the colour object here, once the
+    // prop is declared a colour; Graph.fromJSON leaves a string alone, since a
+    // `string` prop may hold '#ffffff' as text (pen-paper's `paper`).
+    if (control === 'color' && typeof prop.value === 'string' && isColorValue(prop.value)) {
+      const { r, g, b, a } = normalizeColor(prop.value);
+      prop.value = a !== undefined && a !== 1 ? { r, g, b, a } : { r, g, b };
+    }
     const params: NonNullable<Prop['params']> = { ...(prop.params ?? {}) };
     if (options.min !== undefined) params.min = options.min;
     if (options.max !== undefined) params.max = options.max;
