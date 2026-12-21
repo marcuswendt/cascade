@@ -22,46 +22,53 @@ class NodeVersionError extends Error {
 }
 
 /**
- * Project-relative folder of `moduleName` (a folder name, `pulse-volume@2`, no `project.`).
+ * Folder of `moduleName` (a folder name, `pulse-volume@2`, no `project.`):
+ * project-relative, or absolute when it comes from an imported node source.
  * `layers` are node folders searched in order (a derivative's `nodes/` before the
- * project's, server/src/derivatives.ts); the first that has the module, or for a
- * pin that version of it, wins. A missing bare module names the last layer.
+ * project's, server/src/derivatives.ts; imported sources' after both,
+ * server/src/nodeSources.ts); the first that has the module, or for a
+ * pin that version of it, wins. A missing module names the last project layer.
  */
 export function nodeModuleDir(root: string, moduleName: string, versionOf: VersionOf, layers: readonly string[] = ['nodes']): string {
   const { name, version } = parseModuleVersion(moduleName);
   if (version === null) {
-    const found = layers.find((layer) => fs.existsSync(path.join(root, layer, moduleName, 'index.ts')));
-    return path.join(found ?? layers[layers.length - 1], moduleName);
+    const found = layers.find((layer) => fs.existsSync(path.resolve(root, layer, moduleName, 'index.ts')));
+    return path.join(found ?? homeLayer(layers), moduleName);
   }
   const have: number[] = [];
   let current: number | null = null;
   for (const layer of layers) {
     const frozen = path.join(layer, moduleName);
-    if (fs.existsSync(path.join(root, frozen, 'index.ts'))) {
-      const declared = versionOf(path.join(root, frozen, 'index.ts'));
+    if (fs.existsSync(path.resolve(root, frozen, 'index.ts'))) {
+      const declared = versionOf(path.resolve(root, frozen, 'index.ts'));
       if (declared !== undefined && declared !== version)
         throw new NodeVersionError(VERSION_MISMATCH, `${frozen}/index.ts declares version ${declared}, not ${version}`);
       return frozen;
     }
     const here = path.join(layer, name);
-    const hereFile = path.join(root, here, 'index.ts');
+    const hereFile = path.resolve(root, here, 'index.ts');
     const hereVersion = fs.existsSync(hereFile) ? (versionOf(hereFile) ?? 1) : null;
     if (hereVersion === version) return here;
     have.push(...frozenVersions(root, layer, name));
     if (hereVersion !== null) { have.push(hereVersion); current ??= hereVersion; }
   }
   const sorted = [...new Set(have)].sort((a, b) => a - b);
-  const home = layers[layers.length - 1];
+  const home = homeLayer(layers);
   throw new NodeVersionError(MISSING_VERSION, `project.${moduleName} is pinned, and there is no version ${version} of project.${name}: `
     + (sorted.length ? `it has ${sorted.map((n) => `@${n}`).join(', ')}${current === null ? '' : ` (current @${current})`}` : `${home}/${name}/ does not exist`)
     + `. Freeze the old version into ${home}/${moduleName}/ or change the pin.`);
 }
 
+/** The last project layer (imported ones are absolute): where a missing module belongs. */
+function homeLayer(layers: readonly string[]): string {
+  return [...layers].reverse().find((layer) => !path.isAbsolute(layer)) ?? layers[layers.length - 1];
+}
+
 function frozenVersions(root: string, layer: string, name: string): number[] {
   let entries: string[] = [];
-  try { entries = fs.readdirSync(path.join(root, layer)); } catch { return []; }
+  try { entries = fs.readdirSync(path.resolve(root, layer)); } catch { return []; }
   return entries
     .map((entry) => parseModuleVersion(entry))
-    .filter((entry) => entry.name === name && entry.version !== null && fs.existsSync(path.join(root, layer, `${name}@${entry.version}`, 'index.ts')))
+    .filter((entry) => entry.name === name && entry.version !== null && fs.existsSync(path.resolve(root, layer, `${name}@${entry.version}`, 'index.ts')))
     .map((entry) => entry.version as number);
 }

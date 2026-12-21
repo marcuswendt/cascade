@@ -159,7 +159,7 @@ export async function prepareExport(file: string): Promise<Prepared> {
     if (builtin) { definitions.set(node.id, builtin.definition); continue; }
     const resolved = await projectModuleFile(project.root, node as never, id, project.nodeLayers);
     if (!resolved.file) { notExportable.push(`${node.id} (${id}: no project module found)`); continue; }
-    const sourceFile = project.resolve(path.relative(project.root, resolved.file));
+    const sourceFile = project.resolveNodePath(resolved.file);
     const code = await fs.readFile(sourceFile, 'utf8');
     const extracted = extractNodeDefinition(code, sourceFile, ts);
     if (!extracted.ok) { notExportable.push(`${node.id} (${id}: not a definition-v1 module)`); continue; }

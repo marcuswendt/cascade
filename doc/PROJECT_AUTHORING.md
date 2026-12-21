@@ -331,7 +331,7 @@ Before writing one, check whether you need one. A parameter can hold an expressi
 
 ### Where a node lives
 
-Start local. A new node goes in the project, `<project>/nodes/<Name>/`; the project's `cascade.json` reads the shared library (`../commons`) so it can use what is already there. Search first: `cascade help node --search "<words>"`.
+Start local. A new node goes in the project, `<project>/nodes/<Name>/`; the project's `cascade.json` imports the shared library's nodes (`"nodes": { "from": ["../commons"] }`, below) so it can use what is already there. Search first: `cascade help node --search "<words>"`.
 
 | Tier | Holds | Bar |
 | --- | --- | --- |
@@ -340,6 +340,20 @@ Start local. A new node goes in the project, `<project>/nodes/<Name>/`; the proj
 | Core | Essential datatypes and operations | Absolutely essential only |
 
 Commons is an essential library of high quality, not a dump for every project's nodes. When in doubt, keep the node in the project.
+
+#### Importing nodes: `nodes.from`
+
+```json
+{ "name": "my-project", "nodes": { "from": ["../commons"] } }
+```
+
+- **Shape.** `nodes` is an object; `from` is a list of folders relative to the project, under the same rules as `reads` (`..` is allowed; no absolute paths, no `~`, not `.`). Each folder is another project; its `nodes/` is what is imported. A folder that does not exist is an error naming it.
+- **Search order.** A derivative's `nodes/`, then the project's `nodes/`, then each source's `nodes/` in the order listed. The first that has the node wins, so **a local node shadows an imported one** of the same name: copy `../commons/nodes/<name>/` into `nodes/<name>/` to override it in one project.
+- **Same name everywhere.** A graph names an imported node `project.<name>`, exactly as a local one. Moving a node from a project into commons (or back) changes no graph. Pins (`project.<name>@N`) resolve across the same layers.
+- **Chains.** A source's own `cascade.json` `nodes.from` is followed too: what the project names directly is searched before what those sources import. Each folder is searched once, at its first place (by real path), so a source naming the project, or two sources naming each other, terminates and adds nothing twice.
+- **Read-only.** Studio and the CLI never write an imported node. Saving one, or scaffolding a module of its name, fails with `project.<name> is imported read-only from ../commons; edit it there, or copy it into nodes/<name>/ to override it in this project`. Edit it in its own project.
+- **Where its code resolves.** An imported node compiles from where it lives, so its relative imports (`../../lib/<name>/…`) resolve inside the source. Library pins (`lib/<name>@N` mapped to a current `lib/<name>/` by its `lib.json`, and a derivative's `libs`) apply to the project's own `lib/` only; from a source, `lib/<name>@N` resolves only as a real frozen folder. Its **npm packages do not**: bare imports resolve from the importing project, so that project needs them in its own `package.json`/`node_modules`. Nor is the source's `cascade.json` inherited: its `aliases`, `libraries`, `settings` and `reads` stay its own; declare what the project needs in the project's `cascade.json`.
+- **Seeing it.** `cascade help node --all` lists imported nodes with `(from ../commons)`; `cascade help node <name>` prints `(imported from ../commons, read-only)`, and `--json` carries `from`.
 
 There are two styles. Write **definition-v1** for anything new; the dynamic style is what existing project nodes use and it still cooks everywhere.
 

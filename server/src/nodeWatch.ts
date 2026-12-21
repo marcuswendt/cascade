@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectRoot } from './project.js';
 import { listDerivatives } from './derivatives.js';
+import { nodeSourcesOf } from './nodeSources.js';
 import { createDebouncer, systemClock, systemWatch, type WatcherSeams, type WatchHandle } from './watchSeam.js';
 
 export type NodeChangeListener = (moduleName: string) => void;
@@ -92,6 +93,16 @@ export function createNodeWatcher(project: ProjectRoot, seams: WatcherSeams = {}
     watch(path.join(sharedNodes, 'nodes'), 'shared');
   } catch {
     // No shared library, which is the common case.
+  }
+  // Imported node sources (cascade.json `nodes.from`): a save in commons
+  // reloads here too, its nodes/ and the lib/ they import alike.
+  try {
+    for (const source of nodeSourcesOf(project.root)) {
+      watch(source.nodes, 'shared');
+      watch(path.join(source.root, 'lib'), 'shared');
+    }
+  } catch (error) {
+    console.warn('[node watch] could not read node sources', error);
   }
 
   return {

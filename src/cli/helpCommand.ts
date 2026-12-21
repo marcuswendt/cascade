@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NODE_CATEGORIES, type NodeDefinition } from '../../packages/contracts/src/index.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
+import { describeSource, nodeSourcesOf, type NodeSource } from '../../server/src/nodeSources.js';
 
 export const HELP_NODE_USAGE = 'cascade help node [<type>] [--category <c>] [--search "<words>"] [--all] [--project <dir>] [--json]';
 
@@ -26,6 +27,8 @@ interface NodeHelp {
   readonly module: string;
   readonly source: 'builtin' | 'project';
   readonly definition: NodeDefinition;
+  /** For a node imported from a node source (cascade.json `nodes.from`): that source, as the project reaches it. */
+  readonly from?: string;
 }
 
 /** One line of the node list: what an agent scans to pick a node. */
@@ -38,6 +41,8 @@ export interface NodeListing {
   readonly tags: readonly string[];
   /** Older module ids this node replaces; they resolve with a warning and are not listed themselves. */
   readonly replaces?: readonly string[];
+  /** The node source it is imported from (cascade.json `nodes.from`), when it is not the project's own. */
+  readonly from?: string;
 }
 
 export interface NodeListFilter {
@@ -137,15 +142,25 @@ export async function findNode(type: string, project: string): Promise<NodeHelp 
   const name = type.slice(type.lastIndexOf('.') + 1);
   if (!type.includes('.') || type.startsWith('project.')) {
     const local = await projectDefinition(project, name);
-    if (local) return { module: `project.${name}`, source: 'project', definition: local };
+    const from = projectNodeFile(project, name)?.from;
+    if (local) return { module: `project.${name}`, source: 'project', definition: local, ...(from ? { from } : {}) };
   }
   if (type.includes('.')) return undefined;
   const short = headlessBuiltinRegistrations.filter((registration) => registration.moduleId.slice(registration.moduleId.lastIndexOf('.') + 1).toLowerCase() === name.toLowerCase());
   return short.length === 1 ? { module: short[0]!.moduleId, source: 'builtin', definition: short[0]!.definition } : undefined;
 }
 
+/** Where `project.<name>` lives: the project's nodes/, else the first imported source with it (cascade.json `nodes.from`). */
+function projectNodeFile(project: string, name: string): { file: string; from?: string } | undefined {
+  if (existsSync(path.join(project, 'nodes', name, 'index.ts'))) return { file: path.join(project, 'nodes', name, 'index.ts') };
+  let sources: NodeSource[] = [];
+  try { sources = nodeSourcesOf(project); } catch { return undefined; }
+  const source = sources.find((item) => existsSync(path.join(item.nodes, name, 'index.ts')));
+  return source ? { file: path.join(source.nodes, name, 'index.ts'), from: describeSource(project, source) } : undefined;
+}
+
 async function projectDefinition(project: string, name: string): Promise<NodeDefinition | undefined> {
-  if (!existsSync(path.join(project, 'nodes', name, 'index.ts'))) return undefined;
+  if (!projectNodeFile(project, name)) return undefined;
   const { moduleDefinitions } = await import('./projectRuntime.js');
   const definitions = await moduleDefinitions(path.join(project, 'index.cascade'), [`project.${name}`]);
   return definitions.get(`project.${name}`);
@@ -162,14 +177,21 @@ async function listNodes(project: string): Promise<NodeListing[]> {
     ...(definition.replaces?.length ? { replaces: definition.replaces.map((entry) => entry.module) } : {}),
   });
   const builtins = headlessBuiltinRegistrations.map((registration) => listing(registration.moduleId, registration.definition));
-  let names: string[] = [];
-  try {
-    names = (await fs.readdir(path.join(project, 'nodes'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  } catch { /* not a project */ }
+  // The project's nodes/, then each imported source's; a project node shadows an imported one.
+  const folders = [path.join(project, 'nodes')];
+  try { folders.push(...nodeSourcesOf(project).map((source) => source.nodes)); } catch { /* reported by check */ }
+  const names = new Set<string>();
+  for (const folder of folders) {
+    try {
+      for (const entry of await fs.readdir(folder, { withFileTypes: true })) if (entry.isDirectory()) names.add(entry.name);
+    } catch { /* not a project, or a source without nodes/ */ }
+  }
   const local: NodeListing[] = [];
-  for (const name of names) {
+  for (const name of [...names].sort()) {
     const definition = await projectDefinition(project, name).catch(() => undefined);
-    local.push(definition ? listing(`project.${name}`, definition) : { module: `project.${name}`, summary: '(dynamic or unreadable definition)', tags: [] });
+    const from = projectNodeFile(project, name)?.from;
+    const node = definition ? listing(`project.${name}`, definition) : { module: `project.${name}`, summary: '(dynamic or unreadable definition)', tags: [] };
+    local.push(from ? { ...node, from, summary: [node.summary, `(from ${from})`].filter(Boolean).join(' ') } : node);
   }
   // An aliased old id is hidden: its keeper lists it under "replaces".
   const manifest = await fs.readFile(path.join(project, 'cascade.json'), 'utf8').then((text) => JSON.parse(text).aliases, () => undefined);
@@ -181,8 +203,9 @@ async function listNodes(project: string): Promise<NodeListing[]> {
   return [...builtins.sort((a, b) => a.module.localeCompare(b.module)), ...local].filter((node) => !aliased.has(node.module));
 }
 
-export function formatNode({ module, source, definition }: NodeHelp): string {
-  const lines = [`${module}${definition.label ? ` — ${definition.label}` : ''}${source === 'project' ? ' (project node)' : ''}`];
+export function formatNode({ module, source, definition, from }: NodeHelp): string {
+  const origin = from ? ` (imported from ${from}, read-only)` : source === 'project' ? ' (project node)' : '';
+  const lines = [`${module}${definition.label ? ` — ${definition.label}` : ''}${origin}`];
   if (definition.description) lines.push(definition.description);
   if (definition.category || definition.tags?.length) lines.push([definition.category && `Category: ${definition.category}.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean).join(' '));
   if (definition.replaces?.length) lines.push(`Replaces: ${definition.replaces.map((entry) => entry.module).join(', ')} (old graphs naming these still load, with a warning).`);

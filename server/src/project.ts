@@ -20,7 +20,8 @@ import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './p
 import { readProjectManifest } from './projectConfig.js';
 import { nodeModuleDir } from './nodeVersions.js';
 import { writeTargetOf } from './atomicWrite.js';
-import { derivativeOfGraph, listDerivatives, nodeLayersOf, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
+import { describeSource, importedSourceOf, projectNodeLayers } from './nodeSources.js';
+import { derivativeOfGraph, listDerivatives, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
 import { ShellService } from './shell/service.js';
 import { createRequire } from 'node:module';
 import type * as TS from 'typescript';
@@ -162,13 +163,28 @@ export class ProjectRoot {
     return view;
   }
 
-  /** Node folders searched in order: the derivative's `nodes/` first, then the project's. */
+  /**
+   * Node folders searched in order: the derivative's `nodes/` first, then the
+   * project's, then each imported source's (cascade.json `nodes.from`, absolute).
+   */
   get nodeLayers(): string[] {
-    return nodeLayersOf(this.derivative);
+    return projectNodeLayers(this.root, this.derivative);
   }
 
   resolve(relativePath: string = ''): string {
     return resolveWithinRoot(this.root, relativePath);
+  }
+
+  /**
+   * A node module path as `nodeModuleDir` or `projectModuleFile` gives it:
+   * project-relative, or absolute. An absolute one inside an imported node
+   * source is confined to that source; anything else to the project. Reads only.
+   */
+  resolveNodePath(target: string): string {
+    if (!path.isAbsolute(target)) return this.resolve(target);
+    const source = importedSourceOf(this.root, target);
+    if (!source) return this.resolve(path.relative(this.root, target));
+    return resolveWithinRoot(source.root, path.relative(source.root, canonicalPath(target)));
   }
 
   /** Resolve browser-readable project media. `shared/` is the one intentional
@@ -290,7 +306,7 @@ export class ProjectRoot {
   async listNodeModules(): Promise<string[]> {
     const names = new Set<string>();
     for (const layer of this.nodeLayers) {
-      const nodesDir = this.resolve(layer);
+      const nodesDir = path.isAbsolute(layer) ? layer : this.resolve(layer);
       if (!fssync.existsSync(nodesDir)) continue;
       for (const e of await fs.readdir(nodesDir, { withFileTypes: true }))
         if (e.isDirectory() && !e.name.startsWith('.')) names.add(e.name);
@@ -483,7 +499,7 @@ export class ProjectRoot {
   }
 
   async readNodeModuleFile(moduleName: string, relativeFile: string = 'index.ts'): Promise<string> {
-    const full = this.resolve(path.join(this.nodeModuleDir(moduleName), relativeFile));
+    const full = this.resolveNodePath(path.join(this.nodeModuleDir(moduleName), relativeFile));
     return fs.readFile(full, 'utf-8');
   }
 
@@ -491,9 +507,15 @@ export class ProjectRoot {
    * Where a write to `moduleName` lands: the folder a read resolves to when the module
    * exists (so an edit saves the file that was opened), else the first node layer, which
    * for a derivative is its own `nodes/`. A new module never lands in the parent's.
+   * A module imported from a node source (cascade.json `nodes.from`) is never written.
    */
   writableNodeModuleDir(moduleName: string): string {
     const resolved = this.nodeModuleDir(moduleName);
+    if (path.isAbsolute(resolved)) {
+      const source = importedSourceOf(this.root, resolved);
+      throw new PathSafetyError(`project.${moduleName} is imported read-only from ${source ? describeSource(this.root, source) : resolved}; `
+        + `edit it there, or copy it into nodes/${moduleName}/ to override it in this project`);
+    }
     if (fssync.existsSync(path.join(this.root, resolved, 'index.ts'))) return resolved;
     return path.join(this.nodeLayers[0], moduleName);
   }

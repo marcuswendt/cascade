@@ -15,7 +15,8 @@ import { validateNodeModuleArchitecture } from '../../packages/runtime/src/defin
 import { frameRange } from '../../packages/runtime/src/animation/index.js';
 import type { DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeHost } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
-import { derivativeOfGraph, nodeLayersOf, projectRootOf } from '../../server/src/derivatives.js';
+import { derivativeOfGraph, projectRootOf } from '../../server/src/derivatives.js';
+import { isImportedLayer, projectNodeLayers } from '../../server/src/nodeSources.js';
 import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
@@ -738,7 +739,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
   }
   // Not a ProjectRoot: a graph whose folder does not exist yet still validates.
   const projectRoot = projectRootOf(path.resolve(file));
-  const nodeLayers = nodeLayersOf(derivativeOfGraph(projectRoot, path.resolve(file)));
+  const nodeLayers = projectNodeLayers(projectRoot, derivativeOfGraph(projectRoot, path.resolve(file)));
   const registrations: DefinitionNodeRegistration[] = [];
   const deterministic = new Set<string>();
   const seen = new Set<string>();
@@ -846,7 +847,8 @@ export async function projectModuleFile(
     const extracted = extractNodeDefinition(readFileSync(file, 'utf8'), file, ts);
     return extracted.ok ? extracted.definition.version : undefined;
   }, layers), 'index.ts');
-  if (!within(root, candidate)) return { file: null, tried };
+  // Inside the project, or inside an imported node source's nodes/ (cascade.json `nodes.from`).
+  if (!within(root, candidate) && !layers.some((layer) => isImportedLayer(layer) && within(layer, candidate))) return { file: null, tried };
   tried.push(candidate);
   return { file: (await exists(candidate)) ? candidate : null, tried };
 }

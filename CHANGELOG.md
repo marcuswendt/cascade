@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- Projects import nodes from read-only node sources. `cascade.json` `"nodes": { "from": ["../commons"] }` names folders (relative, as for `reads`) whose `nodes/` are searched after the project's own, so a local node of the same name wins. A graph names an imported node `project.<name>` like a local one, so moving a node between a project and commons changes no graph. A source's own `nodes.from` is followed (direct sources first; each folder once, which also stops cycles). Imported nodes cook in `cascade run`, the Studio compile and both export builds, with their `../../lib/` imports resolving inside the source; Studio watches them. Writes are refused (`project.X is imported read-only from ../commons; …`), and `cascade help node` marks them `(imported from <source>, read-only)` with a `from` field in `--json`. doc/PROJECT_AUTHORING.md, "Where a node lives".
+
 ## 0.26.7 — 2026-12-21
 
 ### Added

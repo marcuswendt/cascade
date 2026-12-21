@@ -135,7 +135,11 @@ const LIMIT = 750;
 // 2026-12-17 git env scrub, expires 2027-01-31: raised 120,274 → 120,283 (+9): server/src/git.ts drops
 // GIT_DIR and the other repo-locating variables a git hook exports, so auto-commit always lands in the
 // project it is given (a pre-push verify had the temp test projects commit into Cascade); measured 120,283.
-const SOURCE_LINES_CEILING = 120294;
+// 2026-12-21 node sources, expires 2027-01-31: raised 120,294 → 120,480 (+186): cascade.json `nodes.from`
+// (server/src/nodeSources.ts: breadth-first sources with a realpath cycle guard), its manifest parsing,
+// absolute imported layers in nodeVersions/ProjectRoot with read-only refusal, watcher, CLI runtime, aliases,
+// exports and `help node` across layers; measured 120,480 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 120480;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

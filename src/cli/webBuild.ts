@@ -52,10 +52,10 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
     if (seen.has(id)) continue;
     seen.add(id);
     if (builtinNodeRegistration(id)) continue;
-    const resolved = await projectModuleFile(project.root, node, id);
+    const resolved = await projectModuleFile(project.root, node, id, project.nodeLayers);
     if (!resolved.file) throw new Error(`${id}: no supported static project module (${resolved.tried.join(', ')})`);
     // Resolve canonically too: the shared CLI lookup intentionally only discovers names.
-    const sourceFile = project.resolve(path.relative(project.root, resolved.file));
+    const sourceFile = project.resolveNodePath(resolved.file);
     const source = await fs.readFile(sourceFile, 'utf8');
     const extracted = extractNodeDefinition(source, sourceFile, ts);
     if (!extracted.ok) throw new Error(`${id}: static browser builds require definition-v1\n${extracted.diagnostics.map(d => `${d.code}: ${d.message}`).join('\n')}`);

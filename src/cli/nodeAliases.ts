@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs/promises';
 import { projectRootOf } from '../../server/src/derivatives.js';
+import { projectNodeLayers } from '../../server/src/nodeSources.js';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { loadTypescript } from './typescriptLazy.js';
@@ -41,8 +42,11 @@ function builtinDefinition(id: string): NodeDefinition | undefined {
   return (builtinNodeRegistration(id) ?? headlessBuiltin(id))?.definition;
 }
 
+/** The module file of a `project.` id in the first node layer that has it (imports included), or null. */
 function projectModulePath(root: string, id: string): string | null {
-  return id.startsWith('project.') ? path.join(root, 'nodes', id.slice('project.'.length), 'index.ts') : null;
+  if (!id.startsWith('project.')) return null;
+  const name = id.slice('project.'.length);
+  return projectNodeLayers(root).map((layer) => path.resolve(root, layer, name, 'index.ts')).find((file) => existsSync(file)) ?? null;
 }
 
 async function readManifestAliases(root: string): Promise<unknown> {
@@ -53,10 +57,14 @@ async function readManifestAliases(root: string): Promise<unknown> {
 /** `replaces` declared by project node definitions: only files that mention it are parsed. */
 async function projectReplaces(root: string): Promise<Array<{ moduleId: string; definition: NodeDefinition }>> {
   const found: Array<{ moduleId: string; definition: NodeDefinition }> = [];
-  let names: string[] = [];
-  try { names = await fs.readdir(path.join(root, 'nodes')); } catch { return found; }
-  for (const name of names) {
-    const file = path.join(root, 'nodes', name, 'index.ts');
+  const files = new Map<string, string>();
+  for (const layer of projectNodeLayers(root)) {
+    let names: string[] = [];
+    try { names = await fs.readdir(path.resolve(root, layer)); } catch { continue; }
+    // A project node shadows an imported one of the same name.
+    for (const name of names) if (!files.has(name)) files.set(name, path.resolve(root, layer, name, 'index.ts'));
+  }
+  for (const [name, file] of files) {
     let source: string;
     try { source = await fs.readFile(file, 'utf8'); } catch { continue; }
     if (!/\breplaces\s*:/.test(source)) continue;

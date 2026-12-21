@@ -255,7 +255,7 @@ export class GraphFile {
         .flatMap((short) => builtins.filter((id) => id.endsWith(`.${short}`))),
     ])].slice(0, 6);
     throw new GraphEditError(
-      `No node type "${name}" with a static definition: not a built-in, and no nodes/${name.replace(/^project\./, '')}/index.ts exporting \`definition\` in ${path.dirname(this.file)}` +
+      `No node type "${name}" with a static definition: not a built-in, and no nodes/${name.replace(/^project\./, '')}/index.ts exporting \`definition\` (nor in a cascade.json "nodes.from" source) in ${path.dirname(this.file)}` +
       (near.length ? `. Did you mean ${near.join(', ')}?` : '. "cascade inspect" lists what a graph uses; doc/NODE_REFERENCE.md lists the built-ins'),
     );
   }

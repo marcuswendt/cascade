@@ -186,7 +186,7 @@ export function createNodesRouter(project: ProjectRoot): Router {
   router.get('/:moduleName/path', (req, res) => {
     try {
       const scoped = project.forDerivative(req.query.derivative);
-      res.json({ path: scoped.resolve(`${scoped.nodeModuleDir(req.params.moduleName)}/index.ts`) });
+      res.json({ path: scoped.resolveNodePath(path.join(scoped.nodeModuleDir(req.params.moduleName), 'index.ts')) });
     } catch (err) {
       handleError(res, err);
     }

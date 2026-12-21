@@ -16,6 +16,12 @@ export interface ProjectManifest {
    * (`"writes": ["renders"]`), beside `.cascade-cache/`. Inside the project only.
    */
   readonly writes: readonly string[];
+  /**
+   * Read-only node sources (`"nodes": { "from": ["../commons"] }`), relative to
+   * the project: folders whose `nodes/` are searched after the project's own
+   * (server/src/nodeSources.ts).
+   */
+  readonly nodeSources: readonly string[];
 }
 
 const CREDENTIAL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -60,7 +66,15 @@ function normalizeManifest(raw: Record<string, unknown>): ProjectManifest {
     settings: Object.freeze(settingsRecord(raw.settings)),
     reads: Object.freeze(relativeFolders(raw.reads, 'reads', true)),
     writes: Object.freeze(relativeFolders(raw.writes, 'writes', false)),
+    nodeSources: Object.freeze(nodeSources(raw.nodes)),
   });
+}
+
+function nodeSources(input: unknown): string[] {
+  if (input === undefined) return [];
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('cascade.json nodes must be an object such as { "from": ["../commons"] }');
+  return relativeFolders((input as { from?: unknown }).from, 'nodes.from', true);
 }
 
 /**
@@ -69,7 +83,7 @@ function normalizeManifest(raw: Record<string, unknown>): ProjectManifest {
  * for); `writes` may not, and may not name the project root, `.git` or
  * `nodes`, so a node cannot write over source.
  */
-function relativeFolders(input: unknown, label: 'reads' | 'writes', mayLeave: boolean): string[] {
+function relativeFolders(input: unknown, label: 'reads' | 'writes' | 'nodes.from', mayLeave: boolean): string[] {
   if (input === undefined) return [];
   const shape = mayLeave ? '"../other/data"' : '"renders"';
   if (!Array.isArray(input)) throw new Error(`cascade.json ${label} must be an array of relative folders such as [${shape}]`);
@@ -80,7 +94,7 @@ function relativeFolders(input: unknown, label: 'reads' | 'writes', mayLeave: bo
     const leaves = folder === '..' || folder.startsWith('../');
     if (!mayLeave && (leaves || folder === '.' || /^(?:\.git|nodes|\.cascade)(?:\/|$)/.test(folder)))
       throw new Error(`cascade.json writes: ${JSON.stringify(entry)} must be a folder inside the project, not its root, .git, .cascade or nodes`);
-    if (mayLeave && folder === '.') throw new Error('cascade.json reads: "." is the project itself, which is always readable');
+    if (mayLeave && folder === '.') throw new Error(`cascade.json ${label}: "." is the project itself, which is always readable`);
     return folder;
   });
   return [...new Set(folders)];
