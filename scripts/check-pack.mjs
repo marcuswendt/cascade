@@ -93,7 +93,9 @@ async function bareImports(files, absWorkingDir) {
 
 const temporary = realpathSync(mkdtempSync(join(tmpdir(), 'cascade-check-pack-')));
 try {
-  const [packed] = JSON.parse(execFileSync(npm, ['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], { cwd: root, encoding: 'utf8' }));
+  // Older npm prints an array of packed entries, newer npm a single object.
+  const packedJson = JSON.parse(execFileSync(npm, ['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], { cwd: root, encoding: 'utf8' }));
+  const packed = Array.isArray(packedJson) ? packedJson[0] : packedJson;
   const tarball = join(temporary, packed.filename);
   const unpacked = join(temporary, 'unpacked');
   mkdirSync(unpacked);

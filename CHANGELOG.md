@@ -11,6 +11,7 @@ Notable changes to Cascade. Newest first.
 ### Fixed
 
 - Studio's auto-commit ignores a git hook's `GIT_DIR` and the other repo-locating `GIT_*` variables, so a push gate can no longer commit a test project's changes into the repository being pushed.
+- The release checks (`check-pack`, `smoke-package`) read `npm pack --json` whether npm prints an array or a single object, so the publish workflow's `npm@latest` no longer stops the build.
 
 ### Changed
 
