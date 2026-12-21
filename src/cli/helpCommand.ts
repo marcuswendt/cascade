@@ -103,8 +103,7 @@ export async function runHelpCommand(args: string[]): Promise<void> {
       const rows = nodes.map((node) => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`);
       const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
       const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video, gen (declare in cascade.json "libraries").';
-      const placement = 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node lives").';
-      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, placement, HELP_NODE_USAGE].join('\n'));
+      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node lives").', HELP_NODE_USAGE].join('\n'));
     }
     return;
   }
