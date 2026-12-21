@@ -4,6 +4,10 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Changed
+
+- `cascade help node` (and MCP `node_help`) hides a node by its declared `category: 'project'` alone. Core no longer hides the `ntl-*`, `nc-*` and `vikos-*` families by name; a project node that should stay out of the default list declares the `project` category. The placement guidance in AGENTS.md and doc/PROJECT_AUTHORING.md ("Where a node goes: project, commons, core") gains the search order, the full commons bar and core's lean rule.
+
 ### Added
 
 - Projects import nodes from read-only node sources. `cascade.json` `"nodes": { "from": ["../commons"] }` names folders (relative, as for `reads`) whose `nodes/` are searched after the project's own, so a local node of the same name wins. A graph names an imported node `project.<name>` like a local one, so moving a node between a project and commons changes no graph. A source's own `nodes.from` is followed (direct sources first; each folder once, which also stops cycles). Imported nodes cook in `cascade run`, the Studio compile and both export builds, with their `../../lib/` imports resolving inside the source; Studio watches them. Writes are refused (`project.X is imported read-only from ../commons; …`), and `cascade help node` marks them `(imported from <source>, read-only)` with a `from` field in `--json`. doc/PROJECT_AUTHORING.md, "Where a node lives".

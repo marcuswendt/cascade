@@ -71,22 +71,23 @@ export function execute() {}
     expect(text).toContain('radius  float, default 5, range 0…100  — Blur size in pixels.');
   });
 
-  it('filters the list by category and by search words, and hides project families', () => {
+  it('filters the list by category and by search words, and hides project nodes by category alone', () => {
     const nodes = [
       { module: 'cascade.image.Blur', summary: 'Blur', label: 'Blur', description: 'Soften an image.', category: 'adjust', tags: ['gaussian'] },
       { module: 'cascade.image.Text', summary: 'Text', label: 'Text', description: 'Type on an image.', category: 'type', tags: ['font'] },
-      { module: 'commons.ntl-frame', summary: 'Frame', label: 'Frame', description: 'A client frame.', category: 'project', tags: [] },
-      { module: 'commons.nc-sheet', summary: 'Sheet', label: 'Sheet', description: 'Soften a sheet.', tags: [] },
+      { module: 'project.acme-frame', summary: 'Frame', label: 'Frame', description: 'A client frame.', category: 'project', tags: [] },
+      { module: 'project.acme-sheet', summary: 'Sheet', label: 'Sheet', description: 'Soften a sheet.', category: 'project', tags: [] },
+      { module: 'commons.acme-like-name', summary: 'Grid', label: 'Grid', description: 'A grid.', category: 'layout', tags: [] },
     ];
     const names = (filter: Parameters<typeof filterNodes>[1]) => filterNodes(nodes, filter).nodes.map((node) => node.module);
-    expect(names({})).toEqual(['cascade.image.Blur', 'cascade.image.Text']);
+    expect(names({})).toEqual(['cascade.image.Blur', 'cascade.image.Text', 'commons.acme-like-name']);
     expect(filterNodes(nodes, {}).hidden).toBe(2);
-    expect(names({ all: true })).toHaveLength(4);
+    expect(names({ all: true })).toHaveLength(5);
     expect(names({ category: 'type' })).toEqual(['cascade.image.Text']);
-    expect(names({ category: 'project' })).toEqual(['commons.ntl-frame', 'commons.nc-sheet']);
+    expect(names({ category: 'project' })).toEqual(['project.acme-frame', 'project.acme-sheet']);
     expect(names({ search: 'soften image' })).toEqual(['cascade.image.Blur']);
     expect(names({ search: 'GAUSSIAN' })).toEqual(['cascade.image.Blur']);
-    expect(names({ search: 'soften', all: true })).toEqual(['cascade.image.Blur', 'commons.nc-sheet']);
+    expect(names({ search: 'soften', all: true })).toEqual(['cascade.image.Blur', 'project.acme-sheet']);
     expect(() => filterNodes(nodes, { category: 'nonsense' })).toThrow(/Categories: load, adjust/);
   });
 

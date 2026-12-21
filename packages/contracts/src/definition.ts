@@ -25,7 +25,7 @@ import type {
  * - `generate` makes pixels or geometry from nothing; `upscale` raises resolution;
  * - `video` is frames, clips and encoding; `analysis` measures or asserts;
  * - `data` is values, bundles, series and routing that carry no picture;
- * - `project` is a client or job family (`ntl-*`, `nc-*`, `vikos-*`): hidden
+ * - `project` is a node made for one client or job: hidden
  *   from the default list, shown with `--all` or `--category project`.
  */
 export const NODE_CATEGORIES = [

@@ -51,14 +51,13 @@ export interface NodeListFilter {
   readonly all?: boolean;
 }
 
-/** `ntl-*`, `nc-*` and `vikos-*` are client families: hidden like category `project`. */
-const PROJECT_FAMILY = /(^|[./])(ntl|nc|vikos)-/i;
-const isProjectNode = (node: NodeListing): boolean => node.category === 'project' || PROJECT_FAMILY.test(node.module);
+/** A node is project-specific by its declared `category`, never by its name: core knows no project families. */
+const isProjectNode = (node: NodeListing): boolean => node.category === 'project';
 
 /**
  * The list `cascade help node` prints. `--category` keeps one category;
  * `--search` keeps nodes where every word appears in the name, label,
- * description or tags. Project families are left out unless `--all` or
+ * description or tags. `project` nodes are left out unless `--all` or
  * `--category project`; `hidden` counts what that left out.
  */
 export function filterNodes(nodes: readonly NodeListing[], { category, search, all }: NodeListFilter): { nodes: NodeListing[]; hidden: number } {
@@ -108,7 +107,7 @@ export async function runHelpCommand(args: string[]): Promise<void> {
       const rows = nodes.map((node) => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`);
       const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
       const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video, gen (declare in cascade.json "libraries").';
-      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node lives").', HELP_NODE_USAGE].join('\n'));
+      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node goes").', HELP_NODE_USAGE].join('\n'));
     }
     return;
   }

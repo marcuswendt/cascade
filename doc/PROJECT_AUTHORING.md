@@ -329,17 +329,14 @@ Split a node when it does two of load, generate, style, render and export, or wh
 
 Before writing one, check whether you need one. A parameter can hold an expression, so anything time-based is usually a parameter rather than a node. See [Animate a parameter](#animate-a-parameter). A node earns its place when it produces geometry or pixels, or when several parameters share a computation. The built-in library is listed in `NODE_REFERENCE.md`, generated from the definitions themselves; read that before searching for what a node does.
 
-### Where a node lives
+### Where a node goes: project, commons, core
 
-Start local. A new node goes in the project, `<project>/nodes/<Name>/`; the project's `cascade.json` imports the shared library's nodes (`"nodes": { "from": ["../commons"] }`, below) so it can use what is already there. Search first: `cascade help node --search "<words>"`.
+- **Search first:** core, then commons, then your project (`cascade help node --search "<words>"`).
+- **Project (default).** A new node goes in your project's `nodes/<Name>/`. Anything used once lives there: client, pitch and one-off nodes, the project's look and data shapes. The project imports commons' nodes (`"nodes": { "from": ["../commons"] }`, below) so it can use what is already there.
+- **Commons (earned).** Only an operation two or more projects use, with a general name (no client or project prefix), full metadata (see "Describe the node"), an example graph and a golden, and no project defaults. Promote by moving the node, not copying it, and leave a node map (`aliases` in `cascade.json`, see "Rename or fold a node"). Commons is an essential library of high quality, not a dump for every project's nodes. The full bar is in the commons repo's `AGENTS.md`, "What belongs in commons".
+- **Core (essential).** Only fundamental datatypes and operations nearly every graph needs; never project, client or look-specific code. Core stays lean.
 
-| Tier | Holds | Bar |
-| --- | --- | --- |
-| Project (`<project>/nodes`) | Every new node, one-offs included | None; it is the default |
-| Commons | Operations repeated across several projects | A second project reuses it. Then: a general name (not the project's), full metadata (`description`, `category`, `tags`, prop and input descriptions), an example and a golden, move the node rather than copy it, and add a `cascade.json` node map so old ids still resolve |
-| Core | Essential datatypes and operations | Absolutely essential only |
-
-Commons is an essential library of high quality, not a dump for every project's nodes. When in doubt, keep the node in the project.
+When in doubt, keep the node in the project.
 
 #### Importing nodes: `nodes.from`
 
@@ -432,12 +429,12 @@ export const definition = {
 ```
 
 - `description` (string, at least a few words): the operation, not the implementation.
-- `category` (one of `load`, `adjust`, `mask`, `composite`, `layout`, `type`, `generate`, `upscale`, `export`, `video`, `analysis`, `data`, `project`; exported as `NODE_CATEGORIES` from `cascade/contracts`): `load` brings a picture or file in and `export` writes one out; `adjust` changes the pixels of one image; `mask` makes or reshapes a matte and `composite` combines images; `layout` places images on a page or grid and `type` sets text; `generate` makes pixels or geometry from nothing and `upscale` raises resolution; `video` is frames, clips and encoding; `analysis` measures or asserts; `data` is values, bundles and routing with no picture; `project` is a client or job family (`ntl-*`, `nc-*`, `vikos-*`), hidden from the default list.
+- `category` (one of `load`, `adjust`, `mask`, `composite`, `layout`, `type`, `generate`, `upscale`, `export`, `video`, `analysis`, `data`, `project`; exported as `NODE_CATEGORIES` from `cascade/contracts`): `load` brings a picture or file in and `export` writes one out; `adjust` changes the pixels of one image; `mask` makes or reshapes a matte and `composite` combines images; `layout` places images on a page or grid and `type` sets text; `generate` makes pixels or geometry from nothing and `upscale` raises resolution; `video` is frames, clips and encoding; `analysis` measures or asserts; `data` is values, bundles and routing with no picture; `project` is a node made for one client or job, hidden from the default list.
 - `tags` (optional array of lower-case strings): words someone might type. `cascade help node --search "<words>"` matches name, label, description and tags.
 - Every prop and input has a `description`. A prop with a range or unit says it ("Blur size in pixels.").
 - Ports are typed: `image`, `vec2`, `float` and so on, never an untyped blob where a type exists.
 
-`cascade help node` lists nodes with their category, filters with `--category <c>` and `--search "<words>"`, and leaves out `project` nodes and the `ntl-*`, `nc-*` and `vikos-*` families unless you add `--all` (or ask for `--category project`). In this repository `tests/builtin-metadata.test.ts` fails when a built-in lacks a description, a category or a prop description.
+`cascade help node` lists nodes with their category, filters with `--category <c>` and `--search "<words>"`, and leaves out nodes whose `category` is `project` unless you add `--all` (or ask for `--category project`). In this repository `tests/builtin-metadata.test.ts` fails when a built-in lacks a description, a category or a prop description.
 
 #### Rename or fold a node
 
