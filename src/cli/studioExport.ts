@@ -15,7 +15,7 @@ import { compileProjectModule, compileProjectPanel } from '../../server/src/comp
 import type { ProjectRoot } from '../../server/src/project.js';
 import type { DerivativeStamp } from '../../server/src/derivatives.js';
 import { resolveVendorDir, WASM_VIPS_BROWSER_FILES } from '../../server/src/vendorAssets.js';
-import { prepareExport, scanForLeaks, type ExportPlan } from './editorExport.js';
+import { prepareExport, replaceExport, scanForLeaks, type ExportPlan } from './editorExport.js';
 import { exists } from './webBuild.js';
 import { editorProjectPanel, studioOrigin, type EditorPanelDeclaration } from '../../packages/contracts/src/index.js';
 
@@ -168,9 +168,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
       await fs.mkdir(path.join(staging, 'vendor', 'wasm-vips'), { recursive: true });
       for (const name of WASM_VIPS_BROWSER_FILES) await fs.copyFile(path.join(vips, name), path.join(staging, 'vendor', 'wasm-vips', name));
     }
-    await fs.rm(out, { recursive: true, force: true });
-    await fs.rename(staging, out);
-    await fs.chmod(out, 0o755);
+    await replaceExport(staging, out);
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true });
     throw error;

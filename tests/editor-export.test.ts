@@ -340,6 +340,29 @@ describe('cascade export boundary', () => {
     expect(fs.readdirSync(path.join(root, 'out', 'vendor', 'wasm-vips')).sort()).toEqual(['vips-es6.js', 'vips.wasm']);
   }, 60_000);
 
+  it('re-exports into a parent without touching a nested export or a file it did not write', async () => {
+    const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), 'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '', 'g.cascade': exportGraph({}) });
+    const file = path.join(root, 'g.cascade'), studio = path.join(root, 'studio'), site = path.join(root, 'site'), sub = path.join(site, 'sub');
+    await exportStudio(file, site, studio);
+    await exportEditor(file, { out: sub, log: () => {} });
+    await exportStudio(file, path.join(site, 'gallery-sub'), studio);
+    fs.writeFileSync(path.join(site, 'notes.txt'), 'mine');
+    // Left over from this export's own previous run: replaced.
+    fs.writeFileSync(path.join(site, 'assets', 'stale.js'), '');
+    fs.mkdirSync(path.join(site, 'vendor'));
+    await exportStudio(file, site, studio);
+    await exportEditor(file, { out: site, log: () => {} });
+    for (const kept of ['sub/export-manifest.json', 'sub/editor.js', 'gallery-sub/frozen-studio.json', 'notes.txt']) expect(fs.existsSync(path.join(site, kept)), kept).toBe(true);
+    for (const gone of ['assets/stale.js', 'vendor', 'frozen-studio.json']) expect(fs.existsSync(path.join(site, gone)), gone).toBe(false);
+    expect(fs.existsSync(path.join(site, 'editor.js'))).toBe(true);
+    expect(fs.readdirSync(root).filter((name) => name.startsWith('.cascade-'))).toEqual([]);
+    // An export nested inside a folder the parent owns is refused, not deleted.
+    await exportEditor(file, { out: path.join(site, 'assets', 'inner'), log: () => {} });
+    await expect(exportEditor(file, { out: site, log: () => {} })).rejects.toThrow(/another export/);
+    expect(fs.existsSync(path.join(site, 'assets', 'inner', 'export-manifest.json'))).toBe(true);
+    expect(fs.existsSync(path.join(site, 'editor.js'))).toBe(true);
+  }, 60_000);
+
   describe('editor.panel in the --studio export', () => {
     const panelProject = (module: string, code = "export const title = 'Knobs';\nexport function mount() { return 'declared-panel'; }") => {
       const root = project({ 'nodes/Live/index.ts': shape(), 'nodes/Shape/index.ts': shape(), 'studio/index.html': '<html><head></head></html>', 'studio/assets/app.js': '',

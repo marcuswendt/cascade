@@ -366,14 +366,26 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
     const plan: ExportPlan = { ...prepared.plan, files: [...files, ...prepared.plan.files] };
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     await scanForLeaks(staging, project.root);
-    await fs.rm(out, { recursive: true, force: true });
-    await fs.rename(staging, out);
-    await fs.chmod(out, 0o755);
+    await replaceExport(staging, out);
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true });
     throw error;
   }
   return out;
+}
+
+/** Moves a finished build into `out`, replacing only what an export (plain, --studio, its deploy) writes there: a nested export or a user's file stays. */
+export async function replaceExport(staging: string, out: string): Promise<void> {
+  if (await exists(out)) {
+    const ours = new Set(['index.html', 'editor.js', 'editor-worker.js', 'assets', 'vendor', 'gallery', 'vercel.json', '.vercel', 'export-manifest.json', 'frozen-studio.json', ...(await fs.readdir(staging))]);
+    const owned = (await fs.readdir(out)).filter((name) => ours.has(name));
+    const nested = (await fs.readdir(out, { recursive: true })).find((item) => item.includes(path.sep) && path.basename(item) === 'export-manifest.json' && owned.includes(item.split(path.sep)[0]));
+    if (nested) throw new Error(`${path.join(out, nested)} is another export inside this one: move it, or export somewhere else`);
+    for (const name of owned) await fs.rm(path.join(out, name), { recursive: true, force: true });
+    for (const name of await fs.readdir(staging)) await fs.rename(path.join(staging, name), path.join(out, name));
+    await fs.rm(staging, { recursive: true, force: true });
+  } else await fs.rename(staging, out);
+  await fs.chmod(out, 0o755);
 }
 
 /** Static hosting settings: no build step, no external connections, not indexed. */

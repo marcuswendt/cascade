@@ -8,6 +8,12 @@ Notable changes to Cascade. Newest first.
 
 - Projects import nodes from read-only node sources. `cascade.json` `"nodes": { "from": ["../commons"] }` names folders (relative, as for `reads`) whose `nodes/` are searched after the project's own, so a local node of the same name wins. A graph names an imported node `project.<name>` like a local one, so moving a node between a project and commons changes no graph. A source's own `nodes.from` is followed (direct sources first; each folder once, which also stops cycles). Imported nodes cook in `cascade run`, the Studio compile and both export builds, with their `../../lib/` imports resolving inside the source; Studio watches them. Writes are refused (`project.X is imported read-only from ../commons; …`), and `cascade help node` marks them `(imported from <source>, read-only)` with a `from` field in `--json`. doc/PROJECT_AUTHORING.md, "Where a node lives".
 
+### Fixed
+
+- An exported Studio (`cascade export --studio`) drew the 113 Spring butterfly sheet on black where `cascade run` gave white paper. Loading a graph turned a hex string on any prop into a colour object before a project module's definition had arrived, so pen-paper's `paper: '#ffffff'` (declared `type: 'string'`) reached `fillStyle` as `{r,g,b}`, which the canvas refused. A hex string is now coerced only on a prop already declared a colour, or when a dynamic node declares it one; checked in Chrome against the CLI cook (no pixel off by more than 5/255).
+- Re-exporting into a parent folder no longer deletes a nested export or any file the export did not write. Both exporters now replace only the entries an export writes (`index.html`, `editor.js`, `assets`, `vendor`, `gallery`, manifests and the rest of the new build), and stop with an error, deleting nothing, if another export sits inside one of those entries.
+- MCP `set` reads a value as `cascade set` does: a string is read by the declared type (`"0.5"` sets a float, quoted text is unquoted), and a JSON array or object on a `string` parameter is stored as its JSON text instead of `"[object Object],[object Object]"`.
+
 ## 0.26.7 — 2026-12-21
 
 ### Added

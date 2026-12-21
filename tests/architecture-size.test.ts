@@ -139,7 +139,7 @@ const LIMIT = 750;
 // (server/src/nodeSources.ts: breadth-first sources with a realpath cycle guard), its manifest parsing,
 // absolute imported layers in nodeVersions/ProjectRoot with read-only refusal, watcher, CLI runtime, aliases,
 // exports and `help node` across layers; measured 120,480 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 120480;
+const SOURCE_LINES_CEILING = 120504;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
