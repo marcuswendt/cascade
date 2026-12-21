@@ -261,7 +261,8 @@ export function coerceValue(raw: unknown, slot: ParameterSlot, fromText: boolean
       if (typeof value !== "boolean") fail("true or false");
       break;
     case "string":
-      if (typeof value !== "string") value = String(value);
+      // A JSON value given to a string parameter is stored as its JSON text, never "[object Object]".
+      if (typeof value !== "string") value = value !== null && typeof value === "object" ? JSON.stringify(value) : String(value);
       break;
     case "color":
       value = colorValue(value) ?? fail("a colour: #rrggbb, #rrggbbaa or [r, g, b, a] in 0..1");

@@ -385,7 +385,7 @@ export const VERBS: readonly Verb[] = [
     options: { expr: 'value', 'clear-expr': 'flag', key: 'list', 'remove-key': 'list', interp: 'value', unset: 'flag' },
     mcp: [{
       name: 'set',
-      description: 'Set node.param: a value (JSON, checked against the declared type), an expression (null removes it), keyframes, or `unset` to return to the default. A value equal to the default is not stored.',
+      description: 'Set node.param: a value (JSON, checked against the declared type; a string is read as `cascade set` reads it, so "0.5" sets a float and JSON text on a string param is kept as text), an expression (null removes it), keyframes, or `unset` to return to the default. A value equal to the default is not stored.',
       inputSchema: object({
         graph,
         target: { type: 'string', description: 'node.param' },
@@ -399,7 +399,8 @@ export const VERBS: readonly Verb[] = [
       }, ['graph', 'target']),
       call: edit((args) => {
         const { graph: _graph, dryRun: _dryRun, ...change } = args;
-        return { op: 'set', ...change } as GraphEditOperation;
+        // A string is read as `cascade set` reads its operand: by declared type.
+        return { op: 'set', ...change, ...(typeof args.value === 'string' ? { fromText: true } : {}) } as GraphEditOperation;
       }),
     }],
   },
