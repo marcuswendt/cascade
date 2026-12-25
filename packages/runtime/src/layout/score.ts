@@ -105,11 +105,16 @@ export function curvesCross(a: Polyline, b: Polyline): boolean {
   if (!boundsMeet(a, b)) return false;
   const first = samePoint(a[0]!, b[0]!) ? 1 : 0;
   const last = samePoint(a[a.length - 1]!, b[b.length - 1]!) ? 1 : 0;
+  // A wire that runs down only ever runs down, so the segments level with this one are found by walking both once.
+  const sorted = runsDown(b);
+  let from = first;
   for (let i = first; i < a.length - 1 - last; i += 1) {
     const p = a[i]!, q = a[i + 1]!;
     const low = Math.min(p[1], q[1]), high = Math.max(p[1], q[1]);
-    for (let j = first; j < b.length - 1 - last; j += 1) {
+    if (sorted && runsDown(a)) while (from < b.length - 1 - last && b[from + 1]![1] < low) from += 1;
+    for (let j = from; j < b.length - 1 - last; j += 1) {
       const r = b[j]!, s = b[j + 1]!;
+      if (sorted && r[1] > high) break;
       if ((r[1] < low && s[1] < low) || (r[1] > high && s[1] > high)) continue;
       // On the line counts as one side, so wires that meet exactly at a sample still cross.
       if (side(r, s, p) > 0 !== side(r, s, q) > 0 && side(p, q, r) > 0 !== side(p, q, s) > 0) return true;
@@ -121,6 +126,9 @@ export function curvesCross(a: Polyline, b: Polyline): boolean {
 /** Whether a wire enters a rectangle placed at `at`. */
 export function curveHits(curve: Polyline, rect: Rect, at: { x: number; y: number }): boolean {
   const x0 = at.x + rect[0], y0 = at.y + rect[1], x1 = at.x + rect[2], y1 = at.y + rect[3];
+  const start = curve[0]!, end = curve[curve.length - 1]!;
+  if (Math.max(start[0], end[0]) <= x0 || Math.min(start[0], end[0]) >= x1) return false;
+  if (runsDown(curve) && (end[1] <= y0 || start[1] >= y1)) return false;
   for (let i = 0; i < curve.length - 1; i += 1) {
     const p = curve[i]!, q = curve[i + 1]!;
     if (Math.max(p[1], q[1]) <= y0 || Math.min(p[1], q[1]) >= y1) continue;
@@ -159,10 +167,26 @@ export function nearestLines(boxes: readonly ScoreBox[], value: (box: ScoreBox) 
 }
 
 /** The nodes just off a row or a column, as `id row` or `id column`. */
-export function misalignedBoxes(boxes: readonly ScoreBox[]): string[] {
+function misalignedBoxes(boxes: readonly ScoreBox[]): string[] {
   const off = (axis: string, value: (box: ScoreBox) => number) =>
     [...nearestLines(boxes, value)].filter(([, { at, line }]) => at !== line).map(([id]) => `${id} ${axis}`);
   return [...off("row", (box) => box.y), ...off("column", columnOf)];
+}
+
+/** How many nodes `misalignedBoxes` would call off a column. Counts only, because the search asks thousands of times. */
+export function offColumns(boxes: readonly ScoreBox[]): number {
+  const at: number[] = [];
+  for (const box of boxes) if (!box.note) at.push(Math.round(columnOf(box)));
+  at.sort((a, b) => a - b);
+  let off = 0, cluster = 0, run = 0, most = 0;
+  for (let i = 0; i < at.length; i += 1) {
+    const step = i ? at[i]! - at[i - 1]! : Infinity;
+    if (step > NEAR) { off += cluster - most; cluster = 0; most = 0; }
+    run = step === 0 ? run + 1 : 1;
+    cluster += 1;
+    most = Math.max(most, run);
+  }
+  return off + cluster - most;
 }
 
 export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[], frames: readonly ScoreFrame[] = []): LayoutScore {
@@ -213,8 +237,12 @@ export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire
 const side = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const samePoint = (a: Point, b: Point) => Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
 
+/** Not a level wire: rounding makes its points wobble. */
+const runsDown = (curve: Polyline) => curve[0]![1] + 0.5 < curve[curve.length - 1]![1];
+
 /** A curve stays within its two ends sideways, so ends are enough to rule most pairs out. */
 function boundsMeet(a: Polyline, b: Polyline): boolean {
   const a0 = a[0]!, a1 = a[a.length - 1]!, b0 = b[0]!, b1 = b[b.length - 1]!;
+  if (runsDown(a) && runsDown(b) && (a1[1] < b0[1] || b1[1] < a0[1])) return false;
   return Math.min(a0[0], a1[0]) <= Math.max(b0[0], b1[0]) && Math.min(b0[0], b1[0]) <= Math.max(a0[0], a1[0]);
 }

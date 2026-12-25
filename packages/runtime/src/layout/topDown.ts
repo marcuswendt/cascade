@@ -253,27 +253,24 @@ export function layoutTopDown(
     layer.sort((a, b) => (score.get(a)! - score.get(b)!) || a.localeCompare(b));
   }
 
-  /** Crossings between two adjacent rows, counted from the order alone. */
-  function crossingsBetween(upper: string[], lower: string[]): number {
-    const pairs: Array<[number, number]> = [];
-    lower.forEach((id, j) => {
-      for (const parent of up.get(id) ?? []) {
-        const i = upper.indexOf(parent);
-        if (i >= 0) pairs.push([i, j + portOf(parent, id)]);
-      }
-    });
-    let total = 0;
-    for (let a = 0; a < pairs.length; a++) {
-      for (let b = a + 1; b < pairs.length; b++) {
-        if ((pairs[a][0] - pairs[b][0]) * (pairs[a][1] - pairs[b][1]) < 0) total++;
-      }
-    }
-    return total;
-  }
+  /** Where each of a node's links lands along the next row, in or out. */
+  const landings = (id: string, relation: Map<string, string[]>, places: Map<string, number>, port: (other: string) => number) =>
+    (relation.get(id) ?? []).filter(other => places.has(other)).map(other => places.get(other)! + port(other));
+  const placesIn = (layer: string[] | undefined) => new Map((layer ?? []).map((id, index) => [id, index]));
 
-  const localCrossings = (row: number) =>
-    (row > 0 ? crossingsBetween(layers[row - 1], layers[row]) : 0) +
-    (row < layers.length - 1 ? crossingsBetween(layers[row], layers[row + 1]) : 0);
+  /**
+   * Crossings a swap of two neighbours removes. Only links of those two can
+   * change: everything else keeps its side of both.
+   */
+  function swapGain(left: string, right: string, above: Map<string, number>, below: Map<string, number>): number {
+    let gain = 0;
+    const count = (a: number[], b: number[]) => {
+      for (const x of a) for (const y of b) gain += Math.sign(x - y);
+    };
+    count(landings(left, up, above, () => 0), landings(right, up, above, () => 0));
+    count(landings(left, down, below, id => portOf(left, id)), landings(right, down, below, id => portOf(right, id)));
+    return gain;
+  }
 
   for (let pass = 0; pass < 8; pass++) {
     // Down: order each layer by where its inputs sit in the layer above.
@@ -294,11 +291,11 @@ export function layoutTopDown(
       improved = false;
       for (let row = 0; row < layers.length; row++) {
         const layer = layers[row];
+        const above = placesIn(layers[row - 1]), below = placesIn(layers[row + 1]);
         for (let i = 0; i + 1 < layer.length; i++) {
-          const before = localCrossings(row);
+          if (swapGain(layer[i], layer[i + 1], above, below) <= 0) continue;
           [layer[i], layer[i + 1]] = [layer[i + 1], layer[i]];
-          if (localCrossings(row) < before) improved = true;
-          else [layer[i], layer[i + 1]] = [layer[i + 1], layer[i]];
+          improved = true;
         }
       }
     }

@@ -48,6 +48,9 @@ const ROW_MIN = 3;
 /** Room a refined member keeps from its frame's sides. */
 const FRAME_INSET = 24;
 const ROUNDS = 4;
+/** Comparisons one level may spend on refining, and the most one start may take. What the starts leave goes to the winner. */
+const WORK = 20_000_000;
+const START_WORK = WORK / 12;
 /** How near a note sits to the node it labels: sideways between left edges, and the gap up or down. */
 const LABEL_SIDE = 12;
 const LABEL_GAP = 48;
@@ -93,12 +96,14 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
         box.x >= frame.x && box.y >= frame.y && box.x + box.width <= frame.x + frame.width && box.y + box.height <= frame.y + frame.height));
     });
 
-  const refined = (layout: Layout): Layout => {
+  let left = WORK;
+  const refined = (layout: Layout, work: number): Layout => {
     const boxes = boxesOf(layout);
     const placedFrames = framesOf(layout);
     const frameOf = new Map(placedFrames.map((frame) => [frame.id, frame]));
-    refineLevel(boxes, wires, {
+    left -= refineLevel(boxes, wires, {
       fixed: pinned,
+      work,
       bounds: (id) => {
         const frame = frameOf.get(owner.get(id) ?? "");
         return frame ? [frame.x + FRAME_INSET, frame.x + frame.width - FRAME_INSET] : [-Infinity, Infinity];
@@ -157,9 +162,9 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
   };
   if (before.cost > 0) {
     const starts = [current, squared(current), fresh({ maxRowWidth: Infinity }), fresh({ maxRowWidth: Infinity, order }), fresh({ maxRowWidth: Infinity, order: mirrored }), fresh({ maxRowWidth: 1850 })];
-    for (const start of starts) if (best.score.cost > 0) consider(refined(start));
+    for (const start of starts) if (best.score.cost > 0) consider(refined(start, START_WORK));
     // Refining the winner again can still find a little; stop when it does not.
-    for (let round = 0; round < ROUNDS && best.score.cost > 0; round += 1) if (!consider(refined(best.layout))) break;
+    for (let round = 0; round < ROUNDS && left > 0 && best.score.cost > 0; round += 1) if (!consider(refined(best.layout, left))) break;
   }
   return { positions: best.layout.positions, groupSizes: best.layout.groupSizes, before, after: best.score };
 }

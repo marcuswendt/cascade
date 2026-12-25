@@ -9,10 +9,10 @@
  * column others keep, either end of a gap in its row, or swapped with a
  * neighbour. A move is kept only when the cost falls.
  *
- * Rows never change. Deterministic: bounded by a count of tries, not by time.
+ * Rows never change. Deterministic: bounded by a count of comparisons, not by time.
  */
 
-import { boxesOverlap, columnOf, COST, curveHits, curvesCross, misalignedBoxes, wireCurve, type Polyline, type ScoreBox, type ScoreWire } from "./score.js";
+import { boxesOverlap, columnOf, COST, curveHits, curvesCross, offColumns, wireCurve, type Polyline, type ScoreBox, type ScoreWire } from "./score.js";
 
 export interface RefineOptions {
   /** Boxes that must stay where they are. */
@@ -21,19 +21,18 @@ export interface RefineOptions {
   readonly bounds: (id: string) => readonly [number, number];
   /** Frames this box is not a member of. */
   readonly blocked?: (box: ScoreBox) => boolean;
+  /** How much searching to do, in comparisons of a wire or box with another. */
+  readonly work: number;
 }
 
 const ROW_CLEARANCE = 36;
 const SEARCH_STEPS = 24;
 const PASSES = 6;
-const MAX_TRIES = 12_000;
-/** One try costs about as much as the level has wires and boxes, so a big level gets fewer. */
-const MAX_WORK = 600_000;
 /** Breaks ties toward straight wires without ever outweighing a counted fault. */
 const SLANT = 1 / 20_000;
 
-/** Moves `boxes` in place. */
-export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[], options: RefineOptions): void {
+/** Moves `boxes` in place. Returns the work done. */
+export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[], options: RefineOptions): number {
   const byId = new Map(boxes.map((box) => [box.id, box]));
   const links = wires.filter((wire) => byId.has(wire.from) && byId.has(wire.to));
   const touching = new Map<string, number[]>(boxes.map((box) => [box.id, []]));
@@ -44,6 +43,7 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
   const curve = (index: number) => wireCurve(links[index]!, byId.get(links[index]!.from)!, byId.get(links[index]!.to)!, SEARCH_STEPS);
   const curves: Polyline[] = links.map((_, index) => curve(index));
 
+  let work = 0;
   const hits = (index: number, box: ScoreBox): number => {
     const wire = links[index]!, line = curves[index]!;
     let cost = 0;
@@ -55,7 +55,9 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
   /** Everything the cost counts that depends on where `moved` are. */
   const costAround = (moved: readonly ScoreBox[]): number => {
     const mine = new Set(moved.flatMap((box) => touching.get(box.id)!));
-    let cost = COST.misaligned * misalignedBoxes(boxes).length;
+    work += (mine.size + moved.length) * (links.length + boxes.length);
+    // Rows never change here, so only columns can.
+    let cost = COST.misaligned * offColumns(boxes);
     for (const index of mine) {
       const line = curves[index]!;
       cost += Math.abs(line[0]![0] - line[line.length - 1]![0]) * SLANT;
@@ -82,18 +84,17 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
   };
 
   const movable = boxes.filter((box) => !box.note && !options.fixed.has(box.id));
-  const limit = Math.min(MAX_TRIES, Math.floor(MAX_WORK / (boxes.length + links.length + 1)));
-  let tries = 0;
   const attempt = (moved: readonly ScoreBox[], options_: readonly (readonly number[])[]): boolean => {
+    if (work >= options.work) return false;
     const start = moved.map((box) => box.x);
     let best = costAround(moved);
     let chosen: readonly number[] = start;
     for (const xs of options_) {
-      if (tries >= limit) break;
+      if (work >= options.work) break;
       if (xs.every((x, index) => x === start[index])) continue;
       place(moved, xs);
+      work += moved.length * boxes.length;
       if (!moved.every(allowed)) continue;
-      tries += 1;
       const cost = costAround(moved);
       if (cost < best - 1e-9) {
         best = cost;
@@ -127,7 +128,7 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
     return [...found];
   };
 
-  for (let pass = 0; pass < PASSES && tries < limit; pass += 1) {
+  for (let pass = 0; pass < PASSES && work < options.work; pass += 1) {
     let improved = false;
     for (const box of movable) if (attempt([box], candidates(box).map((x) => [x]))) improved = true;
     for (const [index, box] of movable.entries()) {
@@ -142,4 +143,5 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
     }
     if (!improved) break;
   }
+  return work;
 }

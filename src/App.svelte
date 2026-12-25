@@ -1155,7 +1155,7 @@
       const measured = sizes.get(element.id);
       return {
         id: element.id,
-        parent: element.parent ?? null,
+        parent: element.parent?.id ?? null,
         width: measured?.width ?? annotation?.size?.width ?? 240,
         height: measured?.height ?? annotation?.size?.height ?? 104,
         annotation: annotationIds.has(element.id),

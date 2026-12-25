@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutDocument, scoreLayout, type EditableDocument } from '../packages/runtime/src/edit/index.js';
 import { scoreLevel, type ScoreBox } from '../packages/runtime/src/layout/index.js';
+import { refineLevel } from '../packages/runtime/src/layout/refine.js';
 
 const ports = () => null;
 const node = (id: string, x: number, y: number, extra = {}) => ({ id, module: 'test.Step', position: [x, y], ...extra });
@@ -24,6 +25,25 @@ describe('scoreLevel', () => {
     const caption = [0, 62, 80, 80] as const;
     const score = scoreLevel([box('a', 0, 0, { caption }), box('b', 0, 200, { caption }), box('c', 0, 400)], [link('a', 'c')]);
     expect(score).toMatchObject({ behindBox: 1, captionHits: 1, ownCaptionHits: 1, cost: 10 });
+  });
+
+  it('does not count a straight wire that runs along the edge of a box', () => {
+    const boxes = [box('a', 47, 0), box('b', 87, 170), box('c', 47, 400)];
+    expect(scoreLevel(boxes, [link('a', 'c')]).behindBox).toBe(0);
+  });
+
+  it('stops refining when its work is spent', () => {
+    const tangled = () => Array.from({ length: 40 }, (_, i) => box(`n${i}`, (i % 8) * 200, Math.floor(i / 8) * 200));
+    const links = Array.from({ length: 32 }, (_, i) => link(`n${i}`, `n${8 * (Math.floor(i / 8) + 1) + ((i * 5 + 3) % 8)}`));
+    const refine = (work: number) => {
+      const boxes = tangled();
+      return { boxes, spent: refineLevel(boxes, links, { fixed: new Set(), bounds: () => [-Infinity, Infinity], work }) };
+    };
+    expect(refine(0)).toEqual({ boxes: tangled(), spent: 0 });
+    // One try more than the budget at most.
+    expect(refine(20_000).spent).toBeLessThan(22_000);
+    expect(refine(1e9).spent).toBeGreaterThan(22_000);
+    expect(scoreLevel(refine(1e9).boxes, links).cost).toBeLessThan(scoreLevel(tangled(), links).cost);
   });
 
   it('counts wires running up, and nodes just off a row or column', () => {
