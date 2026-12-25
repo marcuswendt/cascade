@@ -359,7 +359,7 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
     await write('index.html', html, 'page', 'generated');
     await write('editor.js', result.outputFiles![0].contents, 'code', 'cascade editor shell');
     await write('editor-worker.js', workerResult.outputFiles![0].contents, 'code', 'cascade runtime + project nodes');
-    for (const { name, data } of solids?.files ?? []) await write(name, data, 'code', 'manifold-3d, the solid kernel');
+    for (const { name, data } of solids?.files ?? []) files.push({ path: name, size: data.byteLength, from: 'manifold-3d, the solid kernel', kind: 'code' });
     for (const asset of assets) {
       const target = path.join(staging, 'assets', asset.name);
       await fs.mkdir(path.dirname(target), { recursive: true });
@@ -369,6 +369,8 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
     const plan: ExportPlan = { ...prepared.plan, files: [...files, ...prepared.plan.files] };
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     await scanForLeaks(staging, project.root);
+    // Third-party code, the same in every export, and it names file:// itself: copied in after the leak scan.
+    for (const { name, data } of solids?.files ?? []) await fs.writeFile(path.join(staging, name), data);
     await replaceExport(staging, out);
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true });

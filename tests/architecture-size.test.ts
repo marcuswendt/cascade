@@ -145,7 +145,8 @@ const LIMIT = 750;
 // 2026-12-25: 122,470 for the solid kernel and Boolean node (measured 122,378).
 // 2026-12-25: 122,520 for v, up and orient under a 3D transform (measured 122,488).
 // 25 Dec: measured 122,613 with Boolean attributes, groups and flush joins.
-const SOURCE_LINES_CEILING = 122640;
+// 25 Dec: 122,710 for the solid kernel in static exports (measured 122,673).
+const SOURCE_LINES_CEILING = 122710;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
