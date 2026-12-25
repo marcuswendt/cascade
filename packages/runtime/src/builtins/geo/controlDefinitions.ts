@@ -237,6 +237,93 @@ export const resampleDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const fuseDefinition = {
+  apiVersion: 1,
+  label: "Fuse",
+  description: "Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.",
+  category: "adjust",
+  tags: ["weld", "merge", "duplicate", "distance", "snap", "3d", "geometry"],
+  icon: "Merge",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    distance: { type: "float", default: 0.001, min: 0, label: "Distance", description: "Points at most this far apart merge. Zero merges exact duplicates only." },
+    group: { type: "string", default: "", label: "Group", description: "Points allowed to merge; empty is all. Takes any pattern the Group node's Base Group takes." },
+  },
+} as const satisfies NodeDefinition;
+
+export const cleanDefinition = {
+  apiVersion: 1,
+  label: "Clean",
+  description: "Remove points nothing uses, and corners and polygons that have no length or area.",
+  category: "adjust",
+  tags: ["cleanup", "degenerate", "unused", "loose", "remove", "3d", "geometry"],
+  icon: "Eraser",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    unusedPoints: { type: "bool", default: true, label: "Remove Unused Points", description: "Remove points that no primitive uses, loose points included." },
+    degenerate: { type: "bool", default: true, label: "Remove Degenerate", description: "Remove a corner that repeats the one before it, and a polygon left with fewer than two points, or three when closed. Curves are left alone." },
+  },
+} as const satisfies NodeDefinition;
+
+export const fillHolesDefinition = {
+  apiVersion: 1,
+  label: "Fill Holes",
+  description: "Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.",
+  category: "adjust",
+  tags: ["cap", "close", "boundary", "open", "edge", "3d", "geometry"],
+  icon: "CircleDashed",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    maxSides: { type: "int", default: 0, min: 0, label: "Max Sides", description: "Holes with more edges than this stay open; zero fills every hole." },
+  },
+} as const satisfies NodeDefinition;
+
+export const connectivityDefinition = {
+  apiVersion: 1,
+  label: "Connectivity",
+  description: "Number each connected piece of polygons, so that a later node can select or delete one piece at a time.",
+  category: "adjust",
+  tags: ["piece", "island", "component", "split", "class", "3d", "geometry"],
+  icon: "Network",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    attributeName: { type: "string", default: "class", label: "Name", description: "Letters, digits and _, not starting with a digit. Each polygon gets its piece number, from 0." },
+    by: {
+      type: "string",
+      default: "point",
+      label: "Connected By",
+      control: "select",
+      options: [{ value: "point", label: "Shared Points" }, { value: "edge", label: "Shared Edges" }],
+      description: "Polygons are one piece when they share a point, or only when they share an edge.",
+    },
+  },
+} as const satisfies NodeDefinition;
+
+export const measureDefinition = {
+  apiVersion: 1,
+  label: "Measure",
+  description: "Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.",
+  category: "adjust",
+  tags: ["area", "perimeter", "volume", "size", "length", "3d", "geometry"],
+  icon: "Ruler",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    area: { type: "bool", default: true, label: "Area", description: "Primitive attribute area: the area of each closed polygon; open ones get zero." },
+    perimeter: { type: "bool", default: false, label: "Perimeter", description: "Primitive attribute perimeter, including the closing edge of a closed polygon." },
+    volume: { type: "bool", default: false, label: "Volume", description: "Detail attribute volume of the closed polygons, positive when they face outward. Needs 3D positions; 2D gets zero." },
+  },
+} as const satisfies NodeDefinition;
+
 export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Group", groupDefinition],
   ["cascade.geo.Delete", deleteDefinition],
@@ -244,4 +331,9 @@ export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.AttributePromote", attributePromoteDefinition],
   ["cascade.geo.AttributeTransfer", attributeTransferDefinition],
   ["cascade.geo.Resample", resampleDefinition],
+  ["cascade.geo.Fuse", fuseDefinition],
+  ["cascade.geo.Clean", cleanDefinition],
+  ["cascade.geo.FillHoles", fillHolesDefinition],
+  ["cascade.geo.Connectivity", connectivityDefinition],
+  ["cascade.geo.Measure", measureDefinition],
 ] as const);

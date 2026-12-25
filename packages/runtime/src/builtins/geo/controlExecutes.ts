@@ -3,20 +3,30 @@ import { emptyGeometry, POSITION_ATTRIBUTE } from "@cascade/contracts";
 
 import { fillAttribute, noiseSource, type AttributeOperation, type ElementSource } from "../../geometry/attributeFill.js";
 import { geometryError } from "../../geometry/attributes.js";
+import { cleanGeometry } from "../../geometry/clean.js";
+import { connectPrimitives, type ConnectivityBy } from "../../geometry/connectivity.js";
 import { transferAttributes } from "../../geometry/attributeTransfer.js";
 import { deleteElements } from "../../geometry/delete.js";
+import { fillHoles } from "../../geometry/fillHoles.js";
+import { fuseGeometry } from "../../geometry/fuse.js";
 import { createGroup, type GroupMergeMode } from "../../geometry/groupCreate.js";
 import { elementExpression } from "../../geometry/elementExpression.js";
 import { guessGroupLevel, matchAttributeNames, matchGroupPattern } from "../../geometry/groupPattern.js";
 import type { GroupLevel } from "../../geometry/groups.js";
+import { measureGeometry } from "../../geometry/measure.js";
 import { promoteAttribute, type AttributeReduction } from "../../geometry/promote.js";
 import { resampleGeometry } from "../../geometry/resample.js";
 import type {
   attributeDefinition,
   attributePromoteDefinition,
   attributeTransferDefinition,
+  cleanDefinition,
+  connectivityDefinition,
   deleteDefinition,
+  fillHolesDefinition,
+  fuseDefinition,
   groupDefinition,
+  measureDefinition,
   resampleDefinition,
 } from "./controlDefinitions.js";
 
@@ -109,5 +119,37 @@ export function executeResample({ inputs, props, outputs }: NodeExecutionContext
     byEdge: props.byEdge,
     group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "primitive", props.group),
     curveU: props.curveU.trim() || undefined,
+  }));
+}
+
+export function executeFuse({ inputs, props, outputs }: NodeExecutionContext<typeof fuseDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  const candidates = props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.group);
+  outputs.geometry.set(fuseGeometry(geometry, { distance: props.distance, candidates }));
+}
+
+export function executeClean({ inputs, props, outputs }: NodeExecutionContext<typeof cleanDefinition>): void {
+  outputs.geometry.set(cleanGeometry(inputs.geometry ?? emptyGeometry(3), {
+    unusedPoints: props.unusedPoints,
+    degenerate: props.degenerate,
+  }));
+}
+
+export function executeFillHoles({ inputs, props, outputs }: NodeExecutionContext<typeof fillHolesDefinition>): void {
+  outputs.geometry.set(fillHoles(inputs.geometry ?? emptyGeometry(3), { maxSides: props.maxSides }));
+}
+
+export function executeConnectivity({ inputs, props, outputs }: NodeExecutionContext<typeof connectivityDefinition>): void {
+  outputs.geometry.set(connectPrimitives(inputs.geometry ?? emptyGeometry(3), {
+    name: props.attributeName,
+    by: props.by as ConnectivityBy,
+  }));
+}
+
+export function executeMeasure({ inputs, props, outputs }: NodeExecutionContext<typeof measureDefinition>): void {
+  outputs.geometry.set(measureGeometry(inputs.geometry ?? emptyGeometry(3), {
+    area: props.area,
+    perimeter: props.perimeter,
+    volume: props.volume,
   }));
 }

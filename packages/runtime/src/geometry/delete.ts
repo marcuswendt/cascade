@@ -83,7 +83,7 @@ export function deleteElements(
 }
 
 /** The chosen elements of a flat array, `size` numbers each. */
-function gather<T extends Float64Array | Float32Array | Int32Array | Uint8Array>(
+export function gather<T extends Float64Array | Float32Array | Int32Array | Uint8Array>(
   data: T,
   elements: readonly number[],
   size: number,
@@ -95,7 +95,8 @@ function gather<T extends Float64Array | Float32Array | Int32Array | Uint8Array>
   return result;
 }
 
-function gatherAttributes(set: AttributeSet, elements: readonly number[], count: number): AttributeSet {
+/** The chosen elements of an attribute set. Same arrays back when nothing went. */
+export function gatherAttributes(set: AttributeSet, elements: readonly number[], count: number): AttributeSet {
   // Nothing went at this level, so its arrays are shared.
   if (elements.length === count) return set;
   return Object.fromEntries(Object.entries(set).map(([name, attribute]) => [
@@ -106,7 +107,7 @@ function gatherAttributes(set: AttributeSet, elements: readonly number[], count:
   ]));
 }
 
-function gatherGroups(groups: Groups, elements: readonly number[], { deleteUnusedGroups }: DeleteOptions): Groups {
+export function gatherGroups(groups: Groups, elements: readonly number[], { deleteUnusedGroups }: DeleteOptions): Groups {
   return Object.fromEntries(
     Object.entries(groups)
       .map(([name, mask]) => [name, gather(mask, elements, 1)] as const)
