@@ -11,7 +11,7 @@
 
 import { arrangeLevel, scoreArrangement, type ArrangeInput } from "../layout/arrange.js";
 import type { LevelElement } from "../layout/levels.js";
-import { estimateNodeSize, type DrawnPort, type NodeGeometry } from "../layout/nodeSize.js";
+import { estimateNodeSize, estimateTextSize, type DrawnPort, type NodeGeometry } from "../layout/nodeSize.js";
 import { type LayoutCounts, type LayoutScore, type ScoreBox, type ScoreWire } from "../layout/score.js";
 import { parentOf, positionOf, readWire, setPosition, type EditableDocument, type EditableNode, type Endpoint, type JsonObject, type NodePorts, type PortInfo, type Wire } from "./document.js";
 import type { Point } from "./layout.js";
@@ -109,9 +109,11 @@ function describeLevels(document: EditableDocument, portsOf: PortLookup, within?
     const level = levelOf(parent);
     if (!level) continue;
     const frame = annotation.type === "Group";
-    const size = annotation.size as { width?: unknown; height?: unknown } | undefined;
-    const width = Number(size?.width) || (frame ? 300 : 240);
-    const height = Number(size?.height) || (frame ? 200 : 104);
+    const saved = annotation.size as { width?: unknown; height?: unknown } | undefined;
+    const size = { width: Number(saved?.width) || 0, height: Number(saved?.height) || 0 };
+    const { width, height } = annotation.type === "Text"
+      ? estimateTextSize(String(annotation.content ?? ""), size, (annotation.style ?? {}) as { fontSize?: number; padding?: number })
+      : { width: size.width || (frame ? 300 : 240), height: size.height || (frame ? 200 : 104) };
     const position = positionOf(annotation);
     level.positions.set(annotation.id, position);
     level.elements.push({ id: annotation.id, parent, width, height, annotation: true, ...(frame ? { members: membersOf(annotation) } : {}) });
@@ -119,10 +121,7 @@ function describeLevels(document: EditableDocument, portsOf: PortLookup, within?
     if (frame || annotation.endPosition !== undefined || annotation.points !== undefined) continue;
     level.boxes.push({ id: annotation.id, ...position, width, height, body: [0, 0, width, height], note: true });
   }
-  for (const level of levels.values()) {
-    const here = new Set(level.elements.map((element) => element.id));
-    level.elements = level.elements.map((element) => element.members ? { ...element, members: element.members.filter((id) => here.has(id)) } : element);
-  }
+  for (const level of levels.values()) level.elements = withMembersInside(level.elements, level.positions);
   for (const wire of wires) {
     const from = drawn.get(wire.from.node), to = drawn.get(wire.to.node);
     if (!from || !to || from.parent !== to.parent) continue;
@@ -151,6 +150,30 @@ function wiredPorts(id: string, wires: readonly Wire[]): NodePorts {
     return Array.from(found, (port, index) => port ?? { name: "", index, kind: "data", type: "any", variadic: false });
   };
   return { inputs: ports(wires.map((wire) => wire.to)), outputs: ports(wires.map((wire) => wire.from)) };
+}
+
+/**
+ * Frames with the members a reader sees: what the file lists, and anything
+ * else drawn wholly inside, in the smallest frame around it.
+ */
+function withMembersInside(elements: readonly LevelElement[], positions: ReadonlyMap<string, Point>): LevelElement[] {
+  const here = new Set(elements.map((element) => element.id));
+  const frames = elements.filter((element) => element.members);
+  const members = new Map(frames.map((frame) => [frame.id, frame.members!.filter((id) => here.has(id))]));
+  const listed = new Set([...members.values()].flat());
+  const area = (element: LevelElement) => element.width * element.height;
+  const bySize = [...frames].sort((a, b) => area(a) - area(b) || a.id.localeCompare(b.id));
+  for (const element of elements) {
+    if (listed.has(element.id)) continue;
+    const at = positions.get(element.id)!;
+    const around = bySize.find((frame) => {
+      const corner = positions.get(frame.id)!;
+      return frame.id !== element.id && area(frame) > area(element) && at.x >= corner.x && at.y >= corner.y
+        && at.x + element.width <= corner.x + frame.width && at.y + element.height <= corner.y + frame.height;
+    });
+    if (around) members.get(around.id)!.push(element.id);
+  }
+  return elements.map((element) => element.members ? { ...element, members: members.get(element.id)! } : element);
 }
 
 function subnetsWithin(document: EditableDocument, root: string): Set<string> {

@@ -84,9 +84,19 @@ export function estimateNodeSize(input: NodeSizeInput): NodeGeometry {
   };
 }
 
+/** The footprint of a text or sticky; Studio lets one without a height grow with its words. */
+export function estimateTextSize(text: string, size: { width?: number; height?: number }, style: { fontSize?: number; padding?: number }): { width: number; height: number } {
+  const font = style.fontSize || 14;
+  const pad = 2 * (style.padding ?? 0);
+  const lines = text.split("\n");
+  const width = size.width || Math.min(540, Math.ceil(Math.max(...lines.map((line) => line.length)) * font * 0.55) + pad);
+  const wrapped = lines.reduce((sum, line) => sum + wrappedLines(line, width - pad, font * 0.55), 0);
+  return { width, height: size.height || Math.ceil(wrapped * font * 1.4) + pad };
+}
+
 /** Lines a caption takes when wrapped at word boundaries to `width`. */
-function wrappedLines(text: string, width: number): number {
-  const perLine = Math.max(1, Math.floor(width / COMMENT_CHAR));
+function wrappedLines(text: string, width: number, char = COMMENT_CHAR): number {
+  const perLine = Math.max(1, Math.floor(width / char));
   let lines = 1;
   let used = 0;
   for (const { length } of text.split(/\s+/)) {

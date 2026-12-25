@@ -4,7 +4,7 @@ export { layoutTopDownGrouped } from "./grouped.js";
 export type { GroupedLayoutElement, GroupedLayoutGroup, GroupedLayoutOptions, GroupedLayoutResult } from "./grouped.js";
 export { layoutLevels } from "./levels.js";
 export type { LevelElement, LevelLayout } from "./levels.js";
-export { estimateNodeSize } from "./nodeSize.js";
+export { estimateNodeSize, estimateTextSize } from "./nodeSize.js";
 export type { DrawnPort, NodeGeometry, NodeSizeInput } from "./nodeSize.js";
 export { arrangeLevel } from "./arrange.js";
 export type { ArrangeInput, Arrangement } from "./arrange.js";

@@ -7,7 +7,8 @@
  * reads cleanly does not move, and running this twice changes nothing more.
  *
  * Hand placement kept: a pinned element never moves, and three or more unlinked
- * nodes on one row stay on one row.
+ * nodes on one row stay on one row. A note just above or below a node, starting
+ * at its left edge, is that node's label and moves with it.
  */
 
 import { layoutLevels, type LevelElement } from "./levels.js";
@@ -46,6 +47,9 @@ const ROW_MIN = 3;
 /** Room a refined member keeps from its frame's sides. */
 const FRAME_INSET = 24;
 const ROUNDS = 4;
+/** How near a note sits to the node it labels: sideways between left edges, and the gap up or down. */
+const LABEL_SIDE = 12;
+const LABEL_GAP = 48;
 
 /** Score a level as it stands. */
 export function scoreArrangement({ elements, positions, boxes, wires }: ArrangeInput): LayoutScore {
@@ -67,6 +71,15 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
     ...(layout.groupSizes.get(frame.id) ?? { width: frame.width, height: frame.height }),
     members: inside.get(frame.id)!,
   }));
+  const labels = labelsOf(input.boxes, pinned);
+  /** Put each label back where it was, relative to its node. */
+  const withLabels = (layout: Layout): Layout => {
+    for (const [note, { node, dx, dy }] of labels) {
+      const at = layout.positions.get(node)!;
+      layout.positions.set(note, { x: at.x + dx, y: at.y + dy });
+    }
+    return layout;
+  };
   const boxesOf = (layout: Layout) => input.boxes.map((box) => ({ ...box, ...layout.positions.get(box.id)! }));
   const score = (layout: Layout) => scoreLevel(boxesOf(layout), wires, framesOf(layout));
 
@@ -93,7 +106,7 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
     });
     const positions = new Map(layout.positions);
     for (const { id, x, y } of boxes) positions.set(id, { x, y });
-    return { positions, groupSizes: layout.groupSizes };
+    return withLabels({ positions, groupSizes: layout.groupSizes });
   };
 
   const squared = (layout: Layout): Layout => {
@@ -101,16 +114,29 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
     for (const [id, { line }] of nearestLines(boxesOf(layout), (box) => box.y)) {
       if (!pinned.has(id)) positions.set(id, { x: positions.get(id)!.x, y: line });
     }
-    return { positions, groupSizes: layout.groupSizes };
+    return withLabels({ positions, groupSizes: layout.groupSizes });
   };
 
   const current: Layout = { positions: new Map(input.positions), groupSizes: new Map() };
   const fresh = (maxRowWidth: number): Layout => {
-    const { positions, groupSizes } = layoutLevels(elements, wires, { rows, maxRowWidth });
+    // A node and its labels are laid out as one block.
+    const blocks = new Map(elements.map((element) => [element.id, { ...element, left: 0, top: 0 }]));
+    for (const [note, { node, dx, dy }] of labels) {
+      const block = blocks.get(node)!, label = blocks.get(note)!;
+      const left = Math.min(block.left, dx), top = Math.min(block.top, dy);
+      const right = Math.max(block.left + block.width, dx + label.width), bottom = Math.max(block.top + block.height, dy + label.height);
+      blocks.set(node, { ...block, left, top, width: right - left, height: bottom - top });
+      blocks.delete(note);
+    }
+    const { positions, groupSizes } = layoutLevels([...blocks.values()], wires, { rows, maxRowWidth });
+    for (const [id, { left, top }] of blocks) {
+      const at = positions.get(id)!;
+      positions.set(id, { x: at.x - left, y: at.y - top });
+    }
     const shift = offsetTo(input.positions, positions, pinned);
     for (const [id, { x, y }] of positions) positions.set(id, pinned.has(id) ? input.positions.get(id)! : { x: x + shift.x, y: y + shift.y });
     for (const id of pinned) groupSizes.delete(id);
-    return { positions, groupSizes };
+    return withLabels({ positions, groupSizes });
   };
 
   const before = score(current);
@@ -130,6 +156,21 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
     for (let round = 0; round < ROUNDS && best.score.cost > 0; round += 1) if (!consider(refined(best.layout))) break;
   }
   return { positions: best.layout.positions, groupSizes: best.layout.groupSizes, before, after: best.score };
+}
+
+/** The notes that label a node, and where each sits relative to it. */
+function labelsOf(boxes: readonly ScoreBox[], pinned: ReadonlySet<string>): Map<string, { node: string; dx: number; dy: number }> {
+  const found = new Map<string, { node: string; dx: number; dy: number }>();
+  for (const note of boxes) {
+    if (!note.note || pinned.has(note.id)) continue;
+    const near = boxes
+      .filter((box) => !box.note && Math.abs(box.x - note.x) <= LABEL_SIDE)
+      .map((box) => ({ box, gap: Math.max(box.y - (note.y + note.height), note.y - (box.y + box.height)) }))
+      .filter(({ gap }) => gap >= 0 && gap <= LABEL_GAP)
+      .sort((a, b) => a.gap - b.gap || a.box.id.localeCompare(b.box.id))[0];
+    if (near) found.set(note.id, { node: near.box.id, dx: note.x - near.box.x, dy: note.y - near.box.y });
+  }
+  return found;
 }
 
 /** Three or more nodes level with each other in one frame (or none), with no path between any two. */
