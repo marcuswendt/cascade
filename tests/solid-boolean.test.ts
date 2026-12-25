@@ -1,12 +1,12 @@
-/** Boolean on positions: volumes against hand arithmetic, refusals, and when the kernel loads. */
+/** Boolean: volumes against hand arithmetic, refusals, and when the kernel loads. */
 import { afterAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Geometry } from '../packages/contracts/src/index.js';
+import type { Geometry, StringAttribute } from '../packages/contracts/src/index.js';
 import {
-  analyseMesh, booleanGeometry, boxGeometry, GeometryBuilder, mergeGeometries, setAttribute, transform3DMatrix, transformGeometry3D, tubeGeometry,
+  analyseMesh, booleanGeometry, boxGeometry, createStringAttribute, GeometryBuilder, mergeGeometries, readString, setAttribute, setGroup, transform3DMatrix, transformGeometry3D, tubeGeometry,
   type SolidOperation,
 } from '../packages/runtime/src/geometry/index.js';
 import { solidKernel } from '../src/nodes/geo/manifoldKernel.js';
@@ -85,9 +85,47 @@ describe('Boolean', () => {
     await expect(cook('union', flipped(a), b)).rejects.toThrow(/Input A is not a closed solid.*inside out.*near \(/);
   });
 
-  it('refuses attributes it would lose', async () => {
-    const tinted = setAttribute(b, 'point', 'heat', { storage: 'f64', size: 1, data: new Float64Array(8) });
-    await expect(cook('union', a, tinted)).rejects.toThrow(/Input B carries point attribute heat/);
+  it('proof 2: boxes sharing a face join into one clean box, plain and rotated', async () => {
+    const pair = [box([1.1, 1, 1], [0.55, 0, 0]), box([0.7, 1, 1], [1.45, 0, 0])];
+    for (const rotate of [[0, 0, 0], [20, 30, 40]] as V3[]) {
+      const [left, right] = pair.map((g) => transformGeometry3D(g, transform3DMatrix({ rotate }))) as [Geometry, Geometry];
+      const joined = await cook('union', left, right);
+      expect([joined.primitiveCount, joined.pointCount]).toEqual([12, 8]);
+      expect(await volume(Promise.resolve(joined))).toBeCloseTo(1.8, 10);
+      const tag = (g: Geometry, value: number) => setAttribute(g, 'primitive', 'tag', { storage: 'i32', size: 1, data: new Int32Array(6).fill(value) });
+      expect((await cook('union', tag(left, 1), tag(right, 2))).primitiveCount, 'faces that differ stay apart').toBe(20);
+    }
+  });
+
+  it('proof 3: colour, names and groups survive a cut', async () => {
+    const colour = Float64Array.from({ length: 8 }, (_, i) => (a.point.P as { data: Float64Array }).data[i * 3]!);
+    let left = setAttribute(a, 'point', 'heat', { storage: 'f64', size: 1, data: colour });
+    left = setAttribute(left, 'primitive', 'name', createStringAttribute(Array.from({ length: 6 }, (_, i) => `side${i}`)));
+    left = setAttribute(left, 'vertex', 'uv', { storage: 'f64', size: 1, data: Float64Array.from(left.topology.vertexPoints, (point) => colour[point]! * 2) });
+    left = setGroup(left, 'primitive', 'top', Uint8Array.of(0, 0, 0, 0, 0, 1));
+    let right = setAttribute(b, 'primitive', 'name', createStringAttribute(Array.from({ length: 6 }, () => 'cutter')));
+    right = setAttribute(right, 'primitive', 'N', { storage: 'f64', size: 3, data: new Float64Array(18).fill(1) });
+    const cut = await cook('subtract', left, right);
+    expect(await volume(Promise.resolve(cut))).toBeCloseTo(7, 10);
+    const P = (cut.point.P as { data: Float64Array }).data;
+    const heat = (cut.point.heat as { data: Float64Array }).data;
+    const uv = (cut.vertex.uv as { data: Float64Array }).data;
+    const fromA = new Set<number>();
+    const names = new Set<string>();
+    for (let i = 0; i < cut.primitiveCount; i += 1) {
+      const name = readString(cut.primitive.name as StringAttribute, i);
+      names.add(name);
+      expect(cut.primitiveGroups.cut![i]).toBe(name === 'cutter' ? 1 : 0);
+      expect(cut.primitiveGroups.top![i]).toBe(name === 'side5' ? 1 : 0);
+      expect((cut.primitive.N as { data: Float64Array }).data[i * 3]! + 0).toBe(name === 'cutter' ? -1 : 0);
+      if (name !== 'cutter') for (let v = i * 3; v < i * 3 + 3; v += 1) {
+        const point = cut.topology.vertexPoints[v]!;
+        fromA.add(point);
+        expect(uv[v]).toBeCloseTo(P[point * 3]! * 2, 12);
+      }
+    }
+    expect([...names].sort()).toEqual(['cutter', 'side0', 'side1', 'side2', 'side3', 'side4', 'side5']);
+    for (const point of fromA) expect(heat[point]).toBeCloseTo(P[point * 3]!, 12);
   });
 
   it('cuts 400 holes in one batch', async () => {

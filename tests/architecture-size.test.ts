@@ -144,7 +144,8 @@ const LIMIT = 750;
 // and builtins/geo/solid*.ts); measured 121,990 (Marcus's standing yes above).
 // 2026-12-25: 122,470 for the solid kernel and Boolean node (measured 122,378).
 // 2026-12-25: 122,520 for v, up and orient under a 3D transform (measured 122,488).
-const SOURCE_LINES_CEILING = 122520;
+// 25 Dec: measured 122,613 with Boolean attributes, groups and flush joins.
+const SOURCE_LINES_CEILING = 122640;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

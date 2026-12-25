@@ -843,12 +843,13 @@ Runs on `portable`. Category `composite`. Tags: union, intersect, subtract, diff
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `operation` | `string` | `"union"` |  | Subtract removes B from A. |
+| `cutGroup` | `string` | `"cut"` |  | Primitive group for the faces B leaves in a subtract or an intersect. Empty makes none. |
 
 **Outputs**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  | Triangles with positions only. An input with other attributes or groups is refused. |
+| `geometry` | `geometry` |  |  | Triangles. Attributes and groups come from the source faces; new corners interpolate numbers. |
 
 ### `cascade.geo.Box`
 

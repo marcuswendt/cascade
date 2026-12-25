@@ -88,5 +88,5 @@ export async function executeBoolean({ inputs, props, capabilities, outputs }: N
   const { solids } = capabilities.assets as typeof capabilities.assets & { readonly solids?: SolidKernel };
   if (!solids) throw new Error("geometry/solid-kernel: this host has no solid kernel, so Boolean cannot run here.");
   if (!inputs.a || !inputs.b) throw new Error(`geometry/boolean-input: Input ${inputs.a ? "B" : "A"} is not connected.`);
-  outputs.geometry.set(await booleanGeometry(solids, props.operation as SolidOperation, inputs.a, inputs.b));
+  outputs.geometry.set(await booleanGeometry(solids, props.operation as SolidOperation, inputs.a, inputs.b, props.cutGroup));
 }

@@ -224,7 +224,7 @@ export const booleanDefinition = {
     a: { kind: "data", type: "geometry", description: "Set A: one or more closed solids." },
     b: { kind: "data", type: "geometry", description: "Set B: one or more closed solids." },
   },
-  outputs: { geometry: { kind: "data", type: "geometry", description: "Triangles with positions only. An input with other attributes or groups is refused." } },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Triangles. Attributes and groups come from the source faces; new corners interpolate numbers." } },
   props: {
     operation: {
       type: "string",
@@ -238,6 +238,7 @@ export const booleanDefinition = {
       ],
       description: "Subtract removes B from A.",
     },
+    cutGroup: { type: "string", default: "cut", label: "Cut Group", description: "Primitive group for the faces B leaves in a subtract or an intersect. Empty makes none." },
   },
 } as const satisfies NodeDefinition;
 
