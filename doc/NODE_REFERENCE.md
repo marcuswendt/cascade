@@ -915,7 +915,7 @@ Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `targetGroup` | `string` | `""` |  | Copy onto this point group only; empty means every point. |
-| `useTargetOrientations` | `bool` | `true` |  | Read pscale and N from the target points. |
+| `useTargetOrientations` | `bool` | `true` |  | Read pscale and N from the target points. A 3D source aims +Z along N and also reads transform, orient, up, v, scale, rot, trans and pivot. |
 
 **Outputs**
 

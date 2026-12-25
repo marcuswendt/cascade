@@ -1,7 +1,8 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
 import { copyToPointsRegistration } from "./copyToPoints.js";
-import { fromRectsRegistration } from "./definitions.js";
-export { executeFromRects, fromRectsDefinition } from "./definitions.js";
+import { fromRectsRegistration } from "./fromRects.js";
+export { fromRectsDefinition } from "./definitions.js";
+export { executeFromRects } from "./fromRects.js";
 import { circleRegistration, rectangleRegistration } from "./generators.js";
 import { mergeRegistration } from "./merge.js";
 import { renderRegistration } from "./render.js";

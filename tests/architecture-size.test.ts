@@ -147,7 +147,8 @@ const LIMIT = 750;
 // 25 Dec: measured 122,613 with Boolean attributes, groups and flush joins.
 // 25 Dec: 122,710 for the solid kernel in static exports (measured 122,673).
 // 25 Dec: 122,770 for `alsoAccepts` ports and the merged Transform (measured 122,748).
-const SOURCE_LINES_CEILING = 122770;
+// 25 Dec: 122,900 for Copy to Points in 3D (measured 122,884).
+const SOURCE_LINES_CEILING = 122900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
