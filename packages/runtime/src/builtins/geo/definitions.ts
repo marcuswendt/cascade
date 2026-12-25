@@ -124,7 +124,7 @@ export const copyToPointsDefinition = {
       type: "bool",
       default: true,
       label: "Transform Using Target Point Orientations",
-      description: "Read pscale and N from the target points.",
+      description: "Read pscale and N from the target points. A 3D source aims +Z along N and also reads transform, orient, up, v, scale, rot, trans and pivot.",
     },
   },
 } as const satisfies NodeDefinition;

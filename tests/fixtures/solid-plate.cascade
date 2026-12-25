@@ -1,0 +1,29 @@
+{
+  "version": "0.2",
+  "metadata": { "name": "Solid plate" },
+  "nodes": [
+    { "id": "plate", "module": "cascade.geo.Box", "position": [40, 40], "source": "stdlib", "inputs": [{ "name": "size", "defaultValue": [100, 100, 4], "dataType": "vec3" }] },
+    { "id": "drill", "module": "cascade.geo.Tube", "position": [260, 40], "source": "stdlib", "props": { "axis": "z" }, "inputs": [{ "name": "radius", "defaultValue": [1.5, 1.5], "dataType": "vec2" }, { "name": "height", "defaultValue": 6, "dataType": "float" }, { "name": "columns", "defaultValue": 24, "dataType": "int" }] },
+    { "id": "drill-points", "module": "cascade.geo.Grid", "position": [480, 40], "source": "stdlib", "props": { "plane": "xy" }, "inputs": [{ "name": "size", "defaultValue": [90, 90], "dataType": "vec2" }, { "name": "rows", "defaultValue": 20, "dataType": "int" }, { "name": "columns", "defaultValue": 20, "dataType": "int" }] },
+    { "id": "drills", "module": "cascade.geo.CopyToPoints", "position": [370, 230], "source": "stdlib" },
+    { "id": "drilled", "module": "cascade.geo.Boolean", "position": [150, 420], "source": "stdlib", "props": { "operation": "subtract" } },
+    { "id": "pin", "module": "cascade.geo.Box", "position": [700, 40], "source": "stdlib", "inputs": [{ "name": "size", "defaultValue": [2, 3, 8], "dataType": "vec3" }] },
+    { "id": "ring", "module": "cascade.geo.Tube", "position": [920, 40], "source": "stdlib", "props": { "axis": "z", "caps": false }, "inputs": [{ "name": "radius", "defaultValue": [80, 80], "dataType": "vec2" }, { "name": "height", "defaultValue": 10, "dataType": "float" }, { "name": "columns", "defaultValue": 12, "dataType": "int" }] },
+    { "id": "ring-normals", "module": "cascade.geo.Normal", "position": [920, 230], "source": "stdlib", "props": { "level": "point" } },
+    { "id": "pins", "module": "cascade.geo.CopyToPoints", "position": [810, 420], "source": "stdlib" },
+    { "id": "all", "module": "cascade.geo.Merge", "position": [480, 610], "source": "stdlib" },
+    { "id": "check", "module": "cascade.geo.MeshCheck", "position": [480, 800], "source": "stdlib", "props": { "requireSolid": true } }
+  ],
+  "connections": [
+    [["drill", 0, "geometry"], ["drills", 0, "source"]],
+    [["drill-points", 0, "geometry"], ["drills", 0, "target"]],
+    [["plate", 0, "geometry"], ["drilled", 0, "a"]],
+    [["drills", 0, "geometry"], ["drilled", 0, "b"]],
+    [["ring", 0, "geometry"], ["ring-normals", 0, "geometry"]],
+    [["pin", 0, "geometry"], ["pins", 0, "source"]],
+    [["ring-normals", 0, "geometry"], ["pins", 0, "target"]],
+    [["drilled", 0, "geometry"], ["all", 0, "input_0"]],
+    [["pins", 0, "geometry"], ["all", 1, "input_1"]],
+    [["all", 0, "geometry"], ["check", 0, "geometry"]]
+  ]
+}

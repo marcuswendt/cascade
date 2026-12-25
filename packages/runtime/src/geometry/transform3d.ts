@@ -12,6 +12,7 @@ import {
 
 import { positionAttribute } from "./attributes.js";
 import { transformGeometry } from "./transform.js";
+import { combine, cross, unit } from "./vectors.js";
 
 type Triple = readonly [number, number, number];
 export const ROTATE_ORDERS = ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"] as const;
@@ -195,17 +196,6 @@ function mapTuples(
   return { storage, size, data };
 }
 
-/** `columns` times `value`: each column is where one input axis goes. */
-function combine(
-  columns: readonly (readonly number[])[],
-  value: readonly number[],
-): number[] {
-  const [x = 0, y = 0, z = 0] = value;
-  return [0, 1, 2].map(
-    (axis) => columns[0]![axis]! * x + columns[1]![axis]! * y + columns[2]![axis]! * z,
-  );
-}
-
 function transformNormal(
   value: readonly number[],
   cofactor: readonly (readonly number[])[],
@@ -215,18 +205,6 @@ function transformNormal(
   const length = Math.hypot(...out);
   const keep = length > 0 ? (sign * Math.hypot(...value)) / length : 0;
   return out.map((component) => component * keep);
-}
-
-const cross = (a: readonly number[], b: readonly number[]): number[] => [
-  a[1]! * b[2]! - a[2]! * b[1]!,
-  a[2]! * b[0]! - a[0]! * b[2]!,
-  a[0]! * b[1]! - a[1]! * b[0]!,
-];
-
-/** Unit length, or undefined for a direction a zero scale has flattened. */
-function unit(a: readonly number[]): number[] | undefined {
-  const length = Math.hypot(...a);
-  return length > 0 ? a.map((component) => component / length) : undefined;
 }
 
 /**
