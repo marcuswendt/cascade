@@ -27,6 +27,8 @@ const ROW_CLEARANCE = 36;
 const SEARCH_STEPS = 24;
 const PASSES = 6;
 const MAX_TRIES = 12_000;
+/** One try costs about as much as the level has wires and boxes, so a big level gets fewer. */
+const MAX_WORK = 600_000;
 /** Breaks ties toward straight wires without ever outweighing a counted fault. */
 const SLANT = 1 / 20_000;
 
@@ -80,13 +82,14 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
   };
 
   const movable = boxes.filter((box) => !box.note && !options.fixed.has(box.id));
+  const limit = Math.min(MAX_TRIES, Math.floor(MAX_WORK / (boxes.length + links.length + 1)));
   let tries = 0;
   const attempt = (moved: readonly ScoreBox[], options_: readonly (readonly number[])[]): boolean => {
     const start = moved.map((box) => box.x);
     let best = costAround(moved);
     let chosen: readonly number[] = start;
     for (const xs of options_) {
-      if (tries >= MAX_TRIES) break;
+      if (tries >= limit) break;
       if (xs.every((x, index) => x === start[index])) continue;
       place(moved, xs);
       if (!moved.every(allowed)) continue;
@@ -124,7 +127,7 @@ export function refineLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWir
     return [...found];
   };
 
-  for (let pass = 0; pass < PASSES && tries < MAX_TRIES; pass += 1) {
+  for (let pass = 0; pass < PASSES && tries < limit; pass += 1) {
     let improved = false;
     for (const box of movable) if (attempt([box], candidates(box).map((x) => [x]))) improved = true;
     for (const [index, box] of movable.entries()) {

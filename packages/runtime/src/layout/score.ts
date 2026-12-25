@@ -83,7 +83,7 @@ export const COST = { overlaps: 12, upward: 8, crossings: 6, behindBox: 6, capti
 const NEAR = 24;
 const STEPS = 60;
 
-export function costOf(counts: Omit<LayoutCounts, "wires" | "ownCaptionHits">): number {
+function costOf(counts: Omit<LayoutCounts, "wires" | "ownCaptionHits">): number {
   return (Object.keys(COST) as (keyof typeof COST)[]).reduce((sum, key) => sum + COST[key] * counts[key], 0);
 }
 
@@ -111,7 +111,8 @@ export function curvesCross(a: Polyline, b: Polyline): boolean {
     for (let j = first; j < b.length - 1 - last; j += 1) {
       const r = b[j]!, s = b[j + 1]!;
       if ((r[1] < low && s[1] < low) || (r[1] > high && s[1] > high)) continue;
-      if (side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0) return true;
+      // On the line counts as one side, so wires that meet exactly at a sample still cross.
+      if (side(r, s, p) > 0 !== side(r, s, q) > 0 && side(p, q, r) > 0 !== side(p, q, s) > 0) return true;
     }
   }
   return false;

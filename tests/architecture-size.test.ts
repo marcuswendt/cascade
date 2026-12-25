@@ -153,7 +153,8 @@ const LIMIT = 750;
 // 25 Dec 2026: 124,300 for the Group and Delete nodes (measured 124,279).
 // 25 Dec 2026: 125,230 for the Attribute, AttributePromote, AttributeTransfer and Resample nodes (measured 125,205).
 // 25 Dec 2026: 125,850 for the Fuse, Clean, FillHoles, Connectivity and Measure nodes (measured 125,825).
-const SOURCE_LINES_CEILING = 125_850;
+// 25 Dec 2026: 127,000 for the layout score, its search and `layoutDocument` (runtime layout/, edit/layoutDocument.ts).
+const SOURCE_LINES_CEILING = 127_000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

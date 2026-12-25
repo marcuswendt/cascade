@@ -2,12 +2,13 @@
  * Choose where one level's nodes go: the cleanest of a few layouts, by `score.ts`.
  *
  * The candidates are the current positions with near-rows squared up, and a
- * fresh layered layout with wide rows wrapped and unwrapped; each is then
- * refined sideways. What is there now wins every tie, so a graph that already
- * reads cleanly does not move, and running this twice changes nothing more.
+ * fresh layered layout: from scratch, from the current left-to-right order and its
+ * mirror, and with wide rows wrapped. Each is then refined sideways. What is there now wins every tie: a graph that
+ * already reads cleanly does not move, and a second run moves something only when
+ * that is cleaner still.
  *
  * Hand placement kept: a pinned element never moves, and three or more unlinked
- * nodes on one row stay on one row. A note just above or below a node, starting
+ * nodes on one row stay on one row, unless two such rows contradict each other. A note just above or below a node, starting
  * at its left edge, is that node's label and moves with it.
  */
 
@@ -118,7 +119,12 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
   };
 
   const current: Layout = { positions: new Map(input.positions), groupSizes: new Map() };
-  const fresh = (maxRowWidth: number): Layout => {
+  const width = new Map(elements.map((element) => [element.id, element.width]));
+  const edges = wires.map(({ from, to, end }) => ({ from, to, port: Math.min(0.99, end[0] / (width.get(to)! + 1)) }));
+  const order = new Map([...input.positions].map(([id, { x }]) => [id, x]));
+  // Sorting settles near where it starts; the other end finds what it misses.
+  const mirrored = new Map([...order].map(([id, x]) => [id, -x]));
+  const fresh = (options: { maxRowWidth: number; order?: ReadonlyMap<string, number> }): Layout => {
     // A node and its labels are laid out as one block.
     const blocks = new Map(elements.map((element) => [element.id, { ...element, left: 0, top: 0 }]));
     for (const [note, { node, dx, dy }] of labels) {
@@ -128,7 +134,7 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
       blocks.set(node, { ...block, left, top, width: right - left, height: bottom - top });
       blocks.delete(note);
     }
-    const { positions, groupSizes } = layoutLevels([...blocks.values()], wires, { rows, maxRowWidth });
+    const { positions, groupSizes } = layoutLevels([...blocks.values()], edges, { rows, ...options });
     for (const [id, { left, top }] of blocks) {
       const at = positions.get(id)!;
       positions.set(id, { x: at.x - left, y: at.y - top });
@@ -150,7 +156,7 @@ export function arrangeLevel(input: ArrangeInput): Arrangement {
     return true;
   };
   if (before.cost > 0) {
-    const starts = [current, squared(current), fresh(Infinity), fresh(1850)];
+    const starts = [current, squared(current), fresh({ maxRowWidth: Infinity }), fresh({ maxRowWidth: Infinity, order }), fresh({ maxRowWidth: Infinity, order: mirrored }), fresh({ maxRowWidth: 1850 })];
     for (const start of starts) if (best.score.cost > 0) consider(refined(start));
     // Refining the winner again can still find a little; stop when it does not.
     for (let round = 0; round < ROUNDS && best.score.cost > 0; round += 1) if (!consider(refined(best.layout))) break;
@@ -195,7 +201,32 @@ function keptRows(boxes: readonly ScoreBox[], wires: readonly ScoreWire[], owner
     if (row) row.ids.push(box.id);
     else rows.push({ y: box.y, frame, ids: [box.id] });
   }
-  return rows.filter((row) => row.ids.length >= ROW_MIN).map((row) => row.ids);
+  // Longest first; a row that would put a node above its own input is let go.
+  const kept: string[][] = [];
+  for (const { ids } of rows.filter((row) => row.ids.length >= ROW_MIN).sort((a, b) => b.ids.length - a.ids.length)) {
+    if (canHold([...kept, ids], boxes, wires)) kept.push(ids);
+  }
+  return kept;
+}
+
+/** Whether the graph still flows one way with each row treated as a single node. */
+function canHold(rows: readonly (readonly string[])[], boxes: readonly ScoreBox[], wires: readonly ScoreWire[]): boolean {
+  const unit = new Map(rows.flatMap((row) => row.map((id) => [id, row[0]!] as const)));
+  const of = (id: string) => unit.get(id) ?? id;
+  const waiting = new Map(boxes.map((box) => [of(box.id), 0]));
+  for (const { to } of wires) waiting.set(of(to), waiting.get(of(to))! + 1);
+  const ready = [...waiting].filter(([, count]) => count === 0).map(([id]) => id);
+  let done = 0;
+  for (let id = ready.pop(); id !== undefined; id = ready.pop()) {
+    done += 1;
+    for (const wire of wires) {
+      if (of(wire.from) !== id) continue;
+      const left = waiting.get(of(wire.to))! - 1;
+      waiting.set(of(wire.to), left);
+      if (left === 0) ready.push(of(wire.to));
+    }
+  }
+  return done === waiting.size;
 }
 
 /** Where to move a fresh layout: onto its pinned elements, or to the corner the graph starts from now. */

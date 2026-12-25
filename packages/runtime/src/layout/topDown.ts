@@ -43,6 +43,8 @@ export interface LayoutNode {
 export interface LayoutEdge {
   from: string;
   to: string;
+  /** How far along the top of `to` the wire lands, from 0 up to 1. */
+  port?: number;
 }
 
 export interface LayoutOptions {
@@ -67,6 +69,8 @@ export interface LayoutOptions {
   originY?: number;
   /** Nodes that must share a layer. Ignored when the edges make that impossible. */
   rows?: readonly (readonly string[])[];
+  /** Left-to-right order to start sorting each layer from; by id otherwise. */
+  order?: ReadonlyMap<string, number>;
 }
 
 /** Marks a routing placeholder. Never appears in the returned positions. */
@@ -77,7 +81,7 @@ const PLACEHOLDER_PREFIX = '\u0000lane:';
  *  its neighbours. */
 const PLACEHOLDER_WIDTH = 28;
 
-const DEFAULTS: Required<Omit<LayoutOptions, 'widths' | 'nodeGap' | 'rows'>> = {
+const DEFAULTS: Required<Omit<LayoutOptions, 'widths' | 'nodeGap' | 'rows' | 'order'>> = {
   columnGap: 260,
   rowGap: 190,
   originX: 40,
@@ -201,6 +205,8 @@ export function layoutTopDown(
    * a long edge at all, so it optimised the short ones and let the long ones
    * fall where they may.
    */
+  const landing = new Map<string, number>();
+  const portOf = (from: string, to: string) => landing.get(`${from}\u0000${to}`) ?? 0;
   const isPlaceholder = (id: string) => id.startsWith(PLACEHOLDER_PREFIX);
   const up = new Map<string, string[]>(upstream);
   const down = new Map<string, string[]>(downstream);
@@ -208,6 +214,7 @@ export function layoutTopDown(
   edges.forEach((edge, index) => {
     const from = rank.get(edge.from);
     const to = rank.get(edge.to);
+    if (edge.port) landing.set(`${edge.from}\u0000${edge.to}`, edge.port);
     if (from === undefined || to === undefined || to - from <= 1) return;
 
     // Replace the direct link with the chain.
@@ -225,10 +232,13 @@ export function layoutTopDown(
     }
     down.set(previous, [...(down.get(previous) ?? []), edge.to]);
     up.set(edge.to, [...(up.get(edge.to) ?? []), previous]);
+    if (edge.port) landing.set(`${previous}\u0000${edge.to}`, edge.port);
   });
 
   // Stable starting order, so the result doesn't depend on object key order.
   layers.forEach(layer => layer.sort());
+  const order = options.order;
+  if (order) layers.forEach(layer => layer.sort((a, b) => (order.get(a) ?? Infinity) < (order.get(b) ?? Infinity) ? -1 : (order.get(a) ?? Infinity) > (order.get(b) ?? Infinity) ? 1 : 0));
 
   // --- 4. order --------------------------------------------------------
   const indexIn = (layer: string[], id: string) => layer.indexOf(id);
@@ -236,7 +246,8 @@ export function layoutTopDown(
   function sortByBarycentre(layer: string[], reference: string[], relation: Map<string, string[]>) {
     const score = new Map<string, number>();
     layer.forEach((id, fallback) => {
-      const linked = (relation.get(id) ?? []).map(other => indexIn(reference, other)).filter(i => i >= 0);
+      const linked = (relation.get(id) ?? []).filter(other => indexIn(reference, other) >= 0)
+        .map(other => indexIn(reference, other) + portOf(id, other));
       score.set(id, linked.length ? linked.reduce((a, b) => a + b, 0) / linked.length : fallback);
     });
     layer.sort((a, b) => (score.get(a)! - score.get(b)!) || a.localeCompare(b));
@@ -248,7 +259,7 @@ export function layoutTopDown(
     lower.forEach((id, j) => {
       for (const parent of up.get(id) ?? []) {
         const i = upper.indexOf(parent);
-        if (i >= 0) pairs.push([i, j]);
+        if (i >= 0) pairs.push([i, j + portOf(parent, id)]);
       }
     });
     let total = 0;

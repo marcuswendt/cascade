@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { layoutDocument, scoreLayout, type EditableDocument } from '../packages/runtime/src/edit/index.js';
+import { scoreLevel, type ScoreBox } from '../packages/runtime/src/layout/index.js';
+
+const ports = () => null;
+const node = (id: string, x: number, y: number, extra = {}) => ({ id, module: 'test.Step', position: [x, y], ...extra });
+const wire = (from: string, to: string, input = 0) => [[from, 0, 'out'], [to, input, `in${input}`]];
+const graph = (nodes: unknown[], connections: unknown[] = [], annotations: unknown[] = []) =>
+  ({ version: 1, nodes, connections, annotations }) as unknown as EditableDocument;
+const at = (document: EditableDocument, id: string) =>
+  [...document.nodes, ...(document.annotations ?? [])].find((element) => element.id === id)!.position as [number, number];
+
+describe('scoreLevel', () => {
+  const box = (id: string, x: number, y: number, extra: Partial<ScoreBox> = {}): ScoreBox => ({ id, x, y, width: 80, height: 60, body: [0, 10, 80, 50], ...extra });
+  const link = (from: string, to: string) => ({ from, to, start: [40, 56] as const, end: [40, 6] as const });
+
+  it('counts a crossing, but not wires that share a dot', () => {
+    const boxes = [box('a', 0, 0), box('b', 300, 0), box('c', 0, 300), box('d', 300, 300)];
+    expect(scoreLevel(boxes, [link('a', 'd'), link('b', 'c')]).crossings).toBe(1);
+    expect(scoreLevel(boxes, [link('a', 'c'), link('a', 'd')]).crossings).toBe(0);
+  });
+
+  it('counts wires behind boxes and captions, and its own caption apart', () => {
+    const caption = [0, 62, 80, 80] as const;
+    const score = scoreLevel([box('a', 0, 0, { caption }), box('b', 0, 200, { caption }), box('c', 0, 400)], [link('a', 'c')]);
+    expect(score).toMatchObject({ behindBox: 1, captionHits: 1, ownCaptionHits: 1, cost: 10 });
+  });
+
+  it('counts wires running up, and nodes just off a row or column', () => {
+    expect(scoreLevel([box('a', 0, 300), box('b', 0, 0)], [link('a', 'b')]).upward).toBe(1);
+    expect(scoreLevel([box('a', 0, 0), box('b', 200, 0), box('c', 400, 8)], []).details.misaligned).toEqual(['c row']);
+  });
+});
+
+describe('layoutDocument', () => {
+  const tangle = () => graph(
+    [node('a', 0, 400), node('b', 20, 410), node('c', 300, 0), node('d', 10, 0)],
+    [wire('a', 'c'), wire('b', 'd'), wire('a', 'd', 1)],
+  );
+
+  it('untangles a graph and reports the score it leaves', () => {
+    const document = tangle();
+    const result = layoutDocument(document, ports);
+    expect(result.before.cost).toBeGreaterThan(0);
+    expect(result.after.cost).toBe(0);
+    expect(scoreLayout(document, ports).cost).toBe(0);
+  });
+
+  it('changes positions only, and nothing in a clean graph', () => {
+    const document = tangle();
+    const bare = (from: EditableDocument) => from.nodes.map(({ position: _, ...rest }) => rest);
+    const before = structuredClone(document);
+    layoutDocument(document, ports);
+    expect(bare(document)).toEqual(bare(before));
+    expect(document.connections).toEqual(before.connections);
+    const tidy = structuredClone(document);
+    expect(layoutDocument(document, ports).moved).toEqual([]);
+    expect(document).toEqual(tidy);
+  });
+
+  it('never moves a pinned node', () => {
+    const document = tangle();
+    layoutDocument(document, ports, { pinned: ['a'] });
+    expect(at(document, 'a')).toEqual([0, 400]);
+  });
+
+  it('keeps three unlinked nodes on one row', () => {
+    const document = graph(
+      [node('x', 0, 0), node('y', 30, 2), node('z', 600, 0), node('early', 600, 300), node('end', 0, 200)],
+      [wire('early', 'z'), wire('x', 'end'), wire('y', 'end', 1), wire('z', 'end', 2)],
+    );
+    expect(layoutDocument(document, ports).after.cost).toBe(0);
+    expect(new Set(['x', 'y', 'z'].map((id) => at(document, id)[1])).size).toBe(1);
+  });
+
+  it('moves a label with its node', () => {
+    const document = graph([node('a', 0, 100), node('b', 30, 110)], [wire('a', 'b')], [{ id: 'tag', type: 'Text', content: 'Start', position: [30, 60] }]);
+    layoutDocument(document, ports);
+    expect(at(document, 'tag')).toEqual([at(document, 'b')[0], at(document, 'b')[1] - 50]);
+  });
+
+  it('counts a node straddling a frame, not one drawn inside it', () => {
+    const frame = { id: 'frame', type: 'Group', position: [0, 0], size: { width: 400, height: 300 }, containedElements: [] };
+    expect(scoreLayout(graph([node('in', 40, 60)], [], [frame]), ports).overlaps).toBe(0);
+    expect(scoreLayout(graph([node('edge', 360, 60)], [], [frame]), ports).overlaps).toBe(1);
+  });
+
+  it('lays out one subnet when asked, and leaves the rest', () => {
+    const document = graph(
+      [node('net', 0, 0), node('over', 10, 0), node('p', 0, 300, { parent: 'net' }), node('q', 0, 0, { parent: 'net' })],
+      [wire('p', 'q')],
+    );
+    const result = layoutDocument(document, ports, { in: 'net' });
+    expect(result.levels).toEqual(['net']);
+    expect(result.after.cost).toBe(0);
+    expect(at(document, 'over')).toEqual([10, 0]);
+  });
+});
