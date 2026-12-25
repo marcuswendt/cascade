@@ -36,7 +36,7 @@
 
   import type { Geometry, Scene } from '@cascade/contracts';
   import { asScene } from '@cascade/contracts';
-  import { renderScene } from '@cascade/runtime/render';
+  import { type SolidShader, renderScene } from '@cascade/runtime/render';
   import { sceneBounds, sceneDimensionality } from '@cascade/runtime/scene';
 
   import { gridGeometry, gridPlaneFor } from './grid';
@@ -143,6 +143,17 @@
    */
   $: locked = scene.camera !== null;
 
+  /** Loaded at the first draw of a 3D geometry; until it arrives, faces are outlines. */
+  let shade: SolidShader | undefined;
+  let shadeAsked = false;
+  function askForShade(): void {
+    shadeAsked = true;
+    void import('@cascade/runtime/shade').then(({ solidShader }) => {
+      shade = solidShader();
+      queueDraw();
+    });
+  }
+
   let frame = 0;
   function queueDraw(): void {
     if (frame) return;
@@ -186,6 +197,8 @@
       budget -= geometry.primitiveCount;
     }
 
+    if (!shadeAsked && drawn.some((geometry) => (geometry.point.P?.size ?? 0) > 2)) askForShade();
+
     const perPixel = worldPerPixel(view, pixelSize);
     // Re-read per draw rather than on mount: a theme switch changes the tokens
     // under a mounted viewport, and nothing tells this component about it.
@@ -215,6 +228,7 @@
       pointRadius: 1.5,
       drawPoints: true,
       surface: (() => canvas as unknown as never) as never,
+      shade,
     });
 
     drawGnomon(context, camera);

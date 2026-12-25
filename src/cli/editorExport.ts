@@ -42,7 +42,7 @@ import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../pack
 import { ProjectRoot } from '../../server/src/project.js';
 import { derivativeStamp, type DerivativeStamp } from '../../server/src/derivatives.js';
 import { moduleId, projectModuleFile } from './projectRuntime.js';
-import { SOLID_KERNEL_FILES, solidExport } from './solidExport.js';
+import { SOLID_KERNEL_FILES, isSolidKernelFile, solidExport } from './solidExport.js';
 import { canonicalFuturePath, exists, inside, playerFile, staticRuntimePlugin } from './webBuild.js';
 
 const run = promisify(execFile);
@@ -446,6 +446,8 @@ export async function scanForLeaks(directory: string, projectRoot: string): Prom
     if (/(^|\/)\.env/.test(name) || /(^|\/)\.vercel\//.test(name)) { findings.push(`${name}: environment or link file in the site`); continue; }
     if (/(^|\/)licensed\//.test(name)) { findings.push(`${name}: licensed file in the site`); continue; }
     if (!/\.(js|mjs|html|json|svg|txt|css|md|map|xml)$/i.test(name)) continue;
+    // Third-party code that names file:// itself. Any other bytes under that name are scanned.
+    if (await isSolidKernelFile(name, file)) continue;
     const text = await fs.readFile(file, 'utf8');
     for (const [label, pattern] of patterns) {
       const match = pattern.exec(text);

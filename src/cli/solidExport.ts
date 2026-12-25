@@ -21,6 +21,13 @@ export interface SolidExport {
   readonly files: readonly { readonly name: string; readonly data: Uint8Array }[];
 }
 
+const shipped = (name: string) => fs.readFile(createRequire(import.meta.url).resolve(`manifold-3d/${name}`));
+
+/** Is this file of a site the kernel itself: its name, at the top level, and its bytes exactly? */
+export async function isSolidKernelFile(name: string, file: string): Promise<boolean> {
+  return (SOLID_KERNEL_FILES as readonly string[]).includes(name) && (await fs.readFile(file)).equals(await shipped(name));
+}
+
 /** `entry` is the built or source `player/solids` module. */
 export async function solidExport(document: CascadeDocument, entry: string): Promise<SolidExport | undefined> {
   const needed = document.nodes.some((node) => SOLID_KERNEL_NODES.has(builtinNodeRegistration(moduleId(node as never))?.moduleId ?? ''));
@@ -32,8 +39,6 @@ export async function solidExport(document: CascadeDocument, entry: string): Pro
       builder.onResolve({ filter: /^manifold-3d$/ }, ({ importer }) =>
         (/[\\/](?:manifoldKernel\.ts|player[\\/]solids\.js)$/.test(importer) ? { path: './manifold.js', external: true } : undefined));
     } },
-    files: await Promise.all(SOLID_KERNEL_FILES.map(async (name) => ({
-      name, data: await fs.readFile(createRequire(import.meta.url).resolve(`manifold-3d/${name}`)),
-    }))),
+    files: await Promise.all(SOLID_KERNEL_FILES.map(async (name) => ({ name, data: await shipped(name) }))),
   };
 }

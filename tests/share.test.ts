@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Deployer, DeployOptions } from '@/cli/editorExport';
-import { productionAlias } from '@/cli/editorExport';
+import { exportEditor, productionAlias } from '@/cli/editorExport';
 import { readShares, share, shareSlug } from '@/cli/share';
 
 const roots: string[] = [];
@@ -92,6 +92,25 @@ describe('cascade share', () => {
     await expect(share(path.join(root, 'site'), { deploy, log: () => {} })).rejects.toThrow(/local path/);
     expect(calls).toHaveLength(0);
   });
+
+  it('shares an exported editor with a Boolean, exempting only the exact kernel file from the leak scan', async () => {
+    const root = project({ 'cascade.json': '{}', 'g.cascade': JSON.stringify({ version: '0.2', nodes: [{ id: 'solid', module: 'cascade.geo.Boolean' }], connections: [],
+      editor: { id: 'solid', parameters: [], outputs: [{ id: 'out', node: 'solid', port: 'geometry', format: 'json', view: true }] } }) });
+    const out = path.join(root, 'site');
+    await exportEditor(path.join(root, 'g.cascade'), { out, log: () => {} });
+    const { calls, deploy } = stub();
+    await share(out, { deploy, log: () => {} });
+    expect(calls[0]!.files).toEqual(expect.arrayContaining(['manifold.js', 'manifold.wasm']));
+
+    // The same bytes elsewhere, and other bytes under the kernel's name, are still refused.
+    const kernel = path.join(out, 'manifold.js');
+    fs.copyFileSync(kernel, path.join(out, 'other.js'));
+    await expect(share(out, { deploy, log: () => {} })).rejects.toThrow(/other\.js: local path/);
+    fs.rmSync(path.join(out, 'other.js'));
+    fs.appendFileSync(kernel, '\n// /Users/someone/x');
+    await expect(share(out, { deploy, log: () => {} })).rejects.toThrow(/manifold\.js: local path/);
+    expect(calls).toHaveLength(1);
+  }, 60_000);
 
   it('makes Vercel project names and reads the production alias', () => {
     expect(shareSlug('Plotter Social')).toBe('plotter-social');
