@@ -140,13 +140,14 @@ const LIMIT = 750;
 // absolute imported layers in nodeVersions/ProjectRoot with read-only refusal, watcher, CLI runtime, aliases,
 // exports and `help node` across layers; measured 120,480 (Marcus's standing yes above).
 // 2026-12-25 solid meshes part 1, expires 2027-01-31: raised 120,504 → 122,090 (+1,586) for Box, Sphere, Tube,
-// Torus, Grid, Transform3D, Normal and MeshCheck (runtime geometry/{solids,transform3d,normals,faces,meshCheck}.ts
+// Torus, Grid, the 3D transform, Normal and MeshCheck (runtime geometry/{solids,transform3d,normals,faces,meshCheck}.ts
 // and builtins/geo/solid*.ts); measured 121,990 (Marcus's standing yes above).
 // 2026-12-25: 122,470 for the solid kernel and Boolean node (measured 122,378).
 // 2026-12-25: 122,520 for v, up and orient under a 3D transform (measured 122,488).
 // 25 Dec: measured 122,613 with Boolean attributes, groups and flush joins.
 // 25 Dec: 122,710 for the solid kernel in static exports (measured 122,673).
-const SOURCE_LINES_CEILING = 122710;
+// 25 Dec: 122,770 for `alsoAccepts` ports and the merged Transform (measured 122,748).
+const SOURCE_LINES_CEILING = 122770;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

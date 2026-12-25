@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.geo.Transform3D`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -1193,48 +1193,26 @@ Runs on `portable`. Category `generate`. Tags: ring, donut, solid, mesh, 3d, mod
 
 ### `cascade.geo.Transform`
 
-Transform — Translate, rotate and scale geometry about a pivot.
+Transform — Scale, rotate and translate geometry about a pivot, in 2D or 3D.
 
-Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, geometry, pivot.
-
-**Inputs**
-
-| name | type | default | range | description |
-| --- | --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |  |
-| `translate` | `vec2` | `[0,0]` |  |  |
-| `rotate` | `float` | `0` |  | Degrees, counter-clockwise. |
-| `scale` | `vec2` | `[1,1]` |  |  |
-| `pivot` | `vec2` | `[0,0]` |  |  |
-
-**Outputs**
-
-| name | type | default | range | description |
-| --- | --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  |  |
-
-### `cascade.geo.Transform3D`
-
-Transform 3D — Scale, rotate and translate geometry in three dimensions about a pivot.
-
-Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, mirror, pivot, 3d, geometry.
+Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, mirror, geometry, pivot, 3d.
 
 **Inputs**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
-| `geometry` | `geometry` |  |  | 2D geometry is lifted to z = 0 first. |
+| `geometry` | `geometry` |  |  | 2D geometry stays 2D unless the transform leaves the plane. |
 | `translate` | `vec3` | `[0,0,0]` |  |  |
-| `rotate` | `vec3` | `[0,0,0]` |  | Degrees about x, y and z, counter-clockwise seen from the positive end of the axis. |
-| `scale` | `vec3` | `[1,1,1]` |  | A negative value mirrors, and the faces are rewound to stay outward. |
+| `rotate` | `vec3` | `[0,0,0]` |  | Degrees about x, y and z, counter-clockwise. One number turns about z. |
+| `scale` | `vec3` | `[1,1,1]` |  | A negative value mirrors. |
 | `uniformScale` | `float` | `1` |  | Multiplies all three scales. |
-| `pivot` | `vec3` | `[0,0,0]` |  | The point scale and rotation leave in place. |
+| `pivot` | `vec3` | `[0,0,0]` |  |  |
 
 **Props**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
-| `rotateOrder` | `string` | `"xyz"` |  | The order the axis rotations are applied in, first letter first. |
+| `rotateOrder` | `string` | `"xyz"` |  | First letter turns first. |
 
 **Outputs**
 
@@ -2899,9 +2877,9 @@ under `src/nodes/<library>/nodes/`.
 
 ### Geometry — `cascade.geo.*`
 
-**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Translate, rotate and scale geometry about a pivot.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
+**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
 
-**Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Transform3D` (Scale, rotate and translate geometry in three dimensions about a pivot.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
+**Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

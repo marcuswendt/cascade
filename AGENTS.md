@@ -176,10 +176,14 @@ They all speak the one `geometry` type, so any output fits any input, and they
 follow Houdini's parameter names where Houdini has an equivalent node. Geometry
 is +Y up; the flip into SVG's frame lives in `SvgExport` alone.
 
+A `vec3` input may set `alsoAccepts: ["vec2", "float"]` to take those wires and
+saved values too. The body gets the value as given and widens it with
+`widenToVec3`. `Transform` uses it so graphs from its 2D days cook the same.
+
 Solid models are the same `geometry`: closed `poly` faces over a 3-wide `P`,
 wound counter-clockwise from outside, neighbours sharing points. `Box`,
 `Sphere`, `Tube` (a cone when one radius is zero), `Torus` and `Grid` make them;
-`Transform3D` moves them (`Transform` stays 2D); `Normal` writes `N`; `MeshCheck`
+`Transform` moves 2D and 3D geometry (2D stays 2D unless it leaves the plane); `Normal` writes `N`; `MeshCheck`
 reports whether geometry is a closed solid and where it is not. An operation
 that needs a solid calls `requireSolid` and never repairs its input.
 `Boolean` joins, intersects or cuts solids with many cutters in one batch, and
