@@ -9,7 +9,7 @@
   // renderers) comes from the host; see ./host.
   const host = getCanvasHost();
   const { propUpdateCounters, graphStructure, nodeMotion, ensureNodePreviewSetting, nodePreviews } = host.stores;
-  const { runsOnByModule, iconByModule, moduleName, getNodeIcon } = host.nodeBadge;
+  const { runsOnByModule, iconByModule, shapeByModule, moduleName, getNodeIcon, getNodeShape } = host.nodeBadge;
   const { bundleFacts, declaredBundleFields, geometryFacts } = host.portFacts;
   const { getPortColor } = host.theme;
   const Icon = host.renderers.icon;
@@ -55,6 +55,12 @@
     const mod = moduleName((node as any).modulePath);
     return (mod && $iconByModule[mod]) || getNodeIcon(node.type);
   })();
+
+  // The declared outline (`shape` in the definition). The preview panel keeps
+  // its own frame, and a name without a rule below draws the plain box.
+  $: nodeShape = hasPreview
+    ? 'box'
+    : (shapeByModule && $shapeByModule?.[moduleName((node as any).modulePath) ?? '']) || getNodeShape?.(node.type) || 'box';
 
   /** Per-node colour, set from the palette and stored on the node. Used to group
    *  a pipeline visually — all the density nodes one colour, the signals
@@ -499,7 +505,7 @@
           </div>
         {/if}
 
-        <div class="body" class:tinted={!!nodeColor} style={nodeColor ? `--node-fill:${nodeColor}` : ''}>
+        <div class="body shape-{nodeShape}" class:tinted={!!nodeColor} style={nodeColor ? `--node-fill:${nodeColor}` : ''}>
           <!-- Bypass button (left side) -->
           <button
             class="node-button bypass-button"
@@ -912,7 +918,7 @@
     position: relative;
     height: 36px;
     background: var(--surface-control);
-    border-radius: 5px;
+    border-radius: var(--tl, 5px) var(--tr, 5px) var(--br, 5px) var(--bl, 5px);
     border: 1px solid var(--node-border-color, var(--graph-node-outline, var(--border)));
     display: flex;
     align-items: center;
@@ -921,6 +927,14 @@
     gap: 0;
     margin: 0;
   }
+
+  /* A shape is four corner radii and nothing else, so the border, the tint,
+     the selection ring, the cook ring and the two side buttons all follow it.
+     16px is the button width: a larger corner would be scaled down there. */
+  .shape-pill { --tl: 16px; --tr: 16px; --br: 16px; --bl: 16px; }
+  .shape-dome { --tl: 16px; --tr: 16px; }
+  .shape-cup { --br: 16px; --bl: 16px; }
+  .shape-leaf { --tl: 16px; --br: 16px; }
 
   .node.previewing .body {
     position: absolute;
@@ -986,7 +1000,7 @@
     position: absolute;
     inset: -4px;
     border: 2px solid var(--accent-cyan-tint-strong);
-    border-radius: 8px;
+    border-radius: calc(var(--tl, 5px) + 3px) calc(var(--tr, 5px) + 3px) calc(var(--br, 5px) + 3px) calc(var(--bl, 5px) + 3px);
     pointer-events: none;
   }
 
@@ -1068,12 +1082,12 @@
   }
   
   .bypass-button {
-    border-radius: 5px 0 0 5px;
+    border-radius: var(--tl, 5px) 0 0 var(--bl, 5px);
     border-right: none;
   }
   
   .cook-button {
-    border-radius: 0 5px 5px 0;
+    border-radius: 0 var(--tr, 5px) var(--br, 5px) 0;
     border-left: none;
   }
   

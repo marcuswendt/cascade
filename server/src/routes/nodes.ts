@@ -34,7 +34,7 @@ const MAX_BATCH_MODULES = 500;
 
 const posix = (folder: string) => folder.split(path.sep).join('/');
 
-type ModuleFacts = { runsOn: 'portable' | 'server' | 'browser'; icon: string | null };
+type ModuleFacts = { runsOn: 'portable' | 'server' | 'browser'; icon: string | null; shape: string | null };
 
 export function createNodesRouter(project: ProjectRoot): Router {
   const router = Router();
@@ -70,8 +70,8 @@ export function createNodesRouter(project: ProjectRoot): Router {
     const key = `${scoped.derivative?.id ?? ""}\0${name}`;
     let cached = factsCache.get(key);
     if (!cached) {
-      cached = Promise.all([scoped.moduleRunsOn(name), scoped.moduleIcon(name)])
-        .then(([runsOn, icon]) => ({ runsOn, icon }));
+      cached = Promise.all([scoped.moduleRunsOn(name), scoped.moduleLook(name)])
+        .then(([runsOn, look]) => ({ runsOn, ...look }));
       factsCache.set(key, cached);
       // A failure is not remembered: the next request tries again.
       cached.catch(() => { if (factsCache.get(key) === cached) factsCache.delete(key); });
@@ -124,12 +124,14 @@ export function createNodesRouter(project: ProjectRoot): Router {
       const modules = await scoped.listNodeModules();
       const runsOn: Record<string, 'portable' | 'server' | 'browser'> = {};
       const icons: Record<string, string> = {};
+      const shapes: Record<string, string> = {};
       await Promise.all(modules.map(async (name) => {
         const facts = await moduleFacts(scoped, name);
         runsOn[name] = facts.runsOn;
         if (facts.icon) icons[name] = facts.icon;
+        if (facts.shape) shapes[name] = facts.shape;
       }));
-      res.json({ modules, runsOn, icons });
+      res.json({ modules, runsOn, icons, shapes });
     } catch (err) {
       handleError(res, err);
     }

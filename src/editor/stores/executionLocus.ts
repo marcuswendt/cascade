@@ -20,6 +20,8 @@ export const runsOnByModule = writable<Record<string, RunsOn>>({});
 /** Icon name per node module, declared by the module itself. Empty when a
  *  module doesn't name one, which leaves Cascade's own default in place. */
 export const iconByModule = writable<Record<string, string>>({});
+/** Outline per node module, declared in its definition; absent means the box. */
+export const shapeByModule = writable<Record<string, string>>({});
 export const projectNodeModules = writable<string[]>([]);
 
 let inFlight: Promise<void> | null = null;
@@ -37,6 +39,7 @@ export function loadExecutionLocus(force = false): Promise<void> {
       if (Array.isArray(data?.modules)) projectNodeModules.set(data.modules);
       if (data?.runsOn) runsOnByModule.set(data.runsOn);
       if (data?.icons) iconByModule.set(data.icons);
+      if (data?.shapes) shapeByModule.set(data.shapes);
     } catch {
       // Not served by the cascade CLI, or offline — no badge is the right
       // outcome, not a guess.

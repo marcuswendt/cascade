@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { Graph } from '@/nodes/Graph';
 import { collectFanInSources, connectFanInSources } from '@cascade/canvas/canvas/variadicFanIn';
 import { pickDropPort } from '@cascade/canvas/canvas/connectionDrop';
 import { placeNewNode } from '@cascade/canvas/canvas/nodeCreation';
-import { buildClipboardPayload, collectClipboardSelection } from '@cascade/canvas/canvas/clipboardOps';
+import { buildClipboardPayload, collectClipboardSelection, pasteClipboardData } from '@cascade/canvas/canvas/clipboardOps';
 
 const port = (name: string, connections = 0) => ({
   id: name,
@@ -115,5 +116,18 @@ describe('clipboard payload', () => {
     expect(payload.type).toBe('cascade/copy');
     expect(payload.nodes).toEqual([{ id: 'a' }, { id: 'b' }]);
     expect(payload.connections).toHaveLength(1);
+  });
+});
+
+describe('copy and paste', () => {
+  it('keeps a node colour, and gives an uncoloured node none', async () => {
+    const graph = new Graph();
+    const tinted = graph.addNode('project.a', { x: 0, y: 0 });
+    tinted.color = '#d97706';
+    const plain = graph.addNode('project.b', { x: 0, y: 100 });
+    const payload = buildClipboardPayload(graph, 'cascade/copy', { nodes: [tinted, plain], annotations: [] } as any);
+    const { nodes } = JSON.parse(JSON.stringify(payload));
+    const pasted = await pasteClipboardData({ graph, studioGraph: graph, currentNetwork: null, addChildToNetwork: () => {} } as any, { nodes });
+    expect(pasted.map((node) => node.color ?? null)).toEqual(['#d97706', null]);
   });
 });

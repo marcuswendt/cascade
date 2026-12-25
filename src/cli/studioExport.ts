@@ -112,7 +112,7 @@ export async function exportStudio(file: string, outOption: string, studio = STU
   const html = await fs.readFile(path.join(studio, 'index.html'), 'utf8').catch(() => {
     throw new Error(`No Studio build in ${studio}: run \`npm run build\` first`);
   });
-  const nodes = { modules: [] as string[], runsOn: {} as Record<string, string>, icons: {} as Record<string, string> };
+  const nodes = { modules: [] as string[], runsOn: {} as Record<string, string>, icons: {} as Record<string, string>, shapes: {} as Record<string, string> };
   const compiled: Record<string, string> = {};
   for (const { id } of modules) {
     const name = id.replace(/^project\./, '');
@@ -121,8 +121,9 @@ export async function exportStudio(file: string, outOption: string, studio = STU
     compiled[name] = result.code;
     nodes.modules.push(name);
     nodes.runsOn[name] = await project.moduleRunsOn(name);
-    const icon = await project.moduleIcon(name);
+    const { icon, shape } = await project.moduleLook(name);
     if (icon) nodes.icons[name] = icon;
+    if (shape) nodes.shapes[name] = shape;
   }
   const panel = await declaredStudioPanel(project, declaredPanel);
   let plan: ExportPlan = panel && 'warning' in panel ? { ...prepared, warnings: [...prepared.warnings, panel.warning] } : prepared;

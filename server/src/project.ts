@@ -403,24 +403,25 @@ export class ProjectRoot {
   }
 
   /**
-   * A node module's declared icon, if it names one: `export const icon = 'Cloud'`.
+   * A node module's declared icon, if it names one (`export const icon = 'Cloud'`),
+   * and the shape its definition declares.
    *
    * A project's nodes all fell back to the same cog, because the icon table is a
    * hardcoded list of Cascade's own built-ins and knows nothing about a project.
    * Letting a module say what it is turns a wall of identical boxes into
    * something you can read at a glance.
    */
-  async moduleIcon(moduleName: string): Promise<string | null> {
+  async moduleLook(moduleName: string): Promise<{ icon: string | null; shape: string | null }> {
     try {
       const source = await this.readNodeModuleFile(moduleName);
+      const definition = this.definitionOf(moduleName, source);
       // Same two spellings as runsOn: inside the definition, or the legacy export.
-      return (
-        this.definitionOf(moduleName, source)?.icon ??
+      const icon = definition?.icon ??
         source.match(/export\s+const\s+icon\s*[:=][^'"`]*['"`]([A-Za-z0-9]+)['"`]/)?.[1] ??
-        null
-      );
+        null;
+      return { icon, shape: definition?.shape ?? null };
     } catch {
-      return null;
+      return { icon: null, shape: null };
     }
   }
 

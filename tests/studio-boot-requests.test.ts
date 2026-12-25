@@ -164,6 +164,17 @@ describe('/api/nodes cache', () => {
     expect(after.icons.Fresh).toBe('Star');
   });
 
+  it('reports the shape and icon a definition declares', async () => {
+    const project = fixtureProject();
+    fs.mkdirSync(path.join(project.root, 'nodes', 'Shaped'));
+    fs.writeFileSync(path.join(project.root, 'nodes', 'Shaped', 'index.ts'),
+      "export const definition = { apiVersion: 1, runsOn: 'portable', icon: 'Bell', shape: 'pill', inputs: {}, outputs: {}, props: {} } as const;\nexport function execute() { return {}; }\n");
+    const { base, headers } = await serve(project);
+    const body = await (await fetch(`${base}/api/nodes`, { headers })).json() as { icons: Record<string, string>; shapes: Record<string, string> };
+    expect(body.icons.Shaped).toBe('Bell');
+    expect(body.shapes).toEqual({ Shaped: 'pill' });
+  });
+
   it('drops a module edited on disk once the watcher reports it', async () => {
     // The watcher's report is delivered by hand through the listener the
     // server gave fs.watch. Waiting on FSEvents instead failed under a loaded

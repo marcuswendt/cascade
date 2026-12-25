@@ -1,4 +1,4 @@
-import { NODE_CATEGORIES } from "./definition.js";
+import { NODE_CATEGORIES, NODE_SHAPES } from "./definition.js";
 import { ALSO_ACCEPTED_TYPES, CORE_TYPES, RETIRED_TYPES } from "./values.js";
 
 type Schema = Readonly<Record<string, unknown>>;
@@ -135,6 +135,7 @@ export const nodeDefinitionSchema = {
         },
       },
       icon: description,
+      shape: { enum: [...NODE_SHAPES] },
       inputs: record({ anyOf: [trigger, data] }),
       outputs: record({ anyOf: [trigger, output] }),
       props: record(prop),

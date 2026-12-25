@@ -45,7 +45,8 @@ export function buildClipboardPayload(graph: Graph, type: 'cascade/cut' | 'casca
   const ids = new Set(selection.nodes.map(n => n.id));
   return {
     type,
-    nodes: selection.nodes.map(node => node.toJSON()),
+    // The graph, not the node, writes a colour on save, so add it here too.
+    nodes: selection.nodes.map(node => node.color ? { ...node.toJSON(), color: node.color } : node.toJSON()),
     connections: graph.connections.filter(conn => ids.has(conn.from.nodeId) && ids.has(conn.to.nodeId)),
     annotations: graph.toJSON().annotations?.filter((annotation: any) => selection.annotations.some(item => item.id === annotation.id)),
   };
@@ -99,6 +100,7 @@ export async function pasteClipboardData(ctx: PasteContext, clipboardData: any):
       newNode.code = nodeData.code || '';
       newNode.comment = nodeData.comment || '';
       newNode.bypass = nodeData.bypass || false;
+      if (nodeData.color) newNode.color = nodeData.color;
 
       if (currentNetwork) graph.reparentElement(newNode, currentNetwork);
       newNodes.push(newNode);

@@ -294,6 +294,8 @@ export class Node {
 
   // Metadata
   comment: string = '';
+  /** Authored tint, saved by Graph; absent draws the theme's node surface. */
+  declare color?: string;
   error: Error | null = null;
   warning: string | null = null;
 

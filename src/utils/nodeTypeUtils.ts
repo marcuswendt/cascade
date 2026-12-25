@@ -22,6 +22,7 @@ export interface NodeMetadata {
   type: string;
   name: string;
   icon?: string;
+  shape?: string;
   description?: string;
   category?: string;
 }

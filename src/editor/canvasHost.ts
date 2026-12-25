@@ -12,7 +12,7 @@ import type { Node } from '@/nodes/Node';
 import type { Annotation } from '@/nodes/annotations/Annotation';
 import { TextAnnotation } from '@/nodes/annotations/Text';
 import type { Connection } from '@/types/node.types';
-import { packagePathToType, getNodeClass } from '@/utils/nodeTypeUtils';
+import { packagePathToType, getNodeClass, getNodeMetadata } from '@/utils/nodeTypeUtils';
 import { loadEmbeddedModule, loadProjectModule } from '@/engine/nodeModuleLoader';
 import { adaptModule } from '@/nodes/definition/projectDefinition';
 import { getPortColor, DATA_TYPE_COLORS } from '@/utils/portColors';
@@ -22,7 +22,7 @@ import { graphStructure } from './stores/graphStructure';
 import { bumpNodeMotion, nodeMotion } from './stores/nodeMotion';
 import { ensureNodePreviewSetting, nodePreviews } from './stores/nodePreview';
 import { propUpdateCounters } from './stores/propUpdateStore';
-import { runsOnByModule, iconByModule, moduleName } from './stores/executionLocus';
+import { runsOnByModule, iconByModule, shapeByModule, moduleName } from './stores/executionLocus';
 import { recordSnapshotImmediate } from './stores/historyStore';
 import { setSelectedNodeIds } from './stores/selectionStore';
 import { ownsKeyboard } from './panelScope';
@@ -68,7 +68,10 @@ export const studioCanvasHost: CanvasHost = {
   nodeModules: { packagePathToType, getNodeClass, loadEmbeddedModule, loadProjectModule, adaptModule },
   stores: { graphStructure, nodePreviews, ensureNodePreviewSetting, propUpdateCounters, nodeMotion, bumpNodeMotion },
   markdown: markdownRenderer,
-  nodeBadge: { runsOnByModule, iconByModule, moduleName, getNodeIcon },
+  nodeBadge: {
+    runsOnByModule, iconByModule, shapeByModule, moduleName, getNodeIcon,
+    getNodeShape: (type) => getNodeMetadata(type)?.shape,
+  },
   portFacts: { bundleFacts, declaredBundleFields, geometryFacts },
   theme: { getPortColor, dataTypeColors: DATA_TYPE_COLORS },
   renderers: { icon: Icon, preview: CoreValue, annotations: annotationRegistry },

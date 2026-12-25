@@ -46,6 +46,10 @@ export const NODE_CATEGORIES = [
 ] as const;
 export type NodeCategory = (typeof NODE_CATEGORIES)[number];
 
+/** The outlines Studio can draw a node with. `box` is the default. */
+export const NODE_SHAPES = ["box", "pill", "dome", "cup", "leaf"] as const;
+export type NodeShape = (typeof NODE_SHAPES)[number];
+
 /**
  * How an old module id maps onto its keeper: `props` renames old prop names to
  * new ones, `set` pins prop values the old node implied (an engine, a preset).
@@ -370,6 +374,8 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    */
   readonly version?: number;
   readonly icon?: string;
+  /** The outline Studio draws the node with; the plain box when left out. */
+  readonly shape?: NodeShape;
   readonly inputs?: Readonly<Record<string, InputDefinitionFor<E>>>;
   readonly outputs?: Readonly<Record<string, OutputDefinitionFor<E>>>;
   readonly props?: Readonly<Record<string, AnyPropDefinition>>;

@@ -115,6 +115,10 @@ export interface CanvasNodeBadge {
   iconByModule: Readable<Record<string, string>>;
   moduleName(modulePath: string | undefined | null): string | null;
   getNodeIcon(type: string): string;
+  /** Declared outline per project module, and for a built-in type. A host
+   *  without them draws every node as the plain box. */
+  shapeByModule?: Readable<Record<string, string>>;
+  getNodeShape?(type: string): string | undefined;
 }
 
 export interface CanvasHost {

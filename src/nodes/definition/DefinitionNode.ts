@@ -324,6 +324,7 @@ export function registerDefinitionNodes(
       type: registration.moduleId,
       name: registration.definition.label ?? nodeType,
       icon: registration.definition.icon,
+      shape: registration.definition.shape,
       description: registration.definition.description,
       category: libraryId,
     });

@@ -1,3 +1,17 @@
+<script lang="ts" context="module">
+  import { writable } from 'svelte/store';
+
+  // Icons only nodes use load on the first name this file does not know, so
+  // they cost nothing at first paint. Null until they arrive.
+  const nodeIcons = writable<Record<string, any> | null>(null);
+  let requested = false;
+  function requestNodeIcons() {
+    if (requested) return;
+    requested = true;
+    import('./nodeIcons').then((m) => nodeIcons.set(m.nodeIcons), () => nodeIcons.set({}));
+  }
+</script>
+
 <script lang="ts">
   // One deep import per icon, never the `@lucide/svelte` barrel: the barrel
   // pulls in every Lucide icon (~4.8 s of module loading per test file and
@@ -63,29 +77,6 @@
   import LogIn from '@lucide/svelte/icons/log-in';
   import LogOut from '@lucide/svelte/icons/log-out';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  // Added for project nodes, which pick their own icon so a pipeline is
-  // readable at a glance rather than twenty identical cogs.
-  import CloudSun from '@lucide/svelte/icons/cloud-sun';
-  import Telescope from '@lucide/svelte/icons/telescope';
-  import Rainbow from '@lucide/svelte/icons/rainbow';
-  import Mountain from '@lucide/svelte/icons/mountain';
-  import Crop from '@lucide/svelte/icons/crop';
-  import Contrast from '@lucide/svelte/icons/contrast';
-  import Scan from '@lucide/svelte/icons/scan';
-  import Spline from '@lucide/svelte/icons/spline';
-  import Dot from '@lucide/svelte/icons/dot';
-  import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
-  import Tag from '@lucide/svelte/icons/tag';
-  import Aperture from '@lucide/svelte/icons/aperture';
-  import Gauge from '@lucide/svelte/icons/gauge';
-  import Wind from '@lucide/svelte/icons/wind';
-  import Combine from '@lucide/svelte/icons/combine';
-  import Group from '@lucide/svelte/icons/group';
-  import FileOutput from '@lucide/svelte/icons/file-output';
-  import Sparkles from '@lucide/svelte/icons/sparkles';
-  import Binary from '@lucide/svelte/icons/binary';
-  import Radar from '@lucide/svelte/icons/radar';
-  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
 
   export let name: string;
   export let size: number = 16;
@@ -107,9 +98,7 @@
     SlidersHorizontal, Network, Workflow, ScrollText, Type, Image, Folder,
     Minus, PenTool, StickyNote, FileImage, Square, Box, Move, Maximize2,
     Layers, GitMerge, Dice5, ListFilter, Snowflake, LogIn, LogOut, ArrowUp,
-    CloudSun, Telescope, Rainbow, Mountain, Crop, Contrast, Scan, Spline,
-    Dot, Grid2x2, Tag, Aperture, Gauge, Wind, Combine, Group, FileOutput,
-    Sparkles, Binary, Radar, ArrowRightLeft, Cloud, Blend, Lightbulb, Grid3x3, Terminal,
+    Cloud, Blend, Lightbulb, Grid3x3, Terminal,
     // Aliases
     View: Eye,
     GitGraph: GitBranch,
@@ -119,7 +108,11 @@
     GitBranch
   };
   
-  $: IconComponent = iconMap[name] || Settings;
+  $: known = iconMap[name] ?? $nodeIcons?.[name];
+  $: if (!known) requestNodeIcons();
+  // Unknown names draw the cog, but only once the full set has had its say:
+  // until then the space is held empty rather than showing a wrong icon.
+  $: pending = !known && !$nodeIcons;
 </script>
 
-<svelte:component this={IconComponent} {size} {color} {strokeWidth} class={className} />
+<svelte:component this={known ?? Settings} {size} color={pending ? 'transparent' : color} {strokeWidth} class={className} />
