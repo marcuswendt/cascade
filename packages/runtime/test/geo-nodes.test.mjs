@@ -123,6 +123,11 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.AttributePromote",
       "cascade.geo.AttributeTransfer",
       "cascade.geo.Resample",
+      "cascade.geo.Fuse",
+      "cascade.geo.Clean",
+      "cascade.geo.FillHoles",
+      "cascade.geo.Connectivity",
+      "cascade.geo.Measure",
     ],
   );
   for (const registration of geoNodeRegistrations) {

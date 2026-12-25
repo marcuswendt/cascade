@@ -2,6 +2,7 @@ import { createGeometry, type Geometry, type Groups } from "@cascade/contracts";
 
 import { geometryError, positionAttribute } from "./attributes.js";
 import { gatherAttributes } from "./delete.js";
+import { disjointSets } from "./disjointSets.js";
 
 export interface FuseOptions {
   /** Points at most this far apart merge. Zero merges exact duplicates only. */
@@ -24,25 +25,7 @@ export function fuseGeometry(geometry: Geometry, { distance, candidates }: FuseO
   if (!(distance >= 0)) geometryError("fuse-distance", "distance must be zero or more");
   const count = geometry.pointCount;
   const { data, size } = positionAttribute(geometry);
-  const parent = Int32Array.from({ length: count }, (_, point) => point);
-  const find = (point: number): number => {
-    let root = point;
-    while (parent[root] !== root) root = parent[root]!;
-    let walker = point;
-    while (parent[walker] !== root) {
-      const next = parent[walker]!;
-      parent[walker] = root;
-      walker = next;
-    }
-    return root;
-  };
-  // Always the lower index as the root, so each cluster is named by its first point.
-  const join = (a: number, b: number): void => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra < rb) parent[rb] = ra;
-    else if (rb < ra) parent[ra] = rb;
-  };
+  const { find, join } = disjointSets(count);
 
   const cellOf = (point: number): number[] => {
     const cell: number[] = [];

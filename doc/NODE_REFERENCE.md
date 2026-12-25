@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Delete`, `cascade.geo.Group`, `cascade.geo.Normal`, `cascade.geo.Resample`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Clean`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Measure`, `cascade.geo.Normal`, `cascade.geo.Resample`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -998,6 +998,56 @@ Runs on `portable`. Category `generate`. Tags: ellipse, round, polygon, shape.
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
 
+### `cascade.geo.Clean`
+
+Clean — Remove points nothing uses, and corners and polygons that have no length or area.
+
+Runs on `portable`. Category `adjust`. Tags: cleanup, degenerate, unused, loose, remove, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `unusedPoints` | `bool` | `true` |  | Remove points that no primitive uses, loose points included. |
+| `degenerate` | `bool` | `true` |  | Remove a corner that repeats the one before it, and a polygon left with fewer than two points, or three when closed. Curves are left alone. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Connectivity`
+
+Connectivity — Number each connected piece of polygons, so that a later node can select or delete one piece at a time.
+
+Runs on `portable`. Category `adjust`. Tags: piece, island, component, split, class, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `attributeName` | `string` | `"class"` |  | Letters, digits and _, not starting with a digit. Each polygon gets its piece number, from 0. |
+| `by` | `string` | `"point"` |  | Polygons are one piece when they share a point, or only when they share an edge. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.CopyToPoints`
 
 Copy to Points — Instance one geometry onto every point of another.
@@ -1052,6 +1102,30 @@ Runs on `portable`. Category `adjust`. Tags: blast, remove, isolate, group, cull
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | What is left, in its old order, with its attributes and groups. N is not recomputed. |
 
+### `cascade.geo.FillHoles`
+
+Fill Holes — Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.
+
+Runs on `portable`. Category `adjust`. Tags: cap, close, boundary, open, edge, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `maxSides` | `int` | `0` |  | Holes with more edges than this stay open; zero fills every hole. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.FromRects`
 
 From Rects — Convert rects into geometry, one closed polygon each, keeping the tag.
@@ -1070,6 +1144,31 @@ Runs on `portable`. Category `generate`. Tags: rects, boxes, polygon, detection,
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `origin` | `string` | `"top-left"` |  | Where y is measured from. Raster rects need flipping or the SVG comes out mirrored. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Fuse`
+
+Fuse — Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.
+
+Runs on `portable`. Category `adjust`. Tags: weld, merge, duplicate, distance, snap, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `distance` | `float` | `0.001` |  | Points at most this far apart merge. Zero merges exact duplicates only. |
+| `group` | `string` | `""` |  | Points allowed to merge; empty is all. Takes any pattern the Group node's Base Group takes. |
 
 **Outputs**
 
@@ -1132,6 +1231,32 @@ Runs on `portable`. Category `adjust`. Tags: select, selection, subset, pattern,
 | `includePartial` | `bool` | `false` |  | Count a primitive as inside when any of its points is, not all of them. |
 | `normals` | `bool` | `false` |  | Keep only elements facing Direction. Points use N, or the average of their faces without one; curves and loose points face nowhere. |
 | `opposite` | `bool` | `false` |  | Also keep elements facing the other way. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Measure`
+
+Measure — Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.
+
+Runs on `portable`. Category `adjust`. Tags: area, perimeter, volume, size, length, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `area` | `bool` | `true` |  | Primitive attribute area: the area of each closed polygon; open ones get zero. |
+| `perimeter` | `bool` | `false` |  | Primitive attribute perimeter, including the closing edge of a closed polygon. |
+| `volume` | `bool` | `false` |  | Detail attribute volume of the closed polygons, positive when they face outward. Needs 3D positions; 2D gets zero. |
 
 **Outputs**
 
@@ -3075,7 +3200,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
 
-**Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.)
+**Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.), `cascade.geo.Fuse` (Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.), `cascade.geo.Clean` (Remove points nothing uses, and corners and polygons that have no length or area.), `cascade.geo.FillHoles` (Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.), `cascade.geo.Connectivity` (Number each connected piece of polygons, so that a later node can select or delete one piece at a time.), `cascade.geo.Measure` (Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

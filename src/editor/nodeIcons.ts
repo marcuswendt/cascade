@@ -30,11 +30,15 @@ import File from '@lucide/svelte/icons/file';
 import Heart from '@lucide/svelte/icons/heart';
 import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+import Merge from '@lucide/svelte/icons/merge';
+import Eraser from '@lucide/svelte/icons/eraser';
+import CircleDashed from '@lucide/svelte/icons/circle-dashed';
 
 export const nodeIcons: Record<string, unknown> = {
   CloudSun, Telescope, Rainbow, Mountain, Crop, Contrast, Scan, Spline, Dot, Grid2x2, Tag,
   Aperture, Gauge, Wind, Combine, Group, FileOutput, Sparkles, Binary, Radar,
   ArrowRightLeft, Bell, Database, File, Heart, RotateCcw, CircleQuestionMark,
+  Merge, Eraser, CircleDashed,
   Restart: RotateCcw,
   Question: CircleQuestionMark,
   CircleHelp: CircleQuestionMark,

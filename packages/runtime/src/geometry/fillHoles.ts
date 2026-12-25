@@ -9,14 +9,15 @@ export interface FillHolesOptions {
   readonly maxSides: number;
 }
 
-/** One directed edge of a closed polygon, with the corners it runs between. */
+/** One directed edge of a closed polygon, with the corner it ends at. */
 interface HalfEdge {
   readonly from: number;
   readonly to: number;
   readonly primitive: number;
-  readonly fromVertex: number;
   readonly toVertex: number;
 }
+
+const edgeKey = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},${a}`);
 
 /**
  * Close each hole in a surface of closed polygons with one polygon. A hole is
@@ -31,7 +32,9 @@ interface HalfEdge {
 export function fillHoles(geometry: Geometry, { maxSides }: FillHolesOptions): Geometry {
   const { primitiveCount, vertexCount, topology } = geometry;
   const { vertexPoints, offsets } = topology;
-  const directed = new Map<string, HalfEdge>();
+  // Counted without direction, so faces that wind differently still share their edge.
+  const uses = new Map<string, number>();
+  const edges: HalfEdge[] = [];
   for (let primitive = 0; primitive < primitiveCount; primitive += 1) {
     const kind = primitiveKind(geometry, primitive);
     if (kind !== "poly") geometryError("fill-kind", `primitive ${primitive} is a ${kind}; Fill Holes takes polygons, so resample curves first`);
@@ -43,16 +46,17 @@ export function fillHoles(geometry: Geometry, { maxSides }: FillHolesOptions): G
       const from = vertexPoints[start + index]!;
       const toVertex = start + ((index + 1) % count);
       const to = vertexPoints[toVertex]!;
-      directed.set(`${from},${to}`, { from, to, primitive, fromVertex: start + index, toVertex });
+      if (from === to) continue;
+      const key = edgeKey(from, to);
+      uses.set(key, (uses.get(key) ?? 0) + 1);
+      edges.push({ from, to, primitive, toVertex });
     }
   }
 
-  // An edge with no partner is on a hole. Its reverse is what the new polygon uses.
-  const boundary: HalfEdge[] = [];
+  // An edge used once is on a hole. Its reverse is what the new polygon uses.
+  const boundary = edges.filter(({ from, to }) => uses.get(edgeKey(from, to)) === 1);
   const endingAt = new Map<number, HalfEdge[]>();
-  for (const edge of directed.values()) {
-    if (edge.from === edge.to || directed.has(`${edge.to},${edge.from}`)) continue;
-    boundary.push(edge);
+  for (const edge of boundary) {
     const list = endingAt.get(edge.to);
     if (list) list.push(edge);
     else endingAt.set(edge.to, [edge]);
@@ -62,27 +66,23 @@ export function fillHoles(geometry: Geometry, { maxSides }: FillHolesOptions): G
   const loops: HalfEdge[][] = [];
   for (const first of boundary) {
     if (used.has(first)) continue;
-    const loop: HalfEdge[] = [first];
-    used.add(first);
-    let current = first;
-    let closed = false;
-    for (;;) {
-      // Walking back along the hole, the loop closes when it reaches where it began.
-      if (loop.length >= 3 && current.from === first.to) {
-        closed = true;
-        break;
+    // Walk back along the hole. Reaching a point already on the path closes a
+    // loop there, so holes that touch at a point stay separate.
+    const path: HalfEdge[] = [];
+    const indexAt = new Map<number, number>();
+    let current: HalfEdge | undefined = first;
+    while (current) {
+      used.add(current);
+      indexAt.set(current.to, path.push(current) - 1);
+      const from: number = current.from;
+      const start = indexAt.get(from);
+      if (start !== undefined) {
+        const loop = path.splice(start);
+        for (const edge of loop) indexAt.delete(edge.to);
+        if (maxSides === 0 || loop.length <= maxSides) loops.push(loop);
       }
-      const next = (endingAt.get(current.from) ?? []).find((edge) => !used.has(edge));
-      if (!next) break;
-      loop.push(next);
-      used.add(next);
-      current = next;
+      current = endingAt.get(from)?.find((edge) => !used.has(edge));
     }
-    if (!closed || (maxSides > 0 && loop.length > maxSides)) {
-      for (const edge of loop) used.delete(edge);
-      continue;
-    }
-    loops.push(loop);
   }
   if (loops.length === 0) return geometry;
 

@@ -1,14 +1,7 @@
 import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
-import {
-  attributeDefinition,
-  attributePromoteDefinition,
-  attributeTransferDefinition,
-  deleteDefinition,
-  groupDefinition,
-  resampleDefinition,
-} from "./controlDefinitions.js";
+import * as controlDefinitions from "./controlDefinitions.js";
 import { geoModuleId } from "./namespace.js";
 import * as definitions from "./solidDefinitions.js";
 
@@ -37,10 +30,15 @@ export const solidNodeRegistrations = Object.freeze([
 
 /** The nodes that choose and edit parts of a geometry. */
 export const controlNodeRegistrations = Object.freeze([
-  lazy("Group", groupDefinition, async () => (await controls()).executeGroup),
-  lazy("Delete", deleteDefinition, async () => (await controls()).executeDelete),
-  lazy("Attribute", attributeDefinition, async () => (await controls()).executeAttribute),
-  lazy("AttributePromote", attributePromoteDefinition, async () => (await controls()).executeAttributePromote),
-  lazy("AttributeTransfer", attributeTransferDefinition, async () => (await controls()).executeAttributeTransfer),
-  lazy("Resample", resampleDefinition, async () => (await controls()).executeResample),
+  lazy("Group", controlDefinitions.groupDefinition, async () => (await controls()).executeGroup),
+  lazy("Delete", controlDefinitions.deleteDefinition, async () => (await controls()).executeDelete),
+  lazy("Attribute", controlDefinitions.attributeDefinition, async () => (await controls()).executeAttribute),
+  lazy("AttributePromote", controlDefinitions.attributePromoteDefinition, async () => (await controls()).executeAttributePromote),
+  lazy("AttributeTransfer", controlDefinitions.attributeTransferDefinition, async () => (await controls()).executeAttributeTransfer),
+  lazy("Resample", controlDefinitions.resampleDefinition, async () => (await controls()).executeResample),
+  lazy("Fuse", controlDefinitions.fuseDefinition, async () => (await controls()).executeFuse),
+  lazy("Clean", controlDefinitions.cleanDefinition, async () => (await controls()).executeClean),
+  lazy("FillHoles", controlDefinitions.fillHolesDefinition, async () => (await controls()).executeFillHoles),
+  lazy("Connectivity", controlDefinitions.connectivityDefinition, async () => (await controls()).executeConnectivity),
+  lazy("Measure", controlDefinitions.measureDefinition, async () => (await controls()).executeMeasure),
 ] as DefinitionNodeRegistration[]);

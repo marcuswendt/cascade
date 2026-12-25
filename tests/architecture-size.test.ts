@@ -152,7 +152,8 @@ const LIMIT = 750;
 // 25 Dec 2026: 124,000 for annotation and node-colour editing (edit/annotations.ts, its CLI and MCP rows).
 // 25 Dec 2026: 124,300 for the Group and Delete nodes (measured 124,279).
 // 25 Dec 2026: 125,230 for the Attribute, AttributePromote, AttributeTransfer and Resample nodes (measured 125,205).
-const SOURCE_LINES_CEILING = 125_230;
+// 25 Dec 2026: 125,850 for the Fuse, Clean, FillHoles, Connectivity and Measure nodes (measured 125,825).
+const SOURCE_LINES_CEILING = 125_850;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

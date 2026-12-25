@@ -1,6 +1,7 @@
 import type { Geometry } from "@cascade/contracts";
 
 import { checkAttributeName, geometryError, setAttribute } from "./attributes.js";
+import { disjointSets } from "./disjointSets.js";
 import { primitiveKind } from "./primitives.js";
 
 export type ConnectivityBy = "point" | "edge";
@@ -21,23 +22,7 @@ export function connectPrimitives(geometry: Geometry, { name, by }: Connectivity
   checkAttributeName(name);
   const { pointCount, primitiveCount, topology } = geometry;
   const { vertexPoints, offsets, closed } = topology;
-  const parent = Int32Array.from({ length: primitiveCount }, (_, primitive) => primitive);
-  const find = (primitive: number): number => {
-    let root = primitive;
-    while (parent[root] !== root) root = parent[root]!;
-    let walker = primitive;
-    while (parent[walker] !== root) {
-      const next = parent[walker]!;
-      parent[walker] = root;
-      walker = next;
-    }
-    return root;
-  };
-  const join = (a: number, b: number): void => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
-  };
+  const { find, join } = disjointSets(primitiveCount);
 
   const pointOwner = new Int32Array(pointCount).fill(-1);
   const edgeOwner = new Map<string, number>();

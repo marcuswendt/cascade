@@ -179,6 +179,11 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.AttributePromote',
       'cascade.geo.AttributeTransfer',
       'cascade.geo.Resample',
+      'cascade.geo.Fuse',
+      'cascade.geo.Clean',
+      'cascade.geo.FillHoles',
+      'cascade.geo.Connectivity',
+      'cascade.geo.Measure',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });
