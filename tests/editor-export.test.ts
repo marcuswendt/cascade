@@ -268,6 +268,25 @@ describe('cascade export boundary', () => {
     }
   });
 
+  it('ships the solid kernel, and a policy that lets it run, only with a Boolean', async () => {
+    const graph = (module: string, port: string) => JSON.stringify({ version: '0.2', nodes: [{ id: 'solid', module }], connections: [],
+      editor: { id: 'solid', parameters: [], outputs: [{ id: 'out', node: 'solid', port, format: 'json', view: true }] } });
+    const root = project({ 'g.cascade': graph('cascade.geo.Boolean', 'geometry') });
+    const file = path.join(root, 'g.cascade'), out = path.join(root, 'site');
+    const read = (name: string) => fs.readFileSync(path.join(out, name), 'utf8');
+    const { plan } = await exportEditor(file, { out, log: () => {} });
+    expect(plan.files.map((item) => item.path)).toEqual(expect.arrayContaining(['manifold.js', 'manifold.wasm']));
+    expect(read('editor-worker.js')).toMatch(/import\("\.\/manifold\.js"\)/);
+    expect(read('editor.js')).not.toContain('manifold.js');
+    expect(read('vercel.json')).toContain("script-src 'self' 'wasm-unsafe-eval';");
+
+    fs.writeFileSync(file, graph('cascade.geo.Box', 'geometry'));
+    await exportEditor(file, { out, log: () => {} });
+    expect(fs.readdirSync(out).filter((name) => /manifold/.test(name))).toEqual([]);
+    expect(read('editor-worker.js')).not.toMatch(/manifold\.js|solidKernel/);
+    expect(read('vercel.json')).toContain("script-src 'self';");
+  });
+
   it('ships declared OFL fonts and loads them in the page and the worker', async () => {
     // Cloud Volumes (08b9e53): the exported editor drew "DM Mono" with the
     // system monospace, because nothing shipped the project's font.

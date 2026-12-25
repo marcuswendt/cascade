@@ -17,7 +17,7 @@ import type { DefinitionNodeRegistration, LoadedCascadeGraph, RunOptions } from 
 import { installIoBridge } from '../../server/src/runtime/io.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { cleanupAll } from './app.js';
-import { PlayerAssetStore } from './assets.js';
+import { PlayerAssetStore, type PlayerAssetStoreOptions } from './assets.js';
 
 export interface EngineNode {
   readonly id: string;
@@ -48,6 +48,7 @@ export interface EngineOptions {
   readonly registrations: readonly DefinitionNodeRegistration[];
   /** Packaged asset path to deployment URL. Resolved against the page, never fetched elsewhere. */
   readonly assets: Readonly<Record<string, string>>;
+  readonly solids?: PlayerAssetStoreOptions['solids'];
 }
 
 const never = { aborted: false, reason: undefined, addEventListener() {}, removeEventListener() {} } as never;
@@ -61,7 +62,7 @@ export class LocalEngine implements EditorEngine {
   ) {}
 
   static async create(options: EngineOptions): Promise<LocalEngine> {
-    const store = new PlayerAssetStore(options.assets);
+    const store = new PlayerAssetStore(options.assets, { solids: options.solids });
     const disposeIo = installIoBridge(store);
     const gpu = createBrowserGpuHost();
     const registrations = new Map(options.registrations.map((item) => [item.moduleId, item]));
@@ -141,9 +142,10 @@ interface Response { readonly id: number; readonly ok: boolean; readonly value?:
 
 /**
  * Run the engine in this worker. The export generates the worker entry: it
- * imports the project's node code and calls this with the registrations.
+ * imports the project's node code and calls this with the registrations, and
+ * with the solid kernel when the graph needs one.
  */
-export function serveEditorEngine(registrations: readonly DefinitionNodeRegistration[]): void {
+export function serveEditorEngine(registrations: readonly DefinitionNodeRegistration[], solids?: EngineOptions['solids']): void {
   const scope = globalThis as unknown as {
     onmessage: ((event: MessageEvent<Request>) => void) | null;
     postMessage(message: Response, transfer?: Transferable[]): void;
@@ -154,7 +156,7 @@ export function serveEditorEngine(registrations: readonly DefinitionNodeRegistra
     try {
       if (method === 'init') {
         const [document, assets] = args as [CascadeDocument, Record<string, string>];
-        engine = LocalEngine.create({ document, registrations, assets });
+        engine = LocalEngine.create({ document, registrations, assets, solids });
         await engine;
         scope.postMessage({ id, ok: true });
         return;
@@ -176,7 +178,7 @@ export function serveEditorEngine(registrations: readonly DefinitionNodeRegistra
 }
 
 /** An engine in a module worker, created from the export's worker script. */
-export async function createWorkerEngine(url: URL, options: Omit<EngineOptions, 'registrations'>): Promise<EditorEngine> {
+export async function createWorkerEngine(url: URL, options: Omit<EngineOptions, 'registrations' | 'solids'>): Promise<EditorEngine> {
   const worker = new Worker(url, { type: 'module', name: 'cascade-editor-engine' });
   let sequence = 0;
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();

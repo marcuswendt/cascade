@@ -42,6 +42,7 @@ import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../pack
 import { ProjectRoot } from '../../server/src/project.js';
 import { derivativeStamp, type DerivativeStamp } from '../../server/src/derivatives.js';
 import { moduleId, projectModuleFile } from './projectRuntime.js';
+import { SOLID_KERNEL_FILES, solidExport } from './solidExport.js';
 import { canonicalFuturePath, exists, inside, playerFile, staticRuntimePlugin } from './webBuild.js';
 
 const run = promisify(execFile);
@@ -324,7 +325,8 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
       throw new Error(`${out} exists and is not a previous export. Choose a new directory.`);
   }
 
-  const plugins: Plugin[] = [libPinsPlugin(project.root), await staticRuntimePlugin(project.root), sveltePlugin(project.root)];
+  const solids = await solidExport(document, await playerFile('solids'));
+  const plugins: Plugin[] = [libPinsPlugin(project.root), ...(solids ? [solids.plugin] : []), await staticRuntimePlugin(project.root), sveltePlugin(project.root)];
   const editorEntry = await playerFile('editor');
   const imports = modules.map((item, index) => `import { execute as execute${index} } from ${JSON.stringify(item.file)};`).join('\n');
   const registrations = modules.map((item, index) => `{ kind:'definition-v1', moduleId:${JSON.stringify(item.id)}, definition:${JSON.stringify(item.definition)}, loadExecute:async()=>execute${index} }`).join(',');
@@ -335,7 +337,7 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
   const engineEntry = await playerFile('editorEngine');
   const fonts = fontSources(document.editor?.fonts ?? []);
   const entry = `import { startEditor } from ${JSON.stringify(editorEntry)};\n${panelImport}\n${fonts.loader}\nwindow.cascadeEditorReady = startEditor({document:${JSON.stringify(document)},worker:new URL('./editor-worker.js',import.meta.url),assets:{${assetSource}}${panel ? ',panel' : ''}});`;
-  const workerEntry = `import { serveEditorEngine } from ${JSON.stringify(engineEntry)};\n${imports}\n${fonts.loader}\nserveEditorEngine([${registrations}]);`;
+  const workerEntry = `import { serveEditorEngine } from ${JSON.stringify(engineEntry)};\n${solids?.source ?? ''}\n${imports}\n${fonts.loader}\nserveEditorEngine([${registrations}]${solids ? ',solidKernel' : ''});`;
   const bundle = (contents: string, sourcefile: string) => build({
     bundle: true, platform: 'browser', format: 'esm', target: 'es2022', write: false, minify: true,
     legalComments: 'none', logLevel: 'silent', plugins,
@@ -357,12 +359,13 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
     await write('index.html', html, 'page', 'generated');
     await write('editor.js', result.outputFiles![0].contents, 'code', 'cascade editor shell');
     await write('editor-worker.js', workerResult.outputFiles![0].contents, 'code', 'cascade runtime + project nodes');
+    for (const { name, data } of solids?.files ?? []) await write(name, data, 'code', 'manifold-3d, the solid kernel');
     for (const asset of assets) {
       const target = path.join(staging, 'assets', asset.name);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.copyFile(asset.file, target);
     }
-    await write('vercel.json', `${JSON.stringify(vercelConfig(), null, 2)}\n`, 'config', 'generated');
+    await write('vercel.json', `${JSON.stringify(vercelConfig({ wasm: solids !== undefined }), null, 2)}\n`, 'config', 'generated');
     const plan: ExportPlan = { ...prepared.plan, files: [...files, ...prepared.plan.files] };
     await fs.writeFile(path.join(staging, 'export-manifest.json'), `${JSON.stringify(plan, null, 2)}\n`);
     await scanForLeaks(staging, project.root);
@@ -377,7 +380,7 @@ async function buildSite(prepared: Prepared, outOption: string): Promise<string>
 /** Moves a finished build into `out`, replacing only what an export (plain, --studio, its deploy) writes there: a nested export or a user's file stays. */
 export async function replaceExport(staging: string, out: string): Promise<void> {
   if (await exists(out)) {
-    const ours = new Set(['index.html', 'editor.js', 'editor-worker.js', 'assets', 'vendor', 'gallery', 'vercel.json', '.vercel', 'export-manifest.json', 'frozen-studio.json', ...(await fs.readdir(staging))]);
+    const ours = new Set(['index.html', 'editor.js', 'editor-worker.js', ...SOLID_KERNEL_FILES, 'assets', 'vendor', 'gallery', 'vercel.json', '.vercel', 'export-manifest.json', 'frozen-studio.json', ...(await fs.readdir(staging))]);
     const owned = (await fs.readdir(out)).filter((name) => ours.has(name));
     const nested = (await fs.readdir(out, { recursive: true })).find((item) => item.includes(path.sep) && path.basename(item) === 'export-manifest.json' && owned.includes(item.split(path.sep)[0]));
     if (nested) throw new Error(`${path.join(out, nested)} is another export inside this one: move it, or export somewhere else`);
@@ -388,8 +391,8 @@ export async function replaceExport(staging: string, out: string): Promise<void>
   await fs.chmod(out, 0o755);
 }
 
-/** Static hosting settings: no build step, no external connections, not indexed. */
-export function vercelConfig() {
+/** Static hosting settings: no build step, no external connections, not indexed. `wasm` lets the page compile WebAssembly, which the policy otherwise blocks. */
+export function vercelConfig({ wasm = false } = {}) {
   return {
     $schema: 'https://openapi.vercel.sh/vercel.json',
     framework: null,
@@ -399,7 +402,7 @@ export function vercelConfig() {
     headers: [{
       source: '/(.*)',
       headers: [
-        { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" },
+        { key: 'Content-Security-Policy', value: `default-src 'self'; script-src 'self'${wasm ? " 'wasm-unsafe-eval'" : ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` },
         { key: 'Referrer-Policy', value: 'no-referrer' },
         { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },

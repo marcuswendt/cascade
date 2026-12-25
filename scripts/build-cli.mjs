@@ -173,9 +173,10 @@ chmodSync(resolve(outputDirectory, 'index.js'), 0o755);
 // one copy of each alongside its custom nodes.
 rmSync(resolve(DIST, 'player'), { recursive: true, force: true });
 await build({
-  entryPoints: ['src/player/app.ts', 'src/player/embed.ts', 'src/player/editor.ts', 'src/player/editorEngine.ts'],
+  entryPoints: ['src/player/app.ts', 'src/player/embed.ts', 'src/player/editor.ts', 'src/player/editorEngine.ts', 'src/player/solids.ts'],
   outdir: resolve(DIST, 'player'),
   bundle: true,
+  external: ['manifold-3d'], // The export ships it as files of its own (src/cli/solidExport.ts).
   platform: 'browser',
   target: 'es2022',
   format: 'esm',

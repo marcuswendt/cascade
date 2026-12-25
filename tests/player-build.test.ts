@@ -40,6 +40,21 @@ describe('static player build', () => {
     expect(await fs.readFile(path.join(item.out, 'embed.js'), 'utf8')).toContain('player.html');
   });
 
+  it('ships the solid kernel as its own files only when the graph has a Boolean', async () => {
+    const plain = await fixture();
+    await buildPlayer(plain.file, { out: plain.out });
+    expect((await fs.readdir(plain.out)).filter(name => /manifold/.test(name))).toEqual([]);
+    expect(await fs.readFile(path.join(plain.out, 'app.js'), 'utf8')).not.toMatch(/manifold\.js|solidKernel/);
+
+    const solid = await fixture();
+    await fs.writeFile(solid.file, JSON.stringify({ version: '0.2', nodes: [{ id: 'cut', module: 'cascade.geo.Boolean' }], connections: [] }));
+    await buildPlayer(solid.file, { out: solid.out });
+    expect((await fs.stat(path.join(solid.out, 'manifold.wasm'))).size).toBeGreaterThan(100_000);
+    const app = await fs.readFile(path.join(solid.out, 'app.js'), 'utf8');
+    expect(app).toMatch(/import\("\.\/manifold\.js"\)/);
+    expect(app).not.toContain('node:module');
+  });
+
   it('compiles custom definitions without executing their code at build time', async () => {
     const item = await fixture(definition.replace('context.outputs.value.set(3)', "throw new Error('must not execute')"));
     await expect(buildPlayer(item.file, { out: item.out })).resolves.toBeDefined();

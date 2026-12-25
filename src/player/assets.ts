@@ -5,6 +5,7 @@ import type {
   ImageRef,
   ResourceLease,
 } from '../../packages/contracts/src/index.js';
+import type { SolidKernel } from '../../packages/runtime/src/geometry/solidKernel.js';
 import type { IoBridge, MediaOptions } from '../../server/src/runtime/io.js';
 
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
@@ -21,6 +22,8 @@ interface GeneratedEntry {
 export interface PlayerAssetStoreOptions {
   readonly maxGeneratedBytes?: number;
   readonly maxGeneratedEntries?: number;
+  /** Present only in an export whose graph has a solid operation. */
+  readonly solids?: SolidKernel;
 }
 
 export interface PlayerAssetStoreStats {
@@ -39,6 +42,7 @@ export interface PlayerAssetStoreStats {
  * helpers; keeping both contracts on one owner avoids divergent caches.
  */
 export class PlayerAssetStore implements AssetCapability, IoBridge {
+  readonly solids?: SolidKernel;
   private readonly authored = new Map<string, string>();
   private readonly generated = new Map<string, GeneratedEntry>();
   private readonly generatedByUrl = new Map<string, string>();
@@ -52,6 +56,7 @@ export class PlayerAssetStore implements AssetCapability, IoBridge {
     assets: Readonly<Record<string, string>>,
     options: PlayerAssetStoreOptions = {},
   ) {
+    this.solids = options.solids;
     this.maxGeneratedBytes = finiteLimit(
       options.maxGeneratedBytes,
       DEFAULT_MAX_BYTES,

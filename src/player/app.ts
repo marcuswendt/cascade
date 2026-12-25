@@ -21,6 +21,7 @@ import type {
 import { installIoBridge } from '../../server/src/runtime/io.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { PlayerAssetStore, mediaTypeForName, throwCollectedErrors } from './assets.js';
+import type { PlayerAssetStoreOptions } from './assets.js';
 import type {
   PlayerController,
   PlayerEvent,
@@ -34,6 +35,7 @@ export interface StartPlayerOptions {
   readonly document: CascadeDocument;
   readonly registrations: readonly DefinitionNodeRegistration[];
   readonly assets: Readonly<Record<string, string>>;
+  readonly solids?: PlayerAssetStoreOptions['solids'];
   readonly root?: HTMLElement;
   /** `false` hides the dark frame, Play button and frame field; overrides `?chrome=0`. */
   readonly chrome?: boolean;
@@ -63,7 +65,7 @@ export async function startPlayer(options: StartPlayerOptions): Promise<PlayerCo
   let runtime: ReturnType<typeof createRuntime> | undefined;
   let graph: LoadedCascadeGraph | undefined;
   try {
-    assets = new PlayerAssetStore(options.assets);
+    assets = new PlayerAssetStore(options.assets, { solids: options.solids });
     disposeIo = installIoBridge(assets);
     gpu = createBrowserGpuHost();
     const registrations = new Map(options.registrations.map((item) => [item.moduleId, item]));

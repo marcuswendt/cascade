@@ -14,6 +14,7 @@ import { validateNodeModuleArchitecture } from '../../packages/runtime/src/defin
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../packages/runtime/src/types.js';
 import { ProjectRoot } from '../../server/src/project.js';
 import { moduleId, projectModuleFile } from './projectRuntime.js';
+import { solidExport } from './solidExport.js';
 
 export interface PlayerBuildOptions {
   out: string;
@@ -104,11 +105,12 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
 
   const playerApp = await playerFile('app');
   const playerEmbed = await playerFile('embed');
-  const plugins = [libPinsPlugin(project.root), await staticRuntimePlugin(project.root)];
+  const solids = await solidExport(document, await playerFile('solids'));
+  const plugins = [libPinsPlugin(project.root), ...(solids ? [solids.plugin] : []), await staticRuntimePlugin(project.root)];
   const imports = modules.map((item, index) => `import { execute as execute${index} } from ${JSON.stringify(item.file)};`).join('\n');
   const registrationSource = modules.map((item, index) => `{ kind:'definition-v1', moduleId:${JSON.stringify(item.id)}, definition:${JSON.stringify(item.definition)}, loadExecute:async()=>execute${index} }`).join(',');
   const assetSource = sources.map(item => `${JSON.stringify(item.name)}:new URL(${JSON.stringify(`./assets/${item.name.split('/').map(encodeURIComponent).join('/')}`)},import.meta.url).href`).join(',');
-  const appSource = `import { startPlayer } from ${JSON.stringify(playerApp)};\n${imports}\nwindow.cascadePlayerReady = startPlayer({document:${JSON.stringify(document)},registrations:[${registrationSource}],assets:{${assetSource}}});\nwindow.cascadePlayerReady.catch(error=>{const message=document.createElement('pre');message.textContent=String(error?.message??error);document.body.append(message);});`;
+  const appSource = `import { startPlayer } from ${JSON.stringify(playerApp)};\n${solids?.source ?? ''}\n${imports}\nwindow.cascadePlayerReady = startPlayer({document:${JSON.stringify(document)},registrations:[${registrationSource}],assets:{${assetSource}}${solids ? ',solids:solidKernel' : ''}});\nwindow.cascadePlayerReady.catch(error=>{const message=document.createElement('pre');message.textContent=String(error?.message??error);document.body.append(message);});`;
   const embedSource = `import { mountPlayer } from ${JSON.stringify(playerEmbed)};\nexport function mount(container,options={}) { return mountPlayer(container,{...options,url:new URL('./player.html',import.meta.url)}); }`;
 
   // Compile before creating the output tree. Dependency resolution is browser-only.
@@ -124,6 +126,7 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
     await fs.writeFile(path.join(staging, 'player.html'), html);
     await fs.writeFile(path.join(staging, 'app.js'), app.outputFiles![0].contents);
     await fs.writeFile(path.join(staging, 'embed.js'), embed.outputFiles![0].contents);
+    for (const { name, data } of solids?.files ?? []) await fs.writeFile(path.join(staging, name), data);
     for (const source of sources) {
       const target = path.join(staging, 'assets', source.name);
       await fs.mkdir(path.dirname(target), { recursive: true });
