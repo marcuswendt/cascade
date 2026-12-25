@@ -25,7 +25,7 @@ export function createManifoldKernel(load: Load = loadManifold): SolidKernel {
       manifold = await (loading ??= load());
     } catch (error) {
       loading = undefined; // The next call may try again.
-      throw new Error(`geometry/solid-kernel: the solid kernel could not start: ${text(error)}`, { cause: error });
+      throw new Error(`geometry/solid-kernel: the solid kernel could not start: ${text(error)}`);
     }
     const owned = new Set<Manifold>();
     let crashed = false;
@@ -38,7 +38,7 @@ export function createManifoldKernel(load: Load = loadManifold): SolidKernel {
       // A trap (out of memory, mostly) leaves the instance unusable: start a fresh one next time.
       crashed = error instanceof WebAssembly.RuntimeError;
       if (crashed) loading = undefined;
-      throw new Error(`geometry/solid-kernel: the solid kernel failed: ${text(error)}`, { cause: error });
+      throw new Error(`geometry/solid-kernel: the solid kernel failed: ${text(error)}`);
     } finally {
       if (!crashed) for (const solid of owned) solid.delete();
     }

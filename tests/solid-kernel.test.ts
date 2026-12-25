@@ -81,7 +81,7 @@ describe('solid kernel', () => {
       return manifold;
     });
     for (let i = 0; i < 420; i += 1) await leaks.combine('subtract', [cube(0, 2, 0)], Array.from({ length: 40 }, (_, n) => cube(-1.9 + n * 0.05, 1.93, 1)));
-    expect(memories.at(-1)!.buffer.byteLength).toBeGreaterThan(settled * 2);
+    expect(memories[memories.length - 1]!.buffer.byteLength).toBeGreaterThan(settled * 2);
   }, 60_000);
 
   it('says so when it cannot start, and tries again', async () => {

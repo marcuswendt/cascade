@@ -142,7 +142,8 @@ const LIMIT = 750;
 // 2026-12-25 solid meshes part 1, expires 2027-01-31: raised 120,504 → 122,090 (+1,586) for Box, Sphere, Tube,
 // Torus, Grid, Transform3D, Normal and MeshCheck (runtime geometry/{solids,transform3d,normals,faces,meshCheck}.ts
 // and builtins/geo/solid*.ts); measured 121,990 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 122090;
+// 2026-12-25: 122,470 for the solid kernel and Boolean node (measured 122,378).
+const SOURCE_LINES_CEILING = 122470;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

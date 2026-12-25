@@ -9,7 +9,7 @@ type Point2 = readonly [number, number];
 type Point3 = [number, number, number];
 
 /** Which input a result triangle came from: the kernel's `origin`. */
-export const BOOLEAN_ORIGIN = { a: 0, b: 1 } as const;
+const BOOLEAN_ORIGIN = { a: 0, b: 1 } as const;
 
 /**
  * Union, intersection or difference of two solids. Either input may hold many
