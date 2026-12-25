@@ -155,7 +155,6 @@ describe('CoreValue', () => {
       texture: { size: [10, 10], format: 'rgba8unorm' },
       points: [[0, 0], [1, 1]], lines: [[[0, 0], [1, 1]]],
       polyline: { points: [[0, 0], [1, 1]] },
-      mesh: { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] },
       rects: [[0, 0, 1, 1]], color: [1, 0, 0, 1], asset: 'assets/test.svg',
       array: [1], object: { ok: true }, any: { inferred: true },
     };

@@ -35,6 +35,7 @@ import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { cpuLaneLimit, ioLaneLimit, noteIoActive } from './projectStages.js';
 import { traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
+import { retiredTypeWarnings } from '../../packages/runtime/src/aliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
 import { explainMissingPackage } from './missingPackage.js';
 import { assertPreflight } from './preflight.js';
@@ -97,6 +98,8 @@ interface PreparedGraph {
    * looked for. See `unresolvedModule`.
    */
   unresolved: Diagnostic[];
+  /** `node/deprecated-type` lines, one per place a retired type is declared. */
+  retired: string[];
   /** Advice on node size and mixed jobs; printed by `check` only. See ./nodeShape.ts. */
   shape: Diagnostic[];
 }
@@ -288,7 +291,8 @@ function environmentOwning(capability: string): string {
  * Returns the count so the caller can qualify its own success line rather than
  * contradict the warning it just printed.
  */
-function reportUnresolved(prepared: PreparedGraph, strict = false): number {
+function reportPrepared(prepared: PreparedGraph, strict = false): number {
+  for (const warning of prepared.retired) console.warn(warning);
   if (!prepared.unresolved.length) return 0;
   const count = prepared.unresolved.length;
   /**
@@ -335,7 +339,7 @@ export async function validateProjectGraph(
   document = await aliased(file, document);
   await assertLibrariesDeclared(file, document);
   const prepared = await prepare(file, document, false);
-  const unresolved = reportUnresolved(prepared, strict);
+  const unresolved = reportPrepared(prepared, strict);
   const nodes = document.nodes as ProjectNode[];
   if (nodes.some((node) => !prepared.deterministic.has(moduleId(node)))) {
     validateDynamicDocument(document);
@@ -353,7 +357,7 @@ export async function checkProjectGraph(
   document = await aliased(file, document);
   await assertLibrariesDeclared(file, document);
   const prepared = await prepare(file, document, false);
-  const unresolved = reportUnresolved(prepared, strict);
+  const unresolved = reportPrepared(prepared, strict);
   const nodes = document.nodes as ProjectNode[];
   const dynamic = [...new Set(nodes
     .map(moduleId)
@@ -382,7 +386,7 @@ export async function runDeterministicProjectGraph(
 ): Promise<boolean> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
-  reportUnresolved(prepared);
+  reportPrepared(prepared);
   if (!usesDeterministicHost(document, prepared)) return false;
   assertPreflight(file, document, prepared.registrations);
 
@@ -446,7 +450,7 @@ export interface OpenProjectGraph {
 export async function openProjectGraph(file: string, document: any, observe?: GraphObserver): Promise<OpenProjectGraph> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
-  reportUnresolved(prepared);
+  reportPrepared(prepared);
   if (!usesDeterministicHost(document, prepared))
     throw new Error('This graph mixes execution styles or uses dynamic modules; only definition-v1 graphs can be cooked for their values');
   const host = createProjectHost(file, prepared.registrations);
@@ -576,7 +580,7 @@ export async function renderDeterministicProjectFrames(
 ): Promise<DeterministicFrameRenderResult | null> {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, true);
-  reportUnresolved(prepared);
+  reportPrepared(prepared);
   if (!usesDeterministicHost(document, prepared)) return null;
   assertPreflight(file, document, prepared.registrations);
 
@@ -711,7 +715,7 @@ async function disposeProjectGpu(host: RuntimeHost): Promise<void> {
 export async function inspectProjectGraph(file: string, document: any) {
   document = await aliased(file, document);
   const prepared = await prepare(file, document, false);
-  reportUnresolved(prepared);
+  reportPrepared(prepared);
   const registrations = new Map(
     [...headlessBuiltinRegistrations, ...prepared.registrations].map((item) => [item.moduleId, item]),
   );
@@ -812,7 +816,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
         : async () => { throw new Error('Static validation never loads execute'); },
     });
   }
-  return { registrations, deterministic, unresolved, shape };
+  return { registrations, deterministic, unresolved, retired: retiredTypeWarnings(document, registrations), shape };
 }
 
 /**
@@ -1141,6 +1145,7 @@ export async function diagnoseGraph(
     warnings.push(...resolved.warnings);
     const prepared = await prepare(file, document, false);
     for (const item of prepared.unresolved) warnings.push(line(item).trim());
+    warnings.push(...prepared.retired);
     const nodes = document.nodes as ProjectNode[];
     if (nodes.some((node) => !prepared.deterministic.has(moduleId(node)))) {
       validateDynamicDocument(document);

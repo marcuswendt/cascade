@@ -256,8 +256,8 @@
           // so there is no intermediate raster to be ready or not ready.
           currentViewer = 'scene';
         } else if (GEOMETRY_KINDS.has(activeOutputType) && geometryUrl) {
-          // The remaining geometry-ish types — `mesh`, and anything the
-          // scene path cannot promote — still go through the flat raster.
+          // The remaining geometry-ish types, which the scene path
+          // cannot promote, still go through the flat raster.
           currentViewer = 'image';
         } else {
           currentViewer = 'typed';

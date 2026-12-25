@@ -7,10 +7,11 @@
  * and cook, and `cascade check --fix` is the one thing that writes the result
  * back. Pure data in and out, so the CLI, the server and Studio share it.
  */
-import type { NodeAlias, NodeDefinition } from "@cascade/contracts";
+import { isRetiredType, RETIRED_TYPES, type NodeAlias, type NodeDefinition } from "@cascade/contracts";
 
 const DEPRECATED_ALIAS = "node/deprecated-alias";
 const DEPRECATED_PROP_ALIAS = "node/deprecated-prop-alias";
+const DEPRECATED_TYPE = "node/deprecated-type";
 
 /** Spellings a prop name also accepts, core-wide: the convention name is the key. */
 export const CONVENTION_PROP_ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -179,4 +180,29 @@ export function applyPropConventions(
     return { ...node, props };
   });
   return { document: changed ? { ...document, nodes } : document, warnings, replaced };
+}
+
+/**
+ * One warning per place a retired type is still declared: a project node's
+ * ports and props, and a subnet Input or Output's saved `dataType`. Nothing is
+ * rewritten; the type keeps connecting and passing values as it did.
+ */
+export function retiredTypeWarnings(
+  document: { readonly nodes?: readonly GraphNode[] },
+  definitions: Iterable<{ moduleId: string; definition: Pick<NodeDefinition, "inputs" | "outputs" | "props"> }>,
+): string[] {
+  const warnings: string[] = [];
+  const check = (where: string, type: unknown): void => {
+    if (typeof type === "string" && isRetiredType(type))
+      warnings.push(`${DEPRECATED_TYPE}: ${where} is declared "${type}", which is retired; it still loads and passes values through, declare "${RETIRED_TYPES[type]}" instead`);
+  };
+  for (const { moduleId, definition } of definitions)
+    for (const [kind, ports] of [["input", definition.inputs], ["output", definition.outputs], ["prop", definition.props]] as const)
+      for (const [name, port] of Object.entries(ports ?? {})) check(`${moduleId} ${kind} "${name}"`, (port as { type?: unknown }).type);
+  for (const node of document.nodes ?? []) {
+    if (!/^(cascade\.core\.)?(Input|Output)$/.test(moduleOf(node))) continue;
+    const saved = node.props?.dataType;
+    check(`${moduleOf(node)} "${node.id}"`, saved && typeof saved === "object" ? (saved as { value?: unknown }).value : saved);
+  }
+  return warnings;
 }

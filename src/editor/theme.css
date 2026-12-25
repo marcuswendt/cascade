@@ -77,7 +77,6 @@
   --type-image: #FFD700;
   --type-texture: #FB7185;
   --type-geometry: #4ADE80;
-  --type-mesh: #22C55E;
   --type-color: #EC4899;
   --type-array: #F87171;
   --type-object: #FB923C;
@@ -276,7 +275,6 @@
     --type-image: #A48B04;
     --type-texture: #D92640;
     --type-geometry: #248949;
-    --type-mesh: #196B37;
     --type-color: #DD2C84;
     --type-array: #D42B2B;
     --type-object: #C9620D;
@@ -460,7 +458,6 @@
   --type-image: #FFD700;
   --type-texture: #FB7185;
   --type-geometry: #4ADE80;
-  --type-mesh: #22C55E;
   --type-color: #EC4899;
   --type-array: #F87171;
   --type-object: #FB923C;
@@ -629,7 +626,6 @@
   --type-image: #A48B04;
   --type-texture: #D92640;
   --type-geometry: #248949;
-  --type-mesh: #196B37;
   --type-color: #DD2C84;
   --type-array: #D42B2B;
   --type-object: #C9620D;

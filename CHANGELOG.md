@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Changed
 
+- The value type `mesh` is retired; no built-in node used it, and solids are `geometry`. The subnet Input and Output nodes no longer offer it, and its preview and the `Mesh` interface are gone. A project node or saved graph that declares `mesh` still loads and passes values through, with a `node/deprecated-type` warning.
 - `cascade help node` (and MCP `node_help`) hides a node by its declared `category: 'project'` alone. Core no longer hides the `ntl-*`, `nc-*` and `vikos-*` families by name; a project node that should stay out of the default list declares the `project` category. The placement guidance in AGENTS.md and doc/PROJECT_AUTHORING.md ("Where a node goes: project, commons, core") gains the search order, the full commons bar and core's lean rule.
 - Core names no private project. The kit's moment-record and photo-moment module is removed (`@field/cascade-kit` loses that entry point; its one consumer keeps a local copy). The export leak scanner's project-specific endpoint rule is replaced by cascade.json `"privatePatterns"`: regular expressions, matched case-insensitively, that a project declares for its own private hosts and API paths; a match stops the export like any other leak. Comments, tests and docs are reworded to match. The phone-HEIC decode test now runs only when `CASCADE_TEST_PHONE_HEIC` names a file.
 

@@ -460,6 +460,8 @@ The graph file is not rewritten on load. `cascade check <graph> --fix` (MCP `che
 
 Prop spellings have core-wide aliases: a prop `dpi` also accepts `ppi`, and `enabled` also accepts `go` and `approve`, wherever a definition declares the convention name and not the old one (warning `node/deprecated-prop-alias`; `check --fix` renames them). Name a new prop `dpi` or `enabled`, not the old spelling.
 
+The value type `mesh` is retired: solids and surfaces are `geometry`. A project node or a subnet Input or Output that still declares `mesh` loads, connects and passes values through as before, with a `node/deprecated-type` warning. `check --fix` leaves it alone, because the values themselves have a different shape.
+
 #### Version a node and pin it
 
 A graph that must keep an older behaviour of a project node (a brand derivative built on `pulse-volume`) pins it: `"module": "project.pulse-volume@2"`. A bare `project.pulse-volume` always means the current version, so graphs without pins load and save exactly as before.

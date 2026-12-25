@@ -1,6 +1,6 @@
 import { isGeometrySerialized } from "./geometry.js";
 import { suggestName } from "./bundle.js";
-import { CORE_TYPES, TYPE_COMPONENTS, type JsonValue } from "./values.js";
+import { CORE_TYPES, isRetiredType, TYPE_COMPONENTS, type JsonValue } from "./values.js";
 import type { NodeCapabilityName } from "./capabilities.js";
 import {
   NODE_CATEGORIES,
@@ -57,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function validType(type: unknown): type is string {
-  return typeof type === "string" && (CORE.has(type) || NAMESPACED.test(type));
+  return typeof type === "string" && (CORE.has(type) || isRetiredType(type) || NAMESPACED.test(type));
 }
 function finiteJson(value: unknown): value is JsonValue {
   if (value === null || typeof value === "string" || typeof value === "boolean")

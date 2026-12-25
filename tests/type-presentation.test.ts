@@ -48,17 +48,6 @@ describe('core type presentation', () => {
       .toBe('512 x 512, rgba16float, 2 layers');
   });
 
-  it('derives bounded geometry statistics and preview coordinates', () => {
-    const presentation = geometryPresentation(
-      { positions: [0, 0, 0, 10, 0, 0, 10, 20, 0], indices: [0, 1, 2] },
-      'mesh',
-    );
-
-    expect(presentation.countLabel).toBe('3 vertices · 1 triangle');
-    expect(presentation.bounds).toEqual({ min: [0, 0], max: [10, 20] });
-    expect(presentation.paths[0]).toEqual([[0, 0], [10, 0], [10, 20], [0, 0]]);
-  });
-
   it('presents the core geometry contract without legacy shape guesses', () => {
     const geometry = {
       kind: 'geometry',

@@ -33,7 +33,7 @@
    *  cache — the version can. */
   export let version = 0;
 
-  const GEOMETRY_TYPES = new Set(['geometry', 'points', 'lines', 'polyline', 'mesh', 'rects']);
+  const GEOMETRY_TYPES = new Set(['geometry', 'points', 'lines', 'polyline', 'rects']);
 
   $: normalizedType = normalizeType(type);
   $: effectiveType = normalizedType === 'any' ? inferCascadeType(value) : normalizedType;

@@ -29,7 +29,6 @@ export const CORE_TYPES = [
   "points",
   "lines",
   "polyline",
-  "mesh",
   "rects",
   "color",
   "camera",
@@ -56,9 +55,20 @@ export const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
   color: 4,
 };
 
+/**
+ * Types Cascade no longer offers, and the type that took their place. A saved
+ * graph or a project node that still declares one loads, connects as it did and
+ * passes its values through, with a `node/deprecated-type` warning.
+ */
+export const RETIRED_TYPES = { mesh: "geometry" } as const satisfies Readonly<
+  Record<string, (typeof CORE_TYPES)[number]>
+>;
+
 export type CoreType = (typeof CORE_TYPES)[number];
+/** @deprecated Declare the type `RETIRED_TYPES` names instead. */
+export type RetiredType = keyof typeof RETIRED_TYPES;
 export type NamespacedType = `${string}.${string}`;
-export type CascadeType = CoreType | NamespacedType;
+export type CascadeType = CoreType | RetiredType | NamespacedType;
 
 const TYPE_ALIASES: Readonly<Record<string, CoreType>> = {
   number: "float",
@@ -88,6 +98,10 @@ export const IMPLICIT_TYPE_CONVERSIONS: Readonly<Record<string, readonly string[
 export function normalizeCascadeType(type: string | undefined): string {
   if (!type) return "any";
   return TYPE_ALIASES[type] ?? type;
+}
+
+export function isRetiredType(type: string): type is RetiredType {
+  return Object.prototype.hasOwnProperty.call(RETIRED_TYPES, type);
 }
 
 /** Shared widening rules for Studio, headless runtimes, and graph tooling. */
@@ -209,12 +223,6 @@ export interface Polyline {
   readonly closed?: boolean;
   readonly weight?: number;
 }
-export interface Mesh {
-  readonly positions: readonly number[];
-  readonly indices: readonly number[];
-  readonly normals?: readonly number[];
-  readonly uvs?: readonly number[];
-}
 export interface Rect {
   readonly x: number;
   readonly y: number;
@@ -276,19 +284,17 @@ export type ValueForType<T extends CascadeType> = T extends "float" | "int"
                                     ? LineSegments
                                     : T extends "polyline"
                                       ? Polyline
-                                      : T extends "mesh"
-                                        ? Mesh
-                                        : T extends "rects"
-                                          ? Rects
-                                          : T extends "asset"
-                                            ? AssetRef
-                                            : T extends "array"
-                                              ? readonly unknown[]
-                                              : T extends "object" | "bundle"
-                                                ? Readonly<
-                                                    Record<string, unknown>
-                                                  >
-                                                : unknown;
+                                      : T extends "rects"
+                                        ? Rects
+                                        : T extends "asset"
+                                          ? AssetRef
+                                          : T extends "array"
+                                            ? readonly unknown[]
+                                            : T extends "object" | "bundle"
+                                              ? Readonly<
+                                                  Record<string, unknown>
+                                                >
+                                              : unknown;
 
 export type SerializableValueForType<T extends CascadeType> =
   T extends "texture"
@@ -299,6 +305,6 @@ export type SerializableValueForType<T extends CascadeType> =
         ? readonly JsonValue[]
         : T extends "object" | "bundle"
           ? Readonly<Record<string, JsonValue>>
-          : T extends "any" | NamespacedType
+          : T extends "any" | RetiredType | NamespacedType
             ? JsonValue
             : ValueForType<T>;

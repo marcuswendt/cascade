@@ -139,8 +139,12 @@ export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed"] as const;
  * and it is affine-invariant, so `Transform` and `CopyToPoints` are exactly
  * right on a curve without knowing it is one.
  *
- * `mesh` and `packed` are declared and unused, so that adding them later is a
- * new case in a switch rather than a change to the document format. The list is
+ * `mesh` is retired and never written: solids and surfaces are closed `poly`
+ * faces. Its slot stays because `Topology.kinds` stores a kind by its index, in
+ * saved and cached geometry too, so removing it would renumber `packed`.
+ *
+ * `packed` is declared and unused, so that adding it later is a new case in a
+ * switch rather than a change to the document format. The list is
  * deliberately open-ended rather than a closed pair: a volume is a primitive
  * kind in Houdini and will be one here, which is the direction the plan records.
  *

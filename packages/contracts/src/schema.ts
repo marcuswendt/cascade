@@ -1,5 +1,5 @@
 import { NODE_CATEGORIES } from "./definition.js";
-import { CORE_TYPES } from "./values.js";
+import { CORE_TYPES, RETIRED_TYPES } from "./values.js";
 
 type Schema = Readonly<Record<string, unknown>>;
 
@@ -26,7 +26,7 @@ function record(value: Schema): Schema {
 const description = { type: "string" } as const;
 const cascadeType = {
   anyOf: [
-    { enum: CORE_TYPES },
+    { enum: [...CORE_TYPES, ...Object.keys(RETIRED_TYPES)] },
     { type: "string", pattern: "^[a-z][a-z0-9-]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$" },
   ],
 } as const;

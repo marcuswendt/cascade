@@ -1,5 +1,6 @@
 import {
   canConnectTypes,
+  isRetiredType,
   CORE_TYPES as CONTRACT_CORE_TYPES,
   normalizeCascadeType,
   TYPE_COMPONENTS,
@@ -8,7 +9,7 @@ import {
   type ImageRef,
 } from '@cascade/contracts';
 
-export type { CascadeType, CoreType, ImageRef, Mesh, Polyline } from '@cascade/contracts';
+export type { CascadeType, CoreType, ImageRef, Polyline } from '@cascade/contracts';
 
 /**
  * Cascade's core data types — the vocabulary every node in a geometry and image
@@ -35,6 +36,14 @@ const CORE_SET = new Set<string>(CORE_TYPES);
 
 export function isCoreType(type: string): type is CoreType {
   return CORE_SET.has(type);
+}
+
+/** What the subnet Input and Output nodes offer as their type. */
+export const TYPE_CHOICES = CORE_TYPES.map(type => ({ value: type, label: type }));
+
+/** A subnet boundary's saved type: a retired one is kept as saved, an unknown one reads as `any`. */
+export function boundaryType(value: unknown): CascadeType {
+  return typeof value === 'string' && (isCoreType(value) || isRetiredType(value)) ? value : 'any';
 }
 
 /** `archive.item` -> `archive`; a core type has no namespace. */
@@ -102,7 +111,7 @@ export const TYPE_COLORS: Record<string, string> = {
   asset: 'var(--type-image)',
 
   points: 'var(--type-geometry)', lines: 'var(--type-geometry)', polyline: 'var(--type-geometry)',
-  mesh: 'var(--type-mesh)', rects: 'var(--type-geometry)', curves: 'var(--type-geometry)',
+  rects: 'var(--type-geometry)', curves: 'var(--type-geometry)',
 
   color: 'var(--type-color)',
   array: 'var(--type-array)',

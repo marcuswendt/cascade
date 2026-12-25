@@ -6,9 +6,7 @@
 import { Node } from '../../Node.js';
 import type { GraphHost } from '../../graphHost.js';
 import type { DataType } from '@/types/node.types';
-import { CORE_TYPES, isCoreType } from '@/types/coreTypes';
-
-const TYPE_CHOICES = CORE_TYPES.map(type => ({ value: type, label: type }));
+import { boundaryType, TYPE_CHOICES } from '@/types/coreTypes';
 
 export const nodeMetadata = {
   type: 'Output',
@@ -78,8 +76,7 @@ export class OutputNode extends Node {
   }
 
   get dataType(): DataType {
-    const value = this.props.dataType?.value;
-    return typeof value === 'string' && isCoreType(value) ? value : 'any';
+    return boundaryType(this.props.dataType?.value);
   }
 
   private update(): void {

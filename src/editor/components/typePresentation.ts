@@ -121,7 +121,7 @@ export function summarizeValue(value: unknown, type: string): string {
     const layers = texture.layers > 1 ? `, ${texture.layers} layers` : '';
     return `${size[0] ?? '?'} x ${size[1] ?? '?'}, ${texture.format ?? 'GPU texture'}${layers}`;
   }
-  if (['geometry', 'points', 'lines', 'polyline', 'mesh', 'rects'].includes(type)) {
+  if (['geometry', 'points', 'lines', 'polyline', 'rects'].includes(type)) {
     return geometryPresentation(value, type).countLabel;
   }
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'item' : 'items'}`;
@@ -182,20 +182,6 @@ export function geometryPresentation(value: unknown, type: string): GeometryPres
     }).filter((line: Point2[]) => line.length > 0);
     const vertices = result.paths.reduce((sum, path) => sum + path.length, 0);
     result.countLabel = `${result.paths.length} ${result.paths.length === 1 ? 'chain' : 'chains'} · ${vertices} vertices`;
-  } else if (type === 'mesh') {
-    const positions = Array.isArray(data?.positions) ? data.positions : [];
-    const vertices: Point2[] = [];
-    for (let index = 0; index + 1 < positions.length && vertices.length < MAX_GEOMETRY_ITEMS; index += 3) {
-      const candidate = point([positions[index], positions[index + 1]]);
-      if (candidate) vertices.push(candidate);
-    }
-    const indices = Array.isArray(data?.indices) ? data.indices : [];
-    for (let index = 0; index + 2 < indices.length && result.paths.length < MAX_GEOMETRY_ITEMS; index += 3) {
-      const triangle = [vertices[indices[index]], vertices[indices[index + 1]], vertices[indices[index + 2]]];
-      if (triangle.every(Boolean)) result.paths.push([...triangle, triangle[0]] as Point2[]);
-    }
-    result.points = vertices;
-    result.countLabel = `${Math.floor(positions.length / 3)} vertices · ${Math.floor(indices.length / 3)} ${indices.length === 3 ? 'triangle' : 'triangles'}`;
   } else if (type === 'rects') {
     const rects = Array.isArray(data) ? data : data?.rects;
     if (Array.isArray(rects)) {
