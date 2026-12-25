@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Delete`, `cascade.geo.Group`, `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Delete`, `cascade.geo.Group`, `cascade.geo.Normal`, `cascade.geo.Resample`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -825,6 +825,107 @@ Runs on `server`. Category `data`. Tags: model, ai, generate, generative, fal, g
 | `files` | `array` |  |  | Project paths of the media the call produced, in order. |
 | `cache` | `object` |  |  | state (hit, computed, unapproved, off), key, estimateUsd, provider, model. |
 
+### `cascade.geo.Attribute`
+
+Attribute — Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.
+
+Runs on `portable`. Category `adjust`. Tags: attribcreate, wrangle, noise, expression, colour, pscale, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `value` | `float` | `0` |  | The number to set when Type is Float or Integer. An expression reads it as value. |
+| `vector` | `vec4` | `[0,0,0,0]` |  | The numbers to set when Type is a vector; a shorter one takes the first two or three. An expression reads it as vector. |
+| `elementSize` | `vec3` | `[1,1,1]` |  | Size of the largest noise features on each axis. |
+| `offset` | `vec3` | `[0,0,0]` |  | Moves the noise; animate it to make the noise drift. |
+| `amplitude` | `float` | `1` |  | The noise runs from 0 to this. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `attributeName` | `string` | `"attribute1"` |  | Letters, digits and _, not starting with a digit. Cd is colour, pscale is size, N is the normal, P is position. |
+| `attributeClass` | `string` | `"point"` |  | What carries the attribute. Detail is one value for the whole geometry. |
+| `attributeType` | `string` | `"float"` |  | Integer drops the fraction. |
+| `setBy` | `string` | `"value"` |  | Where each element's value comes from. Noise reads the position. |
+| `text` | `string` | `""` |  | The text to set when Type is String and Set By is Value. |
+| `expression` | `string` | `"value"` |  | Evaluated for each element: @name and @P.y read attributes, @elemnum and @numelem count. A vector takes one number or a list, [@P.x, 0, 1]. For time, wire it to Value. |
+| `operation` | `string` | `"set"` |  | How the result joins the value already there. |
+| `group` | `string` | `""` |  | Change only these elements; empty is all. Takes any pattern the Group node's Base Group takes. Vertices are chosen by their primitive. |
+| `centered` | `bool` | `false` |  | Run from minus Amplitude to Amplitude. |
+| `octaves` | `int` | `1` | 1…16 | Layers of noise, each half the size of the last. |
+| `roughness` | `float` | `0.5` | 0…1 | Strength of each layer against the last. |
+| `seed` | `int` | `0` |  | Another number gives another noise. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.AttributePromote`
+
+Attribute Promote — Move attributes between points, vertices, primitives and the whole geometry.
+
+Runs on `portable`. Category `adjust`. Tags: attribpromote, average, convert, class, detail, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `attributes` | `string` | `""` |  | One or more names, separated by spaces. * and ? match, ^ takes out. P only when named outright. |
+| `originalClass` | `string` | `"point"` |  | Where the attribute is now. |
+| `newClass` | `string` | `"primitive"` |  | Where it goes. |
+| `method` | `string` | `"mean"` |  | How several values become one. Text takes Mode, First Match or Last Match. |
+| `newName` | `string` | `""` |  | Empty keeps the name. Only for a single attribute. |
+| `deleteOriginal` | `bool` | `true` |  | Remove the attribute from the original class. Point P always stays. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.AttributeTransfer`
+
+Attribute Transfer — Copy attributes from the nearest points or primitives of another geometry.
+
+Runs on `portable`. Category `adjust`. Tags: attribtransfer, nearest, proximity, falloff, copy, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Receives the attributes. |
+| `source` | `geometry` |  |  | Gives the attributes. |
+| `distance` | `float` | `1` |  | How far an attribute reaches when Limit Distance is on. |
+| `blendWidth` | `float` | `0` |  | Past Distance, fade back over this width to the value already there, or to zero without one. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `attributes` | `string` | `"*"` |  | Names separated by spaces. * and ? match, ^ takes out. P only when named outright. |
+| `attributeClass` | `string` | `"point"` |  | Points match by position, primitives by centre. |
+| `group` | `string` | `""` |  | Which elements receive; empty is all. Takes any pattern the Group node's Base Group takes. |
+| `sourceGroup` | `string` | `""` |  | Which elements of the source give; empty is all. |
+| `limitDistance` | `bool` | `false` |  | Leave elements further than Distance from the source as they were. |
+| `samples` | `int` | `1` |  | Average this many nearest elements, nearer ones counting more. Text and whole numbers always come from the nearest. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.Boolean`
 
 Boolean — Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.
@@ -1163,6 +1264,35 @@ Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, prev
 | --- | --- | --- | --- | --- |
 | `image` | `image` |  |  |  |
 | `asset` | `asset` |  |  |  |
+
+### `cascade.geo.Resample`
+
+Resample — Rebuild lines and curves as polylines with evenly spaced points.
+
+Runs on `portable`. Category `adjust`. Tags: curve, polyline, bezier, subdivide, even, spacing, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `length` | `float` | `0.1` |  | Segment length when Method is Length, above zero; adjusted so that whole segments fit. |
+| `segments` | `int` | `10` |  | Segments per primitive, or per edge, when Method is Segments. A closed primitive gets at least three. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `method` | `string` | `"length"` |  | Space points by segment length, or make a number of segments. |
+| `byEdge` | `bool` | `false` |  | Divide each edge on its own, so that corners stay. |
+| `group` | `string` | `""` |  | Primitives to resample; empty is all. Takes any pattern the Group node's Base Group takes. |
+| `curveU` | `string` | `""` |  | Name of a point attribute to receive how far along its curve each point is, 0 to 1. Empty writes none. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Polylines with their attributes blended and groups kept. Each has its own points; loose points stay. |
 
 ### `cascade.geo.Sphere`
 
@@ -2945,7 +3075,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
 
-**Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.)
+**Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

@@ -91,7 +91,7 @@ export const attributeDefinition = {
   label: "Attribute",
   description: "Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.",
   category: "adjust",
-  tags: ["attribcreate", "wrangle", "noise", "expression", "colour", "Cd", "pscale", "3d", "geometry"],
+  tags: ["attribcreate", "wrangle", "noise", "expression", "colour", "pscale", "3d", "geometry"],
   icon: "Tag",
   runsOn: "portable",
   inputs: {
@@ -127,9 +127,10 @@ export const attributeDefinition = {
       label: "Set By",
       control: "select",
       options: [{ value: "value", label: "Value" }, { value: "noise", label: "Noise" }, { value: "expression", label: "Expression" }],
+      description: "Where each element's value comes from. Noise reads the position.",
     },
     text: { type: "string", default: "", label: "String", description: "The text to set when Type is String and Set By is Value." },
-    expression: { type: "string", default: "value", label: "Expression", description: "Evaluated for each element: @name and @P.y read attributes, @elemnum and @numelem count. A vector takes one number or a list, [@P.x, 0, 1]. For time, wire it to Value." },
+    expression: { type: "string", default: "value", label: "Expression", control: "textarea", description: "Evaluated for each element: @name and @P.y read attributes, @elemnum and @numelem count. A vector takes one number or a list, [@P.x, 0, 1]. For time, wire it to Value." },
     operation: {
       type: "string",
       default: "set",
@@ -142,7 +143,7 @@ export const attributeDefinition = {
     centered: { type: "bool", default: false, label: "Center Noise", description: "Run from minus Amplitude to Amplitude." },
     octaves: { type: "int", default: 1, min: 1, max: 16, label: "Octaves", description: "Layers of noise, each half the size of the last." },
     roughness: { type: "float", default: 0.5, min: 0, max: 1, label: "Roughness", description: "Strength of each layer against the last." },
-    seed: { type: "int", default: 0, label: "Seed" },
+    seed: { type: "int", default: 0, label: "Seed", description: "Another number gives another noise." },
   },
 } as const satisfies NodeDefinition;
 
@@ -158,8 +159,8 @@ export const attributePromoteDefinition = {
   outputs: geometry,
   props: {
     attributes: { type: "string", default: "", label: "Original Name", description: "One or more names, separated by spaces. * and ? match, ^ takes out. P only when named outright." },
-    originalClass: { type: "string", default: "point", label: "Original Class", control: "select", options: classes },
-    newClass: { type: "string", default: "primitive", label: "New Class", control: "select", options: classes },
+    originalClass: { type: "string", default: "point", label: "Original Class", control: "select", options: classes, description: "Where the attribute is now." },
+    newClass: { type: "string", default: "primitive", label: "New Class", control: "select", options: classes, description: "Where it goes." },
     method: {
       type: "string",
       default: "mean",
@@ -228,6 +229,7 @@ export const resampleDefinition = {
       label: "Method",
       control: "select",
       options: [{ value: "length", label: "Length" }, { value: "segments", label: "Segments" }],
+      description: "Space points by segment length, or make a number of segments.",
     },
     byEdge: { type: "bool", default: false, label: "Resample by Polygon Edge", description: "Divide each edge on its own, so that corners stay." },
     group: { type: "string", default: "", label: "Group", description: "Primitives to resample; empty is all. Takes any pattern the Group node's Base Group takes." },

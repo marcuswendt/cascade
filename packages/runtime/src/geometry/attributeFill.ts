@@ -40,7 +40,7 @@ export interface AttributeFillOptions {
 export type ElementSource = (element: number) => unknown;
 
 /** The elements a group pattern selects; a vertex is in when its primitive is. */
-export function elementMask(geometry: Geometry, level: AttributeLevel, pattern: string): Uint8Array {
+function elementMask(geometry: Geometry, level: AttributeLevel, pattern: string): Uint8Array {
   if (level === "detail") return geometryError("group-level", "detail has one value and no groups; clear the group");
   if (level !== "vertex") return matchGroupPattern(geometry, level, pattern);
   const primitives = matchGroupPattern(geometry, "primitive", pattern);
