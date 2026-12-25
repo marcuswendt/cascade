@@ -47,6 +47,8 @@ export interface ParameterSlot {
   /** Declared with a default expression, so storing a plain value is a decision even when it equals the default. */
   readonly defaultExpression: boolean;
   readonly options: readonly unknown[] | undefined;
+  /** Further types a `vec3` input takes; the value is stored as given. */
+  readonly alsoAccepts?: readonly string[];
 }
 
 /**
@@ -79,6 +81,7 @@ export function parameterSlot(definition: NodeDefinition | undefined, name: stri
       hasDefault: "default" in input,
       defaultExpression: false,
       options: Array.isArray(input.options) ? input.options.map(optionValue) : undefined,
+      ...(Array.isArray(input.alsoAccepts) ? { alsoAccepts: input.alsoAccepts as string[] } : {}),
     };
   }
   const props = Object.keys(definition.props ?? {});
@@ -241,7 +244,10 @@ function writeStored(node: EditableNode, name: string, field: ParameterField, va
  * stores the string "300" while `scale 300` stores a number.
  */
 export function coerceValue(raw: unknown, slot: ParameterSlot, fromText: boolean, where: string): unknown {
-  const type = slot.type;
+  const also = slot.alsoAccepts ?? [];
+  // One number typed for a port that also takes a float is that float, not a short vector.
+  const single = also.includes("float") && (typeof raw === "number" || (fromText && typeof raw === "string" && !/[,[]/.test(raw)));
+  const type = single ? "float" : slot.type;
   let value = raw;
   if (fromText && typeof raw === "string") {
     value = type === "string" ? unquote(raw) : parseText(raw, type);
@@ -271,7 +277,8 @@ export function coerceValue(raw: unknown, slot: ParameterSlot, fromText: boolean
       const size = /^(?:vec|mat)(\d)i?$/.exec(type);
       if (size) {
         const length = type.startsWith("mat") ? Number(size[1]) ** 2 : Number(size[1]);
-        if (!Array.isArray(value) || value.length !== length || !value.every((n) => typeof n === "number" && Number.isFinite(n))) {
+        const pair = also.includes("vec2") && Array.isArray(value) && value.length === 2;
+        if (!Array.isArray(value) || (value.length !== length && !pair) || !value.every((n) => typeof n === "number" && Number.isFinite(n))) {
           fail(`${length} numbers, e.g. ${Array.from({ length }, () => "0").join(",")}`);
         }
         if (type.endsWith("i") && !(value as number[]).every(Number.isInteger)) fail(`${length} integers`);

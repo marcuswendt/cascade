@@ -153,6 +153,7 @@ export function attachDefinition(
     }
     node.in(name, input.default, {
       type: input.type as DataType,
+      ...(input.alsoAccepts ? { alsoAccepts: input.alsoAccepts } : {}),
       ...(input.min === undefined ? {} : { min: input.min }),
       ...(input.max === undefined ? {} : { max: input.max }),
       ...(input.step === undefined ? {} : { step: input.step }),

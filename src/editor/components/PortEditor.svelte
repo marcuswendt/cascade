@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Port chrome only. CoreValue owns all type presentation. */
+  import { widenToVec3 } from '@cascade/contracts';
   import { normalizeType, typeColor } from '@/types/coreTypes';
   import CoreValue from './CoreValue.svelte';
   import { inferCascadeType } from './typePresentation';
@@ -10,7 +11,10 @@
   export let onChange: ((value: any) => void) | null = null;
 
   $: declaredType = normalizeType(port?.dataType);
-  $: value = port?.value;
+  // An older graph's vec2 or number, shown and edited as the three numbers it stands for.
+  $: value = port?.options?.alsoAccepts && port.value != null
+    ? widenToVec3(port.value, port.defaultValue ?? [])
+    : port?.value;
   $: effectiveType = declaredType === 'any' ? inferCascadeType(value) : declaredType;
   $: connected = (port?.connections?.length ?? 0) > 0;
   $: readOnly = direction === 'output' || connected;

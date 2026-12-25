@@ -56,24 +56,36 @@ export const circleDefinition = {
 export const transformDefinition = {
   apiVersion: 1,
   label: "Transform",
-  description: "Translate, rotate and scale geometry about a pivot.",
+  description: "Scale, rotate and translate geometry about a pivot, in 2D or 3D.",
   category: "adjust",
-  tags: ["move", "rotate", "scale", "geometry", "pivot"],
+  tags: ["move", "rotate", "scale", "mirror", "geometry", "pivot", "3d"],
   icon: "Move",
   runsOn: "portable",
   inputs: {
-    geometry: { kind: "data", type: "geometry" },
-    translate: { kind: "data", type: "vec2", default: [0, 0] },
+    geometry: { kind: "data", type: "geometry", description: "2D geometry stays 2D unless the transform leaves the plane." },
+    translate: { kind: "data", type: "vec3", alsoAccepts: ["vec2"], default: [0, 0, 0] },
     rotate: {
       kind: "data",
-      type: "float",
-      default: 0,
-      description: "Degrees, counter-clockwise.",
+      type: "vec3",
+      alsoAccepts: ["float"],
+      default: [0, 0, 0],
+      description: "Degrees about x, y and z, counter-clockwise. One number turns about z.",
     },
-    scale: { kind: "data", type: "vec2", default: [1, 1] },
-    pivot: { kind: "data", type: "vec2", default: [0, 0] },
+    scale: { kind: "data", type: "vec3", alsoAccepts: ["vec2"], default: [1, 1, 1], description: "A negative value mirrors." },
+    uniformScale: { kind: "data", type: "float", default: 1, description: "Multiplies all three scales." },
+    pivot: { kind: "data", type: "vec3", alsoAccepts: ["vec2"], default: [0, 0, 0] },
   },
   outputs: { geometry: { kind: "data", type: "geometry" } },
+  props: {
+    rotateOrder: {
+      type: "string",
+      default: "xyz",
+      label: "Rotate Order",
+      control: "select",
+      options: ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"],
+      description: "First letter turns first.",
+    },
+  },
 } as const satisfies NodeDefinition;
 
 export const mergeDefinition = {

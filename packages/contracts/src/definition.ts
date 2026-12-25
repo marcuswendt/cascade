@@ -6,6 +6,7 @@ import type {
 } from "./capabilities.js";
 import type { BundleFieldDefinition, BundleFieldDefinitions } from "./bundle.js";
 import type {
+  AlsoAcceptedType,
   CascadeType,
   CoreType,
   JsonValue,
@@ -173,6 +174,14 @@ type SelectMetadata<T extends CascadeType> =
 type BundleInputMetadata<T extends CascadeType> = T extends "bundle"
   ? { readonly schema?: string; readonly fields?: readonly string[] }
   : { readonly schema?: never; readonly fields?: never };
+/**
+ * A `vec3` input that also takes a `vec2` or a `float`, wired or saved, so a
+ * node can gain a third dimension without breaking older graphs. The body gets
+ * the value as given; `widenToVec3` makes it three numbers.
+ */
+type AlsoAcceptsMetadata<T extends CascadeType> = [T] extends ["vec3"]
+  ? { readonly alsoAccepts?: readonly AlsoAcceptedType[] }
+  : { readonly alsoAccepts?: never };
 type BundleOutputMetadata<T extends CascadeType> = T extends "bundle"
   ? { readonly schema?: string; readonly fields?: BundleFieldDefinitions }
   : { readonly schema?: never; readonly fields?: never };
@@ -190,6 +199,7 @@ export type DataInputDefinition<T extends CascadeType> = {
 } & NumericMetadata<T> &
   AcceptMetadata<T> &
   SelectMetadata<T> &
+  AlsoAcceptsMetadata<T> &
   BundleInputMetadata<T>;
 export type InputDefinitionFor<E extends RuntimeEnvironment> =
   | TriggerInputDefinition
@@ -398,6 +408,11 @@ type BundleInputValue<I> = I extends {
 }
   ? { readonly [P in K]?: unknown }
   : Readonly<Record<string, unknown>>;
+type AlsoAcceptedValue<I> = I extends {
+  readonly alsoAccepts: readonly (infer A extends AlsoAcceptedType)[];
+}
+  ? ValueForType<A>
+  : never;
 type InputValue<I> = I extends TriggerInputDefinition
   ? TriggerEvent | undefined
   : I extends DataInputDefinition<"bundle">
@@ -408,8 +423,8 @@ type InputValue<I> = I extends TriggerInputDefinition
     ? I extends { readonly variadic: true }
       ? readonly ValueForType<T>[]
       : "default" extends keyof I
-        ? ValueForType<T>
-        : ValueForType<T> | undefined
+        ? ValueForType<T> | AlsoAcceptedValue<I>
+        : ValueForType<T> | AlsoAcceptedValue<I> | undefined
     : never;
 type OutputValue<O> = O extends TriggerOutputDefinition
   ? { trigger(payload?: JsonValue): void }

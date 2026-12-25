@@ -1,6 +1,6 @@
 import { isGeometrySerialized } from "./geometry.js";
 import { suggestName } from "./bundle.js";
-import { CORE_TYPES, isRetiredType, TYPE_COMPONENTS, type JsonValue } from "./values.js";
+import { ALSO_ACCEPTED_TYPES, CORE_TYPES, isRetiredType, TYPE_COMPONENTS, type JsonValue } from "./values.js";
 import type { NodeCapabilityName } from "./capabilities.js";
 import {
   NODE_CATEGORIES,
@@ -43,7 +43,7 @@ const TOP_FIELDS = fields(
   "apiVersion runsOn container capabilities gpuLimits source ioBound requires keys label description category tags replaces version icon inputs outputs props",
 );
 const DATA_FIELDS = fields(
-  "kind type default description variadic min max step accept control options schema fields",
+  "kind type default description variadic alsoAccepts min max step accept control options schema fields",
 );
 const OUTPUT_FIELDS = fields("kind type description schema fields");
 const PROP_FIELDS = fields(
@@ -80,6 +80,7 @@ const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
   keys: "0.23.0",
   file: "0.23.0",
   version: "0.26.3",
+  alsoAccepts: "0.27.0",
 };
 
 function unknownFields(
@@ -361,6 +362,19 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
         );
         continue;
       }
+      if (
+        section === "inputs" &&
+        "alsoAccepts" in raw &&
+        (type !== "vec3" ||
+          raw.variadic === true ||
+          !Array.isArray(raw.alsoAccepts) ||
+          !raw.alsoAccepts.every((item) => ALSO_ACCEPTED_TYPES.includes(item)))
+      )
+        add(
+          "invalid-also-accepts",
+          `alsoAccepts lists ${ALSO_ACCEPTED_TYPES.join(" or ")}, on a single vec3 input only`,
+          `${path}.alsoAccepts`,
+        );
       if (section !== "props") result.push(...bundleDiagnostics(raw, type, section, path));
       if (type === "texture" && environment === "server")
         add("texture-not-portable", "a server node cannot pass textures; use runsOn portable", `${path}.type`);

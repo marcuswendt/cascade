@@ -190,6 +190,17 @@ export function outputValue(
 }
 
 
+/** A value for a data input, saved or set: its own type, or one it also accepts. */
+export function inputValue(
+  value: unknown,
+  definition: { readonly type: string; readonly default?: unknown; readonly alsoAccepts?: readonly string[] },
+  path: string,
+): unknown {
+  const also = definition.alsoAccepts?.find((type) =>
+    type === "float" ? typeof value === "number" : Array.isArray(value) && value.length === TYPE_COMPONENTS[type]);
+  return runtimeValue(value, also ?? definition.type, !("default" in definition), path);
+}
+
 export function runtimeValue(
   value: unknown,
   type: string,

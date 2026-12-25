@@ -5,7 +5,7 @@ import {
   type CascadeType,
   type NodeDefinition,
 } from "@cascade/contracts";
-import { misuse, runtimeValue, snapshot } from "./runtimeValues.js";
+import { inputValue, misuse, runtimeValue, snapshot } from "./runtimeValues.js";
 import { deserializeChannel, isEmptyChannel } from "./animation/channel.js";
 import { isBoundProp } from "./params/index.js";
 import type { PropBinding } from "./params/index.js";
@@ -38,10 +38,9 @@ export function materialize(
     for (const saved of authored.inputs) {
       const definition = registration.definition.inputs?.[saved.name];
       if (definition?.kind === "data") {
-        inputs[saved.name] = runtimeValue(
+        inputs[saved.name] = inputValue(
           "defaultValue" in saved ? saved.defaultValue : saved.value,
-          definition.type,
-          !("default" in definition),
+          definition,
           `${authored.id}.${saved.name}`,
         );
       }
@@ -50,10 +49,9 @@ export function materialize(
     for (const [name, saved] of Object.entries(authored.inputs)) {
       const definition = registration.definition.inputs?.[name];
       if (definition?.kind === "data")
-        inputs[name] = runtimeValue(
+        inputs[name] = inputValue(
           saved,
-          definition.type,
-          !("default" in definition),
+          definition,
           `${authored.id}.${name}`,
         );
     }
@@ -418,7 +416,7 @@ export function materializeConnection(
   if (
     output.kind === "data" &&
     input.kind === "data" &&
-    !canConnectTypes(output.type, input.type)
+    !canConnectTypes(output.type, input.type, input.alsoAccepts)
   )
     misuse(
       "runtime/connection-type",

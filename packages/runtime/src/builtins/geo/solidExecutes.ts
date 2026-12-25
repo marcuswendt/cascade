@@ -14,7 +14,6 @@ import {
   type GridPlane,
   type SolidAxis,
 } from "../../geometry/solids.js";
-import { transform3DMatrix, transformGeometry3D, type RotateOrder } from "../../geometry/transform3d.js";
 import type {
   booleanDefinition,
   boxDefinition,
@@ -23,7 +22,6 @@ import type {
   normalDefinition,
   sphereDefinition,
   torusDefinition,
-  transform3DDefinition,
   tubeDefinition,
 } from "./solidDefinitions.js";
 
@@ -47,16 +45,6 @@ export function executeTorus({ inputs, props, outputs }: NodeExecutionContext<ty
 
 export function executeGrid({ inputs, props, outputs }: NodeExecutionContext<typeof gridDefinition>): void {
   outputs.geometry.set(gridGeometry({ ...inputs, plane: props.plane as GridPlane }));
-}
-
-export function executeTransform3D({ inputs, props, outputs }: NodeExecutionContext<typeof transform3DDefinition>): void {
-  const { geometry, ...parameters } = inputs;
-  outputs.geometry.set(
-    transformGeometry3D(
-      geometry ?? emptyGeometry(3),
-      transform3DMatrix({ ...parameters, rotateOrder: props.rotateOrder as RotateOrder }),
-    ),
-  );
 }
 
 export function executeNormal({ inputs, props, outputs }: NodeExecutionContext<typeof normalDefinition>): void {

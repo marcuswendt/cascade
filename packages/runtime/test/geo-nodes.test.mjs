@@ -113,7 +113,6 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Tube",
       "cascade.geo.Torus",
       "cascade.geo.Grid",
-      "cascade.geo.Transform3D",
       "cascade.geo.Normal",
       "cascade.geo.MeshCheck",
       "cascade.geo.Boolean",

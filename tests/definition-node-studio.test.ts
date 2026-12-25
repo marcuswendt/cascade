@@ -170,7 +170,6 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Tube',
       'cascade.geo.Torus',
       'cascade.geo.Grid',
-      'cascade.geo.Transform3D',
       'cascade.geo.Normal',
       'cascade.geo.MeshCheck',
       'cascade.geo.Boolean',

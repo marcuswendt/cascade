@@ -1,5 +1,5 @@
 /**
- * The solid generators, Transform3D, Normal and the mesh analysis. Edges and
+ * The solid generators, the 3D transform, Normal and the mesh analysis. Edges and
  * volumes are counted here from the raw arrays, not through `analyseMesh`, so
  * the generators and the checker are each held to something other than the other.
  */
@@ -109,7 +109,7 @@ describe('solid generators', () => {
   });
 });
 
-describe('Transform3D', () => {
+describe('3D transform', () => {
   const point = (g: Geometry, p: V3): Geometry => {
     const builder = new GeometryBuilder({ positionSize: 3 });
     builder.addPoints(p);

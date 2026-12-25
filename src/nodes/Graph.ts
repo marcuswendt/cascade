@@ -714,7 +714,7 @@ export class Graph implements GraphHost<Node> {
     // vec2i feeds vec2 because nothing is lost; vec2 into vec2i would silently
     // drop the fraction, and texture into image is a GPU readback — both are
     // real operations and belong in the graph rather than happening invisibly.
-    if (canConnect(fromType, toType)) {
+    if (canConnect(fromType, toType, toPort.options?.alsoAccepts)) {
       if (fromType === 'bundle' && toType === 'bundle'
         && !bundleSchemasCompatible(fromPort.options?.schema, toPort.options?.schema)) {
         return `Schema mismatch: connecting a ${fromPort.options.schema} bundle to an input that takes ${toPort.options.schema}`;

@@ -67,8 +67,8 @@ export function isIntegerType(type: string): boolean {
 /** Compatibility name retained for the Studio code while contracts owns the rule. */
 export const normalizeType = normalizeCascadeType;
 
-export function canConnect(fromType: string, toType: string): boolean {
-  return canConnectTypes(fromType, toType);
+export function canConnect(fromType: string, toType: string, alsoAccepts?: readonly string[]): boolean {
+  return canConnectTypes(fromType, toType, alsoAccepts);
 }
 
 // ------------------------------------------------------------------- colours

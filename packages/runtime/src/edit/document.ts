@@ -171,6 +171,7 @@ export interface PortInfo {
   readonly kind: "data" | "trigger";
   readonly type: string;
   readonly variadic: boolean;
+  readonly alsoAccepts?: readonly string[];
 }
 
 export interface NodePorts {
@@ -182,13 +183,14 @@ export interface NodePorts {
 export function portsFromDefinition(definition: NodeDefinition): NodePorts {
   const list = (record: Readonly<Record<string, unknown>> | undefined): PortInfo[] =>
     Object.entries(record ?? {}).map(([name, port], index) => {
-      const value = port as { kind?: string; type?: string; variadic?: boolean };
+      const value = port as { kind?: string; type?: string; variadic?: boolean; alsoAccepts?: readonly string[] };
       return {
         name,
         index,
         kind: value.kind === "trigger" ? "trigger" : "data",
         type: value.type ?? "any",
         variadic: value.variadic === true,
+        ...(value.alsoAccepts ? { alsoAccepts: value.alsoAccepts } : {}),
       };
     });
   return {
@@ -227,7 +229,7 @@ export function subnetPorts(children: readonly EditableNode[]): NodePorts {
 export function typesConnect(from: PortInfo | undefined, to: PortInfo | undefined): boolean {
   if (!from || !to) return true;
   if (from.kind !== to.kind) return false;
-  return from.kind === "trigger" || canConnectTypes(from.type, to.type);
+  return from.kind === "trigger" || canConnectTypes(from.type, to.type, to.alsoAccepts);
 }
 
 export function integer(value: unknown): number {

@@ -1,6 +1,6 @@
 import { validateNodeDefinition, type CascadeAbortSignal, type Diagnostic, type JsonValue } from "@cascade/contracts";
 import { CascadeRuntimeError } from "./error.js";
-import { misuse, runtimeError, runtimeValue, snapshot } from "./runtimeValues.js";
+import { inputValue, misuse, runtimeError, runtimeValue, snapshot } from "./runtimeValues.js";
 import { builtinNodeRegistrations } from "./builtins/index.js";
 import { MIN_FRAME } from "./expressions/time.js";
 import { graphSeed } from "./seed.js";
@@ -290,10 +290,9 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         "runtime/invalid-input",
         `${nodeId}.${inputName} is not a data input`,
       );
-    node.inputs[inputName] = runtimeValue(
+    node.inputs[inputName] = inputValue(
       value,
-      definition.type,
-      !("default" in definition),
+      definition,
       `${nodeId}.${inputName}`,
     );
   }
@@ -344,10 +343,9 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         inputDrafts.push([
           node,
           name,
-          runtimeValue(
+          inputValue(
             value,
-            definition.type,
-            !("default" in definition),
+            definition,
             `${nodeId}.${name}`,
           ),
         ]);

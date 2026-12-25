@@ -158,6 +158,8 @@ export interface PortOptions {
   hidden?: boolean;
   published?: boolean;
   multiline?: boolean;
+  /** A vec3 input that also takes these types; its value may then be two long, or a number. */
+  alsoAccepts?: readonly string[];
   /** Bundle ports: the schema name, if any (`format`, `signals`). */
   schema?: string;
   /** Bundle outputs: the fields the bundle carries, name to type. */

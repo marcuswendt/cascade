@@ -104,11 +104,29 @@ export function isRetiredType(type: string): type is RetiredType {
   return Object.prototype.hasOwnProperty.call(RETIRED_TYPES, type);
 }
 
-/** Shared widening rules for Studio, headless runtimes, and graph tooling. */
-export function canConnectTypes(source: string, target: string): boolean {
+/** The narrower types a `vec3` input may opt into with `alsoAccepts`. */
+export const ALSO_ACCEPTED_TYPES = ["vec2", "float"] as const;
+export type AlsoAcceptedType = (typeof ALSO_ACCEPTED_TYPES)[number];
+
+/**
+ * A value an `alsoAccepts` port took, as three numbers: a vec2 is x and y, a
+ * float is z, and `missing` (the port's default) supplies the rest. The node
+ * body receives the value as it was given and calls this when it wants three.
+ */
+export function widenToVec3(value: unknown, missing: readonly number[]): Vec3 {
+  const given = typeof value === "number" ? [undefined, undefined, value] : Array.isArray(value) ? value : [];
+  return [0, 1, 2].map((axis) => given[axis] ?? missing[axis] ?? 0) as unknown as Vec3;
+}
+
+/**
+ * Shared widening rules for Studio, headless runtimes, and graph tooling.
+ * `alsoAccepts` is the target port's own list of further types.
+ */
+export function canConnectTypes(source: string, target: string, alsoAccepts?: readonly string[]): boolean {
   const from = normalizeCascadeType(source);
   const to = normalizeCascadeType(target);
   return (
+    (alsoAccepts?.some((type) => canConnectTypes(from, type)) ?? false) ||
     from === to ||
     from === "any" ||
     to === "any" ||

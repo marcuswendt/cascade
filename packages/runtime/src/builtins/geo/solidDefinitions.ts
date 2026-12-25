@@ -123,35 +123,6 @@ export const gridDefinition = {
   },
 } as const satisfies NodeDefinition;
 
-export const transform3DDefinition = {
-  apiVersion: 1,
-  label: "Transform 3D",
-  description: "Scale, rotate and translate geometry in three dimensions about a pivot.",
-  category: "adjust",
-  tags: ["move", "rotate", "scale", "mirror", "pivot", "3d", "geometry"],
-  icon: "Move3d",
-  runsOn: "portable",
-  inputs: {
-    geometry: { kind: "data", type: "geometry", description: "2D geometry is lifted to z = 0 first." },
-    translate: { kind: "data", type: "vec3", default: [0, 0, 0] },
-    rotate: { kind: "data", type: "vec3", default: [0, 0, 0], description: "Degrees about x, y and z, counter-clockwise seen from the positive end of the axis." },
-    scale: { kind: "data", type: "vec3", default: [1, 1, 1], description: "A negative value mirrors, and the faces are rewound to stay outward." },
-    uniformScale: { kind: "data", type: "float", default: 1, description: "Multiplies all three scales." },
-    pivot: { kind: "data", type: "vec3", default: [0, 0, 0], description: "The point scale and rotation leave in place." },
-  },
-  outputs: geometry,
-  props: {
-    rotateOrder: {
-      type: "string",
-      default: "xyz",
-      label: "Rotate Order",
-      control: "select",
-      options: ["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"],
-      description: "The order the axis rotations are applied in, first letter first.",
-    },
-  },
-} as const satisfies NodeDefinition;
-
 export const normalDefinition = {
   apiVersion: 1,
   label: "Normal",
@@ -248,7 +219,6 @@ export const solidNodeDefinitions = Object.freeze([
   ["cascade.geo.Tube", tubeDefinition],
   ["cascade.geo.Torus", torusDefinition],
   ["cascade.geo.Grid", gridDefinition],
-  ["cascade.geo.Transform3D", transform3DDefinition],
   ["cascade.geo.Normal", normalDefinition],
   ["cascade.geo.MeshCheck", meshCheckDefinition],
   ["cascade.geo.Boolean", booleanDefinition],

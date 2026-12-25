@@ -1,5 +1,5 @@
 import { NODE_CATEGORIES } from "./definition.js";
-import { CORE_TYPES, RETIRED_TYPES } from "./values.js";
+import { ALSO_ACCEPTED_TYPES, CORE_TYPES, RETIRED_TYPES } from "./values.js";
 
 type Schema = Readonly<Record<string, unknown>>;
 
@@ -40,6 +40,7 @@ const dataProperties = {
   default: {},
   description,
   variadic: { type: "boolean" },
+  alsoAccepts: { type: "array", items: { enum: [...ALSO_ACCEPTED_TYPES] } },
   min: { type: "number" },
   max: { type: "number" },
   step: { type: "number", exclusiveMinimum: 0 },
@@ -72,7 +73,7 @@ const output = object(
   { kind: dataProperties.kind, type: dataProperties.type, description },
   ["kind", "type"],
 );
-const { kind: _kind, variadic: _variadic, ...propProperties } = dataProperties;
+const { kind: _kind, variadic: _variadic, alsoAccepts: _alsoAccepts, ...propProperties } = dataProperties;
 const prop = object(
   {
     ...propProperties,
