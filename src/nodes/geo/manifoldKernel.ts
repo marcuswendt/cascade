@@ -1,5 +1,5 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
-import type { SolidInput, SolidKernel, SolidResult } from '../../../packages/runtime/src/geometry/solidKernel.js';
+import type { SolidKernel, SolidMesh } from '../../../packages/runtime/src/geometry/solidKernel.js';
 
 /**
  * The solid kernel for every host: Manifold in WebAssembly, and the only file
@@ -45,47 +45,48 @@ export function createManifoldKernel(load: Load = loadManifold): SolidKernel {
   }
 
   return {
-    combine: (operation, a, b) => use((manifold, own): SolidResult => {
+    combine: (operation, a, b) => use((manifold, own): SolidMesh => {
       const { Manifold, Mesh64 } = manifold;
-      const origins = [...new Set([...a, ...b].map(({ origin }) => origin))];
-      const firstId = Manifold.reserveIDs(origins.length);
-      const solid = (input: SolidInput): Manifold => own(new Manifold(new Mesh64({
-        numProp: input.stride,
-        vertProperties: input.vertices,
-        triVerts: input.triangles,
-        runIndex: Uint32Array.of(0, input.triangles.length),
-        runOriginalID: Uint32Array.of(firstId + origins.indexOf(input.origin)),
-        faceID: input.faces,
+      const id = Manifold.reserveIDs(1);
+      const solid = ({ vertices, triangles, faces }: SolidMesh): Manifold => own(new Manifold(new Mesh64({
+        numProp: 3,
+        vertProperties: vertices,
+        triVerts: triangles,
+        runIndex: Uint32Array.of(0, triangles.length),
+        runOriginalID: Uint32Array.of(id),
+        faceID: faces,
       })));
+      const read = (from: Manifold): SolidMesh => {
+        const status = from.status();
+        if (status !== 'NoError') throw new Error(status);
+        const { vertProperties, triVerts, faceID } = from.getMesh64();
+        return { vertices: vertProperties, triangles: triVerts, faces: faceID };
+      };
       const joined = (set: readonly Manifold[]): Manifold => (set.length === 1 ? set[0]! : own(Manifold.union(set)));
       const setA = a.map(solid);
       const setB = b.map(solid);
-      const result = operation === 'union'
+      const result = read(operation === 'union'
         ? joined([...setA, ...setB])
         : operation === 'intersect'
           ? own(Manifold.intersection([joined(setA), joined(setB)]))
-          : setB.length ? own(Manifold.difference([joined(setA), ...setB])) : joined(setA);
-      const status = result.status();
-      if (status !== 'NoError') throw new Error(status);
-      const mesh = result.getMesh64();
-      return {
-        stride: mesh.numProp,
-        vertices: mesh.vertProperties,
-        triangles: mesh.triVerts,
-        faces: mesh.faceID,
-        runs: Array.from(mesh.runOriginalID, (id, run) => ({
-          origin: origins[id - firstId]!,
-          start: mesh.runIndex[run]! / 3,
-          end: mesh.runIndex[run + 1]! / 3,
-        })),
-        mergeFrom: mesh.mergeFromVert,
-        mergeTo: mesh.mergeToVert,
-      };
+          : setB.length ? own(Manifold.difference([joined(setA), ...setB])) : joined(setA));
+      // Manifold merges faces only within one mesh, so faces shared between meshes need the result read back as one.
+      return result.triangles.length && sharesFaces([...a, ...b]) ? read(own(solid(result).simplify())) : result;
     }),
 
     triangulate: (polygons) => use((manifold) =>
       polygons.map((polygon) => manifold.triangulate([polygon.map(([x, y]) => [x, y] as [number, number])]))),
   };
+}
+
+/** Whether any face number appears in more than one mesh. */
+function sharesFaces(meshes: readonly SolidMesh[]): boolean {
+  const owner = new Map<number, SolidMesh>();
+  return meshes.some((mesh) => mesh.faces.some((face) => {
+    const first = owner.get(face);
+    if (!first) owner.set(face, mesh);
+    return first !== undefined && first !== mesh;
+  }));
 }
 
 const text = (error: unknown): string => (error instanceof Error ? error.message : String(error));
