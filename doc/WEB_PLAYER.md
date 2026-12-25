@@ -89,7 +89,7 @@ serialized and playback coalesces requests instead of building a catch-up queue.
 Output selection defaults to the last renderable output in the run result;
 select a node and port explicitly when a graph has several deliverables. Images/SVG and
 geometry/scenes are displayable; scene rendering currently uses the shared CPU
-wireframe/point renderer, not a shaded GPU renderer. Camera conventions match
+renderer (lines, points and flat-shaded solids), not a GPU renderer. Camera conventions match
 Studio and offline rendering. For durable image retention, obtain a Blob:
 image references returned by `getOutput` are current-frame references, not an
 archive of every rendered frame.

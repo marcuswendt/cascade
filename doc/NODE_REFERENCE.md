@@ -2400,7 +2400,7 @@ Runs on `portable`. Category `generate`. Tags: particles, lines, history, polyli
 
 ### `cascade.scene.Light`
 
-Light — A light, following Houdini's /obj/hlight. Nothing shades with lights yet — the viewport draws wireframe and points.
+Light — A light, following Houdini's /obj/hlight. Nothing shades with lights yet — solids are lit from the camera.
 
 Runs on `portable`. Category `generate`. Tags: 3d, lighting, point, distant, ambient.
 

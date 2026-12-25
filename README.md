@@ -18,7 +18,7 @@ under the MIT license. [Getting started and features](https://cascade.field.io).
 - Project-native `.cascade` files, assets, presets, and Git-backed version history.
 - Nested subnets with persistent hierarchy.
 - Geometry-native particles, explicit Feedback loops, bounded simulation checkpoints, and printable trail geometry.
-- Scenes with cameras and lights, a 3D Viewer, and shared CPU wireframe/point rendering.
+- Scenes with cameras and lights, a 3D Viewer, and shared CPU rendering of lines, points and flat-shaded solids.
 - Expressions on parameters, with Houdini's variables and functions: `$F`, `$FF`, `$T`, `$FPS`, and `ch()` to read another parameter.
 - Keyframe channels on parameters, edited through a timeline panel with transport, playhead, scrubbing, and a dope sheet.
 - Offline rendering with `cascade run`: Skia for Canvas2D, optional Dawn for compatible WebGPU nodes, and `--frames 1-100` for numbered image sequences.

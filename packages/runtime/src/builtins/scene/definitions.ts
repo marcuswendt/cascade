@@ -163,7 +163,7 @@ const lightDefinition = {
   apiVersion: 1,
   label: "Light",
   description:
-    "A light, following Houdini's /obj/hlight. Nothing shades with lights yet — the viewport draws wireframe and points.",
+    "A light, following Houdini's /obj/hlight. Nothing shades with lights yet — solids are lit from the camera.",
   category: "generate",
   tags: ["3d", "lighting", "point", "distant", "ambient"],
   icon: "Lightbulb",
