@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutTopDownGrouped } from '@/utils/groupedAutoLayout';
+import { layoutTopDownGrouped } from '../packages/runtime/src/layout/grouped.js';
 
 const box = (id: string, width = 240, height = 104, decorative = false) => ({ id, width, height, decorative });
 const rect = (

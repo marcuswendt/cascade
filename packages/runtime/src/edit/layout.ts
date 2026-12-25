@@ -1,7 +1,7 @@
 /**
  * Where an agent-created node goes on the canvas.
  *
- * Not a graph layout. Studio has one (`src/utils/autoLayout.ts`) and running it
+ * Not a graph layout. That is `layout/levels.ts` (`cascade graph layout`); running it
  * on every agent edit would move every node the author placed by hand, which
  * is the opposite of a minimal diff. This places ONE node, among siblings that
  * stay where they are, so that opening Studio after an agent session shows the

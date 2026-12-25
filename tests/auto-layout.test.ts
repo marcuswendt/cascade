@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutTopDown } from '@/utils/autoLayout';
+import { layoutTopDown } from '../packages/runtime/src/layout/topDown.js';
 
 describe('layoutTopDown', () => {
   it('is deterministic and returns positions only for authored nodes', () => {

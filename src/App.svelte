@@ -1118,9 +1118,10 @@
   async function cleanUpLayout() {
     if (!graph) return;
     // Loaded on use: layout is not part of first paint.
-    const [{ edgesFromConnections }, { layoutTopDownGrouped }] = await Promise.all([
-      import('@/utils/autoLayout'),
-      import('@/utils/groupedAutoLayout'),
+    // The same code as `cascade graph layout`; Studio only measures instead of estimating.
+    const [{ edgesFromConnections }, { layoutLevels }] = await Promise.all([
+      import('../packages/runtime/src/layout/topDown.js'),
+      import('../packages/runtime/src/layout/levels.js'),
     ]);
     const activeGraph = graph;
     recordHistory();
@@ -1149,45 +1150,30 @@
     });
 
     const annotationIds = new Set(activeGraph.annotations.map(annotation => annotation.id));
-    const parents = new Set(activeGraph.elements.map(element => element.parent ?? null));
-    for (const parent of parents) {
-      const elements = activeGraph.elements.filter(element => (element.parent ?? null) === parent);
-      const ids = new Set(elements.map(element => element.id));
-      const groups = activeGraph.annotations
-        .filter(annotation => annotation.type === 'Group' && (annotation.parent ?? null) === parent)
-        .map(annotation => ({ id: annotation.id, members: [...(annotation.containedElements ?? [])] }));
-      const owned = new Set(groups.flatMap(group => group.members));
-      const layoutElements = elements
-        .filter(element => element.type !== 'Group')
-        .map(element => {
-          const measured = sizes.get(element.id);
-          const annotation = activeGraph.getAnnotation(element.id);
-          return {
-            id: element.id,
-            width: measured?.width ?? annotation?.size?.width ?? 240,
-            height: measured?.height ?? annotation?.size?.height ?? 104,
-            decorative: annotationIds.has(element.id) && !owned.has(element.id),
-          };
-        });
-      const edges = edgesFromConnections(activeGraph.connections).filter(edge => ids.has(edge.from) && ids.has(edge.to));
-      const result = layoutTopDownGrouped(layoutElements, edges, groups);
-
-      for (const [id, next] of result.positions) {
-        const element = activeGraph.getElement(id) as any;
-        if (!element || (element.parent ?? null) !== parent) continue;
-        const dx = next.x - element.position.x;
-        const dy = next.y - element.position.y;
-        element.position = next;
-        if (element.endPosition) element.endPosition = { x: element.endPosition.x + dx, y: element.endPosition.y + dy };
-        if (element.points) element.points = element.points.map((point: { x: number; y: number }) => ({
-          x: point.x + dx,
-          y: point.y + dy,
-        }));
-      }
-      for (const [id, size] of result.groupSizes) {
-        const group = activeGraph.getAnnotation(id);
-        if (group && (group.parent ?? null) === parent) group.size = size;
-      }
+    const result = layoutLevels(activeGraph.elements.map(element => {
+      const annotation = activeGraph.getAnnotation(element.id);
+      const measured = sizes.get(element.id);
+      return {
+        id: element.id,
+        parent: element.parent ?? null,
+        width: measured?.width ?? annotation?.size?.width ?? 240,
+        height: measured?.height ?? annotation?.size?.height ?? 104,
+        annotation: annotationIds.has(element.id),
+        ...(annotation?.type === 'Group' ? { members: [...(annotation.containedElements ?? [])] } : {}),
+      };
+    }), edgesFromConnections(activeGraph.connections));
+    for (const [id, next] of result.positions) {
+      const element = activeGraph.getElement(id) as any;
+      if (!element) continue;
+      const dx = next.x - element.position.x;
+      const dy = next.y - element.position.y;
+      element.position = next;
+      if (element.endPosition) element.endPosition = { x: element.endPosition.x + dx, y: element.endPosition.y + dy };
+      if (element.points) element.points = element.points.map((point: { x: number; y: number }) => ({ x: point.x + dx, y: point.y + dy }));
+    }
+    for (const [id, size] of result.groupSizes) {
+      const group = activeGraph.getAnnotation(id);
+      if (group) group.size = size;
     }
     graph.elements = [...graph.elements];
     bumpGraphStructure();

@@ -15,6 +15,8 @@ import { layoutLevels, type LevelElement } from "../layout/levels.js";
 import { parentOf, positionOf, readWire, setPosition, type EditableDocument, type EditableNode, type JsonObject, type NodePorts, type Wire } from "./document.js";
 
 export interface LayoutDocumentResult {
+  /** How many nodes and annotations were laid out (moved or already in place). */
+  readonly elements: number;
   readonly moved: string[];
   readonly levels: string[];
 }
@@ -107,7 +109,7 @@ export function layoutDocument(
   }
 
   const laid = [...new Set(elements.map((element) => element.parent))].filter((parent) => !levels || levels.has(parent));
-  return { moved, levels: laid.map((parent) => parent ?? "root").sort() };
+  return { elements: positions.size, moved, levels: laid.map((parent) => parent ?? "root").sort() };
 }
 
 function shift(point: unknown, dx: number, dy: number): unknown {
