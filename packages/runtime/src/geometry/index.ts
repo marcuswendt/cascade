@@ -14,6 +14,7 @@ export * from "./attributes.js";
 export * from "./boolean.js";
 export * from "./builder.js";
 export * from "./copy.js";
+export * from "./cubic.js";
 export * from "./delete.js";
 export * from "./elementExpression.js";
 export * from "./faces.js";

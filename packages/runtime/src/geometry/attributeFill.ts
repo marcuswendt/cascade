@@ -10,6 +10,7 @@ import {
 
 import { valueNoise } from "../pop/forces.js";
 import {
+  checkAttributeName,
   createStringAttribute,
   geometryError,
   hasAttribute,
@@ -54,6 +55,7 @@ export function fillAttribute(geometry: Geometry, options: AttributeFillOptions,
   const { level, name, type, group = "", operation = "set" } = options;
   const size = type === "string" ? 1 : (options.size ?? 1);
   const path = `${level}.${name}`;
+  checkAttributeName(name);
   const count = levelCount(geometry, level);
   const mask = group.trim() === "" ? undefined : elementMask(geometry, level, group);
   const existing = attributeAt(geometry, level, name);
@@ -105,7 +107,9 @@ export function fillAttribute(geometry: Geometry, options: AttributeFillOptions,
     }
   }
   if (level === "detail") return setDetail(geometry, name, size === 1 ? data[0]! : Array.from(data));
-  const storage = type === "integer" ? "i32" : before?.storage === "f32" ? "f32" : "f64";
+  // Whole numbers written to part of a float attribute leave the rest its fractions.
+  const float = before?.storage === "f32" || before?.storage === "f64";
+  const storage = type === "integer" && !(mask && float) ? "i32" : before?.storage === "f32" ? "f32" : "f64";
   return setAttribute(geometry, level, name, { storage, size, data: attributeArrayFrom(storage, data) });
 }
 
@@ -163,7 +167,7 @@ function elementPosition(geometry: Geometry, level: AttributeLevel): (element: n
   if (level === "detail") return () => 0;
   if (level === "primitive") {
     const axes = [0, 1, 2].map((axis) => primitiveCentre(geometry, axis));
-    return (primitive, axis) => axes[axis]!(primitive);
+    return (primitive, axis) => axes[axis]!(primitive) || 0;
   }
   const position = positionReader(geometry);
   if (level === "point") return position;

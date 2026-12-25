@@ -6,6 +6,12 @@ import type { NodeDefinition } from "@cascade/contracts";
  */
 
 const geometry = { geometry: { kind: "data", type: "geometry" } } as const;
+const classes = [
+  { value: "point", label: "Point" },
+  { value: "vertex", label: "Vertex" },
+  { value: "primitive", label: "Primitive" },
+  { value: "detail", label: "Detail" },
+] as const;
 
 export const groupDefinition = {
   apiVersion: 1,
@@ -80,7 +86,160 @@ export const deleteDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const attributeDefinition = {
+  apiVersion: 1,
+  label: "Attribute",
+  description: "Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.",
+  category: "adjust",
+  tags: ["attribcreate", "wrangle", "noise", "expression", "colour", "Cd", "pscale", "3d", "geometry"],
+  icon: "Tag",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    value: { kind: "data", type: "float", default: 0, description: "The number to set when Type is Float or Integer. An expression reads it as value." },
+    vector: { kind: "data", type: "vec4", default: [0, 0, 0, 0], description: "The numbers to set when Type is a vector; a shorter one takes the first two or three. An expression reads it as vector." },
+    elementSize: { kind: "data", type: "vec3", default: [1, 1, 1], description: "Size of the largest noise features on each axis." },
+    offset: { kind: "data", type: "vec3", default: [0, 0, 0], description: "Moves the noise; animate it to make the noise drift." },
+    amplitude: { kind: "data", type: "float", default: 1, description: "The noise runs from 0 to this." },
+  },
+  outputs: geometry,
+  props: {
+    attributeName: { type: "string", default: "attribute1", label: "Name", description: "Letters, digits and _, not starting with a digit. Cd is colour, pscale is size, N is the normal, P is position." },
+    attributeClass: { type: "string", default: "point", label: "Class", control: "select", options: classes, description: "What carries the attribute. Detail is one value for the whole geometry." },
+    attributeType: {
+      type: "string",
+      default: "float",
+      label: "Type",
+      control: "select",
+      options: [
+        { value: "float", label: "Float" },
+        { value: "integer", label: "Integer" },
+        { value: "vector2", label: "Vector 2" },
+        { value: "vector", label: "Vector" },
+        { value: "vector4", label: "Vector 4" },
+        { value: "string", label: "String" },
+      ],
+      description: "Integer drops the fraction.",
+    },
+    setBy: {
+      type: "string",
+      default: "value",
+      label: "Set By",
+      control: "select",
+      options: [{ value: "value", label: "Value" }, { value: "noise", label: "Noise" }, { value: "expression", label: "Expression" }],
+    },
+    text: { type: "string", default: "", label: "String", description: "The text to set when Type is String and Set By is Value." },
+    expression: { type: "string", default: "value", label: "Expression", description: "Evaluated for each element: @name and @P.y read attributes, @elemnum and @numelem count. A vector takes one number or a list, [@P.x, 0, 1]. For time, wire it to Value." },
+    operation: {
+      type: "string",
+      default: "set",
+      label: "Operation",
+      control: "select",
+      options: [{ value: "set", label: "Set" }, { value: "add", label: "Add" }, { value: "multiply", label: "Multiply" }],
+      description: "How the result joins the value already there.",
+    },
+    group: { type: "string", default: "", label: "Group", description: "Change only these elements; empty is all. Takes any pattern the Group node's Base Group takes. Vertices are chosen by their primitive." },
+    centered: { type: "bool", default: false, label: "Center Noise", description: "Run from minus Amplitude to Amplitude." },
+    octaves: { type: "int", default: 1, min: 1, max: 16, label: "Octaves", description: "Layers of noise, each half the size of the last." },
+    roughness: { type: "float", default: 0.5, min: 0, max: 1, label: "Roughness", description: "Strength of each layer against the last." },
+    seed: { type: "int", default: 0, label: "Seed" },
+  },
+} as const satisfies NodeDefinition;
+
+export const attributePromoteDefinition = {
+  apiVersion: 1,
+  label: "Attribute Promote",
+  description: "Move attributes between points, vertices, primitives and the whole geometry.",
+  category: "adjust",
+  tags: ["attribpromote", "average", "convert", "class", "detail", "3d", "geometry"],
+  icon: "ArrowUp",
+  runsOn: "portable",
+  inputs: geometry,
+  outputs: geometry,
+  props: {
+    attributes: { type: "string", default: "", label: "Original Name", description: "One or more names, separated by spaces. * and ? match, ^ takes out. P only when named outright." },
+    originalClass: { type: "string", default: "point", label: "Original Class", control: "select", options: classes },
+    newClass: { type: "string", default: "primitive", label: "New Class", control: "select", options: classes },
+    method: {
+      type: "string",
+      default: "mean",
+      label: "Promotion Method",
+      control: "select",
+      options: [
+        { value: "mean", label: "Average" },
+        { value: "median", label: "Median" },
+        { value: "mode", label: "Mode" },
+        { value: "min", label: "Minimum" },
+        { value: "max", label: "Maximum" },
+        { value: "sum", label: "Sum" },
+        { value: "first", label: "First Match" },
+        { value: "last", label: "Last Match" },
+      ],
+      description: "How several values become one. Text takes Mode, First Match or Last Match.",
+    },
+    newName: { type: "string", default: "", label: "New Name", description: "Empty keeps the name. Only for a single attribute." },
+    deleteOriginal: { type: "bool", default: true, label: "Delete Original", description: "Remove the attribute from the original class. Point P always stays." },
+  },
+} as const satisfies NodeDefinition;
+
+export const attributeTransferDefinition = {
+  apiVersion: 1,
+  label: "Attribute Transfer",
+  description: "Copy attributes from the nearest points or primitives of another geometry.",
+  category: "adjust",
+  tags: ["attribtransfer", "nearest", "proximity", "falloff", "copy", "3d", "geometry"],
+  icon: "ArrowRightLeft",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Receives the attributes." },
+    source: { kind: "data", type: "geometry", description: "Gives the attributes." },
+    distance: { kind: "data", type: "float", default: 1, min: 0, description: "How far an attribute reaches when Limit Distance is on." },
+    blendWidth: { kind: "data", type: "float", default: 0, min: 0, description: "Past Distance, fade back over this width to the value already there, or to zero without one." },
+  },
+  outputs: geometry,
+  props: {
+    attributes: { type: "string", default: "*", label: "Attributes", description: "Names separated by spaces. * and ? match, ^ takes out. P only when named outright." },
+    attributeClass: { type: "string", default: "point", label: "Class", control: "select", options: classes.filter(({ value }) => value === "point" || value === "primitive"), description: "Points match by position, primitives by centre." },
+    group: { type: "string", default: "", label: "Group", description: "Which elements receive; empty is all. Takes any pattern the Group node's Base Group takes." },
+    sourceGroup: { type: "string", default: "", label: "Source Group", description: "Which elements of the source give; empty is all." },
+    limitDistance: { type: "bool", default: false, label: "Limit Distance", description: "Leave elements further than Distance from the source as they were." },
+    samples: { type: "int", default: 1, min: 1, label: "Max Sample Count", description: "Average this many nearest elements, nearer ones counting more. Text and whole numbers always come from the nearest." },
+  },
+} as const satisfies NodeDefinition;
+
+export const resampleDefinition = {
+  apiVersion: 1,
+  label: "Resample",
+  description: "Rebuild lines and curves as polylines with evenly spaced points.",
+  category: "adjust",
+  tags: ["curve", "polyline", "bezier", "subdivide", "even", "spacing", "geometry"],
+  icon: "Spline",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    length: { kind: "data", type: "float", default: 0.1, min: 0, description: "Segment length when Method is Length, above zero; adjusted so that whole segments fit." },
+    segments: { kind: "data", type: "int", default: 10, min: 1, description: "Segments per primitive, or per edge, when Method is Segments. A closed primitive gets at least three." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Polylines with their attributes blended and groups kept. Each has its own points; loose points stay." } },
+  props: {
+    method: {
+      type: "string",
+      default: "length",
+      label: "Method",
+      control: "select",
+      options: [{ value: "length", label: "Length" }, { value: "segments", label: "Segments" }],
+    },
+    byEdge: { type: "bool", default: false, label: "Resample by Polygon Edge", description: "Divide each edge on its own, so that corners stay." },
+    group: { type: "string", default: "", label: "Group", description: "Primitives to resample; empty is all. Takes any pattern the Group node's Base Group takes." },
+    curveU: { type: "string", default: "", label: "Curve U Attribute", description: "Name of a point attribute to receive how far along its curve each point is, 0 to 1. Empty writes none." },
+  },
+} as const satisfies NodeDefinition;
+
 export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Group", groupDefinition],
   ["cascade.geo.Delete", deleteDefinition],
+  ["cascade.geo.Attribute", attributeDefinition],
+  ["cascade.geo.AttributePromote", attributePromoteDefinition],
+  ["cascade.geo.AttributeTransfer", attributeTransferDefinition],
+  ["cascade.geo.Resample", resampleDefinition],
 ] as const);

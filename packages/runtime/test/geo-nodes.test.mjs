@@ -12,6 +12,7 @@ import {
   primitivePoints,
   rectangleGeometry,
   readAttribute,
+  getPosition,
   resampleGeometry,
   setGroup,
   transformGeometry,
@@ -118,6 +119,10 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Boolean",
       "cascade.geo.Group",
       "cascade.geo.Delete",
+      "cascade.geo.Attribute",
+      "cascade.geo.AttributePromote",
+      "cascade.geo.AttributeTransfer",
+      "cascade.geo.Resample",
     ],
   );
   for (const registration of geoNodeRegistrations) {
@@ -394,11 +399,12 @@ test("SvgExport writes C commands for a curve and L commands for a polyline", ()
   assert.doesNotMatch(polygon, / C /);
 });
 
-test("resample refuses a curve rather than reading its handles as vertices", () => {
-  assert.throws(
-    () => resampleGeometry(circleGeometry({}), { count: 16 }),
-    (error) => /geometry\/curve-resample/.test(error.message),
-  );
+test("resample follows a curve rather than reading its handles as vertices", () => {
+  const round = resampleGeometry(circleGeometry({ radius: [1, 1] }), { count: 16 });
+  assert.equal(primitiveKind(round, 0), "poly");
+  assert.equal(round.pointCount, 16);
+  for (let point = 0; point < 16; point += 1)
+    assert.ok(Math.abs(Math.hypot(...getPosition(round, point)) - 1) < 3e-4);
   // A geometry with no curve in it resamples as before.
   const line = new GeometryBuilder();
   line.addPolygon([0, 0, 4, 0]);

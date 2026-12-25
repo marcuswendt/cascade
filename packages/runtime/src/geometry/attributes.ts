@@ -31,6 +31,12 @@ export function geometryError(code: string, message: string): never {
   throw new TypeError(`geometry/${code}: ${message}`);
 }
 
+/** Refuse a name that patterns and expressions could not read back. */
+export function checkAttributeName(name: string): void {
+  if (!/^[A-Za-z_]\w*$/.test(name))
+    geometryError("attribute-name", `"${name}" is not an attribute name; use letters, digits and _, not starting with a digit`);
+}
+
 /** The attribute set at an element level. */
 export function attributeSet(
   geometry: Geometry,

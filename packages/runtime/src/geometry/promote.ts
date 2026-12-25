@@ -13,6 +13,7 @@ import {
 } from "@cascade/contracts";
 
 import {
+  checkAttributeName,
   createStringAttribute,
   geometryError,
   readString,
@@ -180,6 +181,7 @@ export function promoteAttribute(
 ): Geometry {
   const { name, from, to, reduction } = options;
   const target = options.as ?? name;
+  if (target !== name) checkAttributeName(target);
   if (from === "point" && name === POSITION_ATTRIBUTE && !options.keepSource)
     geometryError("remove-position", "point.P cannot be promoted away; pass keepSource");
   const source: AnyAttribute | DetailValue | undefined =

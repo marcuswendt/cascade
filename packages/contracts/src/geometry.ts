@@ -148,9 +148,10 @@ export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed"] as const;
  * deliberately open-ended rather than a closed pair: a volume is a primitive
  * kind in Houdini and will be one here, which is the direction the plan records.
  *
- * Operations that measure along a primitive (arc length, resampling) are
- * linear-only today and must refuse a `bezier` rather than read its handles as
- * vertices, which would produce a subtly wrong shape instead of an error.
+ * Resampling follows a `bezier` along the curve and returns a `poly`. The plain
+ * length reads (`arcLengths`) are linear-only and must refuse a `bezier` rather
+ * than read its handles as vertices, which would produce a subtly wrong number
+ * instead of an error.
  */
 export type PrimitiveKind = (typeof PRIMITIVE_KINDS)[number];
 

@@ -52,7 +52,9 @@ export function transferAttributes(target: Geometry, source: Geometry, options: 
     const found = search(places[element * 3]!, places[element * 3 + 1]!, places[element * 3 + 2]!, width, limit);
     if (found.length === 0) continue;
     const first = found[0]!.distance;
-    mix[element] = distance === undefined || first <= distance ? 1 : 1 - (first - distance) / blendWidth;
+    // Squaring in the search can let a distance through a rounding error past
+    // the limit, which without a blend width still counts as reached.
+    mix[element] = distance === undefined || first <= distance || blendWidth === 0 ? 1 : Math.max(0, 1 - (first - distance) / blendWidth);
     // Inverse square distance; relative to the nearest, so it cannot overflow.
     let total = 0;
     const share = found.map((hit, rank) => {

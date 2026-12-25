@@ -1,7 +1,14 @@
 import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
-import { deleteDefinition, groupDefinition } from "./controlDefinitions.js";
+import {
+  attributeDefinition,
+  attributePromoteDefinition,
+  attributeTransferDefinition,
+  deleteDefinition,
+  groupDefinition,
+  resampleDefinition,
+} from "./controlDefinitions.js";
 import { geoModuleId } from "./namespace.js";
 import * as definitions from "./solidDefinitions.js";
 
@@ -32,4 +39,8 @@ export const solidNodeRegistrations = Object.freeze([
 export const controlNodeRegistrations = Object.freeze([
   lazy("Group", groupDefinition, async () => (await controls()).executeGroup),
   lazy("Delete", deleteDefinition, async () => (await controls()).executeDelete),
+  lazy("Attribute", attributeDefinition, async () => (await controls()).executeAttribute),
+  lazy("AttributePromote", attributePromoteDefinition, async () => (await controls()).executeAttributePromote),
+  lazy("AttributeTransfer", attributeTransferDefinition, async () => (await controls()).executeAttributeTransfer),
+  lazy("Resample", resampleDefinition, async () => (await controls()).executeResample),
 ] as DefinitionNodeRegistration[]);
