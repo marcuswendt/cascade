@@ -256,14 +256,14 @@ function placeFor(document: EditableDocument, annotation: JsonObject): Point {
   };
 }
 
-/** Where an element is drawn. The document has no node sizes: a body is 80 by 36 with its name to the right. */
+/** Where an element is drawn. The document has no node sizes: a body is 80 by 36 between two port rows, 62 in all, with its name to the right. */
 function boxOf(element: EditableNode): { x: number; y: number; width: number; height: number } {
   const { x, y } = positionOf(element);
   const size = element.size as { width?: unknown; height?: unknown } | undefined;
   if (element.type === "Text" || element.type === "Group" || size) {
     return { x, y, width: Number(size?.width) || (element.type === "Group" ? 300 : 540), height: Number(size?.height) || (element.type === "Group" ? 200 : 80) };
   }
-  return { x, y, width: 96 + Math.ceil(element.id.length * 7.5), height: 40 };
+  return { x, y, width: 96 + Math.ceil(element.id.length * 7.5), height: 62 };
 }
 
 function kindOf(annotation: JsonObject): string {
