@@ -1,6 +1,6 @@
 import { isStringAttribute, levelCount, type Geometry } from "@cascade/contracts";
 
-import { geometryError, readString } from "./attributes.js";
+import { geometryError, hasAttribute, readString } from "./attributes.js";
 import { positionReader } from "./faces.js";
 import { groupMask, groupNames, type GroupLevel } from "./groups.js";
 
@@ -101,7 +101,7 @@ function attributeTest(geometry: Geometry, level: GroupLevel, parts: RegExpExecA
   const [body, name, letter, index, written, raw] = parts as unknown as string[];
   const operator = (written === "==" ? "=" : written) as Comparison;
   const values = raw!.replace(/"/g, "").split(",");
-  const attribute = Object.hasOwn(geometry[level], name!) ? geometry[level][name!] : undefined;
+  const attribute = hasAttribute(geometry, level, name!) ? geometry[level][name!] : undefined;
 
   if (attribute && isStringAttribute(attribute)) {
     if (operator !== "=" && operator !== "!=")
@@ -134,7 +134,7 @@ function attributeTest(geometry: Geometry, level: GroupLevel, parts: RegExpExecA
     if (component > 2) geometryError("group-pattern", `${body}: P has 3 components`);
     read = primitiveCentre(geometry, component);
   } else {
-    const at = (["point", "vertex", "primitive"] as const).filter((other) => Object.hasOwn(geometry[other], name!));
+    const at = (["point", "vertex", "primitive"] as const).filter((other) => hasAttribute(geometry, other, name!));
     return geometryError("group-attribute", `${body}: there is no ${level} attribute ${name}${at.length ? `; it is on ${at.join(" and ")}` : ""}`);
   }
 
