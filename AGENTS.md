@@ -182,6 +182,9 @@ wound counter-clockwise from outside, neighbours sharing points. `Box`,
 `Transform3D` moves them (`Transform` stays 2D); `Normal` writes `N`; `MeshCheck`
 reports whether geometry is a closed solid and where it is not. An operation
 that needs a solid calls `requireSolid` and never repairs its input.
+`Boolean` joins, intersects or cuts solids with many cutters in one batch, and for
+now refuses inputs that carry anything but `P`. Its kernel (Manifold) is reached
+only through `src/nodes/geo/manifoldKernel.ts`, which hosts supply as `assets.solids`.
 
 `cascade.pop.*` uses geometry-native particle state; forces accumulate and the
 solver integrates once. `cascade.core.Feedback` owns previous state and bounded

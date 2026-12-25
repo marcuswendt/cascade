@@ -211,6 +211,36 @@ export const meshCheckDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const booleanDefinition = {
+  apiVersion: 1,
+  label: "Boolean",
+  description: "Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.",
+  category: "composite",
+  tags: ["union", "intersect", "subtract", "difference", "cut", "csg", "solid", "mesh", "3d"],
+  icon: "Combine",
+  runsOn: "portable",
+  capabilities: ["assets"],
+  inputs: {
+    a: { kind: "data", type: "geometry", description: "Set A: one or more closed solids." },
+    b: { kind: "data", type: "geometry", description: "Set B: one or more closed solids." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Triangles with positions only. An input with other attributes or groups is refused." } },
+  props: {
+    operation: {
+      type: "string",
+      default: "union",
+      label: "Operation",
+      control: "select",
+      options: [
+        { value: "union", label: "Union" },
+        { value: "intersect", label: "Intersect" },
+        { value: "subtract", label: "Subtract" },
+      ],
+      description: "Subtract removes B from A.",
+    },
+  },
+} as const satisfies NodeDefinition;
+
 export const solidNodeDefinitions = Object.freeze([
   ["cascade.geo.Box", boxDefinition],
   ["cascade.geo.Sphere", sphereDefinition],
@@ -220,4 +250,5 @@ export const solidNodeDefinitions = Object.freeze([
   ["cascade.geo.Transform3D", transform3DDefinition],
   ["cascade.geo.Normal", normalDefinition],
   ["cascade.geo.MeshCheck", meshCheckDefinition],
+  ["cascade.geo.Boolean", booleanDefinition],
 ] as const);

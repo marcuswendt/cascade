@@ -1,0 +1,139 @@
+/** Boolean on positions: volumes against hand arithmetic, refusals, and when the kernel loads. */
+import { afterAll, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Geometry } from '../packages/contracts/src/index.js';
+import {
+  analyseMesh, booleanGeometry, boxGeometry, GeometryBuilder, mergeGeometries, setAttribute, transform3DMatrix, transformGeometry3D, tubeGeometry,
+  type SolidOperation,
+} from '../packages/runtime/src/geometry/index.js';
+import { solidKernel } from '../src/nodes/geo/manifoldKernel.js';
+
+type V3 = [number, number, number];
+const box = (size: V3, center: V3 = [0, 0, 0]): Geometry => boxGeometry({ size, center });
+const cook = (operation: SolidOperation, a: Geometry, b: Geometry) => booleanGeometry(solidKernel, operation, a, b);
+const merge = (...parts: Geometry[]): Geometry => mergeGeometries(parts);
+function solid(points: number[], faces: number[][]): Geometry {
+  const builder = new GeometryBuilder({ positionSize: 3 });
+  builder.addPoints(points);
+  for (const face of faces) builder.addPrimitive(face, { closed: true });
+  return builder.build();
+}
+const flipped = (g: Geometry): Geometry => {
+  const { vertexPoints, offsets } = g.topology;
+  return solid(Array.from((g.point.P as { data: Float64Array }).data),
+    Array.from({ length: g.primitiveCount }, (_, i) => Array.from(vertexPoints.slice(offsets[i], offsets[i + 1])).reverse()));
+};
+/** A prism over a counter-clockwise outline, from z = 0 to 1. */
+const prism = (outline: [number, number][]): Geometry => {
+  const n = outline.length;
+  const ring = outline.map((_, i) => i);
+  return solid([0, 1].flatMap((z) => outline.flatMap(([x, y]) => [x, y, z])),
+    [[...ring].reverse(), ring.map((i) => i + n), ...ring.map((i) => [i, (i + 1) % n, ((i + 1) % n) + n, i + n])]);
+};
+async function volume(result: Promise<Geometry>): Promise<number> {
+  const report = analyseMesh(await result);
+  expect(report.problems).toEqual([]);
+  return report.volume!;
+}
+
+describe('Boolean', () => {
+  const a = box([2, 2, 2]);
+  const b = box([2, 2, 2], [1, 1, 1]);
+
+  it('matches the arithmetic for each operation', async () => {
+    expect(await volume(cook('union', a, b))).toBeCloseTo(15, 10);
+    expect(await volume(cook('intersect', a, b))).toBeCloseTo(1, 10);
+    expect(await volume(cook('subtract', a, b))).toBeCloseTo(7, 10);
+  });
+
+  it('takes overlapping shells in either input', async () => {
+    const pair = merge(box([1, 1, 4], [-0.25, 0, 0]), box([1, 1, 4], [0.25, 0, 0]));
+    expect(await volume(cook('subtract', a, pair))).toBeCloseTo(8 - 1.5 * 2, 10);
+    expect(await volume(cook('intersect', pair, a))).toBeCloseTo(3, 10);
+    expect(await volume(cook('union', pair, box([1, 1, 1], [9, 0, 0])))).toBeCloseTo(6 + 1, 10);
+  });
+
+  it('leaves the core a hollow cutter does not reach, unless another cutter fills it', async () => {
+    const hollow = merge(box([2, 2, 2]), flipped(box([1, 1, 1])));
+    const block = box([4, 4, 4]);
+    expect(await volume(cook('subtract', block, hollow))).toBeCloseTo(64 - 7, 10);
+    expect(await volume(cook('subtract', block, merge(hollow, box([0.5, 0.5, 0.5]))))).toBeCloseTo(64 - 7 - 0.125, 10);
+    expect(await volume(cook('subtract', block, merge(hollow, box([1, 1, 1], [0.5, 0, 0]))))).toBeCloseTo(64 - 7 - 0.5, 10);
+  });
+
+  it('triangulates concave faces', async () => {
+    const arrow = prism([[0, 0], [2, 1], [4, 0], [2, 4]]);
+    const comb = prism([[0, 0], [5, 0], [5, 3], [4, 3], [4, 1], [3, 1], [3, 3], [2, 3], [2, 1], [1, 1], [1, 3], [0, 3]]);
+    expect(await volume(cook('intersect', arrow, box([9, 9, 9])))).toBeCloseTo(6, 10);
+    expect(await volume(cook('intersect', comb, box([20, 20, 20])))).toBeCloseTo(5 + 3 * 2, 10);
+    const turned = transformGeometry3D(comb, transform3DMatrix({ rotate: [20, 30, 40] }));
+    expect(await volume(cook('intersect', turned, box([20, 20, 20])))).toBeCloseTo(11, 9);
+  });
+
+  it('gives an empty geometry when nothing is left', async () => {
+    const none = await cook('intersect', a, box([1, 1, 1], [9, 9, 9]));
+    expect([none.pointCount, none.primitiveCount]).toEqual([0, 0]);
+    expect((await cook('subtract', a, box([3, 3, 3]))).primitiveCount).toBe(0);
+  });
+
+  it('refuses an open or inside-out input and says what and where', async () => {
+    const tube = tubeGeometry({ caps: false });
+    await expect(cook('subtract', a, tube)).rejects.toThrow(/Input B is not a closed solid.*open edge.*points \d+ and \d+.*near \(/);
+    await expect(cook('union', flipped(a), b)).rejects.toThrow(/Input A is not a closed solid.*inside out.*near \(/);
+  });
+
+  it('refuses attributes it would lose', async () => {
+    const tinted = setAttribute(b, 'point', 'heat', { storage: 'f64', size: 1, data: new Float64Array(8) });
+    await expect(cook('union', a, tinted)).rejects.toThrow(/Input B carries point attribute heat/);
+  });
+
+  it('cuts 400 holes in one batch', async () => {
+    const holes = merge(...Array.from({ length: 400 }, (_, i) => transformGeometry3D(
+      tubeGeometry({ radius: [1.5, 1.5], height: 20, columns: 32, axis: 'z' }),
+      transform3DMatrix({ translate: [-47.5 + (i % 20) * 5, -47.5 + Math.floor(i / 20) * 5, 0] }))));
+    const begin = performance.now();
+    const plate = await cook('subtract', box([100, 100, 10]), holes);
+    console.info(`400 holes: ${(performance.now() - begin).toFixed(0)} ms, ${plate.primitiveCount} triangles`);
+    const hole = analyseMesh(holes).volume! / 400 / 2; // Each cutter is 20 tall, the plate 10.
+    expect(hole).toBeCloseTo(0.5 * 32 * 1.5 ** 2 * Math.sin(Math.PI / 16) * 10, 8);
+    expect(await volume(Promise.resolve(plate))).toBeCloseTo(100_000 - 400 * hole, 5);
+  }, 60_000);
+});
+
+describe('proof 8: the kernel loads only for a Boolean', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-solid-')));
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = path.resolve(__dirname, '..');
+
+  /** Whether a CLI cook started any WebAssembly holding Manifold: ES modules leave no trace in require's cache. */
+  function loads(name: string, withBoolean: boolean): boolean {
+    const nodes: unknown[] = [{ id: 'one', module: 'cascade.geo.Box' }, { id: 'two', module: 'cascade.geo.Sphere' }];
+    if (withBoolean) nodes.push({ id: 'cut', module: 'cascade.geo.Boolean', props: { operation: 'subtract' } });
+    const connections = withBoolean ? [[['one', 0, 'geometry'], ['cut', 0, 'a']], [['two', 0, 'geometry'], ['cut', 0, 'b']]] : [];
+    fs.writeFileSync(path.join(root, `${name}.cascade`), JSON.stringify({ version: '0.2', nodes, connections }));
+    const script = path.join(root, `${name}.mts`);
+    fs.writeFileSync(script, `
+import fs from 'node:fs';
+const manifold = fs.statSync(${JSON.stringify(path.join(repo, 'node_modules/manifold-3d/manifold.wasm'))}).size;
+let loaded = false;
+const { instantiate } = WebAssembly;
+WebAssembly.instantiate = (source, ...rest) => { loaded ||= source.byteLength === manifold; return instantiate(source, ...rest); };
+const { runGraph } = await import(${JSON.stringify(path.join(repo, 'src/cli/runner.ts'))});
+console.log = () => {};
+await runGraph({ file: ${JSON.stringify(path.join(root, `${name}.cascade`))}, json: true });
+process.stderr.write('LOADED=' + loaded + '\\n');
+`);
+    const { stderr } = spawnSync(path.join(repo, 'node_modules/.bin/tsx'), [script], { cwd: repo, encoding: 'utf8' });
+    const answer = /LOADED=(true|false)/.exec(stderr);
+    if (!answer) throw new Error(stderr.slice(-800));
+    return answer[1] === 'true';
+  }
+
+  it('solids without a Boolean leave it unloaded; a Boolean loads it', () => {
+    expect(loads('plain', false)).toBe(false);
+    expect(loads('cut', true)).toBe(true);
+  }, 60_000);
+});

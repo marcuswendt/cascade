@@ -9,6 +9,7 @@
  * compatibility node adapts these semantics rather than forking them.
  */
 export * from "./attributes.js";
+export * from "./boolean.js";
 export * from "./builder.js";
 export * from "./copy.js";
 export * from "./faces.js";
@@ -22,6 +23,7 @@ export * from "./primitives.js";
 export * from "./promote.js";
 export * from "./rects.js";
 export * from "./resample.js";
+export * from "./solidKernel.js";
 export * from "./solids.js";
 export * from "./svg.js";
 export * from "./transform.js";

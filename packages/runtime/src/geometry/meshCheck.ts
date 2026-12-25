@@ -462,7 +462,7 @@ function middleOfFace(
 }
 
 /** How many times the chosen parts wrap a point, by solid angle. */
-function windingNumber(
+export function windingNumber(
   geometry: Geometry,
   partOfPrimitive: Int32Array,
   chosen: readonly boolean[],

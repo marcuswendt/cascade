@@ -24,4 +24,5 @@ export const solidNodeRegistrations = Object.freeze([
   lazy("Transform3D", definitions.transform3DDefinition, async () => (await bodies()).executeTransform3D),
   lazy("Normal", definitions.normalDefinition, async () => (await bodies()).executeNormal),
   lazy("MeshCheck", definitions.meshCheckDefinition, async () => (await bodies()).executeMeshCheck),
+  lazy("Boolean", definitions.booleanDefinition, async () => (await bodies()).executeBoolean),
 ] as DefinitionNodeRegistration[]);

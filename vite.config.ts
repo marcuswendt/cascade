@@ -25,7 +25,8 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    exclude: ['svelte']
+    // manifold-3d finds its wasm beside itself, which a prebundled copy is not.
+    exclude: ['svelte', 'manifold-3d']
   },
   build: {
     // scripts/build.mjs points this at a staging directory and swaps it in on success.

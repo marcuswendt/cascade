@@ -1,8 +1,10 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
 import { emptyGeometry } from "@cascade/contracts";
 
+import { booleanGeometry } from "../../geometry/boolean.js";
 import { analyseMesh, requireSolid } from "../../geometry/meshCheck.js";
 import { computeNormals, type NormalOptions } from "../../geometry/normals.js";
+import type { SolidKernel, SolidOperation } from "../../geometry/solidKernel.js";
 import {
   boxGeometry,
   gridGeometry,
@@ -14,6 +16,7 @@ import {
 } from "../../geometry/solids.js";
 import { transform3DMatrix, transformGeometry3D, type RotateOrder } from "../../geometry/transform3d.js";
 import type {
+  booleanDefinition,
   boxDefinition,
   gridDefinition,
   meshCheckDefinition,
@@ -79,4 +82,11 @@ export function executeMeshCheck({ inputs, props, outputs }: NodeExecutionContex
     parts: parts.length,
     cavities: parts.filter((part) => part.cavity).length,
   });
+}
+
+export async function executeBoolean({ inputs, props, capabilities, outputs }: NodeExecutionContext<typeof booleanDefinition>): Promise<void> {
+  const { solids } = capabilities.assets as typeof capabilities.assets & { readonly solids?: SolidKernel };
+  if (!solids) throw new Error("geometry/solid-kernel: this host has no solid kernel, so Boolean cannot run here.");
+  if (!inputs.a || !inputs.b) throw new Error(`geometry/boolean-input: Input ${inputs.a ? "B" : "A"} is not connected.`);
+  outputs.geometry.set(await booleanGeometry(solids, props.operation as SolidOperation, inputs.a, inputs.b));
 }

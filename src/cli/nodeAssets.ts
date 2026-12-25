@@ -29,6 +29,7 @@ import type { ProjectRoot } from '../../server/src/project.js';
 import { createIoBridge, settleProjectImages } from './headlessIo.js';
 import { resolveCairnAddress, type RunCairn } from './cairnAssets.js';
 import { createImageCodec } from './imageCodec.js';
+import { solidKernel } from '../nodes/geo/manifoldKernel.js';
 
 const CACHE_DIR = '.cascade-cache';
 
@@ -42,7 +43,7 @@ export function assetFileName(suggested: string | undefined): string {
 export function createNodeAssetCapability(project: ProjectRoot, options: { runCairn?: RunCairn } = {}): AssetCapability {
   const io = createIoBridge(project);
   // `codec`: TIFF/HEIC decode, encode with dpi and ICC, soft proof (sharp); see imageCodec.ts.
-  return Object.assign(createAssets(project, io, options), { codec: createImageCodec() });
+  return Object.assign(createAssets(project, io, options), { codec: createImageCodec(), solids: solidKernel });
 }
 
 function createAssets(project: ProjectRoot, io: ReturnType<typeof createIoBridge>, options: { runCairn?: RunCairn }): AssetCapability {
