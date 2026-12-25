@@ -139,7 +139,10 @@ const LIMIT = 750;
 // (server/src/nodeSources.ts: breadth-first sources with a realpath cycle guard), its manifest parsing,
 // absolute imported layers in nodeVersions/ProjectRoot with read-only refusal, watcher, CLI runtime, aliases,
 // exports and `help node` across layers; measured 120,480 (Marcus's standing yes above).
-const SOURCE_LINES_CEILING = 120504;
+// 2026-12-25 solid meshes part 1, expires 2027-01-31: raised 120,504 → 122,090 (+1,586) for Box, Sphere, Tube,
+// Torus, Grid, Transform3D, Normal and MeshCheck (runtime geometry/{solids,transform3d,normals,faces,meshCheck}.ts
+// and builtins/geo/solid*.ts); measured 121,990 (Marcus's standing yes above).
+const SOURCE_LINES_CEILING = 122090;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
