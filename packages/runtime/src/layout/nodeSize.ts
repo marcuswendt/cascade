@@ -1,62 +1,95 @@
 /**
- * How big Studio will draw a node, without a DOM.
+ * How big Studio will draw a node, and where its parts are, without a DOM.
  *
- * Studio's Clean Up measures each node's `offsetWidth`; a headless layout has
- * to estimate the same footprint or it packs columns too tight and the names
- * run into the next node. The numbers follow `packages/canvas/src/NodeUI.svelte`:
+ * Studio's Clean Up measures each node; a headless layout has to estimate the
+ * same footprint or it packs columns too tight and names run into the next
+ * node. The numbers follow `packages/canvas/src/NodeUI.svelte` and were checked
+ * against the Studio DOM:
  *
- * - the box is at least 80px wide and grows with its widest port row, each
- *   port 12px with 4px between, and a variadic list drawn as one 80px pill;
- * - the name sits beside the box after an 8px gap, 12px semibold, cut off at
- *   180px;
- * - a comment wraps under the node at the node's width, 11px italic;
- * - the box is 36px tall with a 12px port row above and below.
+ * - the box is at least 80px wide inside a 1px border and grows with its widest
+ *   port row: each port 12px with 4px between, centred, a variadic list one
+ *   80px pill;
+ * - the box is 38px tall with a 12px port row above and below; the names of what
+ *   is wired into a variadic list are stacked above it;
+ * - the name sits beside the box, 12px semibold, cut off at 180px;
+ * - a caption wraps under the node at the node's width, 11px italic.
  *
- * Character widths are averages for the UI font, rounded up so an estimate
- * errs wide: a gap slightly too big is fine, a name under its neighbour is not.
+ * Character widths are averages for the UI font. Names round up and captions
+ * wrap early, so an estimate errs large: a gap slightly too big is fine, a name
+ * under its neighbour is not.
  */
+
+import type { ScoreBox } from "./score.js";
+
+/** One port as drawn: a dot, or the pill of a variadic list. */
+export type DrawnPort = "dot" | "pill";
 
 export interface NodeSizeInput {
   /** The node id, which is the name Studio prints beside the box. */
   readonly name: string;
-  readonly inputs: number;
-  readonly outputs: number;
-  /** Inputs drawn as one variadic pill instead of a dot each. */
-  readonly variadicInputs?: boolean;
+  readonly inputs: readonly DrawnPort[];
+  readonly outputs: readonly DrawnPort[];
+  /** Wires into variadic lists; each adds a line above the box. */
+  readonly listed?: number;
   readonly comment?: string;
+}
+
+export interface NodeGeometry extends Omit<ScoreBox, "id" | "x" | "y"> {
+  /** Each port's centre, relative to the node's position. */
+  readonly inputs: readonly (readonly [number, number])[];
+  readonly outputs: readonly (readonly [number, number])[];
 }
 
 const PORT = 12;
 const PORT_GAP = 4;
 const PILL = 80;
 const BOX_MIN = 80;
-const LABEL_GAP = 8;
+const BOX_HEIGHT = 38;
+const LABEL_GAP = 10;
 const LABEL_MAX = 180;
-const NAME_CHAR = 7.4;
-const COMMENT_CHAR = 6.2;
-const COMMENT_LINE = 15;
+const LABEL_HALF = 9;
+const NAME_CHAR = 7;
+const COMMENT_CHAR = 6;
+const COMMENT_LINE = 13;
 const COMMENT_TOP = 4;
-const HEIGHT = PORT + 36 + PORT;
+const LISTED_LINE = 19;
 
-const portRow = (count: number) => (count > 0 ? count * PORT + (count - 1) * PORT_GAP : 0);
+const portWidth = (port: DrawnPort) => (port === "pill" ? PILL : PORT);
+const rowWidth = (ports: readonly DrawnPort[]) => ports.reduce((sum, port) => sum + portWidth(port), 0) + Math.max(0, ports.length - 1) * PORT_GAP;
 
-export function estimateNodeSize(input: NodeSizeInput): { width: number; height: number } {
-  const inputRow = input.variadicInputs ? Math.max(PILL, portRow(input.inputs)) : portRow(input.inputs);
-  const box = Math.max(BOX_MIN, inputRow, portRow(input.outputs));
-  const label = Math.min(LABEL_MAX, Math.ceil(input.name.length * NAME_CHAR));
-  const width = box + LABEL_GAP + label;
+export function estimateNodeSize(input: NodeSizeInput): NodeGeometry {
+  const box = Math.max(BOX_MIN, rowWidth(input.inputs) - 2, rowWidth(input.outputs) - 2);
+  const width = box + LABEL_GAP + Math.min(LABEL_MAX, Math.ceil(input.name.length * NAME_CHAR) + 5);
+  const list = input.listed ? input.listed * LISTED_LINE + 3 : 0;
+  const top = PORT + list;
+  const drawn = top + BOX_HEIGHT + PORT;
   const comment = input.comment?.trim();
-  const height = comment ? HEIGHT + COMMENT_TOP + wrappedLines(comment, width) * COMMENT_LINE : HEIGHT;
-  return { width, height };
+  const caption = comment ? wrappedLines(comment, width) * COMMENT_LINE : 0;
+  const dots = (ports: readonly DrawnPort[], y: number) => {
+    let x = 1 + box / 2 - rowWidth(ports) / 2;
+    return ports.map((port) => {
+      const centre = [x + portWidth(port) / 2, y] as const;
+      x += portWidth(port) + PORT_GAP;
+      return centre;
+    });
+  };
+  return {
+    width,
+    height: caption ? drawn + COMMENT_TOP + caption : drawn,
+    body: [0, top, box, top + BOX_HEIGHT],
+    label: [box + LABEL_GAP, drawn / 2 - LABEL_HALF, width, drawn / 2 + LABEL_HALF],
+    ...(caption ? { caption: [0, drawn + COMMENT_TOP, width, drawn + COMMENT_TOP + caption] as const } : {}),
+    inputs: dots(input.inputs, PORT / 2),
+    outputs: dots(input.outputs, drawn - PORT / 2),
+  };
 }
 
-/** Lines a comment takes when wrapped at word boundaries to `width`. */
+/** Lines a caption takes when wrapped at word boundaries to `width`. */
 function wrappedLines(text: string, width: number): number {
   const perLine = Math.max(1, Math.floor(width / COMMENT_CHAR));
   let lines = 1;
   let used = 0;
-  for (const word of text.split(/\s+/)) {
-    const length = word.length;
+  for (const { length } of text.split(/\s+/)) {
     if (used && used + 1 + length > perLine) {
       lines += 1;
       used = length;
@@ -65,7 +98,7 @@ function wrappedLines(text: string, width: number): number {
     }
     if (used > perLine) {
       lines += Math.floor((used - 1) / perLine);
-      used = used % perLine;
+      used = used % perLine || perLine;
     }
   }
   return lines;

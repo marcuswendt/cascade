@@ -1,0 +1,195 @@
+/**
+ * How cleanly one canvas (the top level, or the inside of one subnet) reads.
+ *
+ * Counts what a person trips over: wires that cross, wires that run behind a
+ * box or a name they do not connect, wires over a caption, boxes on top of each
+ * other, wires that run up instead of down, and boxes a few pixels off a row or
+ * column. Zero everywhere is a clean graph.
+ *
+ * Wires are the curve Studio draws: a cubic that leaves its dot straight down
+ * and arrives straight down, each handle half the height between the ends.
+ */
+
+/** x0, y0, x1, y1. In a `ScoreBox`, relative to the box's position. */
+export type Rect = readonly [number, number, number, number];
+type Point = readonly [number, number];
+export type Polyline = readonly Point[];
+
+export interface ScoreBox {
+  readonly id: string;
+  x: number;
+  y: number;
+  /** The whole footprint: box, name and caption. */
+  readonly width: number;
+  readonly height: number;
+  readonly body: Rect;
+  readonly label?: Rect;
+  readonly caption?: Rect;
+  /** A note or picture: wires should miss it, but it sets no row or column. */
+  readonly note?: boolean;
+}
+
+export interface ScoreWire {
+  readonly from: string;
+  readonly to: string;
+  /** The dots, relative to the position of the node each sits on. */
+  readonly start: Point;
+  readonly end: Point;
+}
+
+export interface LayoutCounts {
+  readonly wires: number;
+  readonly crossings: number;
+  /** Wires behind a box or name they do not connect. */
+  readonly behindBox: number;
+  /** Wires over another node's caption. */
+  readonly captionHits: number;
+  /** Wires over their own source's caption. Studio draws the caption under the dot, so positions cannot fix these and they cost nothing. */
+  readonly ownCaptionHits: number;
+  readonly overlaps: number;
+  /** Wires whose end is not below their start. */
+  readonly upward: number;
+  /** Nodes just off (1 to 24px) a row or a column that others keep. */
+  readonly misaligned: number;
+}
+
+export interface LayoutScore extends LayoutCounts {
+  /** The counts weighted into one number, for comparing two layouts. 0 is clean. */
+  readonly cost: number;
+  /** What was counted, as `a->b x c->d`, `a->b over c caption`, `a on b`. */
+  readonly details: {
+    readonly crossings: string[];
+    readonly behindBox: string[];
+    readonly captionHits: string[];
+    readonly overlaps: string[];
+    readonly upward: string[];
+    readonly misaligned: string[];
+  };
+}
+
+export const COST = { overlaps: 12, upward: 8, crossings: 6, behindBox: 6, captionHits: 4, misaligned: 1 } as const;
+const NEAR = 24;
+const STEPS = 60;
+
+export function costOf(counts: Omit<LayoutCounts, "wires" | "ownCaptionHits">): number {
+  return (Object.keys(COST) as (keyof typeof COST)[]).reduce((sum, key) => sum + COST[key] * counts[key], 0);
+}
+
+export function wireCurve(wire: ScoreWire, from: { x: number; y: number }, to: { x: number; y: number }, steps = STEPS): Polyline {
+  const ax = from.x + wire.start[0], ay = from.y + wire.start[1];
+  const bx = to.x + wire.end[0], by = to.y + wire.end[1];
+  const handle = 0.5 * Math.abs(by - ay);
+  const points: Point[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps, u = 1 - t;
+    const p = u * u * u, q = 3 * u * u * t, r = 3 * u * t * t, s = t * t * t;
+    points.push([(p + q) * ax + (r + s) * bx, p * ay + q * (ay + handle) + r * (by - handle) + s * by]);
+  }
+  return points;
+}
+
+/** Whether two wires cross. Wires that share a dot meet there, which is not a crossing. */
+export function curvesCross(a: Polyline, b: Polyline): boolean {
+  if (!boundsMeet(a, b)) return false;
+  const first = samePoint(a[0]!, b[0]!) ? 1 : 0;
+  const last = samePoint(a[a.length - 1]!, b[b.length - 1]!) ? 1 : 0;
+  for (let i = first; i < a.length - 1 - last; i += 1) {
+    const p = a[i]!, q = a[i + 1]!;
+    const low = Math.min(p[1], q[1]), high = Math.max(p[1], q[1]);
+    for (let j = first; j < b.length - 1 - last; j += 1) {
+      const r = b[j]!, s = b[j + 1]!;
+      if ((r[1] < low && s[1] < low) || (r[1] > high && s[1] > high)) continue;
+      if (side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a wire enters a rectangle placed at `at`. */
+export function curveHits(curve: Polyline, rect: Rect, at: { x: number; y: number }): boolean {
+  const x0 = at.x + rect[0], y0 = at.y + rect[1], x1 = at.x + rect[2], y1 = at.y + rect[3];
+  for (let i = 0; i < curve.length - 1; i += 1) {
+    const p = curve[i]!, q = curve[i + 1]!;
+    if (Math.max(p[1], q[1]) <= y0 || Math.min(p[1], q[1]) >= y1) continue;
+    for (let k = 0; k <= 4; k += 1) {
+      const x = p[0] + ((q[0] - p[0]) * k) / 4, y = p[1] + ((q[1] - p[1]) * k) / 4;
+      if (x0 < x && x < x1 && y0 < y && y < y1) return true;
+    }
+  }
+  return false;
+}
+
+export function boxesOverlap(a: ScoreBox, b: ScoreBox, gap = 0): boolean {
+  return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** Where a node's column runs: the middle of its box, which is where a single wire leaves it. */
+export const columnOf = (box: ScoreBox) => box.x + (box.body[0] + box.body[2]) / 2;
+
+/** The nodes just off a row or a column, as `id row` or `id column`. */
+export function misalignedBoxes(boxes: readonly ScoreBox[]): string[] {
+  const nodes = boxes.filter((box) => !box.note);
+  const found: string[] = [];
+  for (const [axis, value] of [["row", (box: ScoreBox) => box.y], ["column", columnOf]] as const) {
+    const sorted = nodes.map((box) => ({ id: box.id, at: Math.round(value(box)) })).sort((a, b) => a.at - b.at);
+    for (let start = 0; start < sorted.length;) {
+      let end = start + 1;
+      while (end < sorted.length && sorted[end]!.at - sorted[end - 1]!.at <= NEAR) end += 1;
+      const cluster = sorted.slice(start, end);
+      const counts = new Map<number, number>();
+      for (const { at } of cluster) counts.set(at, (counts.get(at) ?? 0) + 1);
+      const line = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0];
+      for (const { id, at } of cluster) if (at !== line) found.push(`${id} ${axis}`);
+      start = end;
+    }
+  }
+  return found;
+}
+
+export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[]): LayoutScore {
+  const byId = new Map(boxes.map((box) => [box.id, box]));
+  const drawn = wires.flatMap((wire) => {
+    const from = byId.get(wire.from), to = byId.get(wire.to);
+    return from && to ? [{ ...wire, name: `${wire.from}->${wire.to}`, curve: wireCurve(wire, from, to) }] : [];
+  });
+  const details = { crossings: [] as string[], behindBox: [] as string[], captionHits: [] as string[], overlaps: [] as string[], upward: [] as string[], misaligned: misalignedBoxes(boxes) };
+  let ownCaptionHits = 0;
+
+  drawn.forEach((wire, index) => {
+    if (wire.curve[wire.curve.length - 1]![1] <= wire.curve[0]![1]) details.upward.push(wire.name);
+    for (const other of drawn.slice(index + 1)) {
+      if (curvesCross(wire.curve, other.curve)) details.crossings.push(`${wire.name} x ${other.name}`);
+    }
+    for (const box of boxes) {
+      const connects = box.id === wire.from || box.id === wire.to;
+      if (!connects && curveHits(wire.curve, box.body, box)) details.behindBox.push(`${wire.name} over ${box.id} ${box.note ? "note" : "body"}`);
+      if (box.label && curveHits(wire.curve, box.label, box)) details.behindBox.push(`${wire.name} over ${box.id} label`);
+      if (box.caption && curveHits(wire.curve, box.caption, box)) {
+        if (box.id === wire.from) ownCaptionHits += 1;
+        else details.captionHits.push(`${wire.name} over ${box.id} caption`);
+      }
+    }
+  });
+  boxes.forEach((box, index) => {
+    for (const other of boxes.slice(index + 1)) if (boxesOverlap(box, other)) details.overlaps.push(`${box.id} on ${other.id}`);
+  });
+
+  const counts = {
+    crossings: details.crossings.length,
+    behindBox: details.behindBox.length,
+    captionHits: details.captionHits.length,
+    overlaps: details.overlaps.length,
+    upward: details.upward.length,
+    misaligned: details.misaligned.length,
+  };
+  return { wires: drawn.length, ...counts, ownCaptionHits, cost: costOf(counts), details };
+}
+
+const side = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const samePoint = (a: Point, b: Point) => Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
+
+/** A curve stays within its two ends sideways, so ends are enough to rule most pairs out. */
+function boundsMeet(a: Polyline, b: Polyline): boolean {
+  const a0 = a[0]!, a1 = a[a.length - 1]!, b0 = b[0]!, b1 = b[b.length - 1]!;
+  return Math.min(a0[0], a1[0]) <= Math.max(b0[0], b1[0]) && Math.min(b0[0], b1[0]) <= Math.max(a0[0], a1[0]);
+}
