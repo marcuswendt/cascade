@@ -2,7 +2,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import CoreValue from '@/editor/components/CoreValue.svelte';
-import { CORE_TYPES } from '@/types/coreTypes';
+import { CORE_TYPES } from '../../packages/contracts/src/index';
 
 describe('CoreValue', () => {
   it('renders a slider and numeric input for a bounded scalar parameter', async () => {

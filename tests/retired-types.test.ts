@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { canConnectTypes, validateNodeDefinition } from '../packages/contracts/src/index';
-import { boundaryType, CORE_TYPES, TYPE_CHOICES } from '@/types/coreTypes';
+import { canConnectTypes, CORE_TYPES, validateNodeDefinition } from '../packages/contracts/src/index';
+import { boundaryType, TYPE_CHOICES } from '@/types/coreTypes';
 import { diagnoseGraph, openProjectGraph } from '@/cli/projectRuntime';
 
 const roots: string[] = [];
@@ -75,7 +75,7 @@ describe('the retired mesh type', () => {
     const opened = await openProjectGraph(file, document);
     try {
       const cooked = await opened.cook('pass');
-      expect(JSON.stringify(cooked)).toContain('"indices":[0,1,2]');
+      expect(cooked.outputs.get('pass')?.get('result')).toEqual({ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] });
     } finally {
       await opened.dispose();
     }

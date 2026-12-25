@@ -1,7 +1,7 @@
 import {
   canConnectTypes,
   isRetiredType,
-  CORE_TYPES as CONTRACT_CORE_TYPES,
+  CORE_TYPES,
   normalizeCascadeType,
   TYPE_COMPONENTS,
   type CascadeType,
@@ -30,11 +30,9 @@ export type { CascadeType, CoreType, ImageRef, Polyline } from '@cascade/contrac
  * browser session. `curves` is an alias of `polyline`, not a second type.
  * Colour is kept apart from vec4: it wants a swatch and carries a colour space.
  */
-export const CORE_TYPES = CONTRACT_CORE_TYPES;
-
 const CORE_SET = new Set<string>(CORE_TYPES);
 
-export function isCoreType(type: string): type is CoreType {
+function isCoreType(type: string): type is CoreType {
   return CORE_SET.has(type);
 }
 
