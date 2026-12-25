@@ -1,4 +1,4 @@
-import { isStringAttribute, levelCount, type Geometry } from "@cascade/contracts";
+import { isStringAttribute, levelCount, POSITION_ATTRIBUTE, type AttributeLevel, type Geometry } from "@cascade/contracts";
 
 import { geometryError, hasAttribute, readString } from "./attributes.js";
 import { positionReader } from "./faces.js";
@@ -33,11 +33,37 @@ function terms(pattern: string): { operator: string; body: string }[] {
 
 const isName = (body: string) => body !== "*" && NAME.test(body) && !NUMBERS.test(body);
 
+/** A component letter as an index: `w` is the third of u, v, w and the fourth of x, y, z, w. */
+export function componentIndex(letter: string, size: number): number {
+  return letter === "w" && size === 3 ? 2 : COMPONENTS[letter]!;
+}
+
 /** Whole-string match, where `*` is any run and `?` any one character. */
 function wildcard(pattern: string): (text: string) => boolean {
   const source = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*").replace(/\?/g, ".");
   const expression = new RegExp(`^${source}$`, "su");
   return (text) => expression.test(text);
+}
+
+/**
+ * The attributes a list of names means, in the order the geometry holds them:
+ * `*` and `?` match, `^` takes out. A wildcard never means `P`, which would
+ * move the model; name it outright.
+ */
+export function matchAttributeNames(geometry: Geometry, level: AttributeLevel, pattern: string): string[] {
+  const names = Object.keys(geometry[level]);
+  const chosen = new Set<string>();
+  for (const term of pattern.split(/\s+/).filter(Boolean)) {
+    const body = term.replace(/^\^/, "");
+    const literal = !/[*?]/.test(body);
+    const hits = names.filter(wildcard(body)).filter((name) => literal || level !== "point" || name !== POSITION_ATTRIBUTE);
+    if (body !== term) for (const name of hits) chosen.delete(name);
+    else if (hits.length === 0 && literal && geometry.pointCount > 0) {
+      const elsewhere = (["point", "vertex", "primitive", "detail"] as const).filter((other) => Object.keys(geometry[other]).includes(body));
+      geometryError("missing-attribute", `there is no ${level} attribute ${body}${elsewhere.length ? `; it is on ${elsewhere.join(" and ")}` : ""}. ${level} attributes: ${names.join(", ") || "none"}`);
+    } else for (const name of hits) chosen.add(name);
+  }
+  return names.filter((name) => chosen.has(name));
 }
 
 /** The elements a pattern selects, as a new mask. An empty pattern selects none. */
@@ -121,8 +147,7 @@ function attributeTest(geometry: Geometry, level: GroupLevel, parts: RegExpExecA
   let round = (value: number) => value;
   if (attribute) {
     const { data, size, storage } = attribute;
-    // `w` is the third of u, v, w and the fourth of x, y, z, w.
-    const component = letter === "w" && size === 3 ? 2 : letter ? COMPONENTS[letter]! : Number(index ?? 0);
+    const component = letter ? componentIndex(letter, size) : Number(index ?? 0);
     if (component >= size)
       geometryError("group-pattern", `${body}: ${level}.${name} has ${size} component${size === 1 ? "" : "s"}`);
     read = (element) => data[element * size + component]!;
@@ -161,7 +186,7 @@ function attributeTest(geometry: Geometry, level: GroupLevel, parts: RegExpExecA
 }
 
 /** `P` of a primitive: the mean of its points, on one axis. */
-function primitiveCentre(geometry: Geometry, axis: number): (primitive: number) => number {
+export function primitiveCentre(geometry: Geometry, axis: number): (primitive: number) => number {
   const position = positionReader(geometry);
   const { vertexPoints, offsets } = geometry.topology;
   return (primitive) => {

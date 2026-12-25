@@ -8,11 +8,14 @@
  * Everything that computes lives here, so that a Studio preview or a
  * compatibility node adapts these semantics rather than forking them.
  */
+export * from "./attributeFill.js";
+export * from "./attributeTransfer.js";
 export * from "./attributes.js";
 export * from "./boolean.js";
 export * from "./builder.js";
 export * from "./copy.js";
 export * from "./delete.js";
+export * from "./elementExpression.js";
 export * from "./faces.js";
 export * from "./generate.js";
 export * from "./groupCreate.js";
@@ -21,6 +24,7 @@ export * from "./groups.js";
 export * from "./matrix.js";
 export * from "./merge.js";
 export * from "./meshCheck.js";
+export * from "./nearest.js";
 export * from "./normals.js";
 export * from "./primitives.js";
 export * from "./promote.js";

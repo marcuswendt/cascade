@@ -9,6 +9,7 @@ import {
   type DetailValue,
   type ElementLevel,
   type Geometry,
+  type StringAttribute,
 } from "@cascade/contracts";
 
 import {
@@ -33,6 +34,8 @@ export type AttributeReduction =
   | "first"
   | "last"
   | "mean"
+  | "median"
+  | "mode"
   | "min"
   | "max"
   | "sum";
@@ -118,14 +121,40 @@ function reduce(
   if (values.length === 0) return 0;
   if (reduction === "first") return values[0];
   if (reduction === "last") return values[values.length - 1];
-  if (reduction === "min") return Math.min(...values);
-  if (reduction === "max") return Math.max(...values);
+  if (reduction === "mode") return mostCommon(values);
+  // Loops, not `Math.min(...values)`: detail reduces every element at once, and
+  // a large mesh overflows the argument list.
+  if (reduction === "min") return values.reduce((least, value) => (value < least ? value : least));
+  if (reduction === "max") return values.reduce((most, value) => (value > most ? value : most));
+  if (reduction === "median") {
+    const sorted = Float64Array.from(values).sort();
+    const middle = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
   let total = 0;
   for (const value of values) total += value;
   return reduction === "sum" ? total : total / values.length;
 }
 
-function detailAsAttribute(
+/** The value seen most often; the earliest of those that tie. */
+function mostCommon<T>(values: readonly T[]): T {
+  const counts = new Map<T, number>();
+  let best = values[0];
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const [value, count] of counts) if (count > counts.get(best)!) best = value;
+  return best;
+}
+
+/** One text of several: the first, the last or the most common. */
+function reduceText(attribute: StringAttribute, indices: readonly number[], reduction: AttributeReduction): string {
+  if (reduction !== "first" && reduction !== "last" && reduction !== "mode")
+    geometryError("string-reduction", "a string attribute reduces only with first, last or mode");
+  if (indices.length === 0) return "";
+  if (reduction === "mode") return mostCommon(indices.map((index) => readString(attribute, index)));
+  return readString(attribute, reduction === "first" ? indices[0] : indices[indices.length - 1]);
+}
+
+export function detailAsAttribute(
   value: DetailValue,
   count: number,
 ): AnyAttribute {
@@ -142,8 +171,8 @@ function detailAsAttribute(
 
 /**
  * Move an attribute from one level to another. Fan-in reduces with the stated
- * reduction; fan-out copies. A string attribute only accepts `first` or `last`,
- * because the mean of a tag is not a tag.
+ * reduction; fan-out copies. A string attribute only accepts `first`, `last` or
+ * `mode`, because the mean of a tag is not a tag.
  */
 export function promoteAttribute(
   geometry: Geometry,
@@ -158,13 +187,17 @@ export function promoteAttribute(
   if (source === undefined)
     geometryError("missing-attribute", `${from}.${name} is not present`);
 
+  // Onto itself: there is nothing to move, and no original to delete.
+  if (from === to && target === name) return geometry;
+
   const table = sourceIndices(geometry, from, to);
 
   if (to === "detail") {
     const value = detailFrom(source, table[0] ?? [], reduction);
     const promoted = setDetail(geometry, target, value);
-    return from === "detail" || options.keepSource
-      ? promoted
+    if (options.keepSource) return promoted;
+    return from === "detail"
+      ? removeDetail(promoted, name)
       : removeAttribute(promoted, from as ElementLevel, name);
   }
 
@@ -188,16 +221,7 @@ function detailFrom(
   if (typeof source === "number" || typeof source === "string") return source;
   if (Array.isArray(source)) return [...(source as readonly number[])];
   const attribute = source as AnyAttribute;
-  if (isStringAttribute(attribute)) {
-    if (reduction !== "first" && reduction !== "last")
-      geometryError(
-        "string-reduction",
-        "a string attribute reduces only with first or last",
-      );
-    if (indices.length === 0) return "";
-    const index = reduction === "first" ? indices[0] : indices[indices.length - 1];
-    return readString(attribute, index);
-  }
+  if (isStringAttribute(attribute)) return reduceText(attribute, indices, reduction);
   const values: number[] = [];
   for (let component = 0; component < attribute.size; component += 1) {
     const column = indices.map(
@@ -213,26 +237,13 @@ function gather(
   table: readonly number[][],
   reduction: AttributeReduction,
 ): AnyAttribute {
-  if (isStringAttribute(attribute)) {
-    if (reduction !== "first" && reduction !== "last")
-      geometryError(
-        "string-reduction",
-        "a string attribute reduces only with first or last",
-      );
-    const values = table.map((indices) => {
-      if (indices.length === 0) return "";
-      const index =
-        reduction === "first" ? indices[0] : indices[indices.length - 1];
-      return readString(attribute, index);
-    });
-    return createStringAttribute(values);
-  }
+  if (isStringAttribute(attribute))
+    return createStringAttribute(table.map((indices) => reduceText(attribute, indices, reduction)));
   const numeric = attribute as Attribute;
   const size = numeric.size;
-  const data = attributeArray(
-    reduction === "mean" && numeric.storage !== "f64" ? "f64" : numeric.storage,
-    size * table.length,
-  );
+  // These can leave the range or the whole numbers of the source storage.
+  const storage = reduction === "mean" || reduction === "median" || reduction === "sum" ? "f64" : numeric.storage;
+  const data = attributeArray(storage, size * table.length);
   for (let target = 0; target < table.length; target += 1) {
     const indices = table[target];
     for (let component = 0; component < size; component += 1) {
@@ -242,11 +253,7 @@ function gather(
       data[target * size + component] = reduce(column, reduction);
     }
   }
-  return {
-    storage: reduction === "mean" && numeric.storage !== "f64" ? "f64" : numeric.storage,
-    size,
-    data,
-  };
+  return { storage, size, data };
 }
 
 export interface CopyAttributeOptions {

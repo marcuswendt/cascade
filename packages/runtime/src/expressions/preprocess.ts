@@ -80,20 +80,26 @@ function codeSpans(source: string): Array<{ start: number; end: number }> {
  */
 export function preprocessExpression(source: string): string {
   if (!source.includes("$")) return source;
+  return mapCode(source, (code) =>
+    code.replace(DOLLAR_TIME_PATTERN, (_match, key: string) => DOLLAR_TO_IDENTIFIER[key]));
+}
 
+/** Rewrite an expression outside its string and template literals, and the literals too when asked. */
+export function mapCode(
+  source: string,
+  rewrite: (code: string) => string,
+  literal: (text: string) => string = (text) => text
+): string {
   let out = "";
   let cursor = 0;
 
   for (const span of codeSpans(source)) {
-    // Literal text between spans is copied verbatim.
-    if (span.start > cursor) out += source.slice(cursor, span.start);
-    out += source
-      .slice(span.start, span.end)
-      .replace(DOLLAR_TIME_PATTERN, (_match, key: string) => DOLLAR_TO_IDENTIFIER[key]);
+    if (span.start > cursor) out += literal(source.slice(cursor, span.start));
+    out += rewrite(source.slice(span.start, span.end));
     cursor = span.end;
   }
 
-  if (cursor < source.length) out += source.slice(cursor);
+  if (cursor < source.length) out += literal(source.slice(cursor));
   return out;
 }
 
