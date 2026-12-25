@@ -15,6 +15,7 @@ Everything an agent needs to build or change a `.cascade` graph without hand-edi
 | --- | --- |
 | `cascade graph create <graph> [--name <title>]` | A new empty graph. Never overwrites. |
 | `cascade graph read <graph> [--in <subnet>]` | Nodes with stored parameters, subnets with their ports, wires as `a.out -> b.in`. |
+| `cascade graph layout <graph> [--in <subnet>] [--pin <id>[,<id>]]...` | Re-lay the graph so a person can read it: top-down, fewest crossed wires, nothing behind a node, aligned rows and columns. Every subnet level, or with `--in` that subnet and those inside it. Changes positions and frame sizes only, and a level moves only when it then scores better, so a clean graph stays as it is. Pinned nodes and annotations never move; three or more unlinked nodes on one row stay on one row. Prints the [layout score](#the-layout-score) before and after. |
 | `cascade graph list [dir]` | Every `.cascade` under a directory, with node and wire counts. Skips `renders/`, `out/`, `dist/` and `node_modules/` below it. |
 | `cascade node add <graph> <type> [--name <id>] [--in <subnet>] [--set k=v]... [--at x,y] [--comment <text>]` | Add a node. `<type>` is a module id or a short name: `Circle` is `cascade.geo.Circle`, `InkVocabulary` is `project.InkVocabulary`. The id defaults to the type in kebab case (`copy-to-points`, then `copy-to-points-2`). |
 | `cascade node rm <graph> <node> [--recursive]` | Remove a node and its wires. A subnet with children needs `--recursive`. |
@@ -36,6 +37,23 @@ Everything an agent needs to build or change a `.cascade` graph without hand-edi
 
 Every edit takes `--dry-run` (check, write nothing) and `--json`.
 
+## The layout score
+
+`cascade check` ends with how cleanly the graph reads: `Layout: clean`, or `Layout: cost 13: 2 wire crossings, 1 node just off a row or column`. It never fails the check. With `--json`, `data.layout` holds the cost, each count, and for every level that is not clean up to 8 examples of each kind (`a->c x b->d`); `data.output` holds the printed lines.
+
+| Count | Cost each | What it is |
+| --- | --- | --- |
+| `overlaps` | 12 | Boxes on boxes, or on a frame they do not belong to |
+| `upward` | 8 | Wires whose end is not below their start |
+| `crossings` | 6 | Wires that cross |
+| `behindBox` | 6 | Wires behind a node, name or note they do not connect |
+| `captionHits` | 4 | Wires over another node's caption |
+| `misaligned` | 1 | Nodes 1 to 24 px off a row or column others keep |
+
+`ownCaptionHits` (a wire over its own source's caption) is counted and costs nothing, because positions cannot fix it. Node sizes are estimated, since a file has none.
+
+An edit that raises the cost by 4 or more is saved with a warning that names what got worse. Nothing is re-laid unasked: run `cascade graph layout`, or end a `cascade edit` batch with `{ "op": "layout" }`.
+
 ## The other commands
 
 Running, sharing, locks and Studio. `cascade --help` has their options; `cascade render --help` and `cascade lock --help` have their own.
@@ -50,7 +68,7 @@ Running, sharing, locks and Studio. `cascade --help` has their options; `cascade
 | `cascade run <graph-file> [options]` | Cook a graph headlessly; `--frames` renders a sequence. |
 | `cascade render <graph-file>` | Render an animation across worker processes, then a preview video. |
 | `cascade validate <graph-file>` | Validate a graph file without executing. |
-| `cascade check <graph-file>` | Statically check node definitions, types and graph structure. |
+| `cascade check <graph-file>` | Statically check node definitions, types and graph structure, and score the layout (below). |
 | `cascade inspect <graph-file>` | Every node with its classification and full definition. |
 | `cascade params <graph-file> [--json]` | A graph's parameters as data, without cooking: the editor-published parameters with their current values, then each top-level node in chain order (source to output) with its stored props (long values cut at 120 characters, at most 200 nodes). What Cairn draws beside a render. |
 | `cascade open <graph-file> [--node <id>] [--frame <n>] [--lock <id>] [--no-open] [--json]` | Start the managed Studio (`cascade serve`) for the graph's folder if it is not running, then open it on that graph. Studio reads `/?graph=<file>` at startup, a file the project lists; anything else falls back to the project default. `--node` (an id, or a subnet path like `/sub/blur1`) and `--frame` add `&node=` and `&frame=`: once the graph has loaded and cooked, Studio selects that node, centres the canvas on it, shows it in the viewer and seeks the timeline; an unknown node or an out-of-range frame is ignored with a console warning. `--lock <id>` reads `locks/<id>.json` (it must come from this graph), uses its node unless `--node` is given, and adds `&lock=`; Studio only carries it. A graph inside a brand derivative adds `&derivative=<id>`, which opens it in that derivative's mode. `--json` gives `{ graph, project, url, started, opened }`; `--no-open` skips launching the browser (the MCP `open` tool always does). |
@@ -104,7 +122,8 @@ Every command, not only the editing ones, prints one envelope on stdout and noth
   { "op": "subnet.create", "nodes": ["a", "b"], "label": "Motif" },
   { "op": "node.move", "nodes": ["c"], "to": "root", "position": { "x": 400, "y": 120 } },
   { "op": "subnet.move", "nodes": ["c"], "to": "root" },
-  { "op": "subnet.dissolve", "id": "motif" }
+  { "op": "subnet.dissolve", "id": "motif" },
+  { "op": "layout", "in": "motif", "pinned": ["a"] }
 ]
 ```
 

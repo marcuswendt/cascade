@@ -13,6 +13,7 @@ import path from 'node:path';
 import type { AnnotationSummary, GraphEditOperation, GraphRead } from '../../packages/runtime/src/edit/index.js';
 import { VERBS, graphOptions, type ParsedArguments } from './verbs.js';
 import { GRAPH_OPERATIONS } from './graphOperations.js';
+import type { LayoutCounts } from './layoutReport.js';
 
 /**
  * `GraphFile` checks edits with the project's node definitions, which loads
@@ -45,7 +46,14 @@ export async function runGraphCommand(args: readonly string[], options: { json: 
       for (const entry of listed) say(`${entry.file}  ${entry.name ?? ''}  (${entry.nodes} nodes, ${entry.wires} wires)`);
       return { graphs: listed };
     }
-    throw new Error('usage: cascade graph create|read|list ...');
+    if (sub === 'layout') {
+      return applyEdits(
+        required(file, 'cascade graph layout <graph> [--in <subnet>] [--pin <id>[,<id>]]...'),
+        [operationFor('graph layout', [], parsed)],
+        { dryRun: parsed.flags.has('dry-run'), json: options.json },
+      );
+    }
+    throw new Error('usage: cascade graph create|read|list|layout ...');
   }
 
   const twoWords = command === 'node' || command === 'subnet' || command === 'annotation';
@@ -78,14 +86,17 @@ export async function applyEdits(
 ): Promise<{ file: string; changed: boolean; dryRun: boolean; results: Record<string, unknown>[] }> {
   const graph = await (await loadGraphFile()).open(file);
   const outcome = await graph.applyAll(operations, { dryRun: options.dryRun === true });
-  if (!options.json) for (const result of outcome.results) console.log(describe(result));
+  if (!options.json) {
+    const { layoutLine } = await import('./layoutReport.js');
+    for (const result of outcome.results) console.log(describe(result, layoutLine));
+  }
   for (const warning of outcome.warnings) console.warn(options.json ? warning : `warning: ${warning}`);
   if (options.dryRun && !options.json) console.log('dry run: nothing written');
   return { file: graph.file, changed: outcome.changed, dryRun: options.dryRun === true, results: outcome.results };
 }
 
 /** One line per change, in the vocabulary of the command that made it. */
-function describe(result: Record<string, unknown>): string {
+function describe(result: Record<string, unknown>, layoutLine: (counts: LayoutCounts) => string): string {
   const node = result.node as { id: string; module: string; parent: string | null; position: { x: number; y: number } } | undefined;
   const at = (summary: { position: { x: number; y: number } }) => `${summary.position.x},${summary.position.y}`;
   switch (result.op) {
@@ -117,6 +128,11 @@ function describe(result: Record<string, unknown>): string {
     }
     case 'subnet.move':
       return `moved ${(result.moved as string[]).join(', ')} to ${result.to ?? 'the top level'}`;
+    case 'layout': {
+      const moved = result.moved as string[];
+      const [before, after] = [layoutLine(result.before as LayoutCounts), layoutLine(result.after as LayoutCounts)];
+      return moved.length ? `laid out; moved ${moved.length}; ${before} -> ${after}` : `nothing moved: no cleaner layout found (${after})`;
+    }
     case 'subnet.dissolve':
       return `dissolved; lifted ${(result.lifted as string[]).join(', ') || 'nothing'}`;
     default:

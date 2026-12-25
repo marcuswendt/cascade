@@ -140,8 +140,14 @@ export async function runGraph(options: RunOptions): Promise<void> {
   const projectRoot = projectRootOf(path.resolve(file));
 
   if (validateOnly || checkOnly) {
+    // `check --json` prints one object; without it, these lines as they come.
+    const lines: string[] = [];
+    const say = (line: string) => {
+      lines.push(line);
+      if (!options.json) console.log(line);
+    };
     if (options.fix && await rewriteAliasedGraph(path.resolve(file), moduleDefinitions)) {
-      console.log(`Rewrote ${file}: old node ids and prop spellings now use their keepers`);
+      say(`Rewrote ${file}: old node ids and prop spellings now use their keepers`);
       graphData = JSON.parse(await fs.readFile(path.resolve(file), 'utf-8'));
     }
     const unresolved = checkOnly
@@ -155,11 +161,17 @@ export async function runGraph(options: RunOptions): Promise<void> {
      * the warning was there and the conclusion contradicted it.
      */
     const headline = checkOnly ? 'Static check passed' : 'Graph validation passed';
-    console.log(
+    say(
       unresolved > 0
         ? `${headline} with ${unresolved} unresolved ${unresolved === 1 ? 'module' : 'modules'} — run with --strict to fail on these`
         : `${headline}!`,
     );
+    if (checkOnly) {
+      const [{ GraphFile }, { layoutLine, layoutReport }] = await Promise.all([import('./graphFile.js'), import('./layoutReport.js')]);
+      const layout = layoutReport((await GraphFile.open(file)).editor.layoutScore());
+      say(`Layout: ${layoutLine(layout)}`);
+      if (options.json) console.log(JSON.stringify({ output: lines, layout }));
+    }
     return;
   }
 

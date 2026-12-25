@@ -126,7 +126,7 @@ export async function runCommand(args: string[]): Promise<void> {
     options.crf = value;
   }
 
-  if (args.includes('--json') && command === 'run') options.json = true;
+  if (args.includes('--json') && (command === 'run' || command === 'check')) options.json = true;
   if (args.includes('--fresh')) options.fresh = true;
   if (args.includes('--live')) options.live = true;
   // Workers and child processes inherit it: see autoCacheEnabled.
@@ -165,7 +165,7 @@ export async function runCommand(args: string[]): Promise<void> {
   try {
     // Preserve stdout as a machine-readable channel, even when trusted nodes
     // log during execution. The final manifest writes stdout directly.
-    if (options.json) console.log = console.error;
+    if (options.json && command === 'run') console.log = console.error;
     await runGraph(options);
   } catch (error: any) {
     console.error(`Error: ${error.message}`);

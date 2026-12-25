@@ -46,6 +46,11 @@ export function scoreLayout(document: EditableDocument, portsOf: PortLookup, opt
   return total([...describeLevels(document, portsOf, options.in)].map(([level, input]) => ({ level, ...scoreArrangement(input) })));
 }
 
+/** A score without its levels: the cost and the counts, for a report. */
+export function layoutCounts({ levels: _levels, ...counts }: DocumentLayoutScore): Omit<DocumentLayoutScore, "levels"> {
+  return counts;
+}
+
 /** Re-lay a graph in place. A level moves only when the result scores strictly better than it does now. */
 export function layoutDocument(document: EditableDocument, portsOf: PortLookup, options: LayoutDocumentOptions = {}): LayoutDocumentResult {
   const pinned = new Set(options.pinned ?? []);

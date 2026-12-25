@@ -27,6 +27,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | Tool | CLI equivalent |
 | --- | --- |
 | `graph_list`, `graph_read`, `graph_create` | `cascade graph list \| read \| create` |
+| `graph_layout` | `cascade graph layout` (`in`, `pinned`, `dryRun`) |
 | `node_add`, `node_move`, `node_remove` | `cascade node add \| move \| rm` |
 | `node_color` | `cascade node color` |
 | `annotation_add`, `annotation_set`, `annotation_remove` | `cascade annotation add \| set \| rm` |
@@ -34,7 +35,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | `set` | `cascade set` (value, `expression`, `keys`, `removeKeys`, `interpolation`, `unset`) |
 | `subnet_create`, `subnet_move`, `subnet_dissolve` | `cascade subnet create \| move \| dissolve` |
 | `edit` | `cascade edit` (a batch of operations, all or nothing) |
-| `check`, `inspect` | `cascade check \| inspect` |
+| `check`, `inspect` | `cascade check \| inspect`; `check` returns the layout score in `data.layout` |
 | `cook` | `cascade run <graph> [--node <id>] [--out] [--out-node]… [--no-cache] [--gpu-runs]`; `outNodes`, `noCache` (skips `<graph>.cache` only; the `.cascade-cache` stage store stays on), `gpuRuns`. Returns `data.outputs` (`{ node: { port: value } }`, see CLI_REFERENCE "Outputs as data"); a graph that cannot run fails at once with preflight codes. |
 | `render` | `cascade run <graph> --frames … [--fps] [--out] [--node]… [--out-node]… [--scene] [--no-cache] [--gpu-runs]` |
 | `export` | `cascade export <graph> --plan \| --out <dir>` |

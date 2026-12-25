@@ -9,6 +9,7 @@
 import { addAnnotation, removeAnnotation, setAnnotation, setNodeColor, type AddAnnotationInput, type AnnotationFields } from "./annotations.js";
 import type { GraphEditor } from "./graphEditor.js";
 import type { Point } from "./layout.js";
+import { layoutCounts } from "./layoutDocument.js";
 import type { Interpolation } from "./parameters.js";
 
 export type GraphEditOperation =
@@ -54,7 +55,9 @@ export type GraphEditOperation =
     }
   | { readonly op: "subnet.create"; readonly nodes: readonly string[]; readonly id?: string; readonly label?: string }
   | { readonly op: "subnet.move"; readonly nodes: readonly string[]; readonly to: string | null }
-  | { readonly op: "subnet.dissolve"; readonly id: string };
+  | { readonly op: "subnet.dissolve"; readonly id: string }
+  /** Re-lay the graph, or one subnet and what is inside it. `pinned` nodes and annotations stay put. */
+  | { readonly op: "layout"; readonly in?: string; readonly pinned?: readonly string[] };
 
 export const GRAPH_EDIT_OPERATIONS = [
   "node.add",
@@ -70,6 +73,7 @@ export const GRAPH_EDIT_OPERATIONS = [
   "subnet.create",
   "subnet.move",
   "subnet.dissolve",
+  "layout",
 ] as const;
 
 /** Apply one operation and return what it changed, in JSON-ready form. */
@@ -120,6 +124,13 @@ export function applyOperation(editor: GraphEditor, operation: GraphEditOperatio
       return editor.moveNodes(operation.nodes, operation.to === "root" ? null : operation.to);
     case "subnet.dissolve":
       return editor.dissolveSubnet(operation.id);
+    case "layout": {
+      const { moved, levels, before, after } = editor.layout({
+        ...(operation.in ? { in: operation.in } : {}),
+        ...(operation.pinned ? { pinned: operation.pinned } : {}),
+      });
+      return { moved, levels, before: layoutCounts(before), after: layoutCounts(after) };
+    }
     default: {
       const unknown = (operation as { op?: unknown }).op;
       throw new Error(`Unknown edit operation ${JSON.stringify(unknown)}; expected one of ${GRAPH_EDIT_OPERATIONS.join(", ")}`);

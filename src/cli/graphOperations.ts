@@ -13,6 +13,11 @@ import type { ParsedArguments } from './verbs.js';
 type Operation = (operands: readonly string[], parsed: ParsedArguments) => GraphEditOperation;
 
 export const GRAPH_OPERATIONS: Readonly<Record<string, Operation>> = {
+  'graph layout': (_operands, { values, lists }) => ({
+    op: 'layout',
+    ...(values.in ? { in: values.in } : {}),
+    ...(lists.pin?.length ? { pinned: idList(lists.pin) } : {}),
+  }),
   'node add': (operands, { values, lists }) => {
     const module = required(operands[0], 'cascade node add <graph> <type>');
     const set = Object.fromEntries((lists.set ?? []).map((pair) => splitPair(pair, '--set', '=')));
@@ -94,9 +99,12 @@ function annotationFields(text: string | undefined, { values, lists }: ParsedArg
     ...(values['font-size'] ? { fontSize: Number(values['font-size']) } : {}),
     ...(values.size ? { size: size(values.size) } : {}),
     ...(values.at ? { position: point(values.at) } : {}),
-    ...(lists.around?.length ? { around: lists.around.flatMap((names) => names.split(',')).filter(Boolean) } : {}),
+    ...(lists.around?.length ? { around: idList(lists.around) } : {}),
   };
 }
+
+/** `--around a,b --around c`: every id named. */
+const idList = (lists: readonly string[]): string[] => lists.flatMap((names) => names.split(',')).filter(Boolean);
 
 const colorOrNone = (text: string): string | null => (text === 'none' ? null : text);
 

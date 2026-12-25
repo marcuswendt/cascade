@@ -53,6 +53,7 @@ import {
   type Wire,
 } from "./document.js";
 import { flowStep, isOccupied, placeNode, type Point } from "./layout.js";
+import { layoutDocument, scoreLayout, type DocumentLayoutScore, type LayoutDocumentResult } from "./layoutDocument.js";
 import { applyParameterChange, parameterSlot, type ParameterChange } from "./parameters.js";
 
 export interface GraphEditorOptions {
@@ -738,6 +739,19 @@ export class GraphEditor {
     const boundary = nodes.find(isBoundary);
     if (boundary && parent) throw new GraphEditError(`${boundary.id} is ${parent}'s ${moduleOf(boundary) === INPUT ? "input" : "output"}; it stays with its subnet`);
     return nodes;
+  }
+
+  /** Re-lay every level (`in`: that subnet and those inside it). Positions only; a level moves only when it then reads better. */
+  layout(options: { in?: string; pinned?: readonly string[] } = {}): LayoutDocumentResult {
+    if (options.in) this.requireContainer(options.in);
+    const annotations = Array.isArray(this.document.annotations) ? this.document.annotations : [];
+    for (const id of options.pinned ?? []) if (!annotations.some((annotation) => annotation.id === id)) this.requireNode(id);
+    return layoutDocument(this.document, (node) => this.portsOf(node), options);
+  }
+
+  /** How cleanly the graph reads as it stands. */
+  layoutScore(): DocumentLayoutScore {
+    return scoreLayout(this.document, (node) => this.portsOf(node));
   }
 
   /** The ports a node has, or `null` when they are not statically known. */

@@ -10,5 +10,5 @@ export type { Point } from "./layout.js";
 export { readWire, wireLabel } from "./document.js";
 export type { EditableDocument, EditableNode, Wire, Endpoint } from "./document.js";
 export type { ParameterChange } from "./parameters.js";
-export { layoutDocument, scoreLayout } from "./layoutDocument.js";
+export { layoutCounts, layoutDocument, scoreLayout } from "./layoutDocument.js";
 export type { DocumentLayoutScore, LayoutDocumentOptions, LayoutDocumentResult, PortLookup } from "./layoutDocument.js";

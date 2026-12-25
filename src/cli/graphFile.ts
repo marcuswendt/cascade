@@ -30,6 +30,7 @@ import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { builtinModuleIds, diagnoseGraph, moduleDefinitions } from './projectRuntime.js';
 import { nearest } from './nearest.js';
 import { mergeLines } from './lineMerge.js';
+import { canWorsenLayout, layoutWarning } from './layoutReport.js';
 
 /**
  * How a file is laid out, detected by re-serialising it and comparing bytes.
@@ -188,7 +189,8 @@ export class GraphFile {
    * have — a graph that was already failing can still be repaired one edit at
    * a time. The write is atomic, and refused if the file changed on disk since
    * it was read (Studio saving, or another agent). `dryRun` validates and
-   * writes nothing.
+   * writes nothing. An edit that leaves the graph harder to read is saved with
+   * a warning; nothing is re-laid unasked.
    */
   async save(options: { dryRun?: boolean } = {}): Promise<EditOutcome> {
     const text = this.serialize();
@@ -203,6 +205,11 @@ export class GraphFile {
         throw new GraphEditError(`The edit was not saved; the graph would fail "cascade check":\n${introduced.map((error) => `  ${error}`).join('\n')}`);
       }
       this.warnings.push(...after.warnings.filter((warning) => !before.warnings.includes(warning)));
+      if (canWorsenLayout(this.results)) {
+        const original = new GraphEditor(JSON.parse(this.original), { definitionOf: (id) => this.definitions.get(id) });
+        const warning = layoutWarning(original.layoutScore(), this.editor.layoutScore(), path.relative(process.cwd(), this.file));
+        if (warning) this.warnings.push(warning);
+      }
       if (!options.dryRun) await this.writeAtomically(text);
     }
     return { results: this.results, warnings: [...new Set(this.warnings)], changed };

@@ -191,10 +191,10 @@ export const VERBS: readonly Verb[] = [
   { name: 'render', usage: '<graph-file> [--frames <range>] [--node <id>] [--workers N] [--final] [--prores]', summary: 'Render an animation across worker processes, then a preview video (cascade render --help)', section: 'run', handler: 'render', json: 'keep', help: 'own', version: 'handler' },
   { ...runVerb, name: 'validate', usage: '<graph-file> [options]', summary: 'Validate a graph file without executing', json: 'envelope', options: cookFlags },
   {
-    ...runVerb, name: 'check', usage: '<graph-file> [options]', summary: 'Statically check node definitions, types, and graph structure', json: 'envelope', options: { ...cookFlags, fix: 'flag' },
+    ...runVerb, name: 'check', usage: '<graph-file> [options]', summary: 'Statically check node definitions, types, and graph structure; score the layout', json: 'keep', options: { ...cookFlags, fix: 'flag' },
     mcp: [{
       name: 'check',
-      description: 'Statically check a graph: node definitions, port types and the host capabilities a run needs (cascade check).',
+      description: 'Statically check a graph: node definitions, port types and the host capabilities a run needs (cascade check). `data.layout` scores how cleanly it reads (cost 0 is clean), with examples; it never fails the check.',
       inputSchema: object({ graph, strict: { type: 'boolean' }, fix: { type: 'boolean' } }, ['graph']),
       call: { kind: 'cli', argv: (args, resolve) => ['check', resolve(args.graph), ...(args.strict ? ['--strict'] : []), ...(args.fix ? ['--fix'] : [])] },
     }],
@@ -308,15 +308,10 @@ export const VERBS: readonly Verb[] = [
       call: { kind: 'graph', argv: (args, resolve) => ['graph', 'read', resolve(args.graph), ...(args.in ? ['--in', args.in] : [])] },
     }],
   },
-  {
-    ...graphVerb, name: 'graph list', usage: '[directory]', summary: 'Every .cascade under a directory, with node and wire counts',
-    mcp: [{
-      name: 'graph_list',
-      description: 'List the .cascade graphs in the project (or a subdirectory), with node and wire counts.',
-      inputSchema: object({ directory: { type: 'string' } }),
-      call: { kind: 'graph', argv: (args, resolve) => ['graph', 'list', resolve(args.directory ?? '.')] },
-    }],
-  },
+  { ...graphVerb, name: 'graph layout', usage: '<graph> [--in <subnet>] [--pin <id>[,<id>]]...', summary: 'Re-lay the graph so it reads cleanly, top-down; positions only', options: { in: 'value', pin: 'list' },
+    mcp: [{ name: 'graph_layout', description: 'Re-lay a graph so a person can read it: top-down, fewest crossed wires, nothing behind a node, aligned rows and columns. Every subnet level, or `in` one subnet and those inside it. Positions and frame sizes only, and a level moves only when it then scores better. Returns the ids moved and the layout score before and after. Run it after creating a graph or changing one substantially.', inputSchema: object({ graph, in: { type: 'string', description: 'A subnet id' }, pinned: { ...names, description: 'Nodes and annotations that must not move' }, dryRun }, ['graph']), call: edit((args) => ({ op: 'layout', ...(args.in ? { in: args.in } : {}), ...(args.pinned ? { pinned: args.pinned } : {}) })) }] },
+  { ...graphVerb, name: 'graph list', usage: '[directory]', summary: 'Every .cascade under a directory, with node and wire counts',
+    mcp: [{ name: 'graph_list', description: 'List the .cascade graphs in the project (or a subdirectory), with node and wire counts.', inputSchema: object({ directory: { type: 'string' } }), call: { kind: 'graph', argv: (args, resolve) => ['graph', 'list', resolve(args.directory ?? '.')] } }] },
   {
     ...graphVerb, name: 'node add', usage: '<graph> <type> [--name <id>] [--in <subnet>] [--set k=v]... [--at x,y] [--comment <text>]', summary: 'Add a node by module id or short name',
     options: { name: 'value', in: 'value', set: 'list', at: 'value', comment: 'value' },
@@ -453,7 +448,7 @@ export const VERBS: readonly Verb[] = [
     ...graphVerb, name: 'edit', usage: '<graph> <operations.json | ->      apply a batch, all or nothing', summary: 'Apply a batch of operations, all or nothing',
     mcp: [{
       name: 'edit',
-      description: 'Apply several operations at once, all or nothing. Each is { "op": "node.add" | "node.remove" | "node.move" | "node.color" | "annotation.add" | "annotation.set" | "annotation.remove" | "connect" | "disconnect" | "set" | "subnet.create" | "subnet.move" | "subnet.dissolve", ... } with the fields of the matching tool (node.add takes `module` and `in`).',
+      description: 'Apply several operations at once, all or nothing. Each is { "op": "node.add" | "node.remove" | "node.move" | "node.color" | "annotation.add" | "annotation.set" | "annotation.remove" | "connect" | "disconnect" | "set" | "subnet.create" | "subnet.move" | "subnet.dissolve" | "layout", ... } with the fields of the matching tool (node.add takes `module` and `in`).',
       inputSchema: object({ graph, operations: { type: 'array', items: { type: 'object' } }, dryRun }, ['graph', 'operations']),
       call: { kind: 'edit', operations: (args) => args.operations },
     }],
