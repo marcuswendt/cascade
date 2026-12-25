@@ -397,7 +397,8 @@ browser and server.
 The same definitions expose the initial `cascade.geo.*` library in Studio and
 headless hosts: `Rectangle`, `Circle`, `Transform`, `Merge`, `CopyToPoints`,
 and `SvgExport`. Solid models add `Box`, `Sphere`, `Tube`, `Torus`,
-`Grid`, `Normal`, `MeshCheck` and `Boolean`. Their definitions, ports, and executors are runtime-owned;
+`Grid`, `Normal`, `MeshCheck` and `Boolean`. `Render` shades their faces.
+Their definitions, ports, and executors are runtime-owned;
 Studio adapts them through its compatibility controller instead of maintaining
 a second set of node algorithms.
 

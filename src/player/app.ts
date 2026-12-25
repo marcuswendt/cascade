@@ -11,6 +11,7 @@ import {
 } from '../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../packages/runtime/src/browser.js';
 import { renderScene, type DrawingSurface } from '../../packages/runtime/src/geometry/render.js';
+import { solidShader } from '../../packages/runtime/src/geometry/shade.js';
 import { createRuntime, PREFLIGHT_WARNING_CODES } from '../../packages/runtime/src/runtime.js';
 import { sceneBounds } from '../../packages/runtime/src/scene/index.js';
 import type {
@@ -514,6 +515,7 @@ export function renderSceneCanvas(hostDocument: Document, scene: Scene, width: n
     opacity: 1,
     pointRadius: 1,
     drawPoints: true,
+    shade: solidShader(),
     surface: (surfaceWidth, surfaceHeight) => {
       canvas = hostDocument.createElement('canvas');
       canvas.width = surfaceWidth;

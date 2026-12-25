@@ -22,11 +22,8 @@ import { numericAttribute, readElement } from "./attributes.js";
  * conventions already in them — down -Z, +Y up, `focal` and `aperture` rather
  * than a field of view. All that happens here is the multiply and the raster.
  *
- * **Wireframe and points, deliberately, and not because shading is hard.** Every
- * piece in this vault is lines: `cloud-volumes` is a volume, `particle-type` is
- * trails, `cloud-plots` is marks. A shaded mode needs normals and a light and
- * nothing here has a surface to put them on, so it would be a week spent on a
- * mode with no caller.
+ * Lines and points here. Solid faces are `shade.ts`, which a host passes in as
+ * `shade` so that it is loaded only where something is drawn.
  */
 
 export interface RenderOptions {
@@ -47,6 +44,27 @@ export interface RenderOptions {
   readonly drawPoints: boolean;
   /** How to make a canvas. The caller has a host; this file does not. */
   readonly surface: SurfaceFactory;
+  /** Draws solid faces: `solidShader()` from `shade.ts`. */
+  readonly shade?: SolidShader;
+}
+
+/**
+ * Shades the solid faces of a scene and returns, per geometry, what they hide;
+ * undefined, having drawn nothing, when the scene has none.
+ */
+export type SolidShader = (
+  context: DrawingContext,
+  surface: DrawingSurface,
+  scene: readonly Geometry[],
+  options: RenderOptions,
+) => readonly Occluder[] | undefined;
+
+export interface Occluder {
+  /** A primitive already drawn as a surface. */
+  shaded(primitive: number): boolean;
+  /** Add to the path the parts of a segment no surface is in front of. */
+  line(context: DrawingContext, from: number, to: number): void;
+  hidden(point: number): boolean;
 }
 
 /**
@@ -82,6 +100,8 @@ export interface DrawingContext {
   arc(x: number, y: number, radius: number, from: number, to: number): void;
   stroke(): void;
   fill(): void;
+  getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
+  putImageData(image: { data: Uint8ClampedArray }, x: number, y: number): void;
 }
 
 /**
@@ -155,7 +175,8 @@ export function renderScene(
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  for (const one of geometry) drawGeometry(context, canvas, one, options);
+  const solids = options.shade?.(context, canvas, geometry, options);
+  geometry.forEach((one, index) => drawGeometry(context, canvas, one, options, solids?.[index]));
   return canvas;
 }
 
@@ -180,6 +201,7 @@ function drawGeometry(
   canvas: DrawingSurface,
   geometry: Geometry,
   options: RenderOptions,
+  solid?: Occluder,
 ): void {
   const view = viewMatrix(options.camera);
   const projection = projectionMatrix(options.camera);
@@ -226,6 +248,10 @@ function drawGeometry(
     const from = offsets[primitive]!;
     const to = offsets[primitive + 1]!;
     if (to - from < 2) continue;
+    if (solid?.shaded(primitive)) {
+      for (let vertex = from; vertex < to; vertex += 1) drawn.add(vertexPoints[vertex]!);
+      continue;
+    }
 
     context.strokeStyle = colours
       ? css(readElement(colours, primitive) as unknown as Color)
@@ -245,15 +271,20 @@ function drawGeometry(
         open = false;
         continue;
       }
-      if (open) context.lineTo(at.x, at.y);
-      else {
+      if (open) {
+        if (solid) solid.line(context, vertexPoints[vertex - 1]!, point);
+        else context.lineTo(at.x, at.y);
+      } else {
         context.moveTo(at.x, at.y);
         open = true;
       }
     }
     if (closed[primitive] === 1 && open) {
       const first = projected[vertexPoints[from]!];
-      if (first && first.w > 0) context.lineTo(first.x, first.y);
+      if (first && first.w > 0) {
+        if (solid) solid.line(context, vertexPoints[to - 1]!, vertexPoints[from]!);
+        else context.lineTo(first.x, first.y);
+      }
     }
     context.stroke();
   }
@@ -265,7 +296,7 @@ function drawGeometry(
       // vertices and drawing a dot on every one buries the strokes.
       if (drawn.has(index)) continue;
       const at = projected[index]!;
-      if (at.w <= 0) continue;
+      if (at.w <= 0 || solid?.hidden(index)) continue;
       context.beginPath();
       context.arc(at.x, at.y, options.pointRadius, 0, Math.PI * 2);
       context.fill();

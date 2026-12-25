@@ -224,7 +224,7 @@ export const svgExportDefinition = {
 export const renderDefinition = {
   apiVersion: 1,
   label: "Render",
-  description: "Draw a scene through a camera, as a raster.",
+  description: "Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.",
   category: "generate",
   tags: ["raster", "draw", "camera", "scene", "preview", "image"],
   icon: "Camera",
@@ -270,6 +270,7 @@ export const renderDefinition = {
     stroke: { type: "color", default: [0, 0, 0, 1], label: "Stroke", description: "Line colour for primitives that carry no colour of their own." },
     strokeWidth: { type: "float", default: 1, min: 0, max: 200, step: 0.05, description: "Line width in pixels." },
     opacity: { type: "float", default: 1, min: 0, max: 1, step: 0.01, description: "Overall opacity, 0..1." },
+    fill: { type: "color", default: [0.72, 0.72, 0.74, 1], label: "Fill", description: "Colour of shaded faces with no Cd." },
     /** Points no primitive claimed. Off by default: a trail system has
      *  thousands of vertices and a dot on every one buries the strokes. */
     drawPoints: { type: "bool", default: false, label: "Draw Loose Points", description: "Draw points that no primitive uses; off by default so trails stay clean." },

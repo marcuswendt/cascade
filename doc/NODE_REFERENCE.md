@@ -1069,7 +1069,7 @@ Runs on `portable`. Category `generate`. Tags: box, polygon, shape, square.
 
 ### `cascade.geo.Render`
 
-Render — Draw a scene through a camera, as a raster.
+Render — Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.
 
 Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, preview, image.
 
@@ -1090,6 +1090,7 @@ Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, prev
 | `stroke` | `color` | `[0,0,0,1]` |  | Line colour for primitives that carry no colour of their own. |
 | `strokeWidth` | `float` | `1` | 0…200 | Line width in pixels. |
 | `opacity` | `float` | `1` | 0…1 | Overall opacity, 0..1. |
+| `fill` | `color` | `[0.72,0.72,0.74,1]` |  | Colour of shaded faces with no Cd. |
 | `drawPoints` | `bool` | `false` |  | Draw points that no primitive uses; off by default so trails stay clean. |
 | `pointRadius` | `float` | `1.5` | 0…50 | Radius of loose points in pixels. |
 
@@ -2877,7 +2878,7 @@ under `src/nodes/<library>/nodes/`.
 
 ### Geometry — `cascade.geo.*`
 
-**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
+**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
 
 **Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
 ## A project's own nodes

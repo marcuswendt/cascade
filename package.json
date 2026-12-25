@@ -95,6 +95,10 @@
       "types": "./dist/runtime/geometry/render.d.ts",
       "default": "./dist/runtime/geometry/render.js"
     },
+    "./runtime/shade": {
+      "types": "./dist/runtime/geometry/shade.d.ts",
+      "default": "./dist/runtime/geometry/shade.js"
+    },
     "./runtime/scene": {
       "types": "./dist/runtime/scene/index.d.ts",
       "default": "./dist/runtime/scene/index.js"

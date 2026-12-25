@@ -197,7 +197,8 @@ solver integrates once. `cascade.core.Feedback` owns previous state and bounded
 history, including nested loops. Trails are geometry, not a second canvas
 history. A checkpoint is only an accelerator: cold and warm runs must match
 complete geometry and trails. `cascade.scene.*` assembles geometry, camera and
-lights; the current renderer draws wireframes/points and does not shade lights.
+lights; the renderer draws lines and points, shades 3D faces that share an edge
+(`geometry/shade.ts`, flat, one light fixed to the camera), and ignores lights.
 Read the generated reference for the complete library rather than extending
 the partial vocabulary examples in this guide.
 
