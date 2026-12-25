@@ -59,7 +59,8 @@ describe('annotations', () => {
     const [frame] = (await read()).annotations;
     expect(frame).toMatchObject({ id: 'frame', kind: 'frame', text: 'Loop', color: '#2a9d8f', around: ['circle', 'transform'] });
     expect(frame!.position.x).toBeLessThan(40);
-    expect(frame!.position.y + Number(frame!.size!.height)).toBeGreaterThan(266);
+    // The lower node is at y 230 and Studio draws it 62 tall, ports included; then the 24 margin.
+    expect(frame!.position.y + Number(frame!.size!.height)).toBe(230 + 62 + 24);
   });
 
   it('set changes only what it names, and ink follows the paper of a sticky', async () => {

@@ -12,6 +12,9 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade annotation add|set|rm` draws text, sticky notes and frames in a graph, with colour and size; a frame takes `--around <node>,<node>` and is fitted to them. `cascade node color` tints nodes. The same operations are MCP tools and `cascade edit` ops (`annotation.add`, `annotation.set`, `annotation.remove`, `node.color`), and `cascade graph read` returns annotations and colours. Studio draws a frame in its colour.
+- A node definition can declare a `shape`: `box` (the default), `pill`, `dome`, `cup` or `leaf`. Studio draws it for project and built-in nodes; ports, tint, selection and cook state follow it.
+- Node icons `Bell`, `Database`, `File`, `Heart`, `Restart` and `Question`. Icons only nodes use now load on demand, which takes about 6 KB off first paint.
 - Solid models: `cascade.geo.Box`, `Sphere`, `Tube` (a cone when one radius is zero), `Torus`, `Grid`, `Normal` and `MeshCheck`. A solid is closed polygon faces over a 3-wide `P`, wound outwards with shared points. `MeshCheck` reports closed or open, winding, edges shared by more than two faces, volume, area, bounds and parts, with the place of each problem, and can stop the run. Tube's End Caps are on by default, unlike Houdini's.
 - `cascade.geo.Transform` works in 3D: `translate`, `rotate`, `scale` and `pivot` take three numbers, with `uniformScale` and `rotateOrder`. In 3D it turns `N`, `v`, `up` and `orient` with the points and rewinds mirrored faces. 2D geometry stays 2D unless the transform leaves the plane. Graphs that send two numbers, or one for `rotate`, cook as before, on 3D points too: z, `N` and the winding are then left alone. One exception: an `any` wire carrying three numbers used to lose the third, which now counts as z.
 - A `vec3` input can declare `alsoAccepts: ["vec2", "float"]` to take those types as wires and saved values. `widenToVec3` in contracts makes three numbers of them.
@@ -23,6 +26,7 @@ Notable changes to Cascade. Newest first.
 
 ### Fixed
 
+- Copy and paste in Studio keeps a node's colour. It was dropped on copy.
 - `cascade share <folder>` accepts an exported editor that has a Boolean. The leak scan stopped it because the solid kernel names `file://` itself; a top-level `manifold.js` with exactly the installed kernel's bytes is now skipped, and every other file is scanned as before.
 - An exported Studio (`cascade export --studio`) drew the 113 Spring butterfly sheet on black where `cascade run` gave white paper. Loading a graph turned a hex string on any prop into a colour object before a project module's definition had arrived, so pen-paper's `paper: '#ffffff'` (declared `type: 'string'`) reached `fillStyle` as `{r,g,b}`, which the canvas refused. A hex string is now coerced only on a prop already declared a colour, or when a dynamic node declares it one; checked in Chrome against the CLI cook (no pixel off by more than 5/255).
 - Re-exporting into a parent folder no longer deletes a nested export or any file the export did not write. Both exporters now replace only the entries an export writes (`index.html`, `editor.js`, `assets`, `vendor`, `gallery`, manifests and the rest of the new build), and stop with an error, deleting nothing, if another export sits inside one of those entries.
