@@ -166,6 +166,66 @@ describe('Transform3D', () => {
     }
   });
 
+  describe('orient, up and v', () => {
+    type Q = [number, number, number, number];
+    const turnBy = ([x, y, z, w]: Q, p: V3): V3 => {
+      const t = cross([x, y, z], p).map((c) => 2 * c) as V3;
+      const u = cross([x, y, z], t);
+      return p.map((c, i) => c + w * t[i]! + u[i]!) as V3;
+    };
+    const unit = <T extends number[]>(a: T): T => a.map((c) => c / Math.hypot(...a)) as T;
+    const near = (a: number[], b: number[], digits = 12): void => a.forEach((c, i) => expect(c).toBeCloseTo(b[i]!, digits));
+    const q = unit([0.3, -0.5, 0.2, 0.7] as Q);
+    const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1];
+    const f64 = (...data: number[]): Attribute => ({ storage: 'f64', size: data.length as 3, data: Float64Array.from(data) });
+    const carry = (parameters: object, attributes: Record<string, Attribute>): ((name: string) => number[]) => {
+      const builder = new GeometryBuilder({ positionSize: 3 });
+      builder.addPoints([7, 8, 9]);
+      let g = builder.build();
+      for (const [name, attribute] of Object.entries(attributes)) g = setAttribute(g, 'point', name, attribute);
+      const moved = transformGeometry3D(g, transform3DMatrix(parameters as never));
+      return (name) => [...(moved.point[name] as Attribute).data];
+    };
+
+    it('turns all three under a rotation and never translates them', () => {
+      const rotate = { rotate: [20, 35, 50] };
+      const got = carry({ ...rotate, translate: [5, 6, 7] }, { orient: f64(...q), up: f64(0, 2, 0), v: f64(1, 2, 3) });
+      near(got('v'), apply(rotate, [1, 2, 3]));
+      near(got('up'), apply(rotate, [0, 2, 0]));
+      for (const axis of [X, Y, Z]) near(turnBy(got('orient') as Q, axis), apply(rotate, turnBy(q, axis)));
+    });
+
+    it('scales v and up, and leaves uneven scale out of orient', () => {
+      const scaled = { scale: [1, 4, 0.5], rotate: [20, 35, 50] };
+      const got = carry(scaled, { orient: f64(...q), up: f64(0, 2, 0), v: f64(1, 2, 3) });
+      near(got('v'), apply(scaled, [1, 2, 3]));
+      near(got('up'), apply(scaled, [0, 2, 0]));
+      expect(Math.hypot(...got('orient'))).toBeCloseTo(1, 12);
+      near(got('orient'), carry({ rotate: [20, 35, 50] }, { orient: f64(...q) })('orient'));
+    });
+
+    it.each([[[-1, 1, 1]], [[1, -1, 1]], [[1, 1, -1]], [[-1, -1, -1]], [[-1, -1, 1]]] as [V3][])('mirrors by %j', (scale) => {
+      const mirror = { scale, rotate: [20, 35, 50] };
+      const got = carry(mirror, { orient: f64(...q), v: f64(1, 2, 3), up: f64(...turnBy(q, Y)), N: f64(...turnBy(q, Z)) });
+      const orient = got('orient') as Q;
+      near(got('v'), apply(mirror, [1, 2, 3]));
+      expect(Math.hypot(...orient)).toBeCloseTo(1, 12);
+      near(turnBy(orient, Y), got('up'));
+      near(turnBy(orient, Z), got('N'));
+      if (scale[0] * scale[1] * scale[2] > 0) near(turnBy(orient, X), apply(mirror, turnBy(q, X)));
+    });
+
+    it('rebuilds a flattened axis, widens 2-wide vectors and leaves other shapes alone', () => {
+      const turned = carry({ rotate: [20, 35, 50] }, { orient: f64(...q) })('orient');
+      for (const scale of [[0, 1, 1], [1, 0, 1], [1, 1, 0]]) near(carry({ scale, rotate: [20, 35, 50] }, { orient: f64(...q) })('orient'), turned);
+      for (const scale of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]]) expect(Math.hypot(...carry({ scale }, { orient: f64(...q) })('orient'))).toBeCloseTo(1, 12);
+      const got = carry({ rotate: [90, 0, 0] }, { v: f64(1, 2), orient: f64(1, 2, 3), rest: f64(1, 2, 3) });
+      expect(got('v')).toEqual([1, 0, 2]);
+      expect(got('orient')).toEqual([1, 2, 3]);
+      expect(got('rest')).toEqual([1, 2, 3]);
+    });
+  });
+
   it('keeps vertex attributes on their corners when it rewinds, and lifts 2D geometry', () => {
     const box = boxGeometry();
     const tagged = setAttribute(box, 'vertex', 'corner', { storage: 'i32', size: 1, data: Int32Array.from(box.topology.vertexPoints) });

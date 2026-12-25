@@ -92,10 +92,15 @@ export function transform3DMatrix(parameters: Transform3DParameters): Mat4 {
 
 /**
  * Apply a `mat4` to a model. Unlike `transformGeometry`, this widens a 2-wide
- * `P` to three, because asking for a 3D transform declares a 3D result; it
- * carries `N` on every level through the inverse transpose at its own length;
- * and it reverses closed primitives under a mirroring matrix, so a solid stays
- * wound outwards. No other attribute is touched.
+ * `P` to three, because asking for a 3D transform declares a 3D result, and it
+ * reverses closed primitives under a mirroring matrix, so a solid stays wound
+ * outwards. On every level it carries `N` as a normal (inverse transpose, own
+ * length kept), `v` and `up` as vectors (rotation and scale, no translation)
+ * and `orient` as an x, y, z, w quaternion (rotation only). No other attribute
+ * is touched.
+ *
+ * A quaternion cannot hold a mirror. A mirrored `orient` keeps its mirrored
+ * local y and z, the axes `up` and `N` stand for, and takes x from those two.
  */
 export function transformGeometry3D(geometry: Geometry, matrix: Mat4): Geometry {
   const moved = transformGeometry(widen(geometry), matrix);
@@ -111,17 +116,33 @@ export function transformGeometry3D(geometry: Geometry, matrix: Mat4): Geometry 
     m[0]! * cofactor[0][0]! + m[4]! * cofactor[1][0]! + m[8]! * cofactor[2][0]! < 0;
   const sign = mirrored ? -1 : 1;
 
-  const withNormals = (set: AttributeSet): AttributeSet => {
-    const normal = set.N;
-    if (normal === undefined || isStringAttribute(normal)) return set;
-    if (normal.size !== 2 && normal.size !== 3) return set;
-    return { ...set, N: transformNormals(normal, cofactor, sign) };
+  const linear = [m.slice(0, 3), m.slice(4, 7), m.slice(8, 11)];
+  const turn = quaternionOf(linear);
+  const turnAttributes = (set: AttributeSet): AttributeSet => {
+    const turned: Record<string, AnyAttribute> = {};
+    for (const name of ["N", "v", "up", "orient"]) {
+      const attribute = set[name];
+      if (attribute === undefined || isStringAttribute(attribute)) continue;
+      if (name === "orient") {
+        if (attribute.size === 4)
+          turned[name] = mapTuples(attribute, 4, ([x, y, z, w]) =>
+            hamilton(turn, mirrored ? [x!, -y!, -z!, w!] : [x!, y!, z!, w!]),
+          );
+      } else if (attribute.size === 2 || attribute.size === 3) {
+        turned[name] = mapTuples(attribute, 3, (value) =>
+          name === "N"
+            ? transformNormal(value, cofactor, sign)
+            : combine(linear, value),
+        );
+      }
+    }
+    return { ...set, ...turned };
   };
   const order = mirrored ? reversedOrder(moved.topology) : undefined;
-  const vertex = withNormals(moved.vertex);
+  const vertex = turnAttributes(moved.vertex);
   return createGeometry({
     ...moved,
-    point: withNormals(moved.point),
+    point: turnAttributes(moved.point),
     vertex: order
       ? Object.fromEntries(
           Object.entries(vertex).map(([name, attribute]) => [
@@ -130,7 +151,7 @@ export function transformGeometry3D(geometry: Geometry, matrix: Mat4): Geometry 
           ]),
         )
       : vertex,
-    primitive: withNormals(moved.primitive),
+    primitive: turnAttributes(moved.primitive),
     topology: order
       ? {
           ...moved.topology,
@@ -156,33 +177,98 @@ function widen(geometry: Geometry): Geometry {
   });
 }
 
-function transformNormals(
-  normal: Attribute,
+/** Rewrite each tuple; a 2-wide one is read as z = 0. */
+function mapTuples(
+  attribute: Attribute,
+  size: 3 | 4,
+  map: (value: readonly number[]) => readonly number[],
+): Attribute {
+  const count = attribute.data.length / attribute.size;
+  // Whole-number storage would round a turned value away, so it becomes f64.
+  const storage = attribute.storage === "f32" ? "f32" : "f64";
+  const data =
+    storage === "f32" ? new Float32Array(count * size) : new Float64Array(count * size);
+  for (let index = 0; index < count; index += 1) {
+    const start = index * attribute.size;
+    data.set(map([...attribute.data.slice(start, start + attribute.size)]), index * size);
+  }
+  return { storage, size, data };
+}
+
+/** `columns` times `value`: each column is where one input axis goes. */
+function combine(
+  columns: readonly (readonly number[])[],
+  value: readonly number[],
+): number[] {
+  const [x = 0, y = 0, z = 0] = value;
+  return [0, 1, 2].map(
+    (axis) => columns[0]![axis]! * x + columns[1]![axis]! * y + columns[2]![axis]! * z,
+  );
+}
+
+function transformNormal(
+  value: readonly number[],
   cofactor: readonly (readonly number[])[],
   sign: number,
-): Attribute {
-  const count = normal.data.length / normal.size;
-  // Whole-number storage would round a turned normal away, so it becomes f64.
-  const storage = normal.storage === "f32" ? "f32" : "f64";
-  const data =
-    storage === "f32" ? new Float32Array(count * 3) : new Float64Array(count * 3);
-  for (let index = 0; index < count; index += 1) {
-    const x = normal.data[index * normal.size]!;
-    const y = normal.data[index * normal.size + 1]!;
-    const z = normal.size === 3 ? normal.data[index * 3 + 2]! : 0;
-    // `cofactor[row][column]` is indexed by input axis first, as the matrix is.
-    const out = [0, 1, 2].map(
-      (axis) =>
-        sign *
-        (cofactor[0]![axis]! * x + cofactor[1]![axis]! * y + cofactor[2]![axis]! * z),
-    );
-    const length = Math.hypot(...out);
-    const keep = length > 0 ? Math.hypot(x, y, z) / length : 0;
-    out.forEach((value, axis) => {
-      data[index * 3 + axis] = value * keep;
-    });
+): number[] {
+  const out = combine(cofactor, value);
+  const length = Math.hypot(...out);
+  const keep = length > 0 ? (sign * Math.hypot(...value)) / length : 0;
+  return out.map((component) => component * keep);
+}
+
+const cross = (a: readonly number[], b: readonly number[]): number[] => [
+  a[1]! * b[2]! - a[2]! * b[1]!,
+  a[2]! * b[0]! - a[0]! * b[2]!,
+  a[0]! * b[1]! - a[1]! * b[0]!,
+];
+
+/** Unit length, or undefined for a direction a zero scale has flattened. */
+function unit(a: readonly number[]): number[] | undefined {
+  const length = Math.hypot(...a);
+  return length > 0 ? a.map((component) => component / length) : undefined;
+}
+
+/**
+ * The rotation in a matrix as x, y, z, w, built from where y and z go. Scale
+ * comes before rotation here, so the columns are square to each other and their
+ * lengths are the scale. A flattened axis is rebuilt from the other two.
+ */
+function quaternionOf(columns: readonly (readonly number[])[]): number[] {
+  const across = (a: number[]): number[] =>
+    unit(cross(a, Math.abs(a[0]!) < 0.9 ? [1, 0, 0] : [0, 1, 0]))!;
+  const axes = columns.map(unit);
+  for (let axis = 0; axis < 3; axis += 1) {
+    const next = axes[(axis + 1) % 3];
+    const last = axes[(axis + 2) % 3];
+    axes[axis] ??= next && last ? cross(next, last) : across(next ?? last ?? [0, 0, 1]);
   }
-  return { storage, size: 3, data };
+  const y = axes[1]!;
+  const x = unit(cross(y, axes[2]!)) ?? across(y);
+  const z = cross(x, y);
+  const trace = x[0]! + y[1]! + z[2]!;
+  // Divide by the largest component, so a half turn loses no precision.
+  const quaternion =
+    trace > 0
+      ? [y[2]! - z[1]!, z[0]! - x[2]!, x[1]! - y[0]!, 1 + trace]
+      : x[0]! >= y[1]! && x[0]! >= z[2]!
+        ? [1 + x[0]! - y[1]! - z[2]!, y[0]! + x[1]!, z[0]! + x[2]!, y[2]! - z[1]!]
+        : y[1]! >= z[2]!
+          ? [y[0]! + x[1]!, 1 + y[1]! - x[0]! - z[2]!, z[1]! + y[2]!, z[0]! - x[2]!]
+          : [z[0]! + x[2]!, z[1]! + y[2]!, 1 + z[2]! - x[0]! - y[1]!, x[1]! - y[0]!];
+  return unit(quaternion)!;
+}
+
+/** Quaternion product: `b`'s rotation first, then `a`'s. */
+function hamilton(a: readonly number[], b: readonly number[]): number[] {
+  const [ax, ay, az, aw] = a as [number, number, number, number];
+  const [bx, by, bz, bw] = b as [number, number, number, number];
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
 }
 
 /** Each closed primitive's vertices, first kept and the rest reversed, which
