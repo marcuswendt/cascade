@@ -108,7 +108,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.26.7, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.27.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
@@ -147,7 +147,7 @@
 
   <h2>What you can build</h2>
   <ul>
-    <li><strong>2D and 3D geometry systems</strong> using a shared geometry type, transforms, merging, copying to points, SVG export, scenes, lights, and Houdini-style cameras.</li>
+    <li><strong>2D and 3D geometry systems</strong> using a shared geometry type, solid models with Boolean operations, transforms, merging, copying to points, SVG export, scenes, lights, and Houdini-style cameras.</li>
     <li><strong>Motion and simulation</strong> with expressions, keyframes, a timeline, explicit Feedback loops, particles, forces, bounded checkpoints, and trails that remain printable geometry.</li>
     <li><strong>Interactive browser work</strong> as a standalone static player, without shipping Studio or running a Cascade server.</li>
     <li><strong>Offline stills and sequences</strong> through the CLI, using libvips for image work, Skia for Canvas2D, or optional Dawn for portable WebGPU nodes.</li>
@@ -217,7 +217,7 @@ cascade .</pre>
     <img src="/img/subnet-drawing.webp" srcset="/img/subnet-drawing.webp 1x, /img/subnet-drawing@2x.webp 2x" width="650" height="820" alt="Inside the drawing stage: input and output nodes and four groups of nodes for grain layers, hatches, daylight dots and stipple" loading="lazy">
     <figcaption>The drawing stage opened. Groups keep its four drawing modes apart.</figcaption>
   </figure>
-  <p>Subnets let a network become a reusable operator without changing the document into a second graph format. The 3D Viewer displays geometry, cameras, and scenes as wireframes and points; light data is part of the scene contract, while shaded scene rendering is still future work.</p>
+  <p>Subnets let a network become a reusable operator without changing the document into a second graph format. The 3D Viewer displays geometry, cameras, and scenes as wireframes and points; closed solids are flat shaded by one light fixed to the camera, while lit scene rendering is still future work.</p>
 
   <h2>Animation and simulation</h2>
   <p>Parameters can use values, expressions, or keyframe channels. Expressions include <code>$F</code>, <code>$T</code>, <code>$FPS</code>, <code>ch()</code>, noise, fitting, and familiar maths functions. Keyframes are edited in the Inspector and Timeline, with constant, linear, or smooth interpolation.</p>
@@ -348,6 +348,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.27.0 <span>25 Dec 2026</span></dt>
+    <dd><ul><li>Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.</li><li><code>cascade.geo.Boolean</code>: union, intersect and subtract for closed solids.</li><li><code>Transform</code> works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.</li><li>The <code>mesh</code> value type is retired; use <code>geometry</code>.</li></ul></dd>
     <dt>0.26.7 <span>21 Dec 2026</span></dt>
     <dd><ul><li>Studio lists graphs in subfolders.</li><li>The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.</li></ul></dd>
     <dt>0.26.6 <span>17 Dec 2026</span></dt>
