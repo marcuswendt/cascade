@@ -1,10 +1,12 @@
 import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
+import { deleteDefinition, groupDefinition } from "./controlDefinitions.js";
 import { geoModuleId } from "./namespace.js";
 import * as definitions from "./solidDefinitions.js";
 
 const bodies = () => import("./solidExecutes.js");
+const controls = () => import("./controlExecutes.js");
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -24,4 +26,10 @@ export const solidNodeRegistrations = Object.freeze([
   lazy("Normal", definitions.normalDefinition, async () => (await bodies()).executeNormal),
   lazy("MeshCheck", definitions.meshCheckDefinition, async () => (await bodies()).executeMeshCheck),
   lazy("Boolean", definitions.booleanDefinition, async () => (await bodies()).executeBoolean),
+] as DefinitionNodeRegistration[]);
+
+/** The nodes that choose and edit parts of a geometry. */
+export const controlNodeRegistrations = Object.freeze([
+  lazy("Group", groupDefinition, async () => (await controls()).executeGroup),
+  lazy("Delete", deleteDefinition, async () => (await controls()).executeDelete),
 ] as DefinitionNodeRegistration[]);

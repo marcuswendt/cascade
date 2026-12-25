@@ -116,6 +116,8 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Normal",
       "cascade.geo.MeshCheck",
       "cascade.geo.Boolean",
+      "cascade.geo.Group",
+      "cascade.geo.Delete",
     ],
   );
   for (const registration of geoNodeRegistrations) {

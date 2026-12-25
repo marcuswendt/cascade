@@ -3,9 +3,9 @@ import { browserAssetCapability } from '../definition/browserCapabilities.js';
 import { registerDefinitionNodes } from '../definition/DefinitionNode.js';
 import { geoLibrary } from './library.js';
 import { solidKernel } from './manifoldKernel.js';
-import { solidCategory } from './solidLibrary.js';
+import { controlCategory, solidCategory } from './solidLibrary.js';
 
 registerDefinitionNodes(geoNodeRegistrations, { assets: { ...browserAssetCapability, solids: solidKernel } as typeof browserAssetCapability });
-geoLibrary.categories.push(solidCategory);
+geoLibrary.categories.push(solidCategory, controlCategory);
 
 export { geoLibrary };

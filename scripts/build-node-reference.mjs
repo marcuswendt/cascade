@@ -19,7 +19,7 @@ import { builtinNodeRegistrations } from '../packages/runtime/src/builtins/index
 import { ASSERT_NAMESPACE } from '../packages/runtime/src/builtins/assert/index.ts';
 import { coreLibrary } from '../src/nodes/core/library.ts';
 import { geoLibrary } from '../src/nodes/geo/library.ts';
-import { solidCategory } from '../src/nodes/geo/solidLibrary.ts';
+import { controlCategory, solidCategory } from '../src/nodes/geo/solidLibrary.ts';
 
 const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 
@@ -125,7 +125,7 @@ class rather than in a literal, so they are listed here by name only — select
 one in Studio and read the **Definition** panel for its ports, or open the class
 under \`src/nodes/<library>/nodes/\`.
 
-${[coreLibrary, { ...geoLibrary, categories: [...geoLibrary.categories, solidCategory] }].map(libraryIndex).join('\n')}## A project's own nodes
+${[coreLibrary, { ...geoLibrary, categories: [...geoLibrary.categories, solidCategory, controlCategory] }].map(libraryIndex).join('\n')}## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask
 the running server: \`GET /api/nodes\` returns each module with its \`runsOn\` and

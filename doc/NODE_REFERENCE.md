@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Delete`, `cascade.geo.Group`, `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -923,6 +923,34 @@ Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, 
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
 
+### `cascade.geo.Delete`
+
+Delete — Remove a group of points or primitives, or everything but the group.
+
+Runs on `portable`. Category `adjust`. Tags: blast, remove, isolate, group, cull, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `group` | `string` | `""` |  | Group names or any pattern the Group node's Base Group takes. Empty deletes nothing. |
+| `groupType` | `string` | `"guess"` |  | What the group holds. Deleting a point deletes every primitive that uses it. |
+| `deleteNonSelected` | `bool` | `false` |  | Keep the group and delete the rest. |
+| `keepPoints` | `bool` | `false` |  | Leave the points that only deleted primitives used. |
+| `deleteUnusedGroups` | `bool` | `false` |  | Remove groups left with no members. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | What is left, in its old order, with its attributes and groups. N is not recomputed. |
+
 ### `cascade.geo.FromRects`
 
 From Rects — Convert rects into geometry, one closed polygon each, keeping the tag.
@@ -968,6 +996,41 @@ Runs on `portable`. Category `generate`. Tags: plane, sheet, mesh, 3d, model.
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `plane` | `string` | `"zx"` |  | The plane the sheet lies in. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Group`
+
+Group — Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.
+
+Runs on `portable`. Category `adjust`. Tags: select, selection, subset, pattern, bounding, normal, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `size` | `vec3` | `[1,1,1]` |  | Size of the bounding box. |
+| `center` | `vec3` | `[0,0,0]` |  | Centre of the bounding box. |
+| `direction` | `vec3` | `[0,1,0]` |  | The way the wanted elements face; any length above zero. |
+| `spreadAngle` | `float` | `45` | 0…180 | Degrees a normal may lean from Direction. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `groupName` | `string` | `"group1"` |  | Letters, digits and _, not starting with a digit. |
+| `groupType` | `string` | `"primitive"` |  | What the group holds. |
+| `initialMerge` | `string` | `"replace"` |  | How the result joins a group of the same name and type. A group that is not there counts as empty. |
+| `baseGroup` | `string` | `""` |  | Which elements to start from; empty is all. Group names (leaf*), numbers (0-9, 0-100:2) or attributes (@name=leaf*, @P.y>0), separated by spaces. ! adds the rest, ^ removes, & keeps only. |
+| `bounding` | `bool` | `false` |  | Keep only elements inside the box of Size and Center, its surface included. |
+| `includePartial` | `bool` | `false` |  | Count a primitive as inside when any of its points is, not all of them. |
+| `normals` | `bool` | `false` |  | Keep only elements facing Direction. Points use N, or the average of their faces without one; curves and loose points face nowhere. |
+| `opposite` | `bool` | `false` |  | Also keep elements facing the other way. |
 
 **Outputs**
 
@@ -2881,6 +2944,8 @@ under `src/nodes/<library>/nodes/`.
 **Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
 
 **Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
+
+**Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

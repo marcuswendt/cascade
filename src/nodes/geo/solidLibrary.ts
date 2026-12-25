@@ -1,3 +1,4 @@
+import { controlNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/controlDefinitions.js';
 import { solidNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/solidDefinitions.js';
 import type { Category } from '../../types/library.types.js';
 
@@ -6,4 +7,11 @@ export const solidCategory: Category = {
   id: 'solids',
   label: 'Solids',
   nodes: solidNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
+};
+
+/** The control nodes: choosing and editing parts of a geometry. */
+export const controlCategory: Category = {
+  id: 'control',
+  label: 'Control',
+  nodes: controlNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
 };

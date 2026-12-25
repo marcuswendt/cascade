@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade.geo.Group` names a set of points or primitives by Houdini-style pattern (`leaf*`, `0-9`, `@name=leaf*`, `@P.y>0`), bounding box or direction, and replaces, joins, intersects or subtracts from a group of the same name. `cascade.geo.Delete` removes a group, or everything but it (`deleteNonSelected`). A primitive that uses a deleted point goes whole, points left unused go too unless `keepPoints` is on, and every other attribute and group survives.
 - `cascade annotation add|set|rm` draws text, sticky notes and frames in a graph, with colour and size; a frame takes `--around <node>,<node>` and is fitted to them. `cascade node color` tints nodes. The same operations are MCP tools and `cascade edit` ops (`annotation.add`, `annotation.set`, `annotation.remove`, `node.color`), and `cascade graph read` returns annotations and colours. Studio draws a frame in its colour.
 - A node definition can declare a `shape`: `box` (the default), `pill`, `dome`, `cup` or `leaf`. Studio draws it for project and built-in nodes; ports, tint, selection and cook state follow it.
 - Node icons `Bell`, `Database`, `File`, `Heart`, `Restart` and `Question`. Icons only nodes use now load on demand, which takes about 6 KB off first paint.

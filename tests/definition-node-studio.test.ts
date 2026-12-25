@@ -173,6 +173,8 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Normal',
       'cascade.geo.MeshCheck',
       'cascade.geo.Boolean',
+      'cascade.geo.Group',
+      'cascade.geo.Delete',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });
