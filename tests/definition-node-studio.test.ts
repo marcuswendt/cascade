@@ -165,6 +165,14 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.SvgExport',
       'cascade.geo.Render',
       'cascade.geo.FromRects',
+      'cascade.geo.Box',
+      'cascade.geo.Sphere',
+      'cascade.geo.Tube',
+      'cascade.geo.Torus',
+      'cascade.geo.Grid',
+      'cascade.geo.Transform3D',
+      'cascade.geo.Normal',
+      'cascade.geo.MeshCheck',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });

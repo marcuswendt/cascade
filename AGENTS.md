@@ -176,6 +176,13 @@ They all speak the one `geometry` type, so any output fits any input, and they
 follow Houdini's parameter names where Houdini has an equivalent node. Geometry
 is +Y up; the flip into SVG's frame lives in `SvgExport` alone.
 
+Solid models are the same `geometry`: closed `poly` faces over a 3-wide `P`,
+wound counter-clockwise from outside, neighbours sharing points. `Box`,
+`Sphere`, `Tube` (a cone when one radius is zero), `Torus` and `Grid` make them;
+`Transform3D` moves them (`Transform` stays 2D); `Normal` writes `N`; `MeshCheck`
+reports whether geometry is a closed solid and where it is not. An operation
+that needs a solid calls `requireSolid` and never repairs its input.
+
 `cascade.pop.*` uses geometry-native particle state; forces accumulate and the
 solver integrates once. `cascade.core.Feedback` owns previous state and bounded
 history, including nested loops. Trails are geometry, not a second canvas

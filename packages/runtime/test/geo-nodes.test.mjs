@@ -108,6 +108,14 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Render",
       "cascade.geo.SvgExport",
       "cascade.geo.FromRects",
+      "cascade.geo.Box",
+      "cascade.geo.Sphere",
+      "cascade.geo.Tube",
+      "cascade.geo.Torus",
+      "cascade.geo.Grid",
+      "cascade.geo.Transform3D",
+      "cascade.geo.Normal",
+      "cascade.geo.MeshCheck",
     ],
   );
   for (const registration of geoNodeRegistrations) {

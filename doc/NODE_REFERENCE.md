@@ -18,12 +18,12 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
-- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.image.Diff`, `cascade.image.Measure`
+- **adjust**: `cascade.geo.Normal`, `cascade.geo.Transform`, `cascade.geo.Transform3D`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
-- **generate**: `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
+- **generate**: `cascade.geo.Box`, `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Grid`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.geo.Sphere`, `cascade.geo.Torus`, `cascade.geo.Tube`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
 - **load**: `cascade.audio.Source`, `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
 - **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
@@ -825,6 +825,26 @@ Runs on `server`. Category `data`. Tags: model, ai, generate, generative, fal, g
 | `files` | `array` |  |  | Project paths of the media the call produced, in order. |
 | `cache` | `object` |  |  | state (hit, computed, unapproved, off), key, estimateUsd, provider, model. |
 
+### `cascade.geo.Box`
+
+Box — A closed solid box of shared-point quads.
+
+Runs on `portable`. Category `generate`. Tags: cube, solid, mesh, 3d, model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `size` | `vec3` | `[1,1,1]` |  | Width, height and depth; each above zero. |
+| `center` | `vec3` | `[0,0,0]` |  |  |
+| `divisions` | `vec3i` | `[1,1,1]` |  | Faces along x, y and z. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.Circle`
 
 Circle — A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.
@@ -902,6 +922,33 @@ Runs on `portable`. Category `generate`. Tags: rects, boxes, polygon, detection,
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
 
+### `cascade.geo.Grid`
+
+Grid — A flat open sheet of quads. Not a solid.
+
+Runs on `portable`. Category `generate`. Tags: plane, sheet, mesh, 3d, model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `size` | `vec2` | `[10,10]` |  | Width along the columns, then depth along the rows. On ZX, width runs along x. |
+| `center` | `vec3` | `[0,0,0]` |  |  |
+| `rows` | `int` | `10` |  | Lines of points along the depth, one more than the faces between them. |
+| `columns` | `int` | `10` |  | Lines of points along the width. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `plane` | `string` | `"zx"` |  | The plane the sheet lies in. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.Merge`
 
 Merge — Concatenate geometries, taking the union of their attributes.
@@ -913,6 +960,61 @@ Runs on `portable`. Category `composite`. Tags: combine, concatenate, union, geo
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `inputs` | `geometry` |  |  |  |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.MeshCheck`
+
+Mesh Check — Report whether geometry is a closed solid, and where it is not.
+
+Runs on `portable`. Category `analysis`. Tags: validate, watertight, manifold, volume, solid, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `requireSolid` | `bool` | `false` |  | Fail the run with the problems instead of only reporting them. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | The input, unchanged. |
+| `solid` | `bool` |  |  | Closed, wound outwards, no edge shared by more than two faces, and with a volume. |
+| `volume` | `float` |  |  | In cubed units; 0 when the mesh is open or its winding disagrees, and the report's volume is then null. |
+| `parts` | `int` |  |  | Shells of faces joined edge to edge, cavities included. |
+| `report` | `object` |  |  | closed, manifold, winding, faceCount, openEdges, nonManifoldEdges, area, volume, bounds, parts, cavities and problems, each problem with a message and its first places. |
+
+### `cascade.geo.Normal`
+
+Normal — Compute the N attribute from the faces.
+
+Runs on `portable`. Category `adjust`. Tags: normals, smooth, cusp, shading, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+| `cuspAngle` | `float` | `60` | 0…180 | Degrees. Edges sharper than this stay hard. Used on vertices only. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `level` | `string` | `"vertex"` |  | Where N is written; N on the other levels is removed. |
+| `weighting` | `string` | `"angle"` |  | How much each face around a point counts. |
+| `reverse` | `bool` | `false` |  | Point the computed normals inwards. The faces keep their winding. |
 
 **Outputs**
 
@@ -972,6 +1074,33 @@ Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, prev
 | `image` | `image` |  |  |  |
 | `asset` | `asset` |  |  |  |
 
+### `cascade.geo.Sphere`
+
+Sphere — A closed solid sphere or ellipsoid of rows and columns.
+
+Runs on `portable`. Category `generate`. Tags: ball, ellipsoid, solid, mesh, 3d, model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `radius` | `vec3` | `[1,1,1]` |  | Radius along x, y and z; each above zero. |
+| `center` | `vec3` | `[0,0,0]` |  |  |
+| `rows` | `int` | `13` |  | Rings of points from pole to pole, both poles included. |
+| `columns` | `int` | `24` |  | Divisions around the axis. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `axis` | `string` | `"y"` |  | The axis the shape is built around. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.SvgExport`
 
 SVG Export — Write geometry as an SVG document, one group element per group.
@@ -1009,6 +1138,33 @@ Runs on `portable`. Category `export`. Tags: vector, plotter, svg, write, file.
 | `svg` | `string` |  |  |  |
 | `asset` | `asset` |  |  |  |
 
+### `cascade.geo.Torus`
+
+Torus — A closed solid ring.
+
+Runs on `portable`. Category `generate`. Tags: ring, donut, solid, mesh, 3d, model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `radius` | `vec2` | `[1,0.5]` |  | Ring radius, then cross-section radius, which must be the smaller. |
+| `center` | `vec3` | `[0,0,0]` |  |  |
+| `rows` | `int` | `24` |  | Divisions along the ring. |
+| `columns` | `int` | `12` |  | Divisions around the cross-section. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `axis` | `string` | `"y"` |  | The axis the shape is built around. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
 ### `cascade.geo.Transform`
 
 Transform — Translate, rotate and scale geometry about a pivot.
@@ -1024,6 +1180,64 @@ Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, geometry, pivo
 | `rotate` | `float` | `0` |  | Degrees, counter-clockwise. |
 | `scale` | `vec2` | `[1,1]` |  |  |
 | `pivot` | `vec2` | `[0,0]` |  |  |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Transform3D`
+
+Transform 3D — Scale, rotate and translate geometry in three dimensions about a pivot.
+
+Runs on `portable`. Category `adjust`. Tags: move, rotate, scale, mirror, pivot, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | 2D geometry is lifted to z = 0 first. |
+| `translate` | `vec3` | `[0,0,0]` |  |  |
+| `rotate` | `vec3` | `[0,0,0]` |  | Degrees about x, y and z, counter-clockwise seen from the positive end of the axis. |
+| `scale` | `vec3` | `[1,1,1]` |  | A negative value mirrors, and the faces are rewound to stay outward. |
+| `uniformScale` | `float` | `1` |  | Multiplies all three scales. |
+| `pivot` | `vec3` | `[0,0,0]` |  | The point scale and rotation leave in place. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `rotateOrder` | `string` | `"xyz"` |  | The order the axis rotations are applied in, first letter first. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.Tube`
+
+Tube — A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.
+
+Runs on `portable`. Category `generate`. Tags: cylinder, cone, pipe, solid, mesh, 3d, model.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `radius` | `vec2` | `[1,1]` |  | Top radius, then bottom radius. Zero at one end makes a cone. |
+| `height` | `float` | `1` |  | Length along the axis; above zero. |
+| `center` | `vec3` | `[0,0,0]` |  |  |
+| `rows` | `int` | `2` |  | Rings of points along the height, both ends included. |
+| `columns` | `int` | `12` |  | Divisions around the axis. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `axis` | `string` | `"y"` |  | The axis the shape is built around. |
+| `caps` | `bool` | `true` |  | Close each open end with one polygon. Off leaves an open surface, which a boolean refuses. |
 
 **Outputs**
 
@@ -2660,6 +2874,8 @@ under `src/nodes/<library>/nodes/`.
 ### Geometry — `cascade.geo.*`
 
 **Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Translate, rotate and scale geometry about a pivot.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
+
+**Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Transform3D` (Scale, rotate and translate geometry in three dimensions about a pivot.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask
