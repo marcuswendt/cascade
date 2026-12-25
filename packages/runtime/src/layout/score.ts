@@ -29,6 +29,17 @@ export interface ScoreBox {
   readonly note?: boolean;
 }
 
+/** A Group annotation: only its members belong inside it. */
+export interface ScoreFrame {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** Every node, note and frame inside, at any depth. */
+  readonly members: ReadonlySet<string>;
+}
+
 export interface ScoreWire {
   readonly from: string;
   readonly to: string;
@@ -46,6 +57,7 @@ export interface LayoutCounts {
   readonly captionHits: number;
   /** Wires over their own source's caption. Studio draws the caption under the dot, so positions cannot fix these and they cost nothing. */
   readonly ownCaptionHits: number;
+  /** Boxes on boxes, and boxes on a frame they are not a member of. */
   readonly overlaps: number;
   /** Wires whose end is not below their start. */
   readonly upward: number;
@@ -119,34 +131,40 @@ export function curveHits(curve: Polyline, rect: Rect, at: { x: number; y: numbe
   return false;
 }
 
-export function boxesOverlap(a: ScoreBox, b: ScoreBox, gap = 0): boolean {
+type Area = Pick<ScoreBox, "x" | "y" | "width" | "height">;
+
+export function boxesOverlap(a: Area, b: Area, gap = 0): boolean {
   return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 /** Where a node's column runs: the middle of its box, which is where a single wire leaves it. */
 export const columnOf = (box: ScoreBox) => box.x + (box.body[0] + box.body[2]) / 2;
 
-/** The nodes just off a row or a column, as `id row` or `id column`. */
-export function misalignedBoxes(boxes: readonly ScoreBox[]): string[] {
-  const nodes = boxes.filter((box) => !box.note);
-  const found: string[] = [];
-  for (const [axis, value] of [["row", (box: ScoreBox) => box.y], ["column", columnOf]] as const) {
-    const sorted = nodes.map((box) => ({ id: box.id, at: Math.round(value(box)) })).sort((a, b) => a.at - b.at);
-    for (let start = 0; start < sorted.length;) {
-      let end = start + 1;
-      while (end < sorted.length && sorted[end]!.at - sorted[end - 1]!.at <= NEAR) end += 1;
-      const cluster = sorted.slice(start, end);
-      const counts = new Map<number, number>();
-      for (const { at } of cluster) counts.set(at, (counts.get(at) ?? 0) + 1);
-      const line = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0];
-      for (const { id, at } of cluster) if (at !== line) found.push(`${id} ${axis}`);
-      start = end;
-    }
+/** For each node near a line others keep, that line: the commonest value among neighbours at most 24px apart. */
+export function nearestLines(boxes: readonly ScoreBox[], value: (box: ScoreBox) => number): Map<string, { at: number; line: number }> {
+  const sorted = boxes.filter((box) => !box.note).map((box) => ({ id: box.id, at: Math.round(value(box)) })).sort((a, b) => a.at - b.at);
+  const found = new Map<string, { at: number; line: number }>();
+  for (let start = 0; start < sorted.length;) {
+    let end = start + 1;
+    while (end < sorted.length && sorted[end]!.at - sorted[end - 1]!.at <= NEAR) end += 1;
+    const cluster = sorted.slice(start, end);
+    const counts = new Map<number, number>();
+    for (const { at } of cluster) counts.set(at, (counts.get(at) ?? 0) + 1);
+    const line = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0];
+    for (const { id, at } of cluster) found.set(id, { at, line });
+    start = end;
   }
   return found;
 }
 
-export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[]): LayoutScore {
+/** The nodes just off a row or a column, as `id row` or `id column`. */
+export function misalignedBoxes(boxes: readonly ScoreBox[]): string[] {
+  const off = (axis: string, value: (box: ScoreBox) => number) =>
+    [...nearestLines(boxes, value)].filter(([, { at, line }]) => at !== line).map(([id]) => `${id} ${axis}`);
+  return [...off("row", (box) => box.y), ...off("column", columnOf)];
+}
+
+export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire[], frames: readonly ScoreFrame[] = []): LayoutScore {
   const byId = new Map(boxes.map((box) => [box.id, box]));
   const drawn = wires.flatMap((wire) => {
     const from = byId.get(wire.from), to = byId.get(wire.to);
@@ -172,6 +190,12 @@ export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire
   });
   boxes.forEach((box, index) => {
     for (const other of boxes.slice(index + 1)) if (boxesOverlap(box, other)) details.overlaps.push(`${box.id} on ${other.id}`);
+    for (const frame of frames) if (!frame.members.has(box.id) && boxesOverlap(box, frame)) details.overlaps.push(`${box.id} on ${frame.id}`);
+  });
+  frames.forEach((frame, index) => {
+    for (const other of frames.slice(index + 1)) {
+      if (!frame.members.has(other.id) && !other.members.has(frame.id) && boxesOverlap(frame, other)) details.overlaps.push(`${frame.id} on ${other.id}`);
+    }
   });
 
   const counts = {

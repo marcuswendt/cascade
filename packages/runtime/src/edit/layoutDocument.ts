@@ -1,115 +1,179 @@
 /**
- * `cascade graph layout`: re-lay a whole document top to bottom, every subnet
- * level, the way Studio's Clean Up Layout does (same `layoutLevels`).
+ * Score and re-lay a whole document, every subnet level on its own.
  *
- * Positions only (and a Group's `size`). Groups keep their members, loose
- * notes go in a margin, lines and polylines move with their start point.
- * Sizes are estimated (`layout/nodeSize.ts`) instead of measured.
+ * Positions only (and a Group's `size`). Groups keep their members, and lines
+ * and polylines move with their start point. Sizes are estimated
+ * (`layout/nodeSize.ts`) because a document has none.
  *
  * Deliberately NOT run by ordinary edits: `node add` and `connect` place one
  * node among siblings that stay put (`layout.ts`).
  */
 
-import { estimateNodeSize } from "../layout/nodeSize.js";
-import { layoutLevels, type LevelElement } from "../layout/levels.js";
-import { parentOf, positionOf, readWire, setPosition, type EditableDocument, type EditableNode, type JsonObject, type NodePorts, type Wire } from "./document.js";
+import { arrangeLevel, scoreArrangement, type ArrangeInput } from "../layout/arrange.js";
+import type { LevelElement } from "../layout/levels.js";
+import { estimateNodeSize, type DrawnPort, type NodeGeometry } from "../layout/nodeSize.js";
+import { type LayoutCounts, type LayoutScore, type ScoreBox, type ScoreWire } from "../layout/score.js";
+import { parentOf, positionOf, readWire, setPosition, type EditableDocument, type EditableNode, type Endpoint, type JsonObject, type NodePorts, type PortInfo, type Wire } from "./document.js";
+import type { Point } from "./layout.js";
 
-export interface LayoutDocumentResult {
-  /** How many nodes and annotations were laid out (moved or already in place). */
-  readonly elements: number;
-  readonly moved: string[];
-  readonly levels: string[];
+export type PortLookup = (node: EditableNode) => NodePorts | null;
+
+/** The counts of every level added up, and each level's own. */
+export interface DocumentLayoutScore extends LayoutCounts {
+  readonly cost: number;
+  /** `level` is a subnet id, or `null` for the top level. */
+  readonly levels: readonly (LayoutScore & { readonly level: string | null })[];
 }
 
-const NOTE = { width: 240, height: 104 };
+export interface LayoutDocumentOptions {
+  /** Lay out this subnet and every level nested inside it; the whole graph otherwise. */
+  readonly in?: string | null;
+  /** Nodes and annotations that must stay exactly where they are. */
+  readonly pinned?: readonly string[];
+}
 
-export function layoutDocument(
-  document: EditableDocument,
-  portsOf: (node: EditableNode) => NodePorts | null,
-  options: { in?: string | null } = {},
-): LayoutDocumentResult {
-  const nodes = document.nodes;
-  const annotations = (Array.isArray(document.annotations) ? document.annotations : []) as JsonObject[];
-  const wires = (document.connections ?? []).map(readWire).filter((wire): wire is Wire => wire !== null);
-  const edges = wires.map((wire) => ({ from: wire.from.node, to: wire.to.node }));
-  const wiredPorts = (id: string) => ({
-    inputs: Math.max(0, ...wires.filter((wire) => wire.to.node === id).map((wire) => wire.to.index + 1)),
-    outputs: Math.max(0, ...wires.filter((wire) => wire.from.node === id).map((wire) => wire.from.index + 1)),
-  });
+export interface LayoutDocumentResult {
+  /** Ids of the nodes and annotations that moved. */
+  readonly moved: string[];
+  /** The levels looked at; `null` is the top level. */
+  readonly levels: (string | null)[];
+  readonly before: DocumentLayoutScore;
+  readonly after: DocumentLayoutScore;
+}
 
-  const elements: LevelElement[] = [];
-  for (const node of nodes) {
-    const ports = portsOf(node);
-    const counts = ports
-      ? { inputs: ports.inputs.filter((port) => !port.variadic).length, outputs: ports.outputs.length, variadicInputs: ports.inputs.some((port) => port.variadic) }
-      : wiredPorts(node.id);
-    const size = estimateNodeSize({ name: node.id, ...counts, ...(typeof node.comment === "string" ? { comment: node.comment } : {}) });
-    elements.push({ id: node.id, parent: parentOf(node), ...size });
-  }
-  for (const annotation of annotations) {
-    if (typeof annotation.id !== "string") continue;
-    const size = annotation.size as { width?: unknown; height?: unknown } | undefined;
-    const group = annotation.type === "Group";
-    const members = group && Array.isArray(annotation.containedElements)
-      ? (annotation.containedElements as unknown[]).filter((id): id is string => typeof id === "string")
-      : [];
-    elements.push({
-      id: annotation.id,
-      parent: typeof annotation.parent === "string" && annotation.parent ? annotation.parent : null,
-      width: Number(size?.width) || NOTE.width,
-      height: Number(size?.height) || NOTE.height,
-      annotation: true,
-      ...(group ? { members } : {}),
-    });
-  }
+/** How cleanly a graph reads; `cost` 0 is clean. Changes nothing. */
+export function scoreLayout(document: EditableDocument, portsOf: PortLookup, options: Pick<LayoutDocumentOptions, "in"> = {}): DocumentLayoutScore {
+  return total([...describeLevels(document, portsOf, options.in)].map(([level, input]) => ({ level, ...scoreArrangement(input) })));
+}
 
-  // `in` lays out that subnet and every level nested inside it.
-  let levels: Set<string | null> | undefined;
-  if (options.in) {
-    levels = new Set([options.in]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const node of nodes) {
-        const parent = parentOf(node);
-        if (parent && levels.has(parent) && !levels.has(node.id)) {
-          levels.add(node.id);
-          grew = true;
-        }
-      }
-    }
-  }
-
-  const { positions, groupSizes } = layoutLevels(elements, edges, levels ? { levels } : {});
+/** Re-lay a graph in place. A level moves only when the result scores strictly better than it does now. */
+export function layoutDocument(document: EditableDocument, portsOf: PortLookup, options: LayoutDocumentOptions = {}): LayoutDocumentResult {
+  const pinned = new Set(options.pinned ?? []);
+  const elements = new Map<string, JsonObject>([...document.nodes, ...annotationsOf(document)].map((element) => [String(element.id), element]));
   const moved: string[] = [];
-  for (const node of nodes) {
-    const next = positions.get(node.id);
-    if (!next) continue;
-    const before = positionOf(node);
-    if (before.x === next.x && before.y === next.y) continue;
-    setPosition(node, next);
-    moved.push(node.id);
-  }
-  for (const annotation of annotations) {
-    const id = annotation.id as string;
-    const size = groupSizes.get(id);
-    if (size) {
-      const current = annotation.size as { width?: unknown; height?: unknown } | undefined;
-      if (current?.width !== size.width || current?.height !== size.height) annotation.size = { ...size };
+  const before: DocumentLayoutScore["levels"][number][] = [];
+  const after: DocumentLayoutScore["levels"][number][] = [];
+  for (const [level, input] of describeLevels(document, portsOf, options.in)) {
+    const result = arrangeLevel({ ...input, pinned });
+    before.push({ level, ...result.before });
+    after.push({ level, ...result.after });
+    for (const [id, size] of result.groupSizes) elements.get(id)!.size = { ...size };
+    for (const [id, next] of result.positions) {
+      const element = elements.get(id) as EditableNode;
+      const from = input.positions.get(id)!;
+      const dx = next.x - from.x, dy = next.y - from.y;
+      if (!dx && !dy) continue;
+      setPosition(element, next);
+      if (element.endPosition !== undefined) element.endPosition = shift(element.endPosition, dx, dy);
+      if (Array.isArray(element.points)) element.points = element.points.map((point) => shift(point, dx, dy));
+      moved.push(id);
     }
-    const next = positions.get(id);
-    if (!next) continue;
-    const before = positionOf(annotation as EditableNode);
-    const dx = next.x - before.x;
-    const dy = next.y - before.y;
-    if (!dx && !dy) continue;
-    setPosition(annotation as EditableNode, next);
-    if (annotation.endPosition !== undefined) annotation.endPosition = shift(annotation.endPosition, dx, dy);
-    if (Array.isArray(annotation.points)) annotation.points = annotation.points.map((point) => shift(point, dx, dy));
-    moved.push(id);
   }
+  return { moved, levels: before.map(({ level }) => level), before: total(before), after: total(after) };
+}
 
-  const laid = [...new Set(elements.map((element) => element.parent))].filter((parent) => !levels || levels.has(parent));
-  return { elements: positions.size, moved, levels: laid.map((parent) => parent ?? "root").sort() };
+function describeLevels(document: EditableDocument, portsOf: PortLookup, within?: string | null): Map<string | null, ArrangeInput> {
+  type Level = { elements: LevelElement[]; positions: Map<string, Point>; boxes: ScoreBox[]; wires: ScoreWire[] };
+  const levels = new Map<string | null, Level>();
+  const wanted = within ? subnetsWithin(document, within) : null;
+  const levelOf = (parent: string | null): Level | null => {
+    if (wanted && !(parent && wanted.has(parent))) return null;
+    const level = levels.get(parent) ?? { elements: [], positions: new Map(), boxes: [], wires: [] };
+    levels.set(parent, level);
+    return level;
+  };
+  const wires = (document.connections ?? []).map(readWire).filter((wire): wire is Wire => wire !== null);
+  const drawn = new Map<string, { parent: string | null; ports: NodePorts; geometry: NodeGeometry }>();
+
+  for (const node of document.nodes) {
+    const parent = parentOf(node);
+    const level = levelOf(parent);
+    if (!level) continue;
+    const ports = portsOf(node) ?? wiredPorts(node.id, wires);
+    const geometry = estimateNodeSize({
+      name: node.id,
+      inputs: ports.inputs.map(drawnAs),
+      outputs: ports.outputs.map(drawnAs),
+      listed: wires.filter((wire) => wire.to.node === node.id && ports.inputs[portAt(ports.inputs, wire.to)]?.variadic).length,
+      ...(typeof node.comment === "string" ? { comment: node.comment } : {}),
+    });
+    const { width, height, body, label, caption } = geometry;
+    const position = positionOf(node);
+    drawn.set(node.id, { parent, ports, geometry });
+    level.positions.set(node.id, position);
+    level.elements.push({ id: node.id, parent, width, height });
+    level.boxes.push({ id: node.id, ...position, width, height, body, ...(label ? { label } : {}), ...(caption ? { caption } : {}) });
+  }
+  for (const annotation of annotationsOf(document)) {
+    const parent = parentOf(annotation);
+    const level = levelOf(parent);
+    if (!level) continue;
+    const frame = annotation.type === "Group";
+    const size = annotation.size as { width?: unknown; height?: unknown } | undefined;
+    const width = Number(size?.width) || (frame ? 300 : 240);
+    const height = Number(size?.height) || (frame ? 200 : 104);
+    const position = positionOf(annotation);
+    level.positions.set(annotation.id, position);
+    level.elements.push({ id: annotation.id, parent, width, height, annotation: true, ...(frame ? { members: membersOf(annotation) } : {}) });
+    // A line or an arrow has no area a wire could hide behind.
+    if (frame || annotation.endPosition !== undefined || annotation.points !== undefined) continue;
+    level.boxes.push({ id: annotation.id, ...position, width, height, body: [0, 0, width, height], note: true });
+  }
+  for (const level of levels.values()) {
+    const here = new Set(level.elements.map((element) => element.id));
+    level.elements = level.elements.map((element) => element.members ? { ...element, members: element.members.filter((id) => here.has(id)) } : element);
+  }
+  for (const wire of wires) {
+    const from = drawn.get(wire.from.node), to = drawn.get(wire.to.node);
+    if (!from || !to || from.parent !== to.parent) continue;
+    const start = from.geometry.outputs[portAt(from.ports.outputs, wire.from)];
+    const end = to.geometry.inputs[portAt(to.ports.inputs, wire.to)];
+    if (start && end) levels.get(from.parent)!.wires.push({ from: wire.from.node, to: wire.to.node, start, end });
+  }
+  return new Map([...levels].sort(([a], [b]) => (a ?? "").localeCompare(b ?? "")));
+}
+
+const drawnAs = (port: PortInfo): DrawnPort => (port.variadic ? "pill" : "dot");
+
+/** Which declared port a wire ends on. Studio saves the second wire into a list `image` as `image_1`. */
+function portAt(ports: readonly PortInfo[], end: Endpoint): number {
+  const named = ports.findIndex((port) => port.name === end.port);
+  if (named >= 0) return named;
+  const list = ports.findIndex((port) => port.variadic && port.name.replace(/_\d+$/, "") === end.port.replace(/_\d+$/, ""));
+  return list >= 0 ? list : Math.min(end.index, ports.length - 1);
+}
+
+/** For a node with no known definition: as many ports as its wires use. */
+function wiredPorts(id: string, wires: readonly Wire[]): NodePorts {
+  const ports = (ends: readonly Endpoint[]): PortInfo[] => {
+    const found: PortInfo[] = [];
+    for (const end of ends.filter(({ node }) => node === id)) found[end.index] = { name: end.port, index: end.index, kind: "data", type: "any", variadic: false };
+    return Array.from(found, (port, index) => port ?? { name: "", index, kind: "data", type: "any", variadic: false });
+  };
+  return { inputs: ports(wires.map((wire) => wire.to)), outputs: ports(wires.map((wire) => wire.from)) };
+}
+
+function subnetsWithin(document: EditableDocument, root: string): Set<string> {
+  const found = new Set([root]);
+  for (let size = 0; size !== found.size;) {
+    size = found.size;
+    for (const node of document.nodes) if (found.has(parentOf(node) ?? "")) found.add(node.id);
+  }
+  return found;
+}
+
+const annotationsOf = (document: EditableDocument) =>
+  (Array.isArray(document.annotations) ? document.annotations : []).filter((annotation): annotation is EditableNode => typeof annotation.id === "string");
+
+const membersOf = (annotation: JsonObject) =>
+  (Array.isArray(annotation.containedElements) ? annotation.containedElements : []).filter((id): id is string => typeof id === "string");
+
+function total(levels: DocumentLayoutScore["levels"]): DocumentLayoutScore {
+  const sum = (key: Exclude<keyof DocumentLayoutScore, "levels">) => levels.reduce((all, level) => all + level[key], 0);
+  return {
+    cost: sum("cost"), wires: sum("wires"), crossings: sum("crossings"), behindBox: sum("behindBox"), captionHits: sum("captionHits"),
+    ownCaptionHits: sum("ownCaptionHits"), overlaps: sum("overlaps"), upward: sum("upward"), misaligned: sum("misaligned"), levels,
+  };
 }
 
 function shift(point: unknown, dx: number, dy: number): unknown {

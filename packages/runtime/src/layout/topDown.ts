@@ -65,6 +65,8 @@ export interface LayoutOptions {
   rowGap?: number;
   originX?: number;
   originY?: number;
+  /** Nodes that must share a layer. Ignored when the edges make that impossible. */
+  rows?: readonly (readonly string[])[];
 }
 
 /** Marks a routing placeholder. Never appears in the returned positions. */
@@ -75,7 +77,7 @@ const PLACEHOLDER_PREFIX = '\u0000lane:';
  *  its neighbours. */
 const PLACEHOLDER_WIDTH = 28;
 
-const DEFAULTS: Required<Omit<LayoutOptions, 'widths' | 'nodeGap'>> = {
+const DEFAULTS: Required<Omit<LayoutOptions, 'widths' | 'nodeGap' | 'rows'>> = {
   columnGap: 260,
   rowGap: 190,
   originX: 40,
@@ -128,6 +130,29 @@ export function layoutTopDown(
   }
   nodeIds.forEach(rankOf);
 
+  // Bring each kept row down to its deepest member, then push consumers below
+  // it, until both hold. Rows that contradict the edges never settle.
+  const rows = options.rows ?? [];
+  const inRow = new Set(rows.flat());
+  if (rows.length) {
+    const before = new Map(rank);
+    let moved = true;
+    for (let pass = 0; moved && pass <= nodeIds.length; pass++) {
+      moved = false;
+      const lower = (id: string, to: number) => {
+        if (!rank.has(id) || rank.get(id)! >= to) return;
+        rank.set(id, to);
+        moved = true;
+      };
+      for (const row of rows) {
+        const deepest = Math.max(...row.map(id => rank.get(id) ?? 0));
+        for (const id of row) lower(id, deepest);
+      }
+      for (const id of nodeIds) for (const next of downstream.get(id)!) lower(next, rank.get(id)! + 1);
+    }
+    if (moved) before.forEach((value, id) => rank.set(id, value));
+  }
+
   // --- 2. tighten ------------------------------------------------------
   /**
    * Longest-path ranking places every node as early as its inputs allow, which
@@ -143,7 +168,7 @@ export function layoutTopDown(
     let moved = false;
     for (const id of nodeIds) {
       const consumers = downstream.get(id) ?? [];
-      if (!consumers.length) continue;
+      if (!consumers.length || inRow.has(id)) continue;
       const parents = upstream.get(id) ?? [];
       const floor = parents.length ? Math.max(...parents.map(p => rank.get(p) ?? 0)) + 1 : 0;
       const ceiling = Math.min(...consumers.map(c => rank.get(c) ?? 0)) - 1;

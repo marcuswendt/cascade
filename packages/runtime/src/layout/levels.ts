@@ -8,7 +8,7 @@
  * from `nodeSize.ts`. Both then get the same positions from the same code.
  */
 
-import { layoutTopDownGrouped } from "./grouped.js";
+import { layoutTopDownGrouped, type GroupedLayoutOptions } from "./grouped.js";
 import type { LayoutEdge } from "./topDown.js";
 
 type Point = { x: number; y: number };
@@ -41,7 +41,7 @@ export interface LevelLayout {
 export function layoutLevels(
   elements: readonly LevelElement[],
   edges: readonly LayoutEdge[],
-  options: { levels?: ReadonlySet<string | null> } = {},
+  options: GroupedLayoutOptions & { levels?: ReadonlySet<string | null> } = {},
 ): LevelLayout {
   const positions = new Map<string, Point>();
   const groupSizes = new Map<string, Size>();
@@ -68,7 +68,7 @@ export function layoutLevels(
     const local = edges
       .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
       .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
-    const result = layoutTopDownGrouped(items, local, groups);
+    const result = layoutTopDownGrouped(items, local, groups, undefined, options);
     for (const [id, point] of result.positions) if (ids.has(id)) positions.set(id, point);
     for (const [id, size] of result.groupSizes) if (ids.has(id)) groupSizes.set(id, size);
   }

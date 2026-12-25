@@ -1,8 +1,12 @@
 export { layoutTopDown, edgesFromConnections } from "./topDown.js";
 export type { LayoutEdge, LayoutNode, LayoutOptions } from "./topDown.js";
 export { layoutTopDownGrouped } from "./grouped.js";
-export type { GroupedLayoutElement, GroupedLayoutGroup, GroupedLayoutResult } from "./grouped.js";
+export type { GroupedLayoutElement, GroupedLayoutGroup, GroupedLayoutOptions, GroupedLayoutResult } from "./grouped.js";
 export { layoutLevels } from "./levels.js";
 export type { LevelElement, LevelLayout } from "./levels.js";
 export { estimateNodeSize } from "./nodeSize.js";
-export type { NodeSizeInput } from "./nodeSize.js";
+export type { DrawnPort, NodeGeometry, NodeSizeInput } from "./nodeSize.js";
+export { arrangeLevel } from "./arrange.js";
+export type { ArrangeInput, Arrangement } from "./arrange.js";
+export { scoreLevel } from "./score.js";
+export type { LayoutCounts, LayoutScore, ScoreBox, ScoreFrame, ScoreWire } from "./score.js";

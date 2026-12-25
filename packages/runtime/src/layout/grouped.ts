@@ -18,6 +18,13 @@ export interface GroupedLayoutResult {
   groupSizes: Map<string, { width: number; height: number }>;
 }
 
+export interface GroupedLayoutOptions {
+  /** Elements of one frame, or of none, that must share a row. */
+  rows?: readonly (readonly string[])[];
+  /** A top-level row wider than this wraps. */
+  maxRowWidth?: number;
+}
+
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
 type Unit = Size & {
@@ -68,11 +75,13 @@ function placeUnits(
   horizontalGap: number,
   verticalGap: number,
   maxRowWidth = Infinity,
+  rows: readonly (readonly string[])[] = [],
 ): Map<string, Point> {
   if (!units.length) return new Map();
   const ids = new Set(units.map(unit => unit.id));
   const localEdges = edges.filter(edge => ids.has(edge.from) && ids.has(edge.to) && edge.from !== edge.to);
-  if (!localEdges.length) return gridPositions(units, horizontalGap, verticalGap);
+  const localRows = rows.map(row => row.filter(id => ids.has(id))).filter(row => row.length > 1);
+  if (!localEdges.length && !localRows.length) return gridPositions(units, horizontalGap, verticalGap);
 
   const sizes = new Map(units.map(unit => [unit.id, unit]));
   const preliminary = layoutTopDown(
@@ -84,6 +93,7 @@ function placeUnits(
       rowGap: 1,
       originX: 0,
       originY: 0,
+      rows: localRows,
     },
   );
   const rowKeys = [...new Set([...preliminary.values()].map(point => point.y))].sort((a, b) => a - b);
@@ -154,6 +164,7 @@ export function layoutTopDownGrouped(
   edges: LayoutEdge[],
   groups: GroupedLayoutGroup[],
   origin: Point = { x: 40, y: 40 },
+  { rows = [], maxRowWidth = 1850 }: GroupedLayoutOptions = {},
 ): GroupedLayoutResult {
   const elementMap = new Map(elements.map(element => [element.id, element]));
   const groupMap = new Map(groups.map(group => [group.id, group]));
@@ -212,7 +223,7 @@ export function layoutTopDownGrouped(
       const element = elementMap.get(member);
       return element ? [leaf(element)] : [];
     });
-    const childPositions = placeUnits(children, projectedEdges(id), INTERNAL_GAP_X, INTERNAL_GAP_Y);
+    const childPositions = placeUnits(children, projectedEdges(id), INTERNAL_GAP_X, INTERNAL_GAP_Y, Infinity, rows);
     const childBounds = bounds(children, childPositions);
     const width = Math.max(220, childBounds.width + INTERNAL_X * 2);
     const height = Math.max(120, childBounds.height + INTERNAL_TOP + INTERNAL_BOTTOM);
@@ -232,7 +243,7 @@ export function layoutTopDownGrouped(
   for (const group of groups) if (!owner.has(group.id)) roots.push(buildGroup(group.id));
   for (const element of elements) if (!owner.has(element.id) && !element.decorative) roots.push(leaf(element));
 
-  const rootPositions = placeUnits(roots, projectedEdges(null), GROUP_GAP_X, GROUP_GAP_Y, 1850);
+  const rootPositions = placeUnits(roots, projectedEdges(null), GROUP_GAP_X, GROUP_GAP_Y, maxRowWidth, rows);
   const decorations = elements.filter(element => element.decorative && !owner.has(element.id)).map(leaf);
   const decorationWidth = Math.max(0, ...decorations.map(decoration => decoration.width));
   const graphOffsetX = decorations.length ? decorationWidth + GROUP_GAP_X : 0;
