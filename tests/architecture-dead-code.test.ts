@@ -20,6 +20,7 @@ const ENTRY_POINTS = [
   'server/src/runtime/shell.ts', // cascade/shell
   'src/player/editor.ts', // player build entry (scripts/build-cli.mjs)
   'src/player/embed.ts', // cascade/player
+  'src/player/solids.ts', // player build entry, bundled by src/cli/solidExport.ts
 ];
 
 /** Lines in a repeated 10-line window across src, packages and server/src.
