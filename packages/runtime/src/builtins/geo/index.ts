@@ -5,11 +5,12 @@ export { executeFromRects, fromRectsDefinition } from "./definitions.js";
 import { circleRegistration, rectangleRegistration } from "./generators.js";
 import { mergeRegistration } from "./merge.js";
 import { renderRegistration } from "./render.js";
+import { solidNodeRegistrations } from "./solids.js";
 import { svgExportRegistration } from "./svgExport.js";
 import { transformRegistration } from "./transform.js";
 
 /**
- * The six geometry built-ins that prove the format composes: two generators,
+ * The geometry built-ins. The first six proved the format composes: two generators,
  * two operators, the instancer and the export.
  *
  * `Merge` and `CopyToPoints` are here rather than in a later batch because they
@@ -42,6 +43,7 @@ export const geoNodeRegistrations: readonly DefinitionNodeRegistration[] =
     renderRegistration,
     svgExportRegistration,
     fromRectsRegistration,
+    ...solidNodeRegistrations,
   ]);
 
 const registrationsById = new Map(

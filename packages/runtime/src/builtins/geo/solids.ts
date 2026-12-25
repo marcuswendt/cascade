@@ -1,0 +1,27 @@
+import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
+
+import type { DefinitionNodeRegistration } from "../../types.js";
+import { geoModuleId } from "./namespace.js";
+import * as definitions from "./solidDefinitions.js";
+
+const bodies = () => import("./solidExecutes.js");
+
+function lazy<D extends NodeDefinition>(
+  name: string,
+  definition: D,
+  loadExecute: () => Promise<NodeExecute<D>>,
+): DefinitionNodeRegistration<D> {
+  return { kind: "definition-v1", moduleId: geoModuleId(name), definition, loadExecute };
+}
+
+/** The solid-model nodes: generators, the 3D transform, normals and the check. */
+export const solidNodeRegistrations = Object.freeze([
+  lazy("Box", definitions.boxDefinition, async () => (await bodies()).executeBox),
+  lazy("Sphere", definitions.sphereDefinition, async () => (await bodies()).executeSphere),
+  lazy("Tube", definitions.tubeDefinition, async () => (await bodies()).executeTube),
+  lazy("Torus", definitions.torusDefinition, async () => (await bodies()).executeTorus),
+  lazy("Grid", definitions.gridDefinition, async () => (await bodies()).executeGrid),
+  lazy("Transform3D", definitions.transform3DDefinition, async () => (await bodies()).executeTransform3D),
+  lazy("Normal", definitions.normalDefinition, async () => (await bodies()).executeNormal),
+  lazy("MeshCheck", definitions.meshCheckDefinition, async () => (await bodies()).executeMeshCheck),
+] as DefinitionNodeRegistration[]);

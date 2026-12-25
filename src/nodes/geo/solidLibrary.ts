@@ -1,0 +1,9 @@
+import { solidNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/solidDefinitions.js';
+import type { Category } from '../../types/library.types.js';
+
+/** The solid-model nodes' menu entries, added to the Geometry library when `geo/index.ts` loads: apart from `library.ts` because that file is in the first-paint bundle. */
+export const solidCategory: Category = {
+  id: 'solids',
+  label: 'Solids',
+  nodes: solidNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
+};
