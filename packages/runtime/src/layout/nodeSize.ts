@@ -12,14 +12,15 @@
  * - the box is 38px tall with a 12px port row above and below; the names of what
  *   is wired into a variadic list are stacked above it;
  * - the name sits beside the box, 12px semibold, cut off at 180px;
- * - a caption wraps under the node at the node's width, 11px italic.
+ * - a caption wraps under the node at the node's width, 11px italic; one set to
+ *   the right starts beside the last output dot and wraps at 180px.
  *
  * Character widths are averages for the UI font. Names round up: a gap slightly
  * too big is fine, a name under its neighbour is not. Of 48 captions measured in
  * Studio, 37 match to the line and 3 come out short, by the average used here.
  */
 
-import type { ScoreBox } from "./score.js";
+import type { Rect, ScoreBox } from "./score.js";
 
 /** One port as drawn: a dot, or the pill of a variadic list. */
 export type DrawnPort = "dot" | "pill";
@@ -32,6 +33,8 @@ export interface NodeSizeInput {
   /** Wires into variadic lists; each adds a line above the box. */
   readonly listed?: number;
   readonly comment?: string;
+  /** Where Studio draws the comment; under the node unless `right`, beside the output dots. */
+  readonly captionSide?: "right";
 }
 
 export interface NodeGeometry extends Omit<ScoreBox, "id" | "x" | "y"> {
@@ -52,6 +55,7 @@ const NAME_CHAR = 7;
 const COMMENT_CHAR = 5.6;
 const COMMENT_LINE = 13;
 const COMMENT_TOP = 4;
+const COMMENT_MAX = 180;
 const LISTED_LINE = 19;
 
 const portWidth = (port: DrawnPort) => (port === "pill" ? PILL : PORT);
@@ -59,12 +63,12 @@ const rowWidth = (ports: readonly DrawnPort[]) => ports.reduce((sum, port) => su
 
 export function estimateNodeSize(input: NodeSizeInput): NodeGeometry {
   const box = Math.max(BOX_MIN, rowWidth(input.inputs) - 2, rowWidth(input.outputs) - 2);
-  const width = box + LABEL_GAP + Math.min(LABEL_MAX, Math.ceil(input.name.length * NAME_CHAR) + 5);
+  const named = box + LABEL_GAP + Math.min(LABEL_MAX, Math.ceil(input.name.length * NAME_CHAR) + 5);
   const list = input.listed ? input.listed * LISTED_LINE + 3 : 0;
   const top = PORT + list;
   const drawn = top + BOX_HEIGHT + PORT;
   const comment = input.comment?.trim();
-  const caption = comment ? wrappedLines(comment, width) * COMMENT_LINE : 0;
+  const caption = comment ? captionRect(comment, input, box, named, drawn) : null;
   const dots = (ports: readonly DrawnPort[], y: number) => {
     let x = 1 + box / 2 - rowWidth(ports) / 2;
     return ports.map((port) => {
@@ -74,14 +78,26 @@ export function estimateNodeSize(input: NodeSizeInput): NodeGeometry {
     });
   };
   return {
-    width,
-    height: caption ? drawn + COMMENT_TOP + caption : drawn,
+    width: Math.max(named, caption?.[2] ?? 0),
+    height: Math.max(drawn, caption?.[3] ?? 0),
     body: [0, top, box, top + BOX_HEIGHT],
-    label: [box + LABEL_GAP, drawn / 2 - LABEL_HALF, width, drawn / 2 + LABEL_HALF],
-    ...(caption ? { caption: [0, drawn + COMMENT_TOP, width, drawn + COMMENT_TOP + caption] as const } : {}),
+    label: [box + LABEL_GAP, drawn / 2 - LABEL_HALF, named, drawn / 2 + LABEL_HALF],
+    ...(caption ? { caption } : {}),
     inputs: dots(input.inputs, PORT / 2),
     outputs: dots(input.outputs, drawn - PORT / 2),
   };
+}
+
+/** Under the node; or beside its last output dot, level with the dots, so a wire going down misses it. */
+function captionRect(comment: string, input: NodeSizeInput, box: number, named: number, drawn: number): Rect {
+  if (input.captionSide !== "right" || !input.outputs.length) {
+    const top = drawn + COMMENT_TOP;
+    return [0, top, named, top + wrappedLines(comment, named) * COMMENT_LINE];
+  }
+  const left = 1 + box / 2 + rowWidth(input.outputs) / 2 + PORT_GAP;
+  const lines = wrappedLines(comment, COMMENT_MAX);
+  const width = lines > 1 ? COMMENT_MAX : Math.min(COMMENT_MAX, Math.ceil(comment.length * COMMENT_CHAR));
+  return [left, drawn - PORT, left + width, drawn - PORT + lines * COMMENT_LINE];
 }
 
 /** The footprint of a text or sticky; Studio lets one without a height grow with its words. */

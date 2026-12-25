@@ -40,6 +40,10 @@ export const GRAPH_OPERATIONS: Readonly<Record<string, Operation>> = {
     const usage = 'cascade node color <graph> <node>... --color <hex|none>';
     return { op: 'node.color', nodes: nonEmpty(operands, usage), color: colorOrNone(required(values.color, usage)) };
   },
+  'node caption': (operands, { values }) => {
+    const usage = 'cascade node caption <graph> <node>... --side <below|right>';
+    return { op: 'node.caption', nodes: nonEmpty(operands, usage), side: required(values.side, usage) as 'right' };
+  },
   'annotation add': (operands, parsed) => {
     const usage = 'cascade annotation add <graph> <text|sticky|frame> [text]';
     return {

@@ -27,6 +27,8 @@ import type { Point } from "./layout.js";
 const ANNOTATION_KINDS = ["text", "sticky", "frame"] as const;
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
 
+export type CaptionSide = "below" | "right";
+
 /** What `annotation.add` and `annotation.set` share. */
 export interface AnnotationFields {
   readonly text?: string;
@@ -147,6 +149,17 @@ export function setNodeColor(editor: GraphEditor, ids: readonly string[], color:
     else setOrderedKey(node, "color", color, NODE_KEY_ORDER);
   }
   return { nodes: [...ids], color };
+}
+
+/** Draw the captions of nodes under them (`below`, the default, which stores nothing) or `right` of their output dots. */
+export function setCaptionSide(editor: GraphEditor, ids: readonly string[], side: CaptionSide): { nodes: string[]; side: CaptionSide } {
+  if (!Array.isArray(ids) || !ids.length) throw new GraphEditError("Name at least one node");
+  if (side !== "below" && side !== "right") throw new GraphEditError(`A caption goes below or right (got ${JSON.stringify(side)})`);
+  for (const node of ids.map((id) => editor.requireNode(id))) {
+    if (side === "below") delete node.captionSide;
+    else setOrderedKey(node, "captionSide", side, NODE_KEY_ORDER);
+  }
+  return { nodes: [...ids], side };
 }
 
 export function summarizeAnnotation(annotation: JsonObject): AnnotationSummary {

@@ -1483,6 +1483,7 @@ export class Graph implements GraphHost<Node> {
     if (node.comment && node.comment.trim()) {
       result.comment = node.comment;
     }
+    if (node.captionSide) result.captionSide = node.captionSide;
 
     // A node's colour is a grouping the author chose; it belongs in the file.
     if ((node as any).color) {
@@ -1756,6 +1757,7 @@ export class Graph implements GraphHost<Node> {
       }
       node.code = nodeCode;
       node.comment = nodeData.comment || '';
+      if (nodeData.captionSide === 'right') node.captionSide = 'right';
       if (nodeData.color) (node as any).color = nodeData.color;
 
       // Parameters are restored BEFORE the node's code runs, so that when

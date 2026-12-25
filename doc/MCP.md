@@ -30,6 +30,7 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | `graph_layout` | `cascade graph layout` (`in`, `pinned`, `dryRun`) |
 | `node_add`, `node_move`, `node_remove` | `cascade node add \| move \| rm` |
 | `node_color` | `cascade node color` |
+| `node_caption` | `cascade node caption` (`side`: `below` or `right`) |
 | `annotation_add`, `annotation_set`, `annotation_remove` | `cascade annotation add \| set \| rm` |
 | `connect`, `disconnect` | `cascade connect \| disconnect` |
 | `set` | `cascade set` (value, `expression`, `keys`, `removeKeys`, `interpolation`, `unset`) |

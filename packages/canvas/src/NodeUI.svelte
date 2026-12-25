@@ -396,6 +396,13 @@
     }
   }
   
+  // A caption set to the right starts beside the last output dot. It stays in
+  // the flow, so the node's measured size includes it. The same sums as
+  // `estimateNodeSize` in the runtime: 12px dots, 80px pills, 4px between.
+  $: captionRight = node.captionSide === 'right' && outputs.length > 0 && !hasPreview;
+  $: outputsWidth = outputs.length * 16 - 4;
+  $: boxWidth = Math.max(82, outputsWidth, displayInputs.reduce((sum, port) => sum + (port.type === 'variadic' ? 84 : 16), -4));
+
   function handleNameKeyDownSpan(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -490,7 +497,7 @@
 
         <!-- Variadic connections list (between pill and body) -->
         {#if hasVariadicInputs && variadicConnections.length > 0 && (!hasPreview || selected)}
-          <div class="variadic-list" role="list" on:mousedown|stopPropagation>
+          <div class="variadic-list" role="list" style:max-width={captionRight && node.comment ? `${boxWidth - 4}px` : null} on:mousedown|stopPropagation>
             {#each variadicConnections as conn}
               <div class="variadic-item">
                 <span class="variadic-source">{conn.sourceNodeId}</span>
@@ -632,7 +639,7 @@
   </div>
   
   {#if node.comment}
-    <div class="comment">{node.comment}</div>
+    <div class="comment" class:right={captionRight} style:margin-left={captionRight ? `${(boxWidth + outputsWidth) / 2 + 4}px` : null}>{node.comment}</div>
   {/if}
   
   {#if hasError}
@@ -1189,6 +1196,14 @@
     font-style: italic;
   }
   
+  /* Up level with the output dots; the canvas gives the node no width to wrap
+     in, so it needs its own. */
+  .comment.right {
+    margin-top: -12px;
+    width: max-content;
+    max-width: 180px;
+  }
+
   .error-message {
     margin-top: 4px;
     padding: 4px;

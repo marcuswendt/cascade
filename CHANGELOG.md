@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade node caption <graph> <node>... --side right` (MCP `node_caption`, `cascade edit` op `node.caption`) draws a node's comment right of its output dots, so a wire going down no longer runs through it; `below` is the default. Saved as `captionSide` on the node, drawn by Studio, and measured there by the layout score.
 - `cascade graph layout <graph> [--in <subnet>] [--pin <id>]...` (MCP `graph_layout`, `cascade edit` op `layout`) re-lays a graph so it reads cleanly, positions and frame sizes only. `cascade check` prints the layout score and returns it as `data.layout` with `--json`; it never fails the check. An edit that raises the score's cost by 4 or more is saved with a warning that names what got worse.
 - `scoreLayout` in the runtime counts what makes a graph hard to read: crossed wires, wires behind a node or over another node's caption, overlaps, wires running up, and nodes just off a row or column. `layoutDocument` re-lays a graph or one subnet and moves a level only when it scores better; pinned elements and hand-made rows stay.
 - `cascade.geo.Fuse` merges points within a distance of each other. `cascade.geo.Clean` removes unused points, repeated corners and polygons with no area. `cascade.geo.FillHoles` closes each hole in a surface with one polygon, up to `maxSides`. `cascade.geo.Connectivity` numbers connected pieces, by shared points or shared edges. `cascade.geo.Measure` writes `area`, `perimeter` and `volume` attributes. Attributes and groups survive all five.

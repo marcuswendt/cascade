@@ -104,6 +104,8 @@ function describe(result: Record<string, unknown>, layoutLine: (counts: LayoutCo
       return `added ${node!.id} (${node!.module})${node!.parent ? ` in ${node!.parent}` : ''} at ${at(node!)}`;
     case 'node.color':
       return `${result.color ? `coloured ${result.color}` : 'cleared the colour of'}${result.color ? ':' : ''} ${(result.nodes as string[]).join(', ')}`;
+    case 'node.caption':
+      return `caption ${result.side}: ${(result.nodes as string[]).join(', ')}`;
     case 'annotation.add':
     case 'annotation.set':
       return `${result.op === 'annotation.add' ? 'added' : 'set'} ${annotationLine(result.annotation as AnnotationSummary)}`;

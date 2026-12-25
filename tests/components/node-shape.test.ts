@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** A node definition's \`shape\` and \`icon\` as Studio draws them. */
 import { cleanup, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NODE_SHAPES, validateNodeDefinition } from '@cascade/contracts';
 import { Graph } from '@/nodes/Graph';
 import { Node } from '@/nodes/Node';
@@ -13,6 +13,7 @@ import NodeUI from '@cascade/canvas/NodeUI.svelte';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   iconByModule.set({});
   shapeByModule.set({});
 });
@@ -36,6 +37,21 @@ describe('shape in the definition contract', () => {
     const result = validateNodeDefinition(definition({ shape: 'star' }));
     expect(JSON.stringify(result)).toContain('shape must be one of box, pill, dome, cup, leaf');
   });
+});
+
+it('draws a caption right of the output dots only when set, and only with an output', () => {
+  vi.stubGlobal('OffscreenCanvas', class {});
+  const caption = (outputs: number) => {
+    const node = new Node('n1', 'project.plain', new Graph());
+    node.comment = 'Why';
+    node.captionSide = 'right';
+    for (let i = 0; i < outputs; i += 1) node.out(`out${i}`);
+    return render(NodeUI, { props: { node } }).container.querySelector('.comment') as HTMLElement;
+  };
+  // Half of the 82px box and of the dot row, then the gap: where `estimateNodeSize` puts it.
+  expect(caption(1).style.marginLeft).toBe('51px');
+  expect(caption(2).style.marginLeft).toBe('59px');
+  expect(caption(0).classList.contains('right')).toBe(false);
 });
 
 describe('shape on the canvas', () => {

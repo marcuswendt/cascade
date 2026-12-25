@@ -296,6 +296,8 @@ export class Node {
   comment: string = '';
   /** Authored tint, saved by Graph; absent draws the theme's node surface. */
   declare color?: string;
+  /** `right` draws the comment beside the output dots; absent draws it under the node. */
+  declare captionSide?: 'right';
   error: Error | null = null;
   warning: string | null = null;
 
@@ -2489,6 +2491,7 @@ export class Node {
     }
 
     if (this.comment?.trim()) result.comment = this.comment;
+    if (this.captionSide) result.captionSide = this.captionSide;
 
     const props = Object.fromEntries(
       Object.entries(this.props).map(([k, p]) => {

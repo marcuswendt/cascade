@@ -17,6 +17,7 @@ export interface GraphReadNode {
   readonly parent: string | null;
   readonly position: Point;
   readonly comment?: string;
+  readonly captionSide?: "right";
   readonly color?: string;
   readonly props?: Readonly<Record<string, unknown>>;
   readonly inputs?: unknown;
@@ -52,6 +53,7 @@ export function readGraph(document: EditableDocument, options: { in?: string } =
       parent: parentOf(node),
       position: positionOf(node),
       ...(typeof node.comment === "string" && node.comment ? { comment: node.comment } : {}),
+      ...(node.captionSide === "right" ? { captionSide: "right" } : {}),
       ...(typeof node.color === "string" && node.color ? { color: node.color } : {}),
       ...(node.props && Object.keys(node.props).length ? { props: node.props } : {}),
       ...(node.inputs !== undefined ? { inputs: node.inputs } : {}),

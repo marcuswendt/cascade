@@ -99,6 +99,7 @@ export async function pasteClipboardData(ctx: PasteContext, clipboardData: any):
 
       newNode.code = nodeData.code || '';
       newNode.comment = nodeData.comment || '';
+      if (nodeData.captionSide) newNode.captionSide = nodeData.captionSide;
       newNode.bypass = nodeData.bypass || false;
       if (nodeData.color) newNode.color = nodeData.color;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutDocument, scoreLayout, type EditableDocument } from '../packages/runtime/src/edit/index.js';
-import { scoreLevel, type ScoreBox } from '../packages/runtime/src/layout/index.js';
+import { estimateNodeSize, scoreLevel, type ScoreBox } from '../packages/runtime/src/layout/index.js';
 import { refineLevel } from '../packages/runtime/src/layout/refine.js';
 
 const ports = () => null;
@@ -25,6 +25,17 @@ describe('scoreLevel', () => {
     const caption = [0, 62, 80, 80] as const;
     const score = scoreLevel([box('a', 0, 0, { caption }), box('b', 0, 200, { caption }), box('c', 0, 400)], [link('a', 'c')]);
     expect(score).toMatchObject({ behindBox: 1, captionHits: 1, ownCaptionHits: 1, cost: 10 });
+  });
+
+  it('a caption on the right is clear of the wire below its dot, and is in the footprint', () => {
+    const score = (extra: object) => scoreLayout(graph([node('a', 0, 0, { comment: 'What this step is for', ...extra }), node('b', 0, 300)], [wire('a', 'b')]), ports);
+    expect(score({}).ownCaptionHits).toBe(1);
+    expect(score({ captionSide: 'right' })).toMatchObject({ ownCaptionHits: 0, cost: 0 });
+    const size = (captionSide?: 'right') => estimateNodeSize({ name: 'a', inputs: [], outputs: ['dot'], comment: 'word '.repeat(60), ...(captionSide ? { captionSide } : {}) });
+    const right = size('right');
+    expect(right.caption!.slice(0, 2)).toEqual([51, 50]);
+    expect([right.width, right.height]).toEqual(right.caption!.slice(2));
+    expect(right.label).toEqual(size().label);
   });
 
   it('does not count a straight wire that runs along the edge of a box', () => {

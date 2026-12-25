@@ -133,7 +133,7 @@ export function setPosition(node: EditableNode, point: Point): void {
  * then saved by Studio does not reorder.
  */
 export const NODE_KEY_ORDER = [
-  "id", "module", "type", "position", "source", "file", "code", "comment", "color",
+  "id", "module", "type", "position", "source", "file", "code", "comment", "captionSide", "color",
   "parent", "params", "promotions", "inputs", "props", "bypass", "cook", "state",
 ] as const;
 

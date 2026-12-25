@@ -155,7 +155,8 @@ const LIMIT = 750;
 // 25 Dec 2026: 125,850 for the Fuse, Clean, FillHoles, Connectivity and Measure nodes (measured 125,825).
 // 25 Dec 2026: 127,000 for the layout score, its search and `layoutDocument` (runtime layout/, edit/layoutDocument.ts).
 // 25 Dec 2026: 127,100 for `cascade graph layout`, the layout score in `cascade check` and the edit warning (src/cli/layoutReport.ts).
-const SOURCE_LINES_CEILING = 127_100;
+// 25 Dec 2026: 127,150 for `cascade node caption`, a comment beside the output dots (measured 127,142).
+const SOURCE_LINES_CEILING = 127_150;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

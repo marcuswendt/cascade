@@ -1304,6 +1304,7 @@
         // Copy properties
         newNode.code = sourceNode.code || '';
         newNode.comment = sourceNode.comment || '';
+        if (sourceNode.captionSide) newNode.captionSide = sourceNode.captionSide;
         newNode.bypass = sourceNode.bypass || false;
 
         // Set parent to current network level
@@ -2396,6 +2397,7 @@
       // Generate unique ID based on the original node's ID
       newNode.id = graph.generateUniqueNodeId(node.id);
       newNode.comment = node.comment;
+      if (node.captionSide) newNode.captionSide = node.captionSide;
       newNode.bypass = node.bypass;
       // Set parent to current network level
       if (currentNetwork) {

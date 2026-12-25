@@ -55,7 +55,7 @@ export interface LayoutCounts {
   readonly behindBox: number;
   /** Wires over another node's caption. */
   readonly captionHits: number;
-  /** Wires over their own source's caption. Studio draws the caption under the dot, so positions cannot fix these and they cost nothing. */
+  /** Wires over their own source's caption. A caption under the dot is always crossed, whatever the positions, so these cost nothing; `captionSide` "right" clears them. */
   readonly ownCaptionHits: number;
   /** Boxes on boxes, and boxes on a frame they are not a member of. */
   readonly overlaps: number;

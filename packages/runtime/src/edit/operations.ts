@@ -6,7 +6,7 @@
  * are the graph's own (node, connect, set, subnet), not a second vocabulary.
  */
 
-import { addAnnotation, removeAnnotation, setAnnotation, setNodeColor, type AddAnnotationInput, type AnnotationFields } from "./annotations.js";
+import { addAnnotation, removeAnnotation, setAnnotation, setCaptionSide, setNodeColor, type AddAnnotationInput, type AnnotationFields, type CaptionSide } from "./annotations.js";
 import type { GraphEditor } from "./graphEditor.js";
 import type { Point } from "./layout.js";
 import { layoutCounts } from "./layoutDocument.js";
@@ -36,6 +36,8 @@ export type GraphEditOperation =
     }
   /** `color` is hex; `null` takes the tint off. */
   | { readonly op: "node.color"; readonly nodes: readonly string[]; readonly color: string | null }
+  /** Where Studio draws the nodes' comments: under them, or right of the output dots. */
+  | { readonly op: "node.caption"; readonly nodes: readonly string[]; readonly side: CaptionSide }
   | ({ readonly op: "annotation.add" } & AddAnnotationInput)
   | ({ readonly op: "annotation.set"; readonly id: string } & AnnotationFields)
   | { readonly op: "annotation.remove"; readonly id: string }
@@ -64,6 +66,7 @@ export const GRAPH_EDIT_OPERATIONS = [
   "node.remove",
   "node.move",
   "node.color",
+  "node.caption",
   "annotation.add",
   "annotation.set",
   "annotation.remove",
@@ -93,6 +96,8 @@ export function applyOperation(editor: GraphEditor, operation: GraphEditOperatio
       return editor.removeNode(operation.id, { recursive: operation.recursive === true });
     case "node.color":
       return setNodeColor(editor, operation.nodes, operation.color);
+    case "node.caption":
+      return setCaptionSide(editor, operation.nodes, operation.side);
     case "annotation.add":
       return addAnnotation(editor, operation);
     case "annotation.set": {

@@ -101,6 +101,7 @@ function describeLevels(document: EditableDocument, portsOf: PortLookup, within?
       outputs: ports.outputs.map(drawnAs),
       listed: wires.filter((wire) => wire.to.node === node.id && ports.inputs[portAt(ports.inputs, wire.to)]?.variadic).length,
       ...(typeof node.comment === "string" ? { comment: node.comment } : {}),
+      ...(node.captionSide === "right" ? { captionSide: "right" } : {}),
     });
     const { width, height, body, label, caption } = geometry;
     const position = positionOf(node);

@@ -54,6 +54,17 @@ describe('annotations', () => {
     expect(await text()).toBe(before);
   });
 
+  it('caption side set then cleared leaves the file byte-identical, and Studio keeps it', async () => {
+    const before = await text();
+    await cli('node', 'caption', file, 'circle', '--side', 'right');
+    expect((await read()).nodes.map((node) => node.captionSide)).toEqual(['right', undefined]);
+    const studio = Graph.fromJSON({ version: '0.2', nodes: [{ id: 'a', module: 'project.a', position: [0, 0], captionSide: 'right' }, { id: 'b', module: 'project.b', position: [0, 90] }] });
+    expect((studio.toJSON() as { nodes: { captionSide?: string }[] }).nodes.map((node) => node.captionSide)).toEqual(['right', undefined]);
+    await expect(cli('node', 'caption', file, 'circle', '--side', 'left')).rejects.toThrow(/below or right/);
+    await cli('node', 'caption', file, 'circle', '--side', 'below');
+    expect(await text()).toBe(before);
+  });
+
   it('draws a frame around its nodes, and graph read shows it', async () => {
     await cli('annotation', 'add', file, 'frame', 'Loop', '--around', 'circle,transform', '--color', '#2a9d8f');
     const [frame] = (await read()).annotations;

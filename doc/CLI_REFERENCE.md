@@ -21,6 +21,7 @@ Everything an agent needs to build or change a `.cascade` graph without hand-edi
 | `cascade node rm <graph> <node> [--recursive]` | Remove a node and its wires. A subnet with children needs `--recursive`. |
 | `cascade node move <graph> <node>... [--to <subnet\|root>] [--at x,y]` | Move existing nodes without remove and re-add: into a subnet or out to the top level (rewired at each boundary), and/or to a canvas position (the first node lands at `x,y`, the rest keep their offsets). Parameters, comments and wires stay. Alias `node mv`. |
 | `cascade node color <graph> <node>... --color <hex\|none>` | Tint nodes in Studio, or take the tint off. It never changes a cook. |
+| `cascade node caption <graph> <node>... --side <below\|right>` | Where Studio draws a node's comment: under the node (the default) or right of its output dots, clear of a wire going down. A node without outputs, or showing its preview, keeps it below. It never changes a cook. |
 | `cascade annotation add <graph> <text\|sticky\|frame> [text] [--color <hex\|none>] [--font-size <px>] [--size <w>[x<h>]] [--at x,y] [--around <node>[,<node>]]... [--name <id>] [--in <subnet>]` | Draw text, a sticky note, or a frame behind nodes. `--color` is the ink of a text, the paper of a sticky, and the border, fill and title of a frame. A frame takes `--around` (sized to fit those nodes) or both `--at` and `--size`; without `--at`, text and stickies go above the graph. |
 | `cascade annotation set <graph> <annotation> [text] [same options]` | Change only what is given; `--around` replaces the nodes of a frame and fits it again. `--at` moves the frame alone, not its nodes. |
 | `cascade annotation rm <graph> <annotation>` | Remove an annotation; the nodes in a frame stay. Alias `annotation remove`. |
@@ -50,7 +51,7 @@ Every edit takes `--dry-run` (check, write nothing) and `--json`.
 | `captionHits` | 4 | Wires over another node's caption |
 | `misaligned` | 1 | Nodes 1 to 24 px off a row or column others keep |
 
-`ownCaptionHits` (a wire over its own source's caption) is counted and costs nothing, because positions cannot fix it. Node sizes are estimated, since a file has none.
+`ownCaptionHits` (a wire over its own source's caption) is counted and costs nothing: a wire always leaves through a caption under its dot. `cascade node caption <graph> <node> --side right` moves the caption out of the way. Node sizes are estimated, since a file has none.
 
 An edit that raises the cost by 4 or more is saved with a warning that names what got worse. Nothing is re-laid unasked: run `cascade graph layout`, or end a `cascade edit` batch with `{ "op": "layout" }`.
 

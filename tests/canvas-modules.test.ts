@@ -124,10 +124,12 @@ describe('copy and paste', () => {
     const graph = new Graph();
     const tinted = graph.addNode('project.a', { x: 0, y: 0 });
     tinted.color = '#d97706';
+    tinted.captionSide = 'right';
     const plain = graph.addNode('project.b', { x: 0, y: 100 });
     const payload = buildClipboardPayload(graph, 'cascade/copy', { nodes: [tinted, plain], annotations: [] } as any);
     const { nodes } = JSON.parse(JSON.stringify(payload));
     const pasted = await pasteClipboardData({ graph, studioGraph: graph, currentNetwork: null, addChildToNetwork: () => {} } as any, { nodes });
     expect(pasted.map((node) => node.color ?? null)).toEqual(['#d97706', null]);
+    expect(pasted.map((node) => node.captionSide ?? null)).toEqual(['right', null]);
   });
 });
