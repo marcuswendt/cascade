@@ -10,7 +10,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { GraphEditOperation, GraphRead } from '../../packages/runtime/src/edit/index.js';
+import type { AnnotationSummary, GraphEditOperation, GraphRead } from '../../packages/runtime/src/edit/index.js';
 import { VERBS, graphOptions, type ParsedArguments } from './verbs.js';
 import { GRAPH_OPERATIONS } from './graphOperations.js';
 
@@ -48,7 +48,7 @@ export async function runGraphCommand(args: readonly string[], options: { json: 
     throw new Error('usage: cascade graph create|read|list ...');
   }
 
-  const twoWords = command === 'node' || command === 'subnet';
+  const twoWords = command === 'node' || command === 'subnet' || command === 'annotation';
   const [file, ...operands] = twoWords ? rest.slice(1) : rest;
   const graphFile = required(file, `cascade ${command} <graph> ...`);
   const operations = command === 'edit'
@@ -91,6 +91,12 @@ function describe(result: Record<string, unknown>): string {
   switch (result.op) {
     case 'node.add':
       return `added ${node!.id} (${node!.module})${node!.parent ? ` in ${node!.parent}` : ''} at ${at(node!)}`;
+    case 'node.color':
+      return `${result.color ? `coloured ${result.color}` : 'cleared the colour of'}${result.color ? ':' : ''} ${(result.nodes as string[]).join(', ')}`;
+    case 'annotation.add':
+    case 'annotation.set':
+      return `${result.op === 'annotation.add' ? 'added' : 'set'} ${annotationLine(result.annotation as AnnotationSummary)}`;
+    case 'annotation.remove':
     case 'node.remove': {
       const wires = result.wires as string[];
       return `removed ${(result.removed as string[]).join(', ')}${wires.length ? `; unwired ${wires.join(', ')}` : ''}`;
@@ -118,6 +124,16 @@ function describe(result: Record<string, unknown>): string {
   }
 }
 
+/** `note  sticky  40,-120  220x80  #f4d35e  "Runs nightly"  around: a, b` */
+function annotationLine(annotation: AnnotationSummary): string {
+  const { id, kind, parent, position, size, color, text, around } = annotation;
+  return [
+    id, kind, parent && `in ${parent}`, `${position.x},${position.y}`,
+    size && [size.width, size.height].filter((side) => side !== undefined).join('x'),
+    color, text && JSON.stringify(text), around && `around: ${around.join(', ')}`,
+  ].filter(Boolean).join('  ');
+}
+
 function show(value: unknown): string {
   return value === undefined || value === null ? '(default)' : JSON.stringify(value);
 }
@@ -130,13 +146,15 @@ function printGraph(read: GraphRead): void {
     for (const node of byParent.get(parent) ?? []) {
       const ports = node.ports ? `  in: ${node.ports.inputs.join(', ') || '-'}  out: ${node.ports.outputs.join(', ') || '-'}` : '';
       const props = node.props ? `  ${JSON.stringify(node.props)}` : '';
-      console.log(`${'  '.repeat(depth)}${node.id}  ${node.module}${ports}${props}`);
+      console.log(`${'  '.repeat(depth)}${node.id}  ${node.module}${node.color ? `  ${node.color}` : ''}${ports}${props}`);
       print(node.id, depth + 1);
     }
   };
   print(read.nodes.some((node) => node.parent === null) ? null : read.nodes[0]?.parent ?? null, 1);
   if (read.wires.length) console.log('wires:');
   for (const wire of read.wires) console.log(`  ${wire}`);
+  if (read.annotations.length) console.log('annotations:');
+  for (const annotation of read.annotations) console.log(`  ${annotationLine(annotation)}`);
 }
 
 async function listGraphs(directory: string): Promise<{ file: string; name: string | null; nodes: number; wires: number }[]> {

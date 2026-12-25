@@ -6,6 +6,7 @@
  * are the graph's own (node, connect, set, subnet), not a second vocabulary.
  */
 
+import { addAnnotation, removeAnnotation, setAnnotation, setNodeColor, type AddAnnotationInput, type AnnotationFields } from "./annotations.js";
 import type { GraphEditor } from "./graphEditor.js";
 import type { Point } from "./layout.js";
 import type { Interpolation } from "./parameters.js";
@@ -32,6 +33,11 @@ export type GraphEditOperation =
       /** Canvas position of the first node; the rest keep their offsets. */
       readonly position?: Point;
     }
+  /** `color` is hex; `null` takes the tint off. */
+  | { readonly op: "node.color"; readonly nodes: readonly string[]; readonly color: string | null }
+  | ({ readonly op: "annotation.add" } & AddAnnotationInput)
+  | ({ readonly op: "annotation.set"; readonly id: string } & AnnotationFields)
+  | { readonly op: "annotation.remove"; readonly id: string }
   | { readonly op: "connect"; readonly from: string; readonly to: string; readonly layout?: boolean }
   | { readonly op: "disconnect"; readonly from?: string; readonly to: string }
   | {
@@ -54,6 +60,10 @@ export const GRAPH_EDIT_OPERATIONS = [
   "node.add",
   "node.remove",
   "node.move",
+  "node.color",
+  "annotation.add",
+  "annotation.set",
+  "annotation.remove",
   "connect",
   "disconnect",
   "set",
@@ -77,6 +87,16 @@ export function applyOperation(editor: GraphEditor, operation: GraphEditOperatio
       });
     case "node.remove":
       return editor.removeNode(operation.id, { recursive: operation.recursive === true });
+    case "node.color":
+      return setNodeColor(editor, operation.nodes, operation.color);
+    case "annotation.add":
+      return addAnnotation(editor, operation);
+    case "annotation.set": {
+      const { op: _op, id, ...fields } = operation;
+      return setAnnotation(editor, id, fields);
+    }
+    case "annotation.remove":
+      return removeAnnotation(editor, operation.id);
     case "connect":
       return editor.connect(operation.from, operation.to, { layout: operation.layout !== false });
     case "disconnect":

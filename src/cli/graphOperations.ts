@@ -31,6 +31,22 @@ export const GRAPH_OPERATIONS: Readonly<Record<string, Operation>> = {
     op: 'node.move', nodes: nonEmpty(operands, 'cascade node move <graph> <node>... [--to <subnet|root>] [--at x,y]'),
     ...(values.to ? { to: values.to } : {}), ...(values.at ? { position: point(values.at) } : {}),
   }),
+  'node color': (operands, { values }) => {
+    const usage = 'cascade node color <graph> <node>... --color <hex|none>';
+    return { op: 'node.color', nodes: nonEmpty(operands, usage), color: colorOrNone(required(values.color, usage)) };
+  },
+  'annotation add': (operands, parsed) => {
+    const usage = 'cascade annotation add <graph> <text|sticky|frame> [text]';
+    return {
+      op: 'annotation.add',
+      kind: required(operands[0], usage) as 'text',
+      ...(parsed.values.name ? { id: parsed.values.name } : {}),
+      ...(parsed.values.in ? { in: parsed.values.in } : {}),
+      ...annotationFields(operands[1], parsed),
+    };
+  },
+  'annotation set': (operands, parsed) => ({ op: 'annotation.set', id: required(operands[0], 'cascade annotation set <graph> <annotation> [text]'), ...annotationFields(operands[1], parsed) }),
+  'annotation rm': (operands) => ({ op: 'annotation.remove', id: required(operands[0], 'cascade annotation rm <graph> <annotation>') }),
   connect: (operands, { flags }) => ({
     op: 'connect',
     from: required(operands[0], 'cascade connect <graph> <node.output> <node.input>'),
@@ -69,6 +85,27 @@ export const GRAPH_OPERATIONS: Readonly<Record<string, Operation>> = {
   'subnet move': (operands, { values }) => ({ op: 'subnet.move', nodes: nonEmpty(operands, 'cascade subnet move <graph> <node>... --to <subnet|root>'), to: required(values.to, '--to <subnet|root>') }),
   'subnet dissolve': (operands) => ({ op: 'subnet.dissolve', id: required(operands[0], 'cascade subnet dissolve <graph> <subnet>') }),
 };
+
+/** The options `annotation add` and `annotation set` share; the editor checks their values. */
+function annotationFields(text: string | undefined, { values, lists }: ParsedArguments) {
+  return {
+    ...(text !== undefined ? { text } : {}),
+    ...(values.color ? { color: colorOrNone(values.color) } : {}),
+    ...(values['font-size'] ? { fontSize: Number(values['font-size']) } : {}),
+    ...(values.size ? { size: size(values.size) } : {}),
+    ...(values.at ? { position: point(values.at) } : {}),
+    ...(lists.around?.length ? { around: lists.around.flatMap((names) => names.split(',')).filter(Boolean) } : {}),
+  };
+}
+
+const colorOrNone = (text: string): string | null => (text === 'none' ? null : text);
+
+/** `320x120`, or `320` for a text or sticky that grows with its text. */
+function size(text: string): { width: number; height?: number } {
+  const match = /^(\d+(?:\.\d+)?)(?:x(\d+(?:\.\d+)?))?$/.exec(text);
+  if (!match) throw new Error(`--size takes <width>x<height> or <width> (got "${text}")`);
+  return { width: Number(match[1]), ...(match[2] ? { height: Number(match[2]) } : {}) };
+}
 
 function required(value: string | undefined, usage: string): string {
   if (!value) throw new Error(`usage: ${usage}`);

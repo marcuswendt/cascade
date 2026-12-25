@@ -103,8 +103,7 @@ export class GraphEditor {
   addNode(input: AddNodeInput): { node: NodeSummary } {
     const parent = input.parent ? this.requireContainer(input.parent) : null;
     const id = input.id ?? this.uniqueId(defaultIdFor(input.module));
-    assertValidId(id);
-    if (this.findNode(id)) throw new GraphEditError(`A node with id "${id}" already exists`);
+    this.assertFreeId(id);
 
     const source = sourceFor(input.module);
     const node: EditableNode = { id, module: input.module, position: [0, 0] };
@@ -298,8 +297,7 @@ export class GraphEditor {
     const members = this.requireSiblings(input.nodes);
     const parent = parentOf(members[0]!);
     const id = input.id ?? this.uniqueId(input.label ? slug(input.label) : "subnet");
-    assertValidId(id);
-    if (this.findNode(id)) throw new GraphEditError(`A node with id "${id}" already exists`);
+    this.assertFreeId(id);
 
     // The subnet takes the place of the first member in the flow, so the
     // parent canvas reads the same with the group closed as it did open.
@@ -724,7 +722,7 @@ export class GraphEditor {
     return chain;
   }
 
-  private requireContainer(id: string): EditableNode {
+  requireContainer(id: string): EditableNode {
     const node = this.requireNode(id);
     const definition = this.options.definitionOf(moduleOf(node));
     if (moduleOf(node) !== SUBNET && !definition?.container) throw new GraphEditError(`${id} is not a subnet`);
@@ -901,8 +899,20 @@ export class GraphEditor {
   }
 
   uniqueId(base: string): string {
-    if (!this.findNode(base)) return base;
-    for (let n = 2; ; n += 1) if (!this.findNode(`${base}-${n}`)) return `${base}-${n}`;
+    if (!this.holderOf(base)) return base;
+    for (let n = 2; ; n += 1) if (!this.holderOf(`${base}-${n}`)) return `${base}-${n}`;
+  }
+
+  /** What already has this id: Studio keeps nodes and annotations in one list, so they share ids. */
+  private holderOf(id: string): "node" | "annotation" | undefined {
+    if (this.findNode(id)) return "node";
+    return this.document.annotations?.some((annotation) => annotation.id === id) ? "annotation" : undefined;
+  }
+
+  assertFreeId(id: string): void {
+    assertValidId(id);
+    const holder = this.holderOf(id);
+    if (holder) throw new GraphEditError(`${holder === "node" ? "A node" : "An annotation"} with id "${id}" already exists`);
   }
 
   summary(node: EditableNode): NodeSummary {

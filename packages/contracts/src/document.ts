@@ -14,6 +14,8 @@ export interface CascadeDocumentNode {
    * honours it only for a node with `texture` outputs; any other node cooks.
    */
   readonly bypass?: boolean;
+  /** The colour Studio tints this node with, as hex. The runtime ignores it. */
+  readonly color?: string;
   /**
    * The dynamic engine's stored parameter values, and dead weight here.
    *

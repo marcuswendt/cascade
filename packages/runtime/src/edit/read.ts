@@ -7,6 +7,7 @@
  * contain. Use `cascade inspect` for definitions.
  */
 
+import { summarizeAnnotation, type AnnotationSummary } from "./annotations.js";
 import { moduleOf, parentOf, positionOf, readWire, subnetPorts, wireLabel, SUBNET, type EditableDocument } from "./document.js";
 import type { Point } from "./layout.js";
 
@@ -16,6 +17,7 @@ export interface GraphReadNode {
   readonly parent: string | null;
   readonly position: Point;
   readonly comment?: string;
+  readonly color?: string;
   readonly props?: Readonly<Record<string, unknown>>;
   readonly inputs?: unknown;
   /** For a subnet: its ports, named `input_<n>` / `output_<n>`, with the label each carries. */
@@ -26,6 +28,8 @@ export interface GraphRead {
   readonly name: string | null;
   readonly nodes: readonly GraphReadNode[];
   readonly wires: readonly string[];
+  /** Text, stickies, frames and anything else drawn on the canvas, in file order. */
+  readonly annotations: readonly AnnotationSummary[];
   /** Ids of the top-level nodes, in file order: the graph's first screen. */
   readonly top: readonly string[];
 }
@@ -48,6 +52,7 @@ export function readGraph(document: EditableDocument, options: { in?: string } =
       parent: parentOf(node),
       position: positionOf(node),
       ...(typeof node.comment === "string" && node.comment ? { comment: node.comment } : {}),
+      ...(typeof node.color === "string" && node.color ? { color: node.color } : {}),
       ...(node.props && Object.keys(node.props).length ? { props: node.props } : {}),
       ...(node.inputs !== undefined ? { inputs: node.inputs } : {}),
       ...(ports ? {
@@ -67,6 +72,9 @@ export function readGraph(document: EditableDocument, options: { in?: string } =
     name: typeof metadata?.name === "string" ? metadata.name : null,
     nodes,
     wires,
+    annotations: (document.annotations ?? [])
+      .map(summarizeAnnotation)
+      .filter(({ parent }) => scope === null || parent === scope || (parent !== null && inScope.has(parent))),
     top: nodes.filter((node) => node.parent === scope).map((node) => node.id),
   };
 }

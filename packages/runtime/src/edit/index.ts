@@ -2,6 +2,7 @@ export { GraphEditor, GraphEditError, defaultIdFor, splitEndpoint } from "./grap
 export type { AddNodeInput, GraphEditorOptions, NodeSummary } from "./graphEditor.js";
 export { applyOperation, GRAPH_EDIT_OPERATIONS } from "./operations.js";
 export type { GraphEditOperation } from "./operations.js";
+export type { AddAnnotationInput, AnnotationFields, AnnotationKind, AnnotationSummary } from "./annotations.js";
 export { readGraph } from "./read.js";
 export type { GraphRead, GraphReadNode } from "./read.js";
 export { flowStep, placeNode } from "./layout.js";

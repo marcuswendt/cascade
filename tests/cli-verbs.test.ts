@@ -71,8 +71,8 @@ describe('MCP tools from the verb table', () => {
 
   it('serves the twenty tools from before the table, plus ladder, pick, node_help, doctor and share', async () => {
     expect(TOOLS.map((tool) => tool.name).sort()).toEqual([
-      'cache', 'check', 'connect', 'cook', 'disconnect', 'doctor', 'edit', 'export', 'graph_create', 'graph_list', 'graph_read',
-      'inspect', 'ladder', 'lock', 'locks', 'look', 'node_add', 'node_help', 'node_move', 'node_remove', 'open', 'params', 'pick', 'render', 'replay', 'return', 'set',
+      'annotation_add', 'annotation_remove', 'annotation_set', 'cache', 'check', 'connect', 'cook', 'disconnect', 'doctor', 'edit', 'export', 'graph_create', 'graph_list', 'graph_read',
+      'inspect', 'ladder', 'lock', 'locks', 'look', 'node_add', 'node_color', 'node_help', 'node_move', 'node_remove', 'open', 'params', 'pick', 'render', 'replay', 'return', 'set',
       'share', 'subnet_create', 'subnet_dissolve', 'subnet_move', 'sweep',
     ]);
   });

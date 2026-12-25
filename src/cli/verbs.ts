@@ -104,6 +104,14 @@ const object = (properties: Record<string, unknown>, required: string[] = []) =>
 
 const edit = (operation: (args: Record<string, any>) => GraphEditOperation): McpCall => ({ kind: 'edit', operations: (args) => [operation(args)] });
 
+const xy = object({ x: { type: 'number' }, y: { type: 'number' } }, ['x', 'y']);
+const names = { type: 'array', items: { type: 'string' } };
+const color = { type: ['string', 'null'], description: 'Hex, such as #7a5cff; null for the default. On an annotation: the ink of a text, the paper of a sticky, the border, fill and title of a frame' };
+const annotationUsage = '[--color <hex|none>] [--font-size <px>] [--size <w>[x<h>]] [--at x,y] [--around <node>[,<node>]]...';
+const annotationOptions = { color: 'value', 'font-size': 'value', size: 'value', at: 'value', around: 'list' } as const;
+const annotationSchema = { text: { type: 'string', description: 'Markdown; the title of a frame' }, color, fontSize: { type: 'number', description: 'Pixels; not for frames' }, size: object({ width: { type: 'number' }, height: { type: 'number' } }, ['width']), position: xy, around: { ...names, description: 'Frame only: ids of the nodes it holds, all on one canvas' } };
+const annotationArgs = (args: Record<string, any>) => Object.fromEntries(Object.keys(annotationSchema).filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+
 /** What `run`, `validate`, `check` and `inspect` accept (runFlags.ts refuses the rest). `--scene` and `--write` go to the editor handler first. */
 const cookFlags = { node: 'list', 'entry-node': 'value', env: 'list', seed: 'value', strict: 'flag', verbose: 'flag', json: 'flag', fresh: 'flag', 'no-cache': 'flag' } as const;
 const runOptions = { ...cookFlags, 'out-node': 'list', frames: 'value', fps: 'value', out: 'value', mp4: 'value', crf: 'value', timeout: 'value', 'gpu-runs': 'flag', live: 'flag', scene: 'value', write: 'flag' } as const;
@@ -359,6 +367,14 @@ export const VERBS: readonly Verb[] = [
       })),
     }],
   },
+  { ...graphVerb, name: 'node color', usage: '<graph> <node>... --color <hex|none>', summary: 'Tint nodes in Studio, or take the tint off', options: { color: 'value' },
+    mcp: [{ name: 'node_color', description: 'Tint nodes in Studio; a null `color` takes the tint off. It does not change a cook.', inputSchema: object({ graph, nodes: names, color, dryRun }, ['graph', 'nodes', 'color']), call: edit((args) => ({ op: 'node.color', nodes: args.nodes, color: args.color })) }] },
+  { ...graphVerb, name: 'annotation add', usage: `<graph> <text|sticky|frame> [text] ${annotationUsage} [--name <id>] [--in <subnet>]`, summary: 'Draw text, a sticky note, or a frame behind nodes', options: { ...annotationOptions, name: 'value', in: 'value' },
+    mcp: [{ name: 'annotation_add', description: 'Draw text, a sticky note, or a frame behind nodes. A frame takes `around` (sized to fit those nodes, and moves them when dragged in Studio) or both `position` and `size`. Without a position, text and stickies go above the graph.', inputSchema: object({ graph, kind: { type: 'string', enum: ['text', 'sticky', 'frame'] }, id: { type: 'string' }, in: { type: 'string', description: 'Subnet to draw it in' }, ...annotationSchema, dryRun }, ['graph', 'kind']), call: edit((args) => ({ op: 'annotation.add', kind: args.kind, ...(args.id ? { id: args.id } : {}), ...(args.in ? { in: args.in } : {}), ...annotationArgs(args) })) }] },
+  { ...graphVerb, name: 'annotation set', usage: `<graph> <annotation> [text] ${annotationUsage}`, summary: 'Change the text, colour, size, position or nodes of an annotation', options: annotationOptions,
+    mcp: [{ name: 'annotation_set', description: 'Change a text, sticky or frame; only the fields given change. `around` replaces the nodes of a frame and fits it again.', inputSchema: object({ graph, id: { type: 'string' }, ...annotationSchema, dryRun }, ['graph', 'id']), call: edit((args) => ({ op: 'annotation.set', id: args.id, ...annotationArgs(args) })) }] },
+  { ...graphVerb, name: 'annotation rm', aliases: ['annotation remove'], usage: '<graph> <annotation>', summary: 'Remove an annotation; the nodes in a frame stay',
+    mcp: [{ name: 'annotation_remove', description: 'Remove an annotation of any kind. The nodes in a frame stay.', inputSchema: object({ graph, id: { type: 'string' }, dryRun }, ['graph', 'id']), call: edit((args) => ({ op: 'annotation.remove', id: args.id })) }] },
   {
     ...graphVerb, name: 'connect', usage: '<graph> <node.output> <node.input> [--no-layout]', summary: 'Wire two ports',
     options: { 'no-layout': 'flag' },
@@ -437,7 +453,7 @@ export const VERBS: readonly Verb[] = [
     ...graphVerb, name: 'edit', usage: '<graph> <operations.json | ->      apply a batch, all or nothing', summary: 'Apply a batch of operations, all or nothing',
     mcp: [{
       name: 'edit',
-      description: 'Apply several operations at once, all or nothing. Each is { "op": "node.add" | "node.remove" | "node.move" | "connect" | "disconnect" | "set" | "subnet.create" | "subnet.move" | "subnet.dissolve", ... } with the fields of the matching tool (node.add takes `module` and `in`).',
+      description: 'Apply several operations at once, all or nothing. Each is { "op": "node.add" | "node.remove" | "node.move" | "node.color" | "annotation.add" | "annotation.set" | "annotation.remove" | "connect" | "disconnect" | "set" | "subnet.create" | "subnet.move" | "subnet.dissolve", ... } with the fields of the matching tool (node.add takes `module` and `in`).',
       inputSchema: object({ graph, operations: { type: 'array', items: { type: 'object' } }, dryRun }, ['graph', 'operations']),
       call: { kind: 'edit', operations: (args) => args.operations },
     }],

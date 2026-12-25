@@ -28,6 +28,8 @@ With a global install (`npm i -g @field/cascade`), use `"command": "cascade", "a
 | --- | --- |
 | `graph_list`, `graph_read`, `graph_create` | `cascade graph list \| read \| create` |
 | `node_add`, `node_move`, `node_remove` | `cascade node add \| move \| rm` |
+| `node_color` | `cascade node color` |
+| `annotation_add`, `annotation_set`, `annotation_remove` | `cascade annotation add \| set \| rm` |
 | `connect`, `disconnect` | `cascade connect \| disconnect` |
 | `set` | `cascade set` (value, `expression`, `keys`, `removeKeys`, `interpolation`, `unset`) |
 | `subnet_create`, `subnet_move`, `subnet_dissolve` | `cascade subnet create \| move \| dissolve` |

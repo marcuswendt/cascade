@@ -149,7 +149,8 @@ const LIMIT = 750;
 // 25 Dec: 122,770 for `alsoAccepts` ports and the merged Transform (measured 122,748).
 // 25 Dec: 122,900 for Copy to Points in 3D (measured 122,884).
 // 25 Dec: 123,250 for shaded faces in `renderScene` (measured 123,203).
-const SOURCE_LINES_CEILING = 123250;
+// 25 Dec 2026: 124,000 for annotation and node-colour editing (edit/annotations.ts, its CLI and MCP rows).
+const SOURCE_LINES_CEILING = 124_000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

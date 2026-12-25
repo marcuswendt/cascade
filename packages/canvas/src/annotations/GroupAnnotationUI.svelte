@@ -15,6 +15,7 @@
   $: width = annotation.size?.width || 300;
   $: height = annotation.size?.height || 200;
   $: content = annotation.content || 'Group';
+  $: color = annotation.style?.color;
 
   export function focusInput() {
     inputElement?.focus();
@@ -32,11 +33,12 @@
   class:editing={isEditing}
   class:dragging={isDragging}
   class:drop-target={isDropTarget}
+  class:tinted={!!color}
   data-annotation-id={annotation.id}
   role="button"
   aria-label="Group annotation"
   tabindex="0"
-  style="left: {annotation.position.x}px; top: {annotation.position.y}px; width: {width}px; height: {height}px; pointer-events: none"
+  style="left: {annotation.position.x}px; top: {annotation.position.y}px; width: {width}px; height: {height}px; pointer-events: none{color ? `; --frame:${color}` : ""}"
   on:click={(e) => dispatch('click', { id: annotation.id, event: e })}
   on:dblclick={(e) => dispatch('dblclick', { id: annotation.id, event: e })}
   on:mousedown={(e) => {
@@ -120,6 +122,15 @@
        shield over the nodes it contains; only the explicit controls below
        participate in hit testing. */
     pointer-events: none;
+  }
+
+  .tinted {
+    background: color-mix(in srgb, var(--frame) 14%, transparent);
+    border-color: var(--frame);
+  }
+
+  .tinted .group-header {
+    color: color-mix(in srgb, var(--frame) 60%, var(--text-primary));
   }
 
   .annotation-group.selected {
