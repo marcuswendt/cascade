@@ -10,6 +10,7 @@ import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
+import { bundleFieldReferences } from '../../../packages/runtime/src/expressions/bundlePaths.js';
 import type { CascadeDocument, DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
@@ -70,6 +71,12 @@ function bypassed(node: Node, { registration }: AttachedDefinition): DefinitionN
       for (const name of passed) if (from[name] !== undefined) to[name].set(from[name]);
     },
   };
+}
+
+/** Studio cooks every node it was given, whatever `runsOn` says; a capability it lacks is what stops one. */
+function hostedHere(registration: DefinitionNodeRegistration): DefinitionNodeRegistration {
+  if (registration.definition.runsOn === 'portable') return registration;
+  return { ...registration, definition: { ...registration.definition, runsOn: 'portable' } as NodeDefinition };
 }
 
 /** Whether a bypassed box between `node` and `box` keeps it from cooking. */
@@ -133,15 +140,20 @@ export async function cookLoopBox(
     const attached = attachedTo(node);
     const off = node.bypass && attached ? bypassed(node, attached) : undefined;
     const moduleId = off?.moduleId ?? moduleIdOf(node, attached);
-    const registration = off ?? attached?.registration ?? builtinNodeRegistration(moduleId);
-    if (!registration) throw new LoopMemberError(node, new Error(`${moduleId} cannot run inside a loop: it is not a definition-v1 node`));
+    const registration = off ?? (attached ? hostedHere(attached.registration) : builtinNodeRegistration(moduleId));
+    if (!registration) throw new LoopMemberError(node, new Error(`${moduleId} cannot run inside a loop: it did not load, or is not a definition-v1 node`));
     registrations.set(moduleId, registration);
 
     const declared = registration.definition.props ?? {};
-    const values = { ...Object.fromEntries(Object.entries(node.props).map(([name, prop]) => [name, prop.value])), ...cookedProps(node) };
+    const values = { ...Object.fromEntries(Object.entries(node.props).map(([name, prop]) => [name, node.evalParm(name) ?? prop.value])), ...cookedProps(node) };
     const props = Object.fromEntries(Object.entries(values)
       .filter(([name, value]) => name in declared && value !== undefined)
-      .map(([name, value]) => [name, { value }]));
+      .map(([name, value]) => {
+        // One that reads a wired bundle changes with each step, so the runtime works it out.
+        const expression = node.props[name]?.expression;
+        const perStep = expression && !node.props[name].channel && bundleFieldReferences(expression).length > 0;
+        return [name, perStep ? { value: node.props[name].value, expression } : { value }];
+      }));
     const inputs: Record<string, unknown> = {};
     node.inputs.forEach((port, index) => {
       if (off && port.portType === 'trigger') return;
@@ -192,8 +204,16 @@ export async function cookLoopBox(
     const loaded = await runtime.load({
       version: '0.2', nodes, connections: wires, ...(seed === undefined ? {} : { seed }),
     } as unknown as CascadeDocument);
+    // Asked before the run, so the node that cannot cook here is the one that says so.
+    const blocked = loaded.preflight()[0];
+    if (blocked) {
+      const member = inside.get(blocked.path ?? '');
+      throw member && member !== box ? new LoopMemberError(member, new Error(blocked.message)) : new Error(blocked.message);
+    }
+    const fps = (graph as { timeline?: { fps?: number } | null }).timeline?.fps;
+    const when = { frame: box.currentFrame(), ...(fps ? { fps } : {}) };
     const timeouts = nodeTimeouts(loaded, inside);
-    const result = await Promise.race([loaded.run(signal ? { signal } : {}), timeouts.exceeded]).finally(timeouts.stop);
+    const result = await Promise.race([loaded.run({ ...when, ...(signal ? { signal } : {}) }), timeouts.exceeded]).finally(timeouts.stop);
     signal?.throwIfAborted();
     if (result.status !== 'completed') {
       const failure = result.diagnostics[result.diagnostics.length - 1];

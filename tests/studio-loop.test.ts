@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { Graph } from '@/nodes/Graph';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
+import { moduleNodeFunction } from '@/nodes/definition/projectDefinition';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { createRuntime } from '../packages/runtime/src/index.js';
 import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
@@ -441,6 +442,79 @@ describe('a Feedback box in Studio and in the runtime', () => {
       expect(graph.getNode('body')!.error?.message).toBe('Node execution timeout after 60ms');
       expect(graph.getNode('loop')!.error?.message).toContain('body');
       expect(output(graph, 'loop', 'result')).toBe(7);
+    });
+  });
+
+  describe('what Studio gives each node', () => {
+    type Context = { inputs: Record<string, any>; props: Record<string, any>; capabilities: Record<string, any>; outputs: Record<string, { set(value: unknown): void }> };
+    const float = { kind: 'data', type: 'float' };
+    const node = (name: string, definition: object, run: (context: Context) => void) => ({
+      kind: 'definition-v1', moduleId: `cascade.${name}`,
+      definition: { apiVersion: 1, runsOn: 'portable', inputs: { value: { ...float, default: 0 } }, outputs: { value: float }, ...definition },
+      loadExecute: async () => run,
+    }) as unknown as DefinitionNodeRegistration;
+    const adds = (context: Context) => context.outputs.value.set(context.inputs.value + context.capabilities.assets.step);
+    beforeAll(() => {
+      registerDefinitionNodes([node('loopone.Add', { capabilities: ['assets'] }, adds)], { assets: { step: 1 } } as never);
+      registerDefinitionNodes([node('looptwo.Add', { capabilities: ['assets'], runsOn: 'server' }, adds)], { assets: { step: 10 } } as never);
+      registerDefinitionNodes([
+        node('loopnone.Add', { capabilities: ['assets'], runsOn: 'server' }, adds),
+        node('loopnone.Pack', { outputs: { info: { kind: 'data', type: 'bundle' } } }, ({ inputs, outputs }) => outputs.info.set({ amount: inputs.value })),
+        node('loopnone.Gain', {
+          inputs: { info: { kind: 'data', type: 'bundle', default: null } },
+          props: { gain: { type: 'float', default: 1 } },
+        }, ({ props, outputs }) => outputs.value.set(props.gain)),
+      ]);
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const chain = (first: string, second: string): [Entry[], Wire[]] => [[
+      loop({ initial: 0, steps: 2 }),
+      within('previous', 'cascade.core.Previous'),
+      within('one', first), within('two', second),
+      within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [wire('previous', 'value', 'one', 'value'), wire('one', 'value', 'two', 'value'), wire('two', 'value', 'out', 'input')]];
+
+    it('gives each node its own library\'s capabilities, server-only nodes too', async () => {
+      const graph = await open(...chain('cascade.loopone.Add', 'cascade.looptwo.Add'));
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'result')).toBe(22);
+    });
+
+    it('says which node lacks a capability', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const graph = await open(...chain('cascade.loopone.Add', 'cascade.loopnone.Add'));
+      expect(graph.getNode('two')!.error?.message).toContain('Missing capability assets');
+      expect(graph.getNode('one')!.error).toBeNull();
+    });
+
+    it('waits for a project module that is still loading', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const graph = await open(...chain('cascade.loopone.Add', 'cascade.loopone.Add'));
+      const registration = node('loopone.Late', { capabilities: ['assets'] }, adds);
+      const arrive = (id: string, module: Promise<unknown>) => {
+        const late = graph.getNode(id)!;
+        late.setFunction(moduleNodeFunction(late, 'project.late', module as never, { assets: { step: 5 } } as never));
+        return late;
+      };
+      const later = new Promise(resolve => setTimeout(resolve, 60)).then(() => ({ definition: registration.definition, execute: adds, default: adds }));
+      const late = arrive('one', later);
+      await cook(graph);
+      expect(late.moduleLoading).toBeNull();
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'result')).toBe(12);
+    });
+
+    it('works out an expression on a wired bundle at every step', async () => {
+      const graph = await open([
+        loop({ initial: 1, steps: 3 }, { history: 3 }),
+        within('previous', 'cascade.core.Previous'),
+        within('pack', 'cascade.loopnone.Pack'),
+        within('gain', 'cascade.loopnone.Gain', { props: { gain: { value: 1, expression: 'ch("info.amount") * 2' } } }),
+        within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+      ], [wire('previous', 'value', 'pack', 'value'), wire('pack', 'info', 'gain', 'info'), wire('gain', 'value', 'out', 'input')]);
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'history')).toEqual([2, 4, 8]);
     });
   });
 });
