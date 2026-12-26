@@ -1,9 +1,11 @@
 /**
- * What a container holds the moment it is added.
+ * What a container holds, and what a Loop comes with, the moment it is added.
  *
  * An empty For Each fails its first cook, so every surface that adds one (the
  * CLI, the MCP server, Studio's menu) starts it from this list: a Piece wired
  * to an Output, which returns the geometry unchanged until a node goes between.
+ * A Loop is refused without its Loop End, so it comes with its whole block the
+ * same way.
  */
 
 import { OUTPUT, type JsonObject } from "./document.js";
@@ -40,6 +42,30 @@ const FOR_EACH: StartingContents = {
   ],
   wires: [{ from: { suffix: "piece", port: "geometry", index: 0 }, to: { suffix: "out", port: "input", index: 0 } }],
 };
+
+/** The suffix that stands for the added node itself, in `startingCompanions`. */
+export const ADDED = "";
+
+const LOOP: StartingContents = {
+  nodes: [
+    // To the left, so the wire that pairs Loop and Loop End neither runs behind it nor crosses the body's.
+    { suffix: "piece", module: "cascade.geo.LoopPiece", position: { x: -260, y: 190 } },
+    { suffix: "end", module: "cascade.geo.LoopEnd", position: { x: 0, y: 570 } },
+  ],
+  wires: [
+    { from: { suffix: ADDED, port: "loop", index: 0 }, to: { suffix: "piece", port: "loop", index: 0 } },
+    { from: { suffix: "piece", port: "geometry", index: 0 }, to: { suffix: "end", port: "geometry", index: 0 } },
+    { from: { suffix: ADDED, port: "loop", index: 0 }, to: { suffix: "end", port: "loop", index: 1 } },
+  ],
+};
+
+/**
+ * The nodes added beside a new node of this module, on the same canvas, and
+ * the wires that join them to it. Positions are offsets from the added node.
+ */
+export function startingCompanions(moduleId: string): StartingContents | undefined {
+  return moduleId === "cascade.geo.Loop" ? LOOP : undefined;
+}
 
 /** The nodes and wires a new container of this module starts with, if any. */
 export function startingContents(moduleId: string): StartingContents | undefined {

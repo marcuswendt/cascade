@@ -58,7 +58,7 @@ import { flowStep, isOccupied, placeNode, type Point } from "./layout.js";
 import { layoutDocument, scoreLayout, type DocumentLayoutScore, type LayoutDocumentResult } from "./layoutDocument.js";
 import { applyParameterChange, parameterSlot, type ParameterChange } from "./parameters.js";
 import { leavesForEach } from "./leavesForEach.js";
-import { startingContents } from "./startingContents.js";
+import { ADDED, startingCompanions, startingContents, type StartingContents } from "./startingContents.js";
 
 export interface GraphEditorOptions {
   /** The definition of a module id, or `undefined` when it has none (a dynamic or missing module). */
@@ -105,7 +105,7 @@ export class GraphEditor {
   // -------------------------------------------------------------------------
   // Nodes
 
-  addNode(input: AddNodeInput): { node: NodeSummary; contents?: NodeSummary[] } {
+  addNode(input: AddNodeInput): { node: NodeSummary; contents?: NodeSummary[]; companions?: NodeSummary[] } {
     const parent = input.parent ? this.requireContainer(input.parent) : null;
     const id = input.id ?? this.uniqueId(defaultIdFor(input.module));
     this.assertFreeId(id);
@@ -120,26 +120,34 @@ export class GraphEditor {
     for (const [name, value] of Object.entries(input.props ?? {})) {
       this.setParameterOn(node, name, { value, fromText: input.fromText === true });
     }
-    setPosition(node, input.position ?? this.placeFor(node));
-    const contents = this.addStartingContents(node);
-    return { node: this.summary(node), ...(contents.length ? { contents } : {}) };
+    const beside = startingCompanions(input.module);
+    const free = this.placeFor(node);
+    // Companions to its left take the free column, and the node moves over.
+    const left = Math.min(0, ...(beside?.nodes ?? []).map(({ position }) => position.x));
+    setPosition(node, input.position ?? { x: free.x - left, y: free.y });
+    const contents = this.addStarting(node, startingContents(input.module), true);
+    const companions = this.addStarting(node, beside, false);
+    return { node: this.summary(node), ...(contents.length ? { contents } : {}), ...(companions.length ? { companions } : {}) };
   }
 
-  private addStartingContents(container: EditableNode): NodeSummary[] {
-    const contents = startingContents(moduleOf(container));
+  /** Add what a new node starts with: `inside` it, or beside it on its own canvas. */
+  private addStarting(added: EditableNode, contents: StartingContents | undefined, inside: boolean): NodeSummary[] {
     if (!contents) return [];
-    const ids = new Map<string, string>();
-    const added = contents.nodes.map(({ suffix, module, position, props }) => {
-      const id = this.uniqueId(`${container.id}-${suffix}`);
+    const parent = inside ? added.id : parentOf(added);
+    const from = inside ? { x: 0, y: 0 } : positionOf(added);
+    const ids = new Map([[ADDED, added.id]]);
+    const nodes = contents.nodes.map(({ suffix, module, position, props }) => {
+      const id = this.uniqueId(`${added.id}-${suffix}`);
       ids.set(suffix, id);
-      const node: EditableNode = { id, module, position: [position.x, position.y], source: "stdlib", parent: container.id };
+      const node: EditableNode = { id, module, position: [from.x + position.x, from.y + position.y], source: "stdlib" };
+      if (parent) node.parent = parent;
       if (props) node.props = { ...props };
-      this.insertNode(node, container.id);
+      this.insertNode(node, parent);
       return this.summary(node);
     });
     const end = ({ suffix, port, index }: { suffix: string; port: string; index: number }): Endpoint => ({ node: ids.get(suffix)!, port, index });
-    for (const { from, to } of contents.wires) this.appendWire({ from: end(from), to: end(to) });
-    return added;
+    for (const wire of contents.wires) this.appendWire({ from: end(wire.from), to: end(wire.to) });
+    return nodes;
   }
 
   /**
@@ -954,6 +962,8 @@ export class GraphEditor {
       const source = this.findNode(wire.from.node);
       const target = this.findNode(wire.to.node);
       if (!source || !target || parentOf(source) !== parent || parentOf(target) !== parent) continue;
+      // A block's own wires go sideways or span its body, so they say nothing about one step.
+      if (moduleOf(target) === "cascade.geo.LoopEnd" || moduleOf(target) === "cascade.geo.LoopPiece") continue;
       wires.push({ from: positionOf(source), to: positionOf(target) });
     }
     return flowStep(wires);

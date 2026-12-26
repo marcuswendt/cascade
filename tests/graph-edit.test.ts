@@ -264,6 +264,46 @@ describe('loops: fixed ports, wired straight through', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(before);
   });
 
+  it('adds a Loop with its Loop Piece and Loop End, wired and clear of each other', async () => {
+    const before = await fs.readFile(file, 'utf8');
+    const added = await edit({ op: 'node.add', module: 'cascade.geo.Loop' });
+    expect(added.results[0]).toMatchObject({ node: { id: 'loop' }, companions: [{ id: 'loop-piece', parent: null }, { id: 'loop-end', parent: null }] });
+    const graph = await read();
+    expect(graph.wires).toEqual(expect.arrayContaining(['loop.loop -> loop-piece.loop', 'loop.loop -> loop-end.loop', 'loop-piece.geometry -> loop-end.geometry']));
+    const { nodes } = readGraph(JSON.parse(await fs.readFile(file, 'utf8')));
+    const places = nodes.map(({ position }) => position);
+    for (const id of ['loop', 'loop-piece', 'loop-end']) {
+      const { x, y } = nodes.find((node) => node.id === id)!.position;
+      expect(places.filter((other) => Math.abs(other.x - x) < 210 && Math.abs(other.y - y) < 120), id).toHaveLength(1);
+    }
+    await edit({ op: 'node.remove', id: 'loop' }, { op: 'node.remove', id: 'loop-piece' }, { op: 'node.remove', id: 'loop-end' });
+    expect(await fs.readFile(file, 'utf8')).toBe(before);
+  });
+
+  it('puts a node wired after the Loop Piece in the gap above the Loop End', async () => {
+    await edit({ op: 'node.add', module: 'cascade.geo.Loop' }, { op: 'node.add', module: 'cascade.geo.Transform', id: 'body' }, { op: 'connect', from: 'loop-piece.geometry', to: 'body.geometry' }, { op: 'connect', from: 'body.geometry', to: 'loop-end.geometry' });
+    const at = Object.fromEntries((await read()).nodes.map(({ id, position }) => [id, position]));
+    expect(at.body.x).toBe(at['loop-piece'].x);
+    expect(at.body.y).toBeGreaterThan(at['loop-piece'].y + 100);
+    expect(at.body.y).toBeLessThan(at['loop-end'].y - 100);
+  });
+
+  it('adds a block inside a box, and a Loop Piece or Loop End alone', async () => {
+    const added = await edit(
+      { op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' },
+      { op: 'node.add', module: 'cascade.geo.Loop', id: 'inner', in: 'each' },
+      { op: 'node.add', module: 'cascade.geo.LoopPiece' },
+      // A Loop End with no Loop fails the check every saved graph passes, so its wire comes in the same batch.
+      { op: 'node.remove', id: 'inner-end' },
+      { op: 'node.add', module: 'cascade.geo.LoopEnd', id: 'end', in: 'each' },
+      { op: 'connect', from: 'inner.loop', to: 'end.loop' },
+    );
+    expect(added.results[1]).toMatchObject({ companions: [{ id: 'inner-piece', parent: 'each' }, { id: 'inner-end', parent: 'each' }] });
+    for (const alone of [added.results[2], added.results[4]]) expect(alone).not.toHaveProperty('companions');
+    await expect(edit({ op: 'node.add', module: 'cascade.geo.LoopEnd' })).rejects.toThrow(/loop-end has no Loop wired into its loop input/);
+    expect((await read()).nodes.filter(({ parent }) => parent === 'each')).toHaveLength(5);
+  });
+
   it('wires straight into For Each and Feedback, through any subnet inside', async () => {
     await edit(
       { op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' },
