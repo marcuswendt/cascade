@@ -54,6 +54,8 @@
  */
 
 /** Position attribute name, by convention rather than by privilege. */
+import { checkVolume, volumeFromJson, volumeToJson, type Volume, type VolumeJson } from "./volume.js";
+
 export const POSITION_ATTRIBUTE = "P";
 
 const ATTRIBUTE_LEVELS = [
@@ -114,7 +116,7 @@ export type AttributeSet = Readonly<Record<string, AnyAttribute>>;
 export type DetailValue = number | string | readonly number[];
 export type DetailSet = Readonly<Record<string, DetailValue>>;
 
-export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed"] as const;
+export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed", "volume"] as const;
 
 /**
  * Primitive kinds. A kind does not change what a primitive is made of: every
@@ -144,9 +146,12 @@ export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed"] as const;
  * saved and cached geometry too, so removing it would renumber `packed`.
  *
  * `packed` is declared and unused, so that adding it later is a new case in a
- * switch rather than a change to the document format. The list is
- * deliberately open-ended rather than a closed pair: a volume is a primitive
- * kind in Houdini and will be one here, which is the direction the plan records.
+ * switch rather than a change to the document format.
+ *
+ * `volume` is a dense grid of samples. It has no vertices and is never closed;
+ * the k-th volume primitive owns `Geometry.volumes[k]` (see `volume.ts`).
+ *
+ * New kinds go at the END of the list, because saved geometry stores the index.
  *
  * Resampling follows a `bezier` along the curve and returns a `poly`. The plain
  * length reads (`arcLengths`) are linear-only and must refuse a `bezier` rather
@@ -202,6 +207,8 @@ export interface Geometry {
   readonly detail: DetailSet;
   readonly pointGroups: Groups;
   readonly primitiveGroups: Groups;
+  /** One per `volume` primitive, in primitive order. Absent when there are none. */
+  readonly volumes?: readonly Volume[];
 }
 
 /** The plain-array attribute forms used by `GeometryJson`. */
@@ -246,6 +253,8 @@ export interface GeometryJson {
   readonly topology?: TopologyJson;
   readonly pointGroups?: Readonly<Record<string, readonly number[]>>;
   readonly primitiveGroups?: Readonly<Record<string, readonly number[]>>;
+  /** Omitted when there are no volumes. */
+  readonly volumes?: readonly VolumeJson[];
 }
 
 /**
@@ -437,6 +446,7 @@ export interface GeometryParts {
   readonly topology?: Topology;
   readonly pointGroups?: Groups;
   readonly primitiveGroups?: Groups;
+  readonly volumes?: readonly Volume[];
 }
 
 /**
@@ -506,6 +516,7 @@ export function createGeometry(parts: GeometryParts): Geometry {
         `primitive ${index} has ${count} vertices, and a ${closed ? "closed" : "open"} bezier needs ${closed ? "3n" : "3n + 1"}`,
       );
   }
+  const volumes = checkVolumes(topology, parts.volumes ?? []);
 
   const point = parts.point;
   const position = point[POSITION_ATTRIBUTE];
@@ -549,7 +560,27 @@ export function createGeometry(parts: GeometryParts): Geometry {
     detail,
     pointGroups,
     primitiveGroups,
+    ...(volumes.length > 0 ? { volumes } : {}),
   });
+}
+
+/** Every volume primitive owns one grid, so a dropped grid fails here. */
+function checkVolumes(topology: Topology, volumes: readonly Volume[]): readonly Volume[] {
+  if (!Array.isArray(volumes)) fail("volumes", "volumes must be a list");
+  const kind = PRIMITIVE_KINDS.indexOf("volume");
+  let count = 0;
+  for (let index = 0; index < topology.kinds.length; index += 1) {
+    if (topology.kinds[index] !== kind) continue;
+    count += 1;
+    if (topology.offsets[index + 1] !== topology.offsets[index])
+      fail("volume-vertices", `primitive ${index} is a volume and must have no vertices`);
+    if (topology.closed[index] !== 0)
+      fail("volume-closed", `primitive ${index} is a volume and cannot be closed`);
+  }
+  if (count !== volumes.length)
+    fail("volume-count", `${count} volume primitives need ${count} volumes, and there are ${volumes.length}`);
+  for (const volume of volumes) checkVolume(volume);
+  return volumes;
 }
 
 /**
@@ -572,6 +603,7 @@ function freezeGeometry(geometry: Geometry): Geometry {
   Object.freeze(geometry.detail);
   Object.freeze(geometry.pointGroups);
   Object.freeze(geometry.primitiveGroups);
+  if (geometry.volumes) Object.freeze(geometry.volumes);
   return Object.freeze(geometry);
 }
 
@@ -651,6 +683,7 @@ export function geometryToJson(geometry: Geometry): GeometryJson {
     topology?: TopologyJson;
     pointGroups?: Readonly<Record<string, readonly number[]>>;
     primitiveGroups?: Readonly<Record<string, readonly number[]>>;
+    volumes?: readonly VolumeJson[];
   } = { kind: "geometry", pointCount: geometry.pointCount };
   const point = toJsonAttributeSet(geometry.point);
   if (point) json.point = point;
@@ -684,6 +717,7 @@ export function geometryToJson(geometry: Geometry): GeometryJson {
   if (pointGroups) json.pointGroups = pointGroups;
   const primitiveGroups = groupsToJson(geometry.primitiveGroups);
   if (primitiveGroups) json.primitiveGroups = primitiveGroups;
+  if (geometry.volumes) json.volumes = geometry.volumes.map(volumeToJson);
   return json;
 }
 
@@ -809,6 +843,8 @@ export function geometryFromJson(value: GeometryJson): Geometry {
         `detail.${name} must be a number, string, or number array`,
       );
   }
+  if (value.volumes !== undefined && !Array.isArray(value.volumes))
+    fail("volumes", "volumes must be a list");
   return createGeometry({
     pointCount,
     point: fromJsonAttributeSet(value.point, "point"),
@@ -822,6 +858,7 @@ export function geometryFromJson(value: GeometryJson): Geometry {
       topology.offsets.length - 1,
       "primitiveGroups",
     ),
+    ...(value.volumes === undefined ? {} : { volumes: value.volumes.map(volumeFromJson) }),
   });
 }
 
