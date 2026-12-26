@@ -164,3 +164,17 @@ test("a block with nothing wired into its geometry input names the End", async (
   assert.match(message, /end/);
   assert.match(message, /loop-no-result|geometry input/);
 });
+
+test("Feedback mode runs the body in passes, each from the last, and Loop Piece gives the pass number and count", async () => {
+  const seen = [];
+  const block = await runBlock(triangles(2), {
+    props: { mode: "feedback", passes: 3, pieces: "primitive" },
+    map: (piece, index) => (seen.push([index, piece.pointCount]), piece),
+  });
+  assert.deepEqual(block.run.diagnostics, []);
+  assert.deepEqual(seen.map(([index]) => index), [0, 1, 2]);
+  // Pass one gets the Loop's input (two triangles); the piece settings do nothing here, so the whole geometry runs each pass.
+  assert.deepEqual(seen.map(([, points]) => points), [6, 6, 6]);
+  assert.equal(block.result.pointCount, 6);
+});
+
