@@ -3,7 +3,8 @@ import { attributeArray, createGeometry, isStringAttribute, POSITION_ATTRIBUTE, 
 import { seededRandom } from "../seed.js";
 import { geometryError, numericAttribute } from "./attributes.js";
 import { faceAreaVector, isFace, positionReader } from "./faces.js";
-import { along, dot } from "./rebuild.js";
+import { along } from "./rebuild.js";
+import { triangles } from "./surface.js";
 import { cross, unit } from "./vectors.js";
 
 export interface ScatterOptions {
@@ -180,34 +181,4 @@ function blended(attribute: AnyAttribute, landings: readonly Landing[], elementO
         : landing.weights.reduce((sum, weight, corner) => sum + weight * data[elementOf(landing.triangle, corner) * size + part]!, 0);
   });
   return { storage, size, data: out };
-}
-
-/** A face as triangles of its vertices, by cutting ears, so a concave outline is not overfilled. */
-function triangles(geometry: Geometry, primitive: number, place: (vertex: number) => number[]): number[][] {
-  const { offsets } = geometry.topology;
-  const start = offsets[primitive]!;
-  const left = Array.from({ length: offsets[primitive + 1]! - start }, (_, index) => start + index);
-  if (left.length === 3) return [left];
-  const normal = faceAreaVector(geometry, primitive, positionReader(geometry));
-  const places = left.map(place);
-  const turn = (a: number, b: number, c: number): number => {
-    const [p, q, r] = [places[a - start]!, places[b - start]!, places[c - start]!];
-    return dot(cross(along(q, p, -1), along(r, p, -1)), normal);
-  };
-  const same = (a: number, b: number): boolean => places[a - start]!.every((value, axis) => value === places[b - start]![axis]!);
-  const bend = (index: number): number => Math.abs(turn(left[(index + left.length - 1) % left.length]!, left[index]!, left[(index + 1) % left.length]!));
-  const result: number[][] = [];
-  while (left.length > 3) {
-    const { length } = left;
-    const ear = left.findIndex((b, index) => {
-      const [a, c] = [left[(index + length - 1) % length]!, left[(index + 1) % length]!];
-      return turn(a, b, c) > 0 && left.every((other) => [a, b, c].some((own) => same(own, other)) || turn(a, b, other) < 0 || turn(b, c, other) < 0 || turn(c, a, other) < 0);
-    });
-    // A straight corner is no ear; when only those are left, drop the straightest.
-    const at = ear >= 0 ? ear : left.reduce((best, _, index) => (bend(index) < bend(best) ? index : best), 0);
-    if (ear >= 0) result.push([left[(at + length - 1) % length]!, left[at]!, left[(at + 1) % length]!]);
-    left.splice(at, 1);
-  }
-  result.push(left);
-  return result;
 }

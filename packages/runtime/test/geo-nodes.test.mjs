@@ -140,6 +140,7 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Bend",
       "cascade.geo.Twist",
       "cascade.geo.Taper",
+      "cascade.geo.Ray",
     ],
   );
   for (const registration of geoNodeRegistrations) {

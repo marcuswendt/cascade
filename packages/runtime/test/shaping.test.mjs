@@ -13,6 +13,7 @@ import {
   mountainGeometry,
   polyExtrude,
   primitivePoints,
+  rayGeometry,
   readAttribute,
   revolveGeometry,
   scatterGeometry,
@@ -26,6 +27,7 @@ import {
 } from "../dist/index.js";
 import { geoNodeRegistrations } from "../dist/builtins/geo/index.js";
 import { joinHoles } from "../dist/geometry/section.js";
+import { surfaceSearch } from "../dist/geometry/surface.js";
 
 const values = (geometry, level, name) =>
   Array.from({ length: geometry[`${level}Count`] }, (_, index) => readAttribute(geometry[level][name], index));
@@ -532,4 +534,75 @@ test("Taper narrows towards the end, straight or eased, one way across or both",
   // A frustum: height / 3 times (1 + 1/2 + 1/4).
   assert.ok(Math.abs(volume(taperGeometry(bar())) - 7 / 3) < 0.01);
   assert.throws(() => taperGeometry(rail, { scale: -1 }), /Scale must be zero or more/);
+});
+
+/** Loose points from a flat list. */
+const dots = (...at) => outline(at.flat(), { closed: false }).build();
+
+test("Ray drapes points along a direction, and one that misses stays", () => {
+  const ground = boxGeometry({ size: [2, 2, 2] });
+  const above = dots([0.3, 5, 0.2], [5, 5, 0], [-0.5, 3, 0.5], [0, 1, 0]);
+  const down = { direction: [0, -3, 0] };
+  const draped = rayGeometry(above, ground, { ...down, distanceAttribute: "dist", hitGroup: "hit" });
+  [[0.3, 1, 0.2], [5, 5, 0], [-0.5, 1, 0.5], [0, 1, 0]].forEach((at, point) => closeTo(getPosition(draped, point), at));
+  assert.deepEqual(values(draped, "point", "dist").flat(), [4, -1, 2, 0]);
+  assert.deepEqual(groupIndices(draped.pointGroups.hit), [0, 2, 3]);
+  const first = (options) => getPosition(rayGeometry(above, ground, { ...down, ...options }), 0)[1];
+  near(first({ farthest: true }), -1);
+  near(first({ maxDistance: 3.5 }), 5);
+  near(first({ maxDistance: 4 }), 1);
+  near(first({ scale: 0.5 }), 3);
+  near(first({ lift: 0.25 }), 1.25);
+  near(first({ facing: "reverse" }), 5);
+  near(first({ direction: [0, 1, 0], facing: "both" }), 1);
+  near(first({ direction: [0, 1, 0], facing: "reverse" }), 1);
+  near(first({ group: Uint8Array.of(0, 1, 1, 1) }), 5);
+  near(first({ surfaceGroup: new Uint8Array(6) }), 5);
+  assert.throws(() => rayGeometry(above, ground, { direction: [0, 0, 0] }), /length above zero/);
+  assert.throws(() => rayGeometry(above, ground, { ...down, distanceAttribute: "P" }), /cannot be written to P/);
+});
+
+test("Ray follows the points' normals and can take the surface's, moving or not", () => {
+  const ball = subdivideGeometry(boxGeometry({ size: [1, 1, 1] }), { depth: 3 });
+  const room = boxGeometry({ size: [4, 4, 4] });
+  const wrapped = rayGeometry(ball, room, { normals: true });
+  for (let point = 0; point < wrapped.pointCount; point += 1) {
+    near(Math.max(...getPosition(wrapped, point).map(Math.abs)), 2, "on a wall");
+    near(Math.max(...readAttribute(wrapped.point.N, point).map(Math.abs)), 1, "square to a wall");
+  }
+  assert.equal(rayGeometry(ball, room).point.N, undefined);
+  const still = rayGeometry(ball, room, { move: false, distanceAttribute: "dist" });
+  assert.deepEqual(positions(still), positions(ball));
+  assert.ok(values(still, "point", "dist").flat().every((distance) => distance > 1));
+  assert.deepEqual(positions(rayGeometry(ball, outline([0, 0, 0], { closed: false }).build())), positions(ball), "nothing to land on");
+});
+
+test("Ray's search finds what trying every triangle finds", () => {
+  const surface = mountainGeometry(torusGeometry(), { amplitude: 0.1, elementSize: [0.5, 0.5, 0.5], octaves: 2 });
+  const whole = surfaceSearch(surface);
+  const single = Array.from({ length: surface.primitiveCount }, (_, primitive) => surfaceSearch(surface, Uint8Array.from({ length: surface.primitiveCount }, (__, index) => (index === primitive ? 1 : 0))));
+  let hits = 0;
+  for (let index = 0; index < 60; index += 1) {
+    const from = [Math.sin(index * 1.7) * 2, Math.cos(index * 2.3), Math.sin(index * 3.1) * 2];
+    const length = Math.hypot(...from);
+    const way = from.map((value, axis) => -value / length + [0.2, 0.1, -0.1][axis]);
+    const unitWay = way.map((value) => value / Math.hypot(...way));
+    const every = (query) => single.map(query).filter(Boolean).map(({ distance }) => distance);
+    near(whole.nearest(from).distance, Math.min(...every((one) => one.nearest(from))), "nearest");
+    const crossed = every((one) => one.cast(from, unitWay));
+    const hit = whole.cast(from, unitWay);
+    assert.equal(hit === undefined, crossed.length === 0);
+    if (!hit) continue;
+    hits += 1;
+    near(hit.distance, Math.min(...crossed), "first");
+    near(whole.cast(from, unitWay, undefined, true).distance, Math.max(...every((one) => one.cast(from, unitWay, undefined, true))), "last");
+  }
+  assert.ok(hits > 20, `only ${hits} rays hit`);
+});
+
+test("Ray's Minimum Distance lands on faces, edges and corners", () => {
+  const box = boxGeometry({ size: [2, 2, 2] });
+  const wrapped = rayGeometry(dots([0.5, 3, 0.25], [3, 3, 0.5], [2, 2, 2], [0.9, 0, 0]), box, { method: "nearest", distanceAttribute: "dist" });
+  [[0.5, 1, 0.25], [1, 1, 0.5], [1, 1, 1], [1, 0, 0]].forEach((at, point) => closeTo(getPosition(wrapped, point), at));
+  near(values(wrapped, "point", "dist").flat()[2], Math.sqrt(3));
 });

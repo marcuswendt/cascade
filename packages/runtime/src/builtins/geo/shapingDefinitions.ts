@@ -351,6 +351,59 @@ export const taperDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const rayDefinition = {
+  apiVersion: 1,
+  label: "Ray",
+  description: "Project points onto the surface of another geometry: drape, shrink-wrap, or measure the way there.",
+  category: "adjust",
+  tags: ["project", "shrinkwrap", "drape", "snap", "distance", "3d", "geometry"],
+  icon: "Radar",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "The points to project. One that misses stays where it was." },
+    surface: { kind: "data", type: "geometry", description: "What they land on. Its faces count from both sides." },
+    direction: vector([0, -1, 0], "The way rays go when Direction From is Vector; any length above zero."),
+    maxDistance: { kind: "data", type: "float", default: 1, min: 0, description: "How far a point looks when Limit Distance is on." },
+    scale: { kind: "data", type: "float", default: 1, description: "How much of the way to go. 0 stays, 1 lands on the surface." },
+    lift: { kind: "data", type: "float", default: 0, description: "Then moves points off the surface, along its normal." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The projected points. Moving them drops N unless Surface Normal is on." } },
+  props: {
+    method: {
+      type: "string",
+      default: "ray",
+      label: "Method",
+      control: "select",
+      options: [{ value: "ray", label: "Project Rays" }, { value: "nearest", label: "Minimum Distance" }],
+      description: "Minimum Distance goes to the closest place on the surface, whatever the direction.",
+    },
+    directionFrom: {
+      type: "string",
+      default: "normal",
+      label: "Direction From",
+      control: "select",
+      options: [{ value: "normal", label: "Normal" }, { value: "vector", label: "Vector" }],
+      description: "Normal uses the points' N, or the faces when there is none.",
+    },
+    facing: {
+      type: "string",
+      default: "forward",
+      label: "Direction Type",
+      control: "select",
+      options: [{ value: "forward", label: "Forward" }, { value: "reverse", label: "Reverse" }, { value: "both", label: "Bidirectional" }],
+      description: "Bidirectional looks both ways and takes the closer hit, or the farther one with Farthest Surface.",
+    },
+    farthest: { type: "bool", default: false, label: "Farthest Surface", description: "Take the last surface a ray meets instead of the first." },
+    limitDistance: { type: "bool", default: false, label: "Limit Distance", description: "Ignore a surface further away than Max Distance." },
+    transform: { type: "bool", default: true, label: "Transform Points", description: "Off leaves the points in place and only writes the attributes and group below." },
+    surfaceNormal: { type: "bool", default: false, label: "Surface Normal", description: "Set N of each point that hits to the surface's normal." },
+    distanceAttribute: { type: "string", default: "", label: "Distance Attribute", description: "Point attribute for the distance to the surface, -1 for a miss. Empty makes none." },
+    hitGroup: groupName("Hit Group", "Points that found the surface."),
+    group: { type: "string", default: "", label: "Group", description: "Points to project; empty is all. Takes any pattern the Group node's Base Group takes." },
+    surfaceGroup: { type: "string", default: "", label: "Surface Group", description: "Primitives of the surface to land on; empty is all." },
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -363,4 +416,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Bend", bendDefinition],
   ["cascade.geo.Twist", twistDefinition],
   ["cascade.geo.Taper", taperDefinition],
+  ["cascade.geo.Ray", rayDefinition],
 ] as const);

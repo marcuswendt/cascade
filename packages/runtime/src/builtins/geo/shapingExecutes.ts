@@ -7,11 +7,12 @@ import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
+import { rayGeometry, type RayOptions } from "../../geometry/ray.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
+import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, rayDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -144,5 +145,25 @@ export function executeTaper({ inputs, props, outputs }: NodeExecutionContext<ty
     scale: inputs.scale,
     smooth: props.shape === "smooth",
     across: props.across as TaperOptions["across"],
+  }));
+}
+
+export function executeRay({ inputs, props, outputs }: NodeExecutionContext<typeof rayDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  const surface = inputs.surface ?? emptyGeometry(3);
+  outputs.geometry.set(rayGeometry(geometry, surface, {
+    method: props.method as RayOptions["method"],
+    direction: props.directionFrom === "vector" ? Array.from(inputs.direction) : undefined,
+    facing: props.facing as RayOptions["facing"],
+    farthest: props.farthest,
+    maxDistance: props.limitDistance ? inputs.maxDistance : undefined,
+    move: props.transform,
+    scale: inputs.scale,
+    lift: inputs.lift,
+    normals: props.surfaceNormal,
+    distanceAttribute: props.distanceAttribute,
+    hitGroup: props.hitGroup,
+    group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.group),
+    surfaceGroup: props.surfaceGroup.trim() === "" ? undefined : matchGroupPattern(surface, "primitive", props.surfaceGroup),
   }));
 }
