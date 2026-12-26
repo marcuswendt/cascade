@@ -2,11 +2,12 @@ import type { Color, Geometry } from "@cascade/contracts";
 
 import { projectionMatrix, viewMatrix } from "../camera/index.js";
 import { isFace } from "./faces.js";
-import type { Piece, SolidShader } from "./render.js";
+import { NEAR_W, type Piece, type SolidShader } from "./render.js";
 
 export { numericAttribute } from "./attributes.js";
 export { packedLayer } from "./copies.js";
 export { copyOnlyPoints, holdsSolidShape } from "./packed.js";
+export { NEAR_W };
 
 /**
  * Solid faces for `renderScene`: a small software rasteriser with a depth
@@ -25,7 +26,6 @@ const SAMPLES = 2;
 export const SUPERSAMPLE_LIMIT = 4_200_000;
 /** How far behind a surface, as a share of its distance, a line still shows. */
 export const BIAS = 0.002;
-export const NEAR_W = 1e-4;
 export const LIGHT = [0.36, 0.54, 0.76] as const;
 export const AMBIENT = 0.28;
 
@@ -81,6 +81,10 @@ function findSurfaces(geometry: Geometry): Uint8Array | null {
 /** A corner in clip space, with its view position for the normal. */
 type Corner = readonly [x: number, y: number, z: number, w: number, vx: number, vy: number, vz: number];
 
+function between(a: Corner, b: Corner, t: number): Corner {
+  return a.map((value, i) => value + (b[i]! - value) * t) as unknown as Corner;
+}
+
 /** Cut a polygon to the part in front of the camera. */
 function clipNear(corners: readonly Corner[]): readonly Corner[] {
   if (corners.every((corner) => corner[3] >= NEAR_W)) return corners;
@@ -90,7 +94,7 @@ function clipNear(corners: readonly Corner[]): readonly Corner[] {
     if (a[3] >= NEAR_W) kept.push(a);
     if ((a[3] >= NEAR_W) !== (b[3] >= NEAR_W)) {
       const t = (NEAR_W - a[3]) / (b[3] - a[3]);
-      kept.push(a.map((value, i) => value + (b[i]! - value) * t) as unknown as Corner);
+      kept.push(between(a, b, t));
     }
   });
   return kept;
@@ -267,10 +271,10 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
     return {
       faces: surfaceFaces,
       hidden: (piece, point) => behind(...screen(corner(piece, point))),
-      line: (path, piece, from, to) => {
+      line: (path, piece, from, to, [low, high] = [0, 1]) => {
         const ends = [corner(piece, from), corner(piece, to)] as const;
-        const a = screen(ends[0]);
-        const b = screen(ends[1]);
+        const a = screen(low > 0 ? between(...ends, low) : ends[0]);
+        const b = screen(high < 1 ? between(...ends, high) : ends[1]);
         const at = (t: number) =>
           [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] as const;
         // One test per output pixel, capped for a line far off the frame.

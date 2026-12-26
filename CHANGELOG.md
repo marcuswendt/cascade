@@ -51,6 +51,7 @@ Notable changes to Cascade. Newest first.
 
 ### Fixed
 
+- A line with one end behind the camera is cut there and the rest drawn, in Studio's 3D view, `cascade.geo.Render`, the player and exports. It was left out whole, so grid lines went missing close by or low over the grid.
 - An exported editor no longer keeps saying "Exporting…" after an export has failed, and an output that cannot be drawn shows its message on its own card under Inspect stages while the others still show.
 - Opening and saving a graph in Studio keeps the contents of a `cascade.core.Feedback` node inside it. They were moved to the top level on load and saved there, which broke the loop. Studio can now step into the node to show them.
 - Studio runs the contents of a `cascade.core.Feedback` node, with the same results as the CLI on the same graph, nested loops and subnets included. An edit inside the box, or to a value wired into it, cooks the box again. A bypassed node inside passes its input through, a failure shows on the node that failed, and the time limit applies to each node inside, not to the whole loop.

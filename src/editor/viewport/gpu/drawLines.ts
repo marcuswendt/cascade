@@ -59,16 +59,18 @@ fn pixel(c: vec4f) -> vec2f { return vec2f(c.x / c.z + 1, 1 - c.y / c.z) * 0.5 *
 fn depth(c: vec4f) -> f32 { return select(-c.w, -1 / c.z, scene.perspective == 1); }
 
 struct Cut { ends: vec4f, depths: vec2f, shown: bool }
-/** A segment's part in the frame and \`reach\` pixels around it, or far ends would lose their place. */
+/** A segment's part in front of the camera, in the frame and \`reach\` pixels around it, or far ends would lose their place. */
 fn cut(a: vec4f, b: vec4f, reach: f32) -> Cut {
   var out: Cut;
-  // Software leaves out a segment with an end behind the camera.
-  if (a.z <= 0 || b.z <= 0) { return out; }
+  if (a.z <= 0 && b.z <= 0) { return out; }
   let room = 1 + 2 * reach / scene.size;
   let p = vec4f(room * a.z + a.xy, room * a.z - a.xy);
   let q = vec4f(room * b.z + b.xy, room * b.z - b.xy);
   var low = 0.0;
   var high = 1.0;
+  // One end behind the camera: cut just in front of it, as render.ts does.
+  if (a.z <= 0) { low = (${NEAR_W} - a.z) / (b.z - a.z); }
+  if (b.z <= 0) { high = (a.z - ${NEAR_W}) / (a.z - b.z); }
   for (var i = 0; i < 4; i++) {
     if (p[i] < 0 && q[i] < 0) { return out; }
     if (p[i] < 0) { low = max(low, p[i] / (p[i] - q[i])); }
@@ -79,7 +81,14 @@ fn cut(a: vec4f, b: vec4f, reach: f32) -> Cut {
   var to = b;
   if (low > 0) { from_ = mix(a, b, low); }
   if (high < 1) { to = mix(a, b, high); }
+  let crosses = min(a.z, b.z) <= 0;
+  if (crosses) {
+    from_.z = max(from_.z, ${NEAR_W});
+    to.z = max(to.z, ${NEAR_W});
+  }
   out.ends = vec4f(pixel(from_), pixel(to));
+  // Rounding on a long line must not send a cut end far away.
+  if (crosses) { out.ends = clamp(out.ends, vec4f(-reach), vec4f(scene.size, scene.size) + reach); }
   out.depths = vec2f(depth(from_), depth(to));
   out.shown = true;
   return out;

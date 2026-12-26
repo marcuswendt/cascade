@@ -181,11 +181,14 @@ describe('rendering through a camera', () => {
     expect(ink(renderGeometry(behind, { camera: camera(), ...options })).count).toBe(0);
   });
 
-  it('breaks a run rather than drawing across the camera plane', () => {
-    // One vertex in front, one well behind. Neither a full line nor a mirrored
-    // one: the run breaks, so nothing is drawn between them.
-    const straddling = segment([0, 0, 0], [0, 0, 20]);
-    expect(ink(renderGeometry(straddling, { camera: camera(), ...options })).count).toBe(0);
+  it('cuts a line at the camera rather than drawing across it', () => {
+    // Straight down the view: what is in front is one dot in the middle, and
+    // what is behind must not be mirrored into the picture.
+    const straddling = ink(renderGeometry(segment([0, 0, 0], [0, 0, 20]), { camera: camera(), ...options }));
+    expect(straddling.count).toBeGreaterThan(0);
+    expect(straddling.count).toBeLessThan(10);
+    expect(straddling.x).toBeCloseTo(99.5, 0);
+    expect(straddling.y).toBeCloseTo(99.5, 0);
   });
 
   /** A longer lens magnifies, which is the lens model rather than a zoom

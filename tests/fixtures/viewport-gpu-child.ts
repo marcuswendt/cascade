@@ -115,12 +115,15 @@ const ring = (count: number, reach: number, z = 0): V[] =>
   Array.from({ length: count }, (_, i) => [Math.cos((i / count) * Math.PI * 2) * reach, Math.sin((i / count) * Math.PI * 2) * reach, z]);
 /** Round a ball of radius 1, half of it behind. */
 const coil: V[] = Array.from({ length: 200 }, (_, i) => [Math.cos(i / 8) * 1.25, i / 77 - 1.3, Math.sin(i / 8) * 1.25]);
-const gridFor = (view: Partial<ViewState>) => {
+const gridFor = (view: Partial<ViewState>, finer = 10) => {
   const whole = { ...defaultView(false), yaw: 35, pitch: -25, ...view };
-  // Finer than Studio's: one line with an end behind the camera is not drawn at all.
-  return gridGeometry(whole, worldPerPixel(whole, [480, 360]) / 10);
+  // At 10 it all lies in front of the camera; at 1 it is Studio's own.
+  return gridGeometry(whole, worldPerPixel(whole, [480, 360]) / finer);
 };
 const amber = [0.9, 0.7, 0.3, 0.5];
+
+/** Low over the grid, with the camera inside it: most lines have an end behind. */
+const low = { yaw: 58, pitch: -4, distance: 1.5 };
 
 const lineScenes: Scene[] = [
   { name: 'thin lines', geometry: [fan([1], 40)], view: { distance: 7 } },
@@ -142,6 +145,16 @@ const lineScenes: Scene[] = [
     { points: [[0.1, 0.1, 0.99], [2, 1.2, -3]] },
     { points: [[-1, -0.4, -2], [-1, -3, -90_000]] },
   ])], view: { yaw: 0, pivot: [0, 0.4, 0], pitch: -8, distance: 1 } },
+  { name: 'grid close by', geometry: [gridFor(low, 1)], view: low },
+  { name: 'grid close by and a cube', geometry: [gridFor(low, 1), cube([-0.2, 0, 0.1], 0.2)], view: low },
+  // The camera is at z = 1, looking down -z.
+  { name: 'paths past the camera', geometry: [cube([0, 0, -3], 0.5), strokes([
+    { points: [[-0.9, 0.7, -2], [-0.8, 0.3, 3], [0.6, 0.5, 4], [1, 0.7, -2], [0.4, 1, -3]], colour: amber, width: 9 },
+    { points: ring(7, 2).map(([x, y]): V => [x, -0.6, y]), colour: [0.3, 0.7, 0.9, 0.5], width: 5, closed: true },
+    // Behind the cube at its far end.
+    { points: [[-0.9, -0.2, 2], [0.3, 0.2, -6]], colour: amber, width: 6 },
+    { points: [[-1.2, -1, -2.5], [0.1, -0.2, 2.5], [-0.2, -1, -2.5]], colour: amber, width: 3 },
+  ])], view: { yaw: 0, pitch: 0, distance: 1 } },
 ];
 
 const renderer = await createViewRenderer(device, 'rgba8unorm');

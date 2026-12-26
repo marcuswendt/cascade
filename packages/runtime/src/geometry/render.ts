@@ -94,11 +94,19 @@ export type SolidShader = (
   options: RenderOptions,
 ) => Occluder | undefined;
 
+/** Where lines and faces are cut, as clip-space w: just in front of the camera. */
+export const NEAR_W = 1e-4;
+
+type Part = readonly [low: number, high: number];
+
 export interface Occluder {
   /** The source's primitives that are drawn as surfaces. */
   faces(source: Geometry): Uint8Array | undefined;
-  /** Add to the path the parts of a segment no surface is in front of. */
-  line(context: DrawingContext, piece: Piece, from: number, to: number): void;
+  /**
+   * Add to the path the parts of a segment no surface is in front of. `part` is
+   * how much of the segment there is, as shares of its length.
+   */
+  line(context: DrawingContext, piece: Piece, from: number, to: number, part?: Part): void;
   hidden(piece: Piece, point: number): boolean;
 }
 
@@ -264,6 +272,30 @@ export function plainLayer(geometry: Geometry): Layer {
 }
 
 /**
+ * The part of a segment with one end behind the camera that is in front of it,
+ * and in the frame or `reach` pixels around it: cut at the near plane alone, an
+ * end can be millions of pixels away. The ends are clip-space x, y and w.
+ * `drawLines.ts` in Studio has the same rule for the graphics card.
+ */
+function visiblePart(a: ArrayLike<number>, b: ArrayLike<number>, reach: number, { width, height }: DrawingSurface): Part | undefined {
+  let low = 0;
+  let high = 1;
+  /** Keep where a value that is `p` at one end and `q` at the other is not negative. */
+  const keep = (p: number, q: number): void => {
+    if (p < 0 && q < 0) high = -1;
+    else if (p < 0) low = Math.max(low, p / (p - q));
+    else if (q < 0) high = Math.min(high, p / (p - q));
+  };
+  keep(a[2]! - NEAR_W, b[2]! - NEAR_W);
+  [width, height].forEach((size, axis) => {
+    const room = 1 + (2 * reach) / size;
+    keep(room * a[2]! + a[axis]!, room * b[2]! + b[axis]!);
+    keep(room * a[2]! - a[axis]!, room * b[2]! - b[axis]!);
+  });
+  return low <= high ? [low, high] : undefined;
+}
+
+/**
  * Draw one layer onto a context that is already sized and cleared.
  *
  * The matrices are rebuilt per layer rather than hoisted, and that is
@@ -281,8 +313,8 @@ function drawLayer(
   // Column-major, GLSL convention, matching the camera module's own output.
   const v = viewMatrix(options.camera);
   const p = projectionMatrix(options.camera);
-  /** Pixel x and y, and clip-space w: at or below zero is behind the camera. */
-  const project = ({ data, size }: Piece, point: number, out: Float64Array, at: number): void => {
+  /** Clip-space x, y and w. */
+  const clip = ({ data, size }: Piece, point: number, out: Float64Array, at: number): void => {
     const x = Number(data[point * size]);
     const y = Number(data[point * size + 1]);
     const z = size >= 3 ? Number(data[point * size + 2]) : 0;
@@ -290,12 +322,39 @@ function drawLayer(
     const wy = v[1]! * x + v[5]! * y + v[9]! * z + v[13]!;
     const wz = v[2]! * x + v[6]! * y + v[10]! * z + v[14]!;
     const w = p[3]! * wx + p[7]! * wy + p[11]! * wz + p[15]!;
-    // The perspective divide. `w` is kept so a segment with one vertex behind
-    // the camera can be dropped rather than drawn mirrored — which is what
-    // dividing by a negative w produces, and it looks like a plausible line.
-    out[at] = ((p[0]! * wx + p[4]! * wy + p[8]! * wz + p[12]!) / w + 1) * 0.5 * canvas.width;
-    out[at + 1] = (1 - ((p[1]! * wx + p[5]! * wy + p[9]! * wz + p[13]!) / w + 1) * 0.5) * canvas.height;
+    out[at] = p[0]! * wx + p[4]! * wy + p[8]! * wz + p[12]!;
+    out[at + 1] = p[1]! * wx + p[5]! * wy + p[9]! * wz + p[13]!;
     out[at + 2] = w;
+  };
+  const pixelX = (x: number, w: number): number => (x / w + 1) * 0.5 * canvas.width;
+  const pixelY = (y: number, w: number): number => (1 - (y / w + 1) * 0.5) * canvas.height;
+  /** Pixel x and y, and clip-space w: at or below zero is behind the camera. */
+  const project = (piece: Piece, point: number, out: Float64Array, at: number): void => {
+    clip(piece, point, out, at);
+    // The perspective divide. `w` is kept so a segment with one vertex behind
+    // the camera can be cut rather than drawn mirrored — which is what
+    // dividing by a negative w produces, and it looks like a plausible line.
+    const w = out[at + 2]!;
+    out[at] = pixelX(out[at]!, w);
+    out[at + 1] = pixelY(out[at + 1]!, w);
+  };
+  const ends = [new Float64Array(3), new Float64Array(3)] as const;
+  /** Add the visible part of a segment with one end behind the camera; true if the path is now at `to`. */
+  const crossing = (piece: Piece, from: number, to: number, open: boolean): boolean => {
+    const [a, b] = ends;
+    clip(piece, from, a, 0);
+    clip(piece, to, b, 0);
+    const part = visiblePart(a, b, context.lineWidth / 2 + 2, canvas);
+    if (!part) return false;
+    if (solid) {
+      solid.line(context, piece, from, to, part);
+      return false;
+    }
+    const [low, high] = part;
+    const mix = (i: number, t: number): number => a[i]! + (b[i]! - a[i]!) * t;
+    if (!open || low > 0) context.moveTo(pixelX(mix(0, low), mix(2, low)), pixelY(mix(1, low), mix(2, low)));
+    context.lineTo(pixelX(mix(0, high), mix(2, high)), pixelY(mix(1, high), mix(2, high)));
+    return high === 1;
   };
 
   context.lineCap = "round";
@@ -330,31 +389,22 @@ function drawLayer(
       context.lineWidth = piece.width(primitive) ?? options.strokeWidth;
 
       context.beginPath();
+      // `open`: the path has reached the vertex before this one.
       let open = false;
-      for (let vertex = from; vertex < to; vertex += 1) {
-        const point = vertexPoints[vertex]!;
+      let last = -1;
+      const end = closed[primitive] === 1 ? to + 1 : to;
+      for (let vertex = from; vertex < end; vertex += 1) {
+        const point = vertexPoints[vertex === to ? from : vertex]!;
         const at = point * 3;
-        if (projected[at + 2]! <= 0) {
-          // Behind the camera: break the run rather than joining across it. A
-          // line from an on-screen vertex to a mirrored one is the failure this
-          // avoids, and it draws as a plausible stroke to the wrong place.
-          open = false;
-          continue;
-        }
-        if (open) {
-          if (solid) solid.line(context, piece, vertexPoints[vertex - 1]!, point);
+        const ahead = !(projected[at + 2]! <= 0);
+        if (last >= 0 && ahead === projected[last * 3 + 2]! <= 0) open = crossing(piece, last, point, open);
+        else if (ahead && open) {
+          if (solid) solid.line(context, piece, last, point);
           else context.lineTo(projected[at]!, projected[at + 1]!);
-        } else {
-          context.moveTo(projected[at]!, projected[at + 1]!);
-          open = true;
         }
-      }
-      if (closed[primitive] === 1 && open) {
-        const first = vertexPoints[from]! * 3;
-        if (projected[first + 2]! > 0) {
-          if (solid) solid.line(context, piece, vertexPoints[to - 1]!, vertexPoints[from]!);
-          else context.lineTo(projected[first]!, projected[first + 1]!);
-        }
+        if (ahead && !open) context.moveTo(projected[at]!, projected[at + 1]!);
+        open = ahead;
+        last = point;
       }
       context.stroke();
     }
