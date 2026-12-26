@@ -1,9 +1,10 @@
 /**
  * What a container holds, and what a Loop comes with, the moment it is added.
  *
- * An empty For Each fails its first cook, so every surface that adds one (the
- * CLI, the MCP server, Studio's menu) starts it from this list: a Piece wired
- * to an Output, which returns the geometry unchanged until a node goes between.
+ * An empty For Each or Feedback fails its first cook, so every surface
+ * that adds one (the CLI, the MCP server, Studio's menu) starts it from this
+ * list: a Piece (Previous in a Feedback) wired to an Output, which returns what
+ * came in unchanged until a node goes between.
  * A Loop is refused without its Loop End, so it comes with its whole block the
  * same way.
  */
@@ -43,6 +44,14 @@ const FOR_EACH: StartingContents = {
   wires: [{ from: { suffix: "piece", port: "geometry", index: 0 }, to: { suffix: "out", port: "input", index: 0 } }],
 };
 
+const FEEDBACK: StartingContents = {
+  nodes: [
+    { suffix: "previous", module: "cascade.core.Previous", position: { x: 0, y: 0 } },
+    { suffix: "out", module: OUTPUT, position: { x: 0, y: 380 }, props: { outputIndex: 0, outputName: "", dataType: "any" } },
+  ],
+  wires: [{ from: { suffix: "previous", port: "value", index: 0 }, to: { suffix: "out", port: "input", index: 0 } }],
+};
+
 /** The suffix that stands for the added node itself, in `startingCompanions`. */
 export const ADDED = "";
 
@@ -69,5 +78,6 @@ export function startingCompanions(moduleId: string): StartingContents | undefin
 
 /** The nodes and wires a new container of this module starts with, if any. */
 export function startingContents(moduleId: string): StartingContents | undefined {
-  return moduleId === "cascade.geo.ForEach" ? FOR_EACH : undefined;
+  if (moduleId === "cascade.geo.ForEach") return FOR_EACH;
+  return moduleId === "cascade.core.Feedback" ? FEEDBACK : undefined;
 }

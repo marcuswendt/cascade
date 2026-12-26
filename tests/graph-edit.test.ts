@@ -264,6 +264,12 @@ describe('loops: fixed ports, wired straight through', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(before);
   });
 
+  it('a new Feedback starts with a Previous wired to an Output', async () => {
+    const added = await edit({ op: 'node.add', module: 'cascade.core.Feedback', id: 'steps' });
+    expect(added.results[0]).toMatchObject({ contents: [{ id: 'steps-previous', parent: 'steps' }, { id: 'steps-out', parent: 'steps' }] });
+    expect((await read()).wires).toContain('steps-previous.value -> steps-out.input');
+  });
+
   it('adds a Loop with its Loop Piece and Loop End, wired and clear of each other', async () => {
     const before = await fs.readFile(file, 'utf8');
     const added = await edit({ op: 'node.add', module: 'cascade.geo.Loop' });
