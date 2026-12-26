@@ -1116,7 +1116,12 @@ class EditorController {
         const out = el(d, 'div', 'out');
         const name = el(d, 'span');
         name.textContent = port;
-        const { element, release } = await this.render(value, 220, 140);
+        // One output that cannot be drawn says so on its own card; the others still show.
+        const { element, release } = await this.render(value, 220, 140).catch((error): Awaited<ReturnType<typeof this.render>> => {
+          const pre = el(d, 'pre');
+          pre.textContent = asError(error).message;
+          return { element: pre };
+        });
         if (release) this.inspectReleases.push(release);
         out.append(name, element);
         card.append(out);
@@ -1300,6 +1305,8 @@ class EditorController {
       if (this.mobile) this.toast(text);
       return;
     }
+    // What failed is over: "Exporting…" must not stay beside the error.
+    if (kind === 'bad') this.ui.status.textContent = '';
     this.ui.messages.append(message(d, text, kind));
   }
 

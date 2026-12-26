@@ -20,6 +20,7 @@ import type {
   RunResult,
 } from '../../packages/runtime/src/types.js';
 import { installIoBridge } from '../../server/src/runtime/io.js';
+import { packedLabel } from '../utils/geometryView.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { PlayerAssetStore, mediaTypeForName, throwCollectedErrors } from './assets.js';
 import type { PlayerAssetStoreOptions } from './assets.js';
@@ -505,6 +506,12 @@ function createUi(hostDocument: Document, root: HTMLElement, chrome: boolean): P
 }
 
 export function renderSceneCanvas(hostDocument: Document, scene: Scene, width: number, height: number, stroke: readonly [number, number, number, number] = [1, 1, 1, 1]): HTMLCanvasElement {
+  // `any` ports carry packed copies past the nodes that refuse them, and the
+  // renderer would draw each as a dot. Studio's viewport does want the dots, so
+  // the refusal is here and not in `renderScene`.
+  const packed = packedLabel(scene.geometry);
+  if (packed)
+    throw new Error(`Packed copies cannot be drawn yet, and this output has ${packed}. Turn them into ordinary geometry with cascade.geo.Unpack first.`);
   let canvas: HTMLCanvasElement | undefined;
   const camera = scene.camera ?? fitCamera(scene, width, height);
   renderScene(scene.geometry, {

@@ -50,10 +50,7 @@ export function packedGeometry({
 
 /** `count` unturned 3x3s, the last one changed by the smallest step a double can take. */
 export function nudged(count: number): Float64Array {
-  const transforms = Float64Array.from({ length: count }, () => IDENTITY).length
-    ? new Float64Array(count * 9)
-    : new Float64Array(0);
-  for (let copy = 0; copy < count; copy += 1) transforms.set(IDENTITY, copy * 9);
+  const transforms = Float64Array.from({ length: count * 9 }, (_, index) => IDENTITY[index % 9]!);
   transforms[count * 9 - 1] = 1 + Number.EPSILON;
   return transforms;
 }
