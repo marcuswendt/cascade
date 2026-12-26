@@ -185,3 +185,18 @@ function byId(nodes, id) {
   if (!found) throw new Error(`no node ${id}`);
   return found;
 }
+
+test("a result that comes back into its own block is refused, however far round", () => {
+  const a = block("a");
+  const b = block("b");
+  const far = readLoops([...a.nodes, node("far"), node("mix")], [...a.connections, wire("aE", "far"), wire("far", "mix"), wire("aP", "mix")]);
+  assert.deepEqual(far.faults.map((each) => [each.nodeId, each.code]), [["aE", "runtime/loop-leaves"]]);
+  assert.equal(far.owner.get("aB"), undefined);
+
+  // Through a second block: each result feeds a leftover node of the other, so neither could go first.
+  const each = readLoops(
+    [...a.nodes, ...b.nodes, node("aRest"), node("bRest")],
+    [...a.connections, ...b.connections, wire("aP", "aRest"), wire("bP", "bRest"), wire("aE", "bRest"), wire("bE", "aRest")],
+  );
+  assert.deepEqual(each.faults.map((fault) => fault.code), ["runtime/loop-leaves", "runtime/loop-leaves"]);
+});

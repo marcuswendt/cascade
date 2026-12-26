@@ -35,11 +35,23 @@ export interface GraphTextureStore<N> {
   dispose(): void;
 }
 
+/** The blocks wired on one graph. By node, not id, so a rename moves nothing. */
+export interface LoopBlocks<N> {
+  /** The Loop End that directly holds each node. One inside a subnet or box there is found through its parent. */
+  readonly end: ReadonlyMap<N, N>;
+  /** The same, from each Loop End that can run. */
+  readonly bodies: ReadonlyMap<N, readonly N[]>;
+  /** Why a block cannot run, on the node to say it. Its nodes belong to whatever is around them. */
+  readonly faults: ReadonlyMap<N, string>;
+}
+
 /** Finding nodes by id: all the expression binding and the validator need. */
 export interface NodeLookup<N> {
   readonly nodes: N[];
   connections: Connection[];
   getNode(nodeId: string): N | null;
+  /** The loop blocks its wires make now. */
+  readonly loopBlocks?: LoopBlocks<N> | null;
 }
 
 /** The part of CookScheduler a node drives. */

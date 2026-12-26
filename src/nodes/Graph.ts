@@ -1,5 +1,5 @@
 import { Node } from './Node.js';
-import type { GraphHost } from './graphHost.js';
+import type { GraphHost, LoopBlocks } from './graphHost.js';
 import type { ParameterCarryOverReport, ParameterDeclaration } from './Node.js';
 import { Annotation } from './annotations/Annotation.js';
 import { ImageAnnotation } from './annotations/Image.js';
@@ -31,7 +31,7 @@ import { bundleSchemasCompatible, unknownFieldMessage } from '../../packages/con
 import { pickLink } from '../../packages/contracts/src/link.js';
 import { parseBundleFieldPath, remoteBundlePath } from '../../packages/runtime/src/expressions/bundlePaths.js';
 import { CookScheduler } from './CookScheduler.js';
-import { loopMembers, loopOwner, orderedNeighbours } from './loopBoxes.js';
+import { changedHands, loopMembers, loopOwner, orderedNeighbours, readBlocks } from './loopBoxes.js';
 
 // Current file format version
 export const GRAPH_FORMAT_VERSION = '0.2';
@@ -101,6 +101,7 @@ export class Graph implements GraphHost<Node> {
   connections: Connection[] = [];
   private _connectionMap: Map<string, Connection> = new Map(); // O(1) connection lookup
   private connectionIdCounter: number = 0;
+  loopBlocks: LoopBlocks<Node> | null = null;
   packageManager: PackageManager;
   assetManager: AssetManager;
   moduleResolver: ModuleResolver;
@@ -636,6 +637,8 @@ export class Graph implements GraphHost<Node> {
 
     (node as any).modulePath = modulePath;
     (node as any).sourceType = source;
+    // A Loop End made into a copy of itself ends no block.
+    this.invalidateTopologicalOrder();
     if (source === 'embedded' && code !== undefined) node.code = code;
 
     const modulePromise = source === 'project'
@@ -952,10 +955,18 @@ export class Graph implements GraphHost<Node> {
   }
   
   /**
-   * Invalidate cached topological order (call when graph structure changes)
+   * Invalidate cached topological order (call when graph structure changes).
+   * One wire can put a whole chain in a loop block or take it out, so what
+   * changed hands goes stale here.
    */
   private invalidateTopologicalOrder(): void {
     this.cachedTopologicalOrder = null;
+    const before = this.loopBlocks;
+    this.loopBlocks = readBlocks<Node>(this);
+    if (!before && !this.loopBlocks) return;
+    for (const node of changedHands(before, this.loopBlocks)) {
+      if (this._elementMap.get(node.id) === node) node.markDirty();
+    }
   }
   
   stop() {

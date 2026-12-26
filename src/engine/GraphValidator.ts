@@ -1,7 +1,7 @@
 import { leavesForEach } from '../../packages/runtime/src/edit/leavesForEach.js';
 import type { GraphHost } from '../nodes/graphHost.js';
 import type { Node } from '../nodes/Node.js';
-import { forEachLeft, loopAbove, loopMembers, loopOwner, orderedEnds, orderedNeighbours } from '../nodes/loopBoxes.js';
+import { forEachLeft, loopAbove, loopMembers, loopOwner, orderedEnds, orderedNeighbours, readBlocks } from '../nodes/loopBoxes.js';
 
 export interface ValidationError {
   type: 'cycle' | 'invalid_connection' | 'orphaned_node' | 'invalid_entry_point';
@@ -74,12 +74,15 @@ export class GraphValidator {
   }
 
   /**
-   * Check if adding a connection would create a cycle
+   * Check if adding a connection would create a cycle. Judged by the loop
+   * blocks the graph would have with it: the wire that puts a chain in a block
+   * is no cycle, though the chain already leads to the Loop End.
    */
   static wouldCreateCycle(
     graph: GraphHost<Node>,
     fromNodeId: string,
-    toNodeId: string
+    toNodeId: string,
+    toPortId = ''
   ): boolean {
     // If connecting to the same node, it's a self-loop (cycle)
     if (fromNodeId === toNodeId) {
@@ -89,7 +92,14 @@ export class GraphValidator {
     const from = graph.getNode(fromNodeId);
     const to = graph.getNode(toNodeId);
     if (!from || !to) return false;
-    const [source, target] = orderedEnds(from, to);
+    const port = to.inputs.find(input => input.id === toPortId);
+    const blocks = graph.loopBlocks && readBlocks<Node>(graph, [
+      ...graph.connections.filter(wire => !port || port.variadic || wire.to.portId !== toPortId),
+      { from: { nodeId: fromNodeId, portId: '' }, to: { nodeId: toNodeId, portId: toPortId }, type: port?.portType ?? 'param' },
+    ]);
+    const ends = orderedEnds<Node>(from, to, blocks);
+    if (!ends) return false;
+    const [source, target] = ends;
     if (source === target) return true;
 
     // Check if there's already a path from toNode to fromNode
@@ -104,7 +114,7 @@ export class GraphValidator {
       const node = graph.getNode(startId);
       if (!node) return false;
 
-      return orderedNeighbours(graph, node, 'downstream').some(next => hasPath(next.id, targetId));
+      return orderedNeighbours(graph, node, 'downstream', blocks).some(next => hasPath(next.id, targetId));
     };
 
     return hasPath(target.id, source.id);
@@ -213,7 +223,7 @@ export class GraphValidator {
     }
 
     // Check for cycles
-    if (this.wouldCreateCycle(graph, fromNodeId, toNodeId)) {
+    if (this.wouldCreateCycle(graph, fromNodeId, toNodeId, toPortId)) {
       return {
         type: 'cycle',
         message: `Connection would create a cycle: ${fromNodeId} -> ${toNodeId}`,

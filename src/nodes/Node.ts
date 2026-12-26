@@ -1,5 +1,5 @@
 import type { InputPort, OutputPort, PortOptions, PortType, Prop, PropControlType, NodeParameter, ParamOptions, DataType } from '../types/node.types.js';
-import type { GraphHost } from './graphHost.js';
+import type { GraphHost, LoopBlocks } from './graphHost.js';
 import { typeToPackagePath, isStandardLibraryNode } from '../utils/nodeTypePaths.js';
 import { normalizeColor, isColorValue } from '../utils/colorUtils.js';
 import { normalizeType } from '../types/coreTypes.js';
@@ -1693,6 +1693,11 @@ export class Node {
       current = current.parent;
     }
     return '/' + segments.join('/');
+  }
+
+  /** The loop blocks of its graph; `loopBoxes.ts` reads them. */
+  get loopBlocks(): LoopBlocks<Node> | null {
+    return this.graph?.loopBlocks ?? null;
   }
 
   /**

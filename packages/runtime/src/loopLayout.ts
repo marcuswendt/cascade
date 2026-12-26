@@ -25,7 +25,7 @@ export interface LoopFault {
 }
 
 /** The open-canvas loop nodes. A block is a Loop, the Loop Pieces wired from it, and the Loop End wired back to it. */
-const LOOP_START_MODULE = "cascade.geo.Loop";
+export const LOOP_START_MODULE = "cascade.geo.Loop";
 export const LOOP_PIECE_MODULE = "cascade.geo.LoopPiece";
 export const LOOP_END_MODULE = "cascade.geo.LoopEnd";
 
@@ -137,15 +137,29 @@ export function readLoops<N extends LoopNode>(
       if (node?.moduleId === "cascade.core.Output" && node.parent && around.has(node.parent))
         fault(end, "runtime/loop-leaves", `A wire leaves block ${end} into the Output ${id} without going through its Loop End. Wire ${end} into ${id} instead.`);
     }
-    for (const id of successors.get(end) ?? [])
-      if (body.has(id))
-        fault(end, "runtime/loop-leaves", `${id} reads both the inside of block ${end} and its result. Take everything outside the block from its Loop End.`);
     const passes = connections.find(({ kind, source, target }) => kind === "data" && target.nodeId === end && target.inputName === "passes" && body.has(source.nodeId));
     if (passes)
       fault(end, "runtime/loop-passes-inside", `${passes.source.nodeId} is inside block ${end} and sets its passes, which are counted before the block runs. Wire passes from outside the block.`);
     if (faults.length === before) bodies.set(end, body);
   }
   const drop = new Set<string>();
+  // The result followed all the way down, through any other block it enters: back into its own block is a loop with no first step.
+  for (const [end, body] of bodies) {
+    const seen = new Set<string>();
+    const stack = [...(successors.get(end) ?? [])];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (body.has(id)) {
+        drop.add(end);
+        fault(end, "runtime/loop-leaves", `${id} reads both the inside of block ${end} and its result. Take everything outside the block from its Loop End.`);
+        break;
+      }
+      stack.push(...(successors.get(id) ?? []));
+      for (const [other, inside] of bodies) if (inside.has(id) && !inside.has(end)) stack.push(other);
+    }
+  }
   for (const [end, body] of bodies) {
     for (const id of body) {
       const nestedStart = starts.get(id);
