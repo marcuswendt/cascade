@@ -19,6 +19,8 @@
  * - **Subnets stay closed.** A wire never crosses a subnet boundary directly;
  *   moving nodes in or out of a subnet rewires through its `Input` and
  *   `Output` nodes, creating them when needed and removing them when unused.
+ *   A loop (Feedback, For Each) has fixed ports instead, so wires go straight
+ *   into its contents, and none leaves a For Each except through its Output.
  *
  * The editor is pure: it edits a parsed document in memory and resolves node
  * definitions through a callback. Reading, validating and writing files is the
@@ -55,6 +57,7 @@ import {
 import { flowStep, isOccupied, placeNode, type Point } from "./layout.js";
 import { layoutDocument, scoreLayout, type DocumentLayoutScore, type LayoutDocumentResult } from "./layoutDocument.js";
 import { applyParameterChange, parameterSlot, type ParameterChange } from "./parameters.js";
+import { startingContents } from "./startingContents.js";
 
 export interface GraphEditorOptions {
   /** The definition of a module id, or `undefined` when it has none (a dynamic or missing module). */
@@ -101,7 +104,7 @@ export class GraphEditor {
   // -------------------------------------------------------------------------
   // Nodes
 
-  addNode(input: AddNodeInput): { node: NodeSummary } {
+  addNode(input: AddNodeInput): { node: NodeSummary; contents?: NodeSummary[] } {
     const parent = input.parent ? this.requireContainer(input.parent) : null;
     const id = input.id ?? this.uniqueId(defaultIdFor(input.module));
     this.assertFreeId(id);
@@ -117,7 +120,25 @@ export class GraphEditor {
       this.setParameterOn(node, name, { value, fromText: input.fromText === true });
     }
     setPosition(node, input.position ?? this.placeFor(node));
-    return { node: this.summary(node) };
+    const contents = this.addStartingContents(node);
+    return { node: this.summary(node), ...(contents.length ? { contents } : {}) };
+  }
+
+  private addStartingContents(container: EditableNode): NodeSummary[] {
+    const contents = startingContents(moduleOf(container));
+    if (!contents) return [];
+    const ids = new Map<string, string>();
+    const added = contents.nodes.map(({ suffix, module, position, props }) => {
+      const id = this.uniqueId(`${container.id}-${suffix}`);
+      ids.set(suffix, id);
+      const node: EditableNode = { id, module, position: [position.x, position.y], source: "stdlib", parent: container.id };
+      if (props) node.props = { ...props };
+      this.insertNode(node, container.id);
+      return this.summary(node);
+    });
+    const end = ({ suffix, port, index }: { suffix: string; port: string; index: number }): Endpoint => ({ node: ids.get(suffix)!, port, index });
+    for (const { from, to } of contents.wires) this.appendWire({ from: end(from), to: end(to) });
+    return added;
   }
 
   /**
@@ -133,7 +154,7 @@ export class GraphEditor {
     }
     const parent = parentOf(node);
     const boundary = parent ? this.boundaryIndex(node) : null;
-    if (boundary && parent) {
+    if (boundary && parent && !this.isLoop(this.requireNode(parent))) {
       return { removed: [id], wires: this.removeBoundary(this.requireNode(parent), boundary.kind, boundary.index) };
     }
 
@@ -159,7 +180,8 @@ export class GraphEditor {
    *
    * The two nodes may be in different subnets: the wire is then routed
    * through the subnets' `Output` and `Input` nodes, which are created (or
-   * reused) as needed, so no wire ever crosses a boundary directly.
+   * reused) as needed, so no wire ever crosses a boundary directly. A loop has
+   * no such ports: the wire goes straight in, and out of a For Each is refused.
    *
    * A node wired for the first time is moved next to its new neighbour, so a
    * node created by `node add` and then connected ends up where a person would
@@ -208,7 +230,8 @@ export class GraphEditor {
    * The endpoint on `level`'s canvas that carries `source`: the source itself
    * when it is already there, otherwise a subnet port reached by passing out
    * through `Output` nodes to the common ancestor and in through `Input` nodes
-   * to `level`. Existing boundaries carrying the same value are reused.
+   * to `level`. Existing boundaries carrying the same value are reused. Loops
+   * on the way are passed straight through.
    */
   private routeAcross(source: Endpoint, level: string | null): Endpoint {
     const start = parentOf(this.requireNode(source.node));
@@ -218,10 +241,12 @@ export class GraphEditor {
     let common = 0;
     while (common < down.length && common < up.length && down[common] === up[common]) common += 1;
 
+    this.assertStaysInForEach(source, up.slice(common));
     let current = source;
     const touched = new Map<string, EditableNode[]>();
     for (const subnetId of up.slice(common).reverse()) {
       const subnet = this.requireNode(subnetId);
+      if (this.isLoop(subnet)) continue;
       const created = touched.get(subnetId) ?? [];
       const { node: output, isNew } = this.outputFor(subnet, current, created);
       if (isNew) this.appendWire({ from: current, to: { node: output.id, port: "input", index: 0 } });
@@ -231,6 +256,7 @@ export class GraphEditor {
     let lastInput: EditableNode | undefined;
     for (const subnetId of down.slice(common)) {
       const subnet = this.requireNode(subnetId);
+      if (this.isLoop(subnet)) continue;
       const created = touched.get(subnetId) ?? [];
       const existing = this.inputCarrying(subnet, current, new Set());
       lastInput = existing ?? this.createBoundary(subnet, "input", current, created);
@@ -245,6 +271,17 @@ export class GraphEditor {
     // Naming may have given the last Input a better id; the object is the same.
     if (lastInput) current = { node: lastInput.id, port: "output", index: 0 };
     return current;
+  }
+
+  /** Refuse a wire that leaves a For Each: outside, only the merged result exists. `left` is the containers it would leave. */
+  private assertStaysInForEach(source: Endpoint, left: readonly string[]): void {
+    const box = left.map((id) => this.requireNode(id)).reverse().find((node) => this.containerKind(node) === "foreach");
+    if (!box) return;
+    const output = this.childrenOf(box.id).find((node) => moduleOf(node) === OUTPUT);
+    throw new GraphEditError(
+      `${source.node}.${source.port} is inside ${box.id}, which runs once per piece, so nothing outside can read it directly. ` +
+      `Wire it to ${output ? `${output.id}.input` : `an Output node in ${box.id}`} and read ${box.id}.geometry`,
+    );
   }
 
   /**
@@ -366,13 +403,14 @@ export class GraphEditor {
   moveNodes(ids: readonly string[], to: string | null): { moved: string[]; to: string | null; placed: NodeSummary[] } {
     const members = this.requireSiblings(ids);
     const target = to ? this.requireNode(to) : null;
-    if (target && moduleOf(target) !== SUBNET) throw new GraphEditError(`${to} is not a subnet`);
+    if (target && moduleOf(target) !== SUBNET && !this.isLoop(target)) throw new GraphEditError(`${to} is not a subnet`);
     const memberIds = new Set(members.map((node) => node.id));
     if (target && (memberIds.has(target.id) || this.ancestorsOf(target.id).some((id) => memberIds.has(id)))) {
       throw new GraphEditError(`Cannot move ${target.id} into itself`);
     }
     const destination = target?.id ?? null;
     const targetPath = [...this.ancestorsOf(destination), ...(destination ? [destination] : [])];
+    this.assertMoveKeepsForEach(memberIds, destination);
     let current = parentOf(members[0]!);
     while (current !== null && !targetPath.includes(current)) {
       const container = this.requireNode(current);
@@ -411,6 +449,7 @@ export class GraphEditor {
    */
   private moveIn(members: ReadonlySet<string>, subnet: EditableNode): EditableNode[] {
     for (const id of members) setOrderedKey(this.requireNode(id), "parent", subnet.id, NODE_KEY_ORDER);
+    if (this.isLoop(subnet)) return [];
     const created: EditableNode[] = [];
     const removed = new Set<number>();
     const total = this.connections().length;
@@ -472,7 +511,8 @@ export class GraphEditor {
   private moveOut(members: ReadonlySet<string>, subnet: EditableNode): EditableNode[] {
     const created: EditableNode[] = [];
     const removed = new Set<number>();
-    const total = this.connections().length;
+    // A loop has no boundary to route through: its wires stay as they are.
+    const total = this.isLoop(subnet) ? 0 : this.connections().length;
     for (let index = 0; index < total; index += 1) {
       const wire = readWire(this.connections()[index]);
       if (!wire || removed.has(index)) continue;
@@ -527,6 +567,18 @@ export class GraphEditor {
     this.nameBoundaries(subnet, created);
     for (const node of created) setPosition(node, this.placeFor(node));
     return created;
+  }
+
+  /** Refuse a move, before it starts, that would leave a wire coming out of a For Each. */
+  private assertMoveKeepsForEach(members: ReadonlySet<string>, destination: string | null): void {
+    const pathOf = (id: string | null) => [...this.ancestorsOf(id), ...(id ? [id] : [])];
+    const pathAfter = (id: string) => pathOf(members.has(id) ? destination : parentOf(this.requireNode(id)));
+    for (const { wire } of this.wires()) {
+      if (!wire || members.has(wire.from.node) === members.has(wire.to.node)) continue;
+      if (!this.findNode(wire.from.node) || !this.findNode(wire.to.node)) continue;
+      const reader = pathAfter(wire.to.node);
+      this.assertStaysInForEach(wire.from, pathAfter(wire.from.node).filter((id) => !reader.includes(id)));
+    }
   }
 
   /** An `Output` in the subnet already fed by `source`, or a new one. */
@@ -723,10 +775,19 @@ export class GraphEditor {
     return chain;
   }
 
+  private containerKind(node: EditableNode): NodeDefinition["container"] {
+    return moduleOf(node) === SUBNET ? "subnet" : this.options.definitionOf(moduleOf(node))?.container;
+  }
+
+  /** A container that runs its contents repeatedly and has fixed ports. */
+  private isLoop(node: EditableNode): boolean {
+    const kind = this.containerKind(node);
+    return kind === "feedback" || kind === "foreach";
+  }
+
   requireContainer(id: string): EditableNode {
     const node = this.requireNode(id);
-    const definition = this.options.definitionOf(moduleOf(node));
-    if (moduleOf(node) !== SUBNET && !definition?.container) throw new GraphEditError(`${id} is not a subnet`);
+    if (!this.containerKind(node)) throw new GraphEditError(`${id} is not a subnet`);
     return node;
   }
 

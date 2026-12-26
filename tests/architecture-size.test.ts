@@ -165,7 +165,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 132,100 for the For Each piece splitter, geometry/pieces.ts (measured 132,076).
 // 26 Dec 2026: 132,300 for For Each's context.each, the piece node's read, the per-piece pass and its load checks (measured 132,255).
 // 26 Dec 2026: 132,400 for the For Each and Piece nodes (measured 132,382).
-const SOURCE_LINES_CEILING = 132_400;
+// 26 Dec 2026: 132,550 for adding, wiring and moving nodes in loops from the CLI, and Studio's nesting (measured 132,495 before Studio).
+const SOURCE_LINES_CEILING = 132_550;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

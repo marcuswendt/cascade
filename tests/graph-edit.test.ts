@@ -251,6 +251,69 @@ describe('minimal diffs', () => {
   });
 });
 
+describe('loops: fixed ports, wired straight through', () => {
+  const read = async () => readGraph(JSON.parse(await fs.readFile(file, 'utf8')));
+  const boundaries = (graph: Awaited<ReturnType<typeof read>>) => graph.nodes.filter((node) => node.module === 'cascade.core.Input').map((node) => node.id);
+
+  it('a new For Each starts with a Piece wired to an Output, and removing it leaves no trace', async () => {
+    const before = await fs.readFile(file, 'utf8');
+    const added = await edit({ op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' });
+    expect(added.results[0]).toMatchObject({ node: { id: 'each' }, contents: [{ id: 'each-piece', parent: 'each' }, { id: 'each-out', parent: 'each' }] });
+    expect((await read()).wires).toContain('each-piece.geometry -> each-out.input');
+    await edit({ op: 'node.remove', id: 'each', recursive: true });
+    expect(await fs.readFile(file, 'utf8')).toBe(before);
+  });
+
+  it('wires straight into For Each and Feedback, through any subnet inside', async () => {
+    await edit(
+      { op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' },
+      { op: 'node.add', module: 'cascade.core.Feedback', id: 'loop' },
+      { op: 'node.add', module: 'cascade.geo.Transform', id: 'a', in: 'each' },
+      { op: 'node.add', module: 'cascade.geo.Transform', id: 'b', in: 'loop' },
+      { op: 'node.add', module: 'cascade.core.Subnet', id: 'group', in: 'each' },
+      { op: 'node.add', module: 'cascade.geo.Transform', id: 'c', in: 'group' },
+      { op: 'connect', from: 'circle.geometry', to: 'a.geometry' },
+      { op: 'connect', from: 'circle.geometry', to: 'b.geometry' },
+      { op: 'connect', from: 'circle.geometry', to: 'c.geometry' },
+    );
+    const graph = await read();
+    expect(graph.wires).toEqual(expect.arrayContaining([
+      'circle.geometry -> a.geometry',
+      'circle.geometry -> b.geometry',
+      'circle.geometry -> group.input_0',
+    ]));
+    expect(boundaries(graph)).toEqual(['group-in-geometry']);
+  });
+
+  it('refuses a wire out of a For Each, naming the way out, and allows one out of a Feedback', async () => {
+    await edit(
+      { op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' },
+      { op: 'node.add', module: 'cascade.core.Feedback', id: 'loop', in: 'each' },
+      { op: 'node.add', module: 'cascade.geo.Transform', id: 'deep', in: 'loop' },
+      { op: 'node.add', module: 'cascade.geo.Transform', id: 'beside', in: 'each' },
+    );
+    const before = await fs.readFile(file, 'utf8');
+    await expect(edit({ op: 'connect', from: 'deep.geometry', to: 'render.scene' })).rejects.toThrow(/inside each, which runs once per piece.*each-out\.input and read each\.geometry/);
+    expect(await fs.readFile(file, 'utf8')).toBe(before);
+    await edit({ op: 'connect', from: 'deep.geometry', to: 'beside.geometry' });
+    expect((await read()).wires).toContain('deep.geometry -> beside.geometry');
+  });
+
+  it('moves nodes in and out of a loop without inventing ports', async () => {
+    await edit({ op: 'node.add', module: 'cascade.geo.ForEach', id: 'each' }, { op: 'node.add', module: 'cascade.geo.Transform', id: 'lift' }, { op: 'connect', from: 'circle.geometry', to: 'lift.geometry' });
+    const before = await fs.readFile(file, 'utf8');
+    await edit({ op: 'subnet.move', nodes: ['lift'], to: 'each' });
+    const inside = await read();
+    expect(inside.nodes.find((node) => node.id === 'lift')!.parent).toBe('each');
+    expect(inside.wires).toContain('circle.geometry -> lift.geometry');
+    expect(boundaries(inside)).toEqual([]);
+    await edit({ op: 'subnet.move', nodes: ['lift'], to: 'root' });
+    expect([...(await read()).wires].sort()).toEqual([...readGraph(JSON.parse(before)).wires].sort());
+    // `transform` feeds `render`, which stays outside.
+    await expect(edit({ op: 'subnet.move', nodes: ['transform'], to: 'each' })).rejects.toThrow(/transform\.geometry is inside each/);
+  });
+});
+
 describe('auto-layout for agent-created nodes', () => {
   it('places a node one step down the flow from what feeds it, beside anything already there', () => {
     const editor = editorFor(fixture());

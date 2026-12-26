@@ -3,6 +3,8 @@ export type { AddNodeInput, GraphEditorOptions, NodeSummary } from "./graphEdito
 export { applyOperation, GRAPH_EDIT_OPERATIONS } from "./operations.js";
 export type { GraphEditOperation } from "./operations.js";
 export type { AddAnnotationInput, AnnotationFields, AnnotationKind, AnnotationSummary } from "./annotations.js";
+export { startingContents } from "./startingContents.js";
+export type { StartingContents, StartingNode, StartingWire } from "./startingContents.js";
 export { readGraph } from "./read.js";
 export type { GraphRead, GraphReadNode } from "./read.js";
 export { flowStep, placeNode } from "./layout.js";

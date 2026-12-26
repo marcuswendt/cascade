@@ -100,8 +100,10 @@ function describe(result: Record<string, unknown>, layoutLine: (counts: LayoutCo
   const node = result.node as { id: string; module: string; parent: string | null; position: { x: number; y: number } } | undefined;
   const at = (summary: { position: { x: number; y: number } }) => `${summary.position.x},${summary.position.y}`;
   switch (result.op) {
-    case 'node.add':
-      return `added ${node!.id} (${node!.module})${node!.parent ? ` in ${node!.parent}` : ''} at ${at(node!)}`;
+    case 'node.add': {
+      const contents = (result.contents as { id: string }[] | undefined)?.map(({ id }) => id).join(', ');
+      return `added ${node!.id} (${node!.module})${node!.parent ? ` in ${node!.parent}` : ''} at ${at(node!)}${contents ? `; contents ${contents}` : ''}`;
+    }
     case 'node.color':
       return `${result.color ? `coloured ${result.color}` : 'cleared the colour of'}${result.color ? ':' : ''} ${(result.nodes as string[]).join(', ')}`;
     case 'node.caption':
