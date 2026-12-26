@@ -48,7 +48,7 @@ describe('the graphics-card view under Dawn', () => {
   it('draws lines, dots and the grid as the software renderer does', async (context) => {
     const { results, errors } = await child('lines', context);
     expect(errors).toEqual([]);
-    expect(results).toHaveLength(3);
+    expect(results).toHaveLength(13);
     for (const { name, covered, over16, percent } of results) {
       expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(1_000);
       expect(percent, `${name}: ${over16} of ${covered} pixels are more than 16 levels out`).toBeLessThanOrEqual(LINE_PERCENT);

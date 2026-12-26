@@ -142,16 +142,18 @@ fn disc(from_: vec2f, reach: f32) -> f32 {
  * along its longer axis is shared between the two pixels nearest across it. So a
  * sloping one is lighter than its area.
  */
-fn hairline(ends: vec4f, at: vec2f) -> f32 {
+fn hairline(ends: vec4f, joins: vec2u, at: vec2f) -> f32 {
   let along = ends.zw - ends.xy;
   let from_ = at - ends.xy;
   let steep = abs(along.y) > abs(along.x);
   let run = select(along, along.yx, steep);
+  if (run.x == 0) { return 0; }
   let place = select(from_, from_.yx, steep);
   let across = abs(place.y - place.x * run.y / run.x);
   let past = place.x * sign(run.x);
-  let round = 0.5 * abs(run.x) / length(run) + 0.5;
-  return max(0, 1 - across) * clamp(past + round, 0, 1) * clamp(abs(run.x) - past + round, 0, 1);
+  // A free end reaches half a pixel on; one that meets another stops there.
+  let round = select(vec2f(0.5 * abs(run.x) / length(run) + 0.5), vec2f(0.5), joins == vec2u(1));
+  return max(0, 1 - across) * clamp(past + round.x, 0, 1) * clamp(abs(run.x) - past + round.y, 0, 1);
 }
 
 fn hidden(at: vec2f, depth: f32) -> bool {
@@ -177,7 +179,12 @@ fn hidden(at: vec2f, depth: f32) -> bool {
   if (all(in.own.xy == in.own.zw)) {
     cover = disc(from_, in.half);
   } else if (in.half <= 0.5) {
-    cover = hairline(in.own, in.at.xy) * in.half * 2;
+    // Canvases add up the cover of thin segments that meet. Added up here, and
+    // drawn once, the colour is not laid down twice.
+    var bare = 1 - hairline(in.own, in.joins, in.at.xy);
+    if (in.joins.x == 1) { bare *= 1 - hairline(in.before, vec2u(1), in.at.xy); }
+    if (in.joins.y == 1) { bare *= 1 - hairline(in.after, vec2u(1), in.at.xy); }
+    cover = (1 - bare) * in.half * 2;
   } else {
     let far = sqrt(own);
     var towards = vec2f(1, 0);

@@ -16,6 +16,7 @@ import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-g
 //
 //   faces [folder]  every scene drawn both ways and compared; pictures to the folder
 //   lines [folder]  the same for lines, dots and the grid
+//   line-bench      a hundred thousand and a million segments
 //   bench           a frame of a million faces, median ms
 const [, , mode = 'faces', folder] = process.argv;
 
@@ -99,10 +100,39 @@ const scatter = (count: number, reach: number): V[] => {
   return Array.from({ length: count }, () => [(next() - 0.5) * reach, (next() - 0.5) * reach, (next() - 0.5) * reach]);
 };
 
+/** Back and forth across the picture, turning sharper each time. */
+const zigzag: V[] = Array.from({ length: 14 }, (_, i) => [(i % 2 ? 1.4 : -1.4) * (1 - i * 0.03), 1.3 - 2.6 * (i / 13) ** 0.6, 0]);
+const ring = (count: number, reach: number, z = 0): V[] =>
+  Array.from({ length: count }, (_, i) => [Math.cos((i / count) * Math.PI * 2) * reach, Math.sin((i / count) * Math.PI * 2) * reach, z]);
+/** Round a ball of radius 1, half of it behind. */
+const coil: V[] = Array.from({ length: 200 }, (_, i) => [Math.cos(i / 8) * 1.25, i / 77 - 1.3, Math.sin(i / 8) * 1.25]);
+const gridFor = (view: Partial<ViewState>) => {
+  const whole = { ...defaultView(false), yaw: 35, pitch: -25, ...view };
+  // Finer than Studio's: one line with an end behind the camera is not drawn at all.
+  return gridGeometry(whole, worldPerPixel(whole, [480, 360]) / 10);
+};
+const amber = [0.9, 0.7, 0.3, 0.5];
+
 const lineScenes: Scene[] = [
   { name: 'thin lines', geometry: [fan([1], 40)], view: { distance: 7 } },
   { name: 'thick lines', fine: 4, geometry: [fan([1.25, 1.5, 2, 3, 8, 14], 24)], view: { distance: 7 } },
   { name: 'dots', fine: 4, geometry: [strokes([], scatter(400, 2.6))], view: { distance: 7 } },
+  { name: 'see-through corners', fine: 4, geometry: [strokes([{ points: zigzag, colour: amber, width: 9 }])], view: { distance: 7 } },
+  { name: 'thin see-through corners', geometry: [strokes([{ points: zigzag, colour: amber }])], view: { distance: 7 } },
+  { name: 'closed', fine: 4, geometry: [strokes([{ points: ring(5, 1.3), colour: amber, width: 12, closed: true }, { points: ring(90, 0.7), colour: amber, width: 6, closed: true }])], view: { distance: 7 } },
+  { name: 'partly behind a sphere', geometry: [sphere(60, 60), strokes([{ points: coil, colour: amber }])], view: { distance: 7 } },
+  { name: 'dots about a sphere', fine: 4, geometry: [sphere(60, 60), strokes([], scatter(200, 2.8))], view: { distance: 7 } },
+  { name: 'wide behind a sphere', geometry: [sphere(60, 60), strokes([{ points: coil, colour: amber, width: 6 }])], view: { distance: 7 } },
+  { name: 'grid under a cube', geometry: [gridFor({ distance: 8 }), cube([0, 0.4, 0])], view: { distance: 8 } },
+  { name: 'grid alone', geometry: [gridFor({ distance: 8 })], view: { distance: 8 } },
+  { name: 'orthographic lines', geometry: [gridFor({ distance: 7, ortho: true }), sphere(60, 60), strokes([{ points: coil }])], view: { distance: 7, ortho: true } },
+  { name: 'near plane and very long', geometry: [cube([0, 0.5, -3], 0.5), strokes([
+    { points: [[-0.5, 0.2, 5], [0.3, 0.3, -4], [0.8, 0.9, -4], [0.9, 0.2, 5]] },
+    // Clear of the cube: software looks for a face only 8,192 times along a line, too few for one this long.
+    { points: [[-40_000, 1.7, -5], [40_000, 1.5, -5]] },
+    { points: [[0.1, 0.1, 0.99], [2, 1.2, -3]] },
+    { points: [[-1, -0.4, -2], [-1, -3, -90_000]] },
+  ])], view: { yaw: 0, pivot: [0, 0.4, 0], pitch: -8, distance: 1 } },
 ];
 
 const renderer = await createViewRenderer(device, 'rgba8unorm');
@@ -174,7 +204,7 @@ function drawn(geometry: Geometry[], camera: Camera, size: readonly [number, num
  * dots more than 16 levels from their true cover; drawn larger, it matters less.
  */
 function finer(geometry: Geometry[], camera: Camera, [width, height]: readonly [number, number], style: Style, times: number): Uint8ClampedArray {
-  const wide = geometry.map((one) => ({ ...one, primitive: { ...one.primitive, width: { ...one.primitive.width!, data: (one.primitive.width!.data as Float32Array).map((value) => value * times) } } }) as Geometry);
+  const wide = geometry.map((one) => !one.primitive.width ? one : ({ ...one, primitive: { ...one.primitive, width: { ...one.primitive.width!, data: (one.primitive.width!.data as Float32Array).map((value) => value * times) } } }) as Geometry);
   const large = drawn(wide, camera, [width * times, height * times], { ...style, strokeWidth: style.strokeWidth * times, pointRadius: style.pointRadius * times });
   const out = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y += 1)
@@ -191,7 +221,7 @@ function finer(geometry: Geometry[], camera: Camera, [width, height]: readonly [
   return out;
 }
 
-if (mode !== 'bench') {
+if (!mode.endsWith('bench')) {
   const results = [];
   const style = { stroke: [1, 1, 1, 1] as const, strokeWidth: 1, pointRadius: mode === 'lines' ? 1.5 : 1, drawPoints: mode === 'lines' };
   for (const { name, geometry, view, size = [480, 360] as [number, number], camera: own, fine } of mode === 'lines' ? lineScenes : scenes) {
@@ -212,6 +242,35 @@ if (mode !== 'bench') {
     texture.destroy();
   }
   console.log(JSON.stringify({ results, errors }));
+} else if (mode === 'line-bench') {
+  const texture = target(750, 1332);
+  const times = [];
+  for (const [paths, steps] of [[1000, 100], [10_000, 100], [1_000_000, 1]] as const) {
+    const next = random(5);
+    const geometry = strokes(Array.from({ length: paths }, () => {
+      const from = [next() - 0.5, next() - 0.5, next() - 0.5].map((value) => value * 3);
+      return { colour: amber, points: Array.from({ length: steps + 1 }, (_, i): V => [from[0]! + i * 0.01, from[1]! + Math.sin(i / 9) * 0.1, from[2]!]) };
+    }));
+    const started = performance.now();
+    const pack = packLines(geometry, { stroke: [1, 1, 1, 1], strokeWidth: 1, pointRadius: 1.5, drawPoints: true })!;
+    const packed = performance.now();
+    const lines = renderer.uploadLines(pack);
+    await device.queue.onSubmittedWorkDone();
+    const uploaded = performance.now();
+    const frames: number[] = [];
+    for (let i = 0; i < 21; i += 1) {
+      const from = performance.now();
+      renderer.draw(viewCameraFor({ ...defaultView(false), yaw: i * 3, pitch: -25, distance: 7 }, [750, 1332]), [{ lines }], texture);
+      await pixels(texture);
+      frames.push(performance.now() - from);
+    }
+    const first = frames.shift()!;
+    frames.sort((a, b) => a - b);
+    times.push({ paths, segments: lines.count, bytes: lines.bytes, packMs: packed - started, uploadMs: uploaded - packed, firstMs: first, medianMs: frames[10], maxMs: frames[19] });
+    lines.destroy();
+  }
+  texture.destroy();
+  console.log(JSON.stringify({ times, errors }));
 } else {
   const started = performance.now();
   const pack = packFaces(sphere(1000, 501))!;

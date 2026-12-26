@@ -145,7 +145,13 @@ describe('packFaces', () => {
     const at: V[] = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [2, 0, 0]];
     const pack = packFaces(faces(at, [[0, 1, 2, 3], [1, 0, 4], [2, 1, 1]]))!;
     expect(pack.triangles.length / 4).toBe(2);
-    expect(pack.origin).toEqual([1, 0.5, 0]);
+    expect(pack.origin).toEqual([0, 0, 0]);
+  });
+
+  it('keeps positions from the middle only where the shape is far from zero', () => {
+    const pack = packFaces(cube([1000, 0, -3], 1))!;
+    expect(pack.origin).toEqual([1000, 0, -3]);
+    expect(pack.radius).toBeCloseTo(Math.sqrt(3));
   });
 
   it('packs a sphere closed: every edge once each way', () => {

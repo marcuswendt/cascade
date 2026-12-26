@@ -9,7 +9,7 @@ import { surfaceFaces } from '@cascade/runtime/shade';
 import { byte, recentre } from './packFaces';
 
 export interface LinePack {
-  /** The middle of the bounds. Positions are kept from here, or large coordinates jitter. */
+  /** As in `FacePack`. */
   origin: readonly [number, number, number];
   /** Three for each point. */
   positions: Float32Array;

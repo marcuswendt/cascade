@@ -7,9 +7,9 @@ import { DEFAULT_FILL, numericAttribute, surfaceFaces } from '@cascade/runtime/s
 import { triangulate } from './triangulate';
 
 export interface FacePack {
-  /** The middle of the bounds. Positions are kept from here, or large coordinates jitter. */
+  /** Zero, or the middle of bounds far from it. Positions are kept from here, or large coordinates jitter. */
   origin: readonly [number, number, number];
-  /** Half the diagonal of the bounds. */
+  /** No point is further than this from the origin. */
   radius: number;
   /** Three for each point. */
   positions: Float32Array;
@@ -92,7 +92,7 @@ export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FaceP
   };
 }
 
-/** Positions from the middle of their bounds. Two-wide ones lie at z = 0. */
+/** Positions from a place near them. Two-wide ones lie at z = 0. */
 export function recentre(data: ArrayLike<number>, size: number, count: number) {
   const middle = [0, 0, 0];
   let square = 0;
@@ -105,8 +105,11 @@ export function recentre(data: ArrayLike<number>, size: number, count: number) {
       if (value > high) high = value;
     }
     if (low > high) continue;
-    middle[axis] = low + (high - low) / 2;
-    square += (high - low) ** 2;
+    // A box no further from zero than it is long keeps zero, where floats are finest:
+    // what is near the viewer is more often there than halfway along something huge.
+    const kept = Math.max(low, -high) <= high - low;
+    if (!kept) middle[axis] = low + (high - low) / 2;
+    square += Math.max(high - middle[axis]!, middle[axis]! - low) ** 2;
   }
   const [x, y, z] = middle as [number, number, number];
   const positions = new Float32Array(count * 3);
@@ -115,7 +118,7 @@ export function recentre(data: ArrayLike<number>, size: number, count: number) {
     positions[point * 3 + 1] = data[point * size + 1]! - y;
     positions[point * 3 + 2] = size > 2 ? data[point * size + 2]! - z : 0;
   }
-  return { positions, origin: [x, y, z] as const, radius: Math.sqrt(square) / 2 };
+  return { positions, origin: [x, y, z] as const, radius: Math.sqrt(square) };
 }
 
 /** One face at a time: its corners, normal and triangles, in arrays used again. */
