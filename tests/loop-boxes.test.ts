@@ -119,7 +119,8 @@ describe('loop boxes in the scheduler', () => {
     expect(inner.error?.message).toBe('no such thing');
     expect(box.error?.message).toBe('inner: no such thing');
     expect(other.error).toBeNull();
-    expect([box, inner, other].every(node => node.hasSettledFailure)).toBe(true);
+    expect([box, inner].every(node => node.hasSettledFailure)).toBe(true);
+    expect([other.cookState, other.isDirty]).toEqual(['clean', false]);
     expect(reader.cookState).toBe('stale');
   });
 

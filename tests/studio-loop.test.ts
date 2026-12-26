@@ -554,6 +554,8 @@ describe('a loop box in Studio and in the runtime', () => {
       expect(cooks.count).toBe(1);
       expect(logged).toHaveBeenCalledTimes(1);
       expect(graph.getNode('body')!.error?.message).toBe('failed on step 1: no twos');
+      // Only the box and the node at fault turn red, not the rest of the contents.
+      expect(graph.nodes.filter(node => node.cookState === 'error').map(node => node.id).sort()).toEqual(['body', 'loop']);
       expect(graph.getNode('loop')!.error?.message).toBe('body: failed on step 1: no twos');
       expect(graph.getNode('previous')!.error).toBeNull();
       expect(output(graph, 'loop', 'result')).toBe(4);

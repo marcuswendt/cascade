@@ -2298,8 +2298,12 @@ export class Node {
         // from the Viewer's poll asking the same question again.
         this.failedInputHash = this.calculateInputHash();
         this.setCookState('error');
+        // The one that failed says so, and the boxes it sits in lead to it. The rest are not at fault.
+        const failed = err instanceof LoopMemberError ? err.member : null;
+        const trail = new Set<string>();
+        for (let at = failed && this.graph.getNode(failed.id); at; at = at.parent) trail.add(at.id);
         for (const member of loopMembers<Node>(this)) {
-          member.settleInLoop({ error: err instanceof LoopMemberError && err.member === member ? err.reason : null });
+          member.settleInLoop(trail.has(member.id) ? { error: member === failed ? (err as LoopMemberError).reason : null } : undefined);
         }
       } else {
         this.setCookState('stale');
