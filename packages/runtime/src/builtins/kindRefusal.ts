@@ -49,7 +49,7 @@ const KINDS: readonly Kind[] = [
   },
   {
     heldBy: ({ packed }) => packed !== undefined,
-    carriers: new Set([...CARRY_BOTH, "cascade.geo.CopyToPoints.source", "cascade.geo.Unpack"]),
+    carriers: new Set([...CARRY_BOTH, "cascade.geo.CopyToPoints.source", "cascade.geo.Render", "cascade.geo.Unpack"]),
     name: "packed copies",
     advice: "Turn them into ordinary geometry with cascade.geo.Unpack first.",
   },

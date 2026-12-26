@@ -44,7 +44,7 @@ const REFUSES_ON = { "geo.CopyToPoints": ["target"] };
 const CONVERTS = { "geo.Unpack": ["geometry", "geometry"] };
 
 const REFUSES = [
-  "geo.Render", "geo.SvgExport", "geo.Normal", "geo.MeshCheck", "geo.Boolean",
+  "geo.SvgExport", "geo.Normal", "geo.MeshCheck", "geo.Boolean",
   "geo.AttributeTransfer", "geo.Resample", "geo.Fuse", "geo.Clean", "geo.FillHoles",
   "geo.Connectivity", "geo.Measure", "geo.PolyExtrude", "geo.Revolve", "geo.Mirror",
   "geo.Clip", "geo.Sweep", "geo.Subdivide", "geo.Scatter", "geo.Mountain", "geo.Bend",
@@ -109,7 +109,7 @@ test("every other geometry and scene input refuses packed copies", async () => {
   for (const [name, ports] of refusing) {
     assert.ok(ports.length > 0, `${name} has no geometry input for the gate to check`);
     for (const port of ports)
-      for (const value of name === "geo.Render" ? [packed, { geometry: [packedGeometry([0]), packed], camera: null, lights: [] }] : [packed])
+      for (const value of [packed])
         await assert.rejects(
           cook(node(name), { [port]: value }),
           { message: `cascade.${name} cannot work on packed copies (input "${port}"). Turn them into ordinary geometry with cascade.geo.Unpack first.` },

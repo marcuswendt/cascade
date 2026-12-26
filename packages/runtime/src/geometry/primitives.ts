@@ -6,7 +6,7 @@ import {
   positionAttribute,
   positionSize,
 } from "./attributes.js";
-import { holdsSolidShape, packedBoxes } from "./packed.js";
+import { copyOnlyPoints, holdsSolidShape, packedBoxes } from "./packed.js";
 import { volumeBounds } from "./volumes.js";
 
 /** Topology and measurement reads that the operations share. */
@@ -152,7 +152,8 @@ export interface Bounds {
 }
 
 /**
- * Axis-aligned bounds over every point, volume and packed copy, or undefined
+ * Axis-aligned bounds over every point, volume and packed copy (a point that
+ * only places copies does not count, as it is gone once unpacked), or undefined
  * for an empty geometry. A volume makes them three-wide, and so does a copy
  * that reaches out of the plane. A turned copy's box may be a little large (see
  * `packedBoxes`).
@@ -167,8 +168,9 @@ export function geometryBounds(geometry: Geometry): Bounds | undefined {
   const size = deep ? 3 : width;
   const min = new Array<number>(size).fill(Number.POSITIVE_INFINITY);
   const max = new Array<number>(size).fill(Number.NEGATIVE_INFINITY);
+  const gone = geometry.packed && copyOnlyPoints(geometry);
   for (let point = 0; point < geometry.pointCount; point += 1)
-    for (let component = 0; component < size; component += 1) {
+    for (let component = gone?.[point] ? size : 0; component < size; component += 1) {
       const value = component < width ? position.data[point * width + component] : 0;
       if (value < min[component]) min[component] = value;
       if (value > max[component]) max[component] = value;
@@ -178,5 +180,6 @@ export function geometryBounds(geometry: Geometry): Bounds | undefined {
       min[component] = Math.min(min[component]!, box.min[component]!);
       max[component] = Math.max(max[component]!, box.max[component]!);
     }
-  return { min, max };
+  // Nothing stood anywhere: only copies of empty shapes.
+  return min[0]! > max[0]! ? undefined : { min, max };
 }

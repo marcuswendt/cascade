@@ -1,9 +1,10 @@
 import type { Color, Geometry } from "@cascade/contracts";
 
 import { projectionMatrix, viewMatrix } from "../camera/index.js";
-import { numericAttribute, readElement } from "./attributes.js";
-import { isFace, positionReader } from "./faces.js";
-import type { Occluder, SolidShader } from "./render.js";
+import { isFace } from "./faces.js";
+import type { Piece, SolidShader } from "./render.js";
+
+export { packedLayer } from "./copies.js";
 
 /**
  * Solid faces for `renderScene`: a small software rasteriser with a depth
@@ -26,12 +27,26 @@ const NEAR_W = 1e-4;
 const LIGHT = [0.36, 0.54, 0.76] as const;
 const AMBIENT = 0.28;
 
+/** A topology decides which of its faces are a surface, so each is worked out once. */
+const surfaces = new WeakMap<Geometry, Uint8Array | null>();
+
 /** Faces that share an edge with another face; undefined when there are none. */
 function surfaceFaces(geometry: Geometry): Uint8Array | undefined {
-  const position = geometry.point.P;
-  if (!position || position.storage === "string" || position.size < 3) return undefined;
+  let found = surfaces.get(geometry);
+  if (found === undefined) surfaces.set(geometry, (found = findSurfaces(geometry)));
+  return found ?? undefined;
+}
+
+/** A `Map` of edges stops at 16.7 million, so they are hashed into typed arrays. */
+function findSurfaces(geometry: Geometry): Uint8Array | null {
   const { vertexPoints, offsets } = geometry.topology;
-  const first = new Map<number, number>();
+  // At least two slots per edge; one typed array of 2^30 entries is the most that can be asked for.
+  if (vertexPoints.length > 2 ** 27)
+    throw new Error(`Too many faces to draw: ${geometry.primitiveCount.toLocaleString("en")} of them, with ${vertexPoints.length.toLocaleString("en")} corners.`);
+  const bits = Math.max(4, Math.ceil(Math.log2(vertexPoints.length * 2 + 1)));
+  const mask = 2 ** bits - 1;
+  // Per slot: the two points, and one more than the first face on the edge.
+  const table = new Int32Array(3 * 2 ** bits);
   const found = new Uint8Array(geometry.primitiveCount);
   let any = false;
   for (let primitive = 0; primitive < geometry.primitiveCount; primitive += 1) {
@@ -41,17 +56,24 @@ function surfaceFaces(geometry: Geometry): Uint8Array | undefined {
       const a = vertexPoints[vertex]!;
       const b = vertexPoints[vertex + 1 === end ? offsets[primitive]! : vertex + 1]!;
       if (a === b) continue;
-      const key = Math.min(a, b) * geometry.pointCount + Math.max(a, b);
-      const other = first.get(key);
-      if (other === undefined) first.set(key, primitive);
-      else if (other !== primitive) {
+      const low = Math.min(a, b);
+      const high = Math.max(a, b);
+      let slot = (Math.imul(low, 0x9e3779b1) ^ Math.imul(high, 0x85ebca6b)) >>> (32 - bits);
+      while (table[slot * 3 + 2] !== 0 && (table[slot * 3] !== low || table[slot * 3 + 1] !== high))
+        slot = (slot + 1) & mask;
+      const other = table[slot * 3 + 2]! - 1;
+      if (other === -1) {
+        table[slot * 3] = low;
+        table[slot * 3 + 1] = high;
+        table[slot * 3 + 2] = primitive + 1;
+      } else if (other !== primitive) {
         found[other] = 1;
         found[primitive] = 1;
         any = true;
       }
     }
   }
-  return any ? found : undefined;
+  return any ? found : null;
 }
 
 /** A corner in clip space, with its view position for the normal. */
@@ -73,9 +95,9 @@ function clipNear(corners: readonly Corner[]): readonly Corner[] {
 }
 
 export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
-  return (context, surface, scene, options) => {
-    const faces = scene.map(surfaceFaces);
-    if (faces.every((one) => !one)) return undefined;
+  return (context, surface, layers, options) => {
+    // Every one is looked at, so that the failure above comes before any drawing.
+    if (layers.flatMap((layer) => layer.solids).map(surfaceFaces).every((one) => !one)) return undefined;
 
     const { camera, opacity } = options;
     const perspective = camera.projection !== "orthographic";
@@ -93,10 +115,10 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
     const colours: number[][] = [[0, 0, 0, 0]];
     const colourIndex = new Map<string, number>();
 
-    const corner = (read: (point: number, axis: number) => number, point: number): Corner => {
-      const x = read(point, 0);
-      const y = read(point, 1);
-      const z = read(point, 2);
+    const corner = ({ data, size }: Piece, point: number): Corner => {
+      const x = data[point * size]!;
+      const y = data[point * size + 1]!;
+      const z = size > 2 ? data[point * size + 2]! : 0;
       const at = (row: number) =>
         view[row]! * x + view[4 + row]! * y + view[8 + row]! * z + view[12 + row]!;
       const vx = at(0);
@@ -152,17 +174,16 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
       }
     };
 
-    scene.forEach((geometry, layer) => {
-      const shaded = faces[layer];
+    const shade = (piece: Piece): void => {
+      const shaded = piece.solid ? surfaceFaces(piece.source) : undefined;
       if (!shaded) return;
-      const read = positionReader(geometry);
-      const cd = numericAttribute(geometry.primitive.Cd, "primitive.Cd", [4]);
-      const { vertexPoints, offsets } = geometry.topology;
-      for (let primitive = 0; primitive < geometry.primitiveCount; primitive += 1) {
+      const { vertexPoints } = piece;
+      const { offsets } = piece.source.topology;
+      for (let primitive = piece.from; primitive < piece.to; primitive += 1) {
         if (!shaded[primitive]) continue;
         const whole: Corner[] = [];
         for (let vertex = offsets[primitive]!; vertex < offsets[primitive + 1]!; vertex += 1)
-          whole.push(corner(read, vertexPoints[vertex]!));
+          whole.push(corner(piece, vertexPoints[vertex]!));
         const corners = perspective ? clipNear(whole) : whole;
         if (corners.length < 3) continue;
 
@@ -183,7 +204,7 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
         const sign = (facing > 0 ? -1 : 1) / length;
         const lit = Math.max(0, sign * (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]));
         const light = AMBIENT + (1 - AMBIENT) * lit;
-        const base = (cd ? readElement(cd, primitive) : fill) as unknown as readonly number[];
+        const base = piece.colour(primitive) ?? (fill as unknown as readonly number[]);
         const rgba = [0, 1, 2].map((i) => Math.round(Math.min(1, Math.max(0, base[i]! * light)) * 255));
         rgba.push(base[3] ?? 1);
         const key = rgba.join();
@@ -194,7 +215,8 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
         }
         raster(corners.map(screen), colour);
       }
-    });
+    };
+    for (const layer of layers) layer.pieces(shade);
 
     // Average the samples of each pixel and lay it over what is there.
     const image = context.getImageData(0, 0, width, height);
@@ -239,43 +261,36 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
       return d > nearest + Math.abs(nearest) * BIAS;
     };
 
-    return scene.map((geometry, layer): Occluder => {
-      const read = positionReader(geometry);
-      const shaded = faces[layer];
-      return {
-        shaded: (primitive) => shaded?.[primitive] === 1,
-        hidden: (point) => {
-          const c = corner(read, point);
-          return behind(...screen(c));
-        },
-        line: (path, from, to) => {
-          const ends = [corner(read, from), corner(read, to)] as const;
-          const a = screen(ends[0]);
-          const b = screen(ends[1]);
-          const at = (t: number) =>
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] as const;
-          // One test per output pixel, capped for a line far off the frame.
-          const steps = Math.min(
-            8192,
-            Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / samples)),
-          );
-          let start: number | undefined;
-          for (let step = 0; step <= steps; step += 1) {
-            const seen = !behind(...at(step / steps));
-            if (seen) start ??= step;
-            if (start !== undefined && (!seen || step === steps)) {
-              const end = seen ? step : step - 1;
-              if (end > start) {
-                const p = at(start / steps);
-                const q = at(end / steps);
-                path.moveTo(p[0] / samples, p[1] / samples);
-                path.lineTo(q[0] / samples, q[1] / samples);
-              }
-              start = undefined;
+    return {
+      faces: surfaceFaces,
+      hidden: (piece, point) => behind(...screen(corner(piece, point))),
+      line: (path, piece, from, to) => {
+        const ends = [corner(piece, from), corner(piece, to)] as const;
+        const a = screen(ends[0]);
+        const b = screen(ends[1]);
+        const at = (t: number) =>
+          [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] as const;
+        // One test per output pixel, capped for a line far off the frame.
+        const steps = Math.min(
+          8192,
+          Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / samples)),
+        );
+        let start: number | undefined;
+        for (let step = 0; step <= steps; step += 1) {
+          const seen = !behind(...at(step / steps));
+          if (seen) start ??= step;
+          if (start !== undefined && (!seen || step === steps)) {
+            const end = seen ? step : step - 1;
+            if (end > start) {
+              const p = at(start / steps);
+              const q = at(end / steps);
+              path.moveTo(p[0] / samples, p[1] / samples);
+              path.lineTo(q[0] / samples, q[1] / samples);
             }
+            start = undefined;
           }
-        },
-      };
-    });
+        }
+      },
+    };
   };
 }

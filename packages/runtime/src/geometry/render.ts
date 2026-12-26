@@ -23,7 +23,8 @@ import { numericAttribute, readElement } from "./attributes.js";
  * than a field of view. All that happens here is the multiply and the raster.
  *
  * Lines and points here. Solid faces are `shade.ts`, which a host passes in as
- * `shade` so that it is loaded only where something is drawn.
+ * `shade` so that it is loaded only where something is drawn; packed copies are
+ * `copies.ts`, passed in as `copies` for the same reason.
  */
 
 export interface RenderOptions {
@@ -46,25 +47,59 @@ export interface RenderOptions {
   readonly surface: SurfaceFactory;
   /** Draws solid faces: `solidShader()` from `shade.ts`. */
   readonly shade?: SolidShader;
+  /** Draws packed copies: `packedLayer` from `shade.ts`. Without it each is a dot. */
+  readonly copies?: (geometry: Geometry, options: RenderOptions, surface: DrawingSurface) => Layer;
 }
 
 /**
- * Shades the solid faces of a scene and returns, per geometry, what they hide;
- * undefined, having drawn nothing, when the scene has none.
+ * A run of primitives at one set of positions: a geometry, or one packed copy
+ * of a shape. A copy's is only good until the next is made.
+ */
+export interface Piece {
+  /** What the topology is read from: the geometry, or the copy's shape. */
+  readonly source: Geometry;
+  readonly data: ArrayLike<number>;
+  readonly size: number;
+  /** The source's, except that a mirrored copy winds the other way. */
+  readonly vertexPoints: Int32Array;
+  /** Primitives `from` up to `to`. */
+  readonly from: number;
+  readonly to: number;
+  /** Positions are three-wide in the whole geometry, so faces can be shaded. */
+  readonly solid: boolean;
+  /** Posed anew for each copy; otherwise the source's own `data`. */
+  readonly copy: boolean;
+  /** Undefined where the render's own style applies. */
+  colour(primitive: number): readonly number[] | undefined;
+  width(primitive: number): number | undefined;
+}
+
+/** One geometry of the scene as pieces, in the order they are drawn. */
+export interface Layer {
+  /** Everything whose faces may be shaded. */
+  readonly solids: readonly Geometry[];
+  pieces(visit: (piece: Piece) => void): void;
+  /** The points no line or face claims. */
+  dots(visit: (piece: Piece, point: number) => void): void;
+}
+
+/**
+ * Shades the solid faces of a scene and returns what they hide; undefined,
+ * having drawn nothing, when the scene has none.
  */
 export type SolidShader = (
   context: DrawingContext,
   surface: DrawingSurface,
-  scene: readonly Geometry[],
+  layers: readonly Layer[],
   options: RenderOptions,
-) => readonly Occluder[] | undefined;
+) => Occluder | undefined;
 
 export interface Occluder {
-  /** A primitive already drawn as a surface. */
-  shaded(primitive: number): boolean;
+  /** The source's primitives that are drawn as surfaces. */
+  faces(source: Geometry): Uint8Array | undefined;
   /** Add to the path the parts of a segment no surface is in front of. */
-  line(context: DrawingContext, from: number, to: number): void;
-  hidden(point: number): boolean;
+  line(context: DrawingContext, piece: Piece, from: number, to: number): void;
+  hidden(piece: Piece, point: number): boolean;
 }
 
 /**
@@ -121,14 +156,6 @@ export interface DrawingContext {
  */
 export type SurfaceFactory = (width: number, height: number) => DrawingSurface;
 
-/** One projected vertex: pixels, plus the depth that decides clipping. */
-interface Projected {
-  readonly x: number;
-  readonly y: number;
-  /** Clip-space w. At or below zero the vertex is behind the camera. */
-  readonly w: number;
-}
-
 /**
  * A canvas the host already has.
  *
@@ -139,13 +166,6 @@ interface Projected {
 function css(colour: Color): string {
   const [r, g, b, a = 1] = colour as unknown as readonly number[];
   return `rgba(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)}, ${a})`;
-}
-
-/** Column-major, GLSL convention, matching the camera module's own output. */
-function multiply(matrix: readonly number[], x: number, y: number, z: number): readonly number[] {
-  return [0, 1, 2, 3].map((row) =>
-    matrix[row]! * x + matrix[4 + row]! * y + matrix[8 + row]! * z + matrix[12 + row]!,
-  );
 }
 
 /**
@@ -175,8 +195,11 @@ export function renderScene(
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  const solids = options.shade?.(context, canvas, geometry, options);
-  geometry.forEach((one, index) => drawGeometry(context, canvas, one, options, solids?.[index]));
+  const layers = geometry.map((one) =>
+    one.packed && options.copies ? options.copies(one, options, canvas) : plainLayer(one),
+  );
+  const solid = options.shade?.(context, canvas, layers, options);
+  for (const layer of layers) drawLayer(context, canvas, layer, options, solid);
   return canvas;
 }
 
@@ -188,119 +211,164 @@ export function renderGeometry(
   return renderScene([geometry], options);
 }
 
-/**
- * Draw one geometry onto a context that is already sized and cleared.
- *
- * The matrices are rebuilt per geometry rather than hoisted, and that is
- * deliberate: it costs two small matrix builds per geometry and it keeps this
- * function a pure function of its arguments, so a caller cannot pass a view
- * matrix that disagrees with the camera it also passed.
- */
-function drawGeometry(
-  context: DrawingContext,
-  canvas: DrawingSurface,
-  geometry: Geometry,
-  options: RenderOptions,
-  solid?: Occluder,
-): void {
-  const view = viewMatrix(options.camera);
-  const projection = projectionMatrix(options.camera);
-  const position = geometry.point[POSITION_ATTRIBUTE];
-  if (!position || position.storage === "string") return;
-  const size = position.size;
-  const points = position.data as ArrayLike<number>;
-
-  const projected: Projected[] = [];
-  for (let index = 0; index < geometry.pointCount; index += 1) {
-    const world = multiply(
-      view,
-      Number(points[index * size]),
-      Number(points[index * size + 1]),
-      size >= 3 ? Number(points[index * size + 2]) : 0,
-    );
-    const clip = multiply(projection, world[0]!, world[1]!, world[2]!);
-    // The perspective divide. `w` is kept so a segment with one vertex behind
-    // the camera can be dropped rather than drawn mirrored — which is what
-    // dividing by a negative w produces, and it looks like a plausible line.
-    const w = clip[3]!;
-    projected.push({
-      x: (clip[0]! / w + 1) * 0.5 * canvas.width,
-      y: (1 - (clip[1]! / w + 1) * 0.5) * canvas.height,
-      w,
-    });
+/** A byte for each point of a primitive with two vertices or more: those get no dot. */
+export function claimedPoints({ pointCount, primitiveCount, topology }: Geometry): Uint8Array {
+  const { vertexPoints, offsets } = topology;
+  const claimed = new Uint8Array(pointCount);
+  for (let primitive = 0; primitive < primitiveCount; primitive += 1) {
+    const to = offsets[primitive + 1]!;
+    if (to - offsets[primitive]! < 2) continue;
+    for (let vertex = offsets[primitive]!; vertex < to; vertex += 1) claimed[vertexPoints[vertex]!] = 1;
   }
+  return claimed;
+}
 
+/** A whole geometry as one piece. */
+function plainLayer(geometry: Geometry): Layer {
+  const position = geometry.point[POSITION_ATTRIBUTE];
+  if (!position || position.storage === "string")
+    return { solids: [], pieces: () => {}, dots: () => {} };
   // Validated to the sizes the style vocabulary declares, so a `Cd` with three
   // components is refused rather than read as a colour with a missing channel.
   // That rule is PLAN geometry's and SvgExport already enforces it; a renderer
   // that was laxer would draw what the exporter refuses.
-  const colours = numericAttribute(geometry.primitive.Cd, "primitive.Cd", [4]);
-  const widths = numericAttribute(geometry.primitive.width, "primitive.width", [1]);
+  const colours = () => numericAttribute(geometry.primitive.Cd, "primitive.Cd", [4]);
+  const widths = () => numericAttribute(geometry.primitive.width, "primitive.width", [1]);
+  let cd: ReturnType<typeof colours>;
+  let width: ReturnType<typeof widths>;
+  const piece: Piece = {
+    source: geometry,
+    data: position.data as ArrayLike<number>,
+    size: position.size,
+    vertexPoints: geometry.topology.vertexPoints,
+    from: 0,
+    to: geometry.primitiveCount,
+    solid: position.size >= 3,
+    copy: false,
+    colour: (primitive) => (cd ? readElement(cd, primitive) : undefined),
+    width: (primitive) => (width ? readElement(width, primitive)[0] : undefined),
+  };
+  return {
+    solids: piece.solid ? [geometry] : [],
+    pieces: (visit) => {
+      cd = colours();
+      width = widths();
+      visit(piece);
+    },
+    dots: (visit) => {
+      const claimed = claimedPoints(geometry);
+      for (let point = 0; point < geometry.pointCount; point += 1)
+        if (!claimed[point]) visit(piece, point);
+    },
+  };
+}
+
+/**
+ * Draw one layer onto a context that is already sized and cleared.
+ *
+ * The matrices are rebuilt per layer rather than hoisted, and that is
+ * deliberate: it costs two small matrix builds per geometry and it keeps this
+ * function a pure function of its arguments, so a caller cannot pass a view
+ * matrix that disagrees with the camera it also passed.
+ */
+function drawLayer(
+  context: DrawingContext,
+  canvas: DrawingSurface,
+  layer: Layer,
+  options: RenderOptions,
+  solid?: Occluder,
+): void {
+  // Column-major, GLSL convention, matching the camera module's own output.
+  const v = viewMatrix(options.camera);
+  const p = projectionMatrix(options.camera);
+  /** Pixel x and y, and clip-space w: at or below zero is behind the camera. */
+  const project = ({ data, size }: Piece, point: number, out: Float64Array, at: number): void => {
+    const x = Number(data[point * size]);
+    const y = Number(data[point * size + 1]);
+    const z = size >= 3 ? Number(data[point * size + 2]) : 0;
+    const wx = v[0]! * x + v[4]! * y + v[8]! * z + v[12]!;
+    const wy = v[1]! * x + v[5]! * y + v[9]! * z + v[13]!;
+    const wz = v[2]! * x + v[6]! * y + v[10]! * z + v[14]!;
+    const w = p[3]! * wx + p[7]! * wy + p[11]! * wz + p[15]!;
+    // The perspective divide. `w` is kept so a segment with one vertex behind
+    // the camera can be dropped rather than drawn mirrored — which is what
+    // dividing by a negative w produces, and it looks like a plausible line.
+    out[at] = ((p[0]! * wx + p[4]! * wy + p[8]! * wz + p[12]!) / w + 1) * 0.5 * canvas.width;
+    out[at + 1] = (1 - ((p[1]! * wx + p[5]! * wy + p[9]! * wz + p[13]!) / w + 1) * 0.5) * canvas.height;
+    out[at + 2] = w;
+  };
 
   context.lineCap = "round";
   context.lineJoin = "round";
   context.globalAlpha = options.opacity;
 
-  const { vertexPoints, offsets, closed } = geometry.topology;
-  const drawn = new Set<number>();
-
-  for (let primitive = 0; primitive < geometry.primitiveCount; primitive += 1) {
-    const from = offsets[primitive]!;
-    const to = offsets[primitive + 1]!;
-    if (to - from < 2) continue;
-    if (solid?.shaded(primitive)) {
-      for (let vertex = from; vertex < to; vertex += 1) drawn.add(vertexPoints[vertex]!);
-      continue;
+  let own: Float64Array | undefined;
+  let posed = new Float64Array(0);
+  layer.pieces((piece) => {
+    const { source, vertexPoints } = piece;
+    const { offsets, closed } = source.topology;
+    const count = source.pointCount;
+    let projected: Float64Array;
+    if (!piece.copy && own) projected = own;
+    else {
+      if (piece.copy && posed.length < count * 3) posed = new Float64Array(count * 3);
+      projected = piece.copy ? posed : (own = new Float64Array(count * 3));
+      for (let point = 0; point < count; point += 1) project(piece, point, projected, point * 3);
     }
+    const faces = piece.solid ? solid?.faces(source) : undefined;
 
-    context.strokeStyle = colours
-      ? css(readElement(colours, primitive) as unknown as Color)
-      : css(options.stroke);
-    context.lineWidth = widths ? readElement(widths, primitive)[0]! : options.strokeWidth;
+    for (let primitive = piece.from; primitive < piece.to; primitive += 1) {
+      const from = offsets[primitive]!;
+      const to = offsets[primitive + 1]!;
+      if (to - from < 2 || faces?.[primitive]) continue;
 
-    context.beginPath();
-    let open = false;
-    for (let vertex = from; vertex < to; vertex += 1) {
-      const point = vertexPoints[vertex]!;
-      drawn.add(point);
-      const at = projected[point];
-      if (!at || at.w <= 0) {
-        // Behind the camera: break the run rather than joining across it. A
-        // line from an on-screen vertex to a mirrored one is the failure this
-        // avoids, and it draws as a plausible stroke to the wrong place.
-        open = false;
-        continue;
+      const colour = piece.colour(primitive);
+      context.strokeStyle = css((colour as Color | undefined) ?? options.stroke);
+      context.lineWidth = piece.width(primitive) ?? options.strokeWidth;
+
+      context.beginPath();
+      let open = false;
+      for (let vertex = from; vertex < to; vertex += 1) {
+        const point = vertexPoints[vertex]!;
+        const at = point * 3;
+        if (projected[at + 2]! <= 0) {
+          // Behind the camera: break the run rather than joining across it. A
+          // line from an on-screen vertex to a mirrored one is the failure this
+          // avoids, and it draws as a plausible stroke to the wrong place.
+          open = false;
+          continue;
+        }
+        if (open) {
+          if (solid) solid.line(context, piece, vertexPoints[vertex - 1]!, point);
+          else context.lineTo(projected[at]!, projected[at + 1]!);
+        } else {
+          context.moveTo(projected[at]!, projected[at + 1]!);
+          open = true;
+        }
       }
-      if (open) {
-        if (solid) solid.line(context, vertexPoints[vertex - 1]!, point);
-        else context.lineTo(at.x, at.y);
-      } else {
-        context.moveTo(at.x, at.y);
-        open = true;
+      if (closed[primitive] === 1 && open) {
+        const first = vertexPoints[from]! * 3;
+        if (projected[first + 2]! > 0) {
+          if (solid) solid.line(context, piece, vertexPoints[to - 1]!, vertexPoints[from]!);
+          else context.lineTo(projected[first]!, projected[first + 1]!);
+        }
       }
+      context.stroke();
     }
-    if (closed[primitive] === 1 && open) {
-      const first = projected[vertexPoints[from]!];
-      if (first && first.w > 0) {
-        if (solid) solid.line(context, vertexPoints[to - 1]!, vertexPoints[from]!);
-        else context.lineTo(first.x, first.y);
-      }
-    }
-    context.stroke();
-  }
+  });
 
+  // Only points no primitive claimed. A trail system has thousands of
+  // vertices and drawing a dot on every one buries the strokes.
   if (options.drawPoints && options.pointRadius > 0) {
     context.fillStyle = css(options.stroke);
-    for (let index = 0; index < projected.length; index += 1) {
-      // Only points no primitive claimed. A trail system has thousands of
-      // vertices and drawing a dot on every one buries the strokes.
-      if (drawn.has(index)) continue;
-      const at = projected[index]!;
-      if (at.w <= 0 || solid?.hidden(index)) continue;
+    const at = new Float64Array(3);
+    layer.dots((piece, point) => {
+      project(piece, point, at, 0);
+      if (at[2]! <= 0 || solid?.hidden(piece, point)) return;
       context.beginPath();
-      context.arc(at.x, at.y, options.pointRadius, 0, Math.PI * 2);
+      context.arc(at[0]!, at[1]!, options.pointRadius, 0, Math.PI * 2);
       context.fill();
-    }
+    });
   }
 }
 

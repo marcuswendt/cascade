@@ -66,3 +66,16 @@ export function packedBoxes(geometry: Geometry, measure: (shape: Geometry) => Bo
   });
   return result;
 }
+
+/** A byte for each point that places copies and belongs to nothing else: `unpack` drops it. */
+export function copyOnlyPoints({ pointCount, topology }: Geometry): Uint8Array {
+  const { kinds, offsets, vertexPoints } = topology;
+  const placing = new Uint8Array(pointCount);
+  const used = new Uint8Array(pointCount);
+  kinds.forEach((kind, primitive) => {
+    const mask = kind === PACKED_KIND ? placing : used;
+    for (let vertex = offsets[primitive]!; vertex < offsets[primitive + 1]!; vertex += 1)
+      mask[vertexPoints[vertex]!] = 1;
+  });
+  return placing.map((places, point) => (places && !used[point] ? 1 : 0));
+}

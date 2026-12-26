@@ -70,7 +70,7 @@ export async function executeRender(
   }
 
   // Loaded here so that the rasteriser stays out of Studio's first paint.
-  const { solidShader } = await import("../../geometry/shade.js");
+  const { packedLayer, solidShader } = await import("../../geometry/shade.js");
   const surface = renderScene(scene.geometry, {
     camera,
     size: [props.size[0], props.size[1]],
@@ -82,6 +82,7 @@ export async function executeRender(
     drawPoints: props.drawPoints,
     surface: hostSurface,
     shade: solidShader(props.fill),
+    copies: packedLayer,
   });
 
   const bytes = await renderToPng(surface);
