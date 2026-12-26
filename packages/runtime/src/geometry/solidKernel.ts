@@ -1,8 +1,8 @@
 /**
- * What a boolean needs from a solid-modelling kernel. The runtime names the
+ * What Boolean and VolumeToMesh need from a solid-modelling kernel. The runtime names the
  * interface only: a host supplies the kernel as `assets.solids`
  * (`src/nodes/geo/manifoldKernel.ts`), the way it supplies image kernels, so
- * this package has no dependency and a graph without a boolean loads nothing.
+ * this package has no dependency and a graph without either loads nothing.
  */
 
 export type SolidOperation = "union" | "intersect" | "subtract";
@@ -28,4 +28,11 @@ export interface SolidKernel {
   combine(operation: SolidOperation, a: readonly SolidMesh[], b: readonly SolidMesh[]): Promise<SolidMesh>;
   /** Triangles of simple counter-clockwise polygons, concave ones included, as indices into each. Every edge survives. */
   triangulate(polygons: readonly (readonly (readonly [number, number])[])[]): Promise<readonly (readonly (readonly [number, number, number])[])[]>;
+  /**
+   * The surface where `value` passes zero, positive inside, sampled about once a
+   * unit from `min` to `max` in whole numbers. The samples are the whole points
+   * and the centres between them. `value` must be negative on the box's sides,
+   * and finite; it is called for each sample, so it should be fast.
+   */
+  levelSet(value: (x: number, y: number, z: number) => number, min: readonly [number, number, number], max: readonly [number, number, number]): Promise<Omit<SolidMesh, "faces">>;
 }

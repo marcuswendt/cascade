@@ -56,3 +56,4 @@ export * from "./svg.js";
 export * from "./sweep.js";
 export * from "./transform.js";
 export * from "./transform3d.js";
+export * from "./volumeToMesh.js";

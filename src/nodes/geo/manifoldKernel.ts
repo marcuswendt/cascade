@@ -38,7 +38,7 @@ export function createManifoldKernel(load: Load = loadManifold): SolidKernel {
       // A trap (out of memory, mostly) leaves the instance unusable: start a fresh one next time.
       crashed = error instanceof WebAssembly.RuntimeError;
       if (crashed) loading = undefined;
-      throw new Error(`geometry/solid-kernel: the solid kernel failed: ${text(error)}`);
+      throw new Error(`geometry/solid-kernel: the solid kernel failed: ${text(error)}${crashed ? ' It most likely ran out of memory; try fewer faces or a coarser volume.' : ''}`);
     } finally {
       if (!crashed) for (const solid of owned) solid.delete();
     }
@@ -76,6 +76,14 @@ export function createManifoldKernel(load: Load = loadManifold): SolidKernel {
 
     triangulate: (polygons) => use((manifold) =>
       polygons.map((polygon) => manifold.triangulate([polygon.map(([x, y]) => [x, y] as [number, number])]))),
+
+    levelSet: (value, min, max) => use(({ Manifold }, own) => {
+      const solid = own(Manifold.levelSet(([x, y, z]) => value(x, y, z), { min: [...min], max: [...max] }, 1));
+      const status = solid.status();
+      if (status !== 'NoError') throw new Error(status);
+      const { vertProperties, triVerts } = solid.getMesh64();
+      return { vertices: vertProperties, triangles: triVerts };
+    }),
   };
 }
 
