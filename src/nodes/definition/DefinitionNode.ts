@@ -122,7 +122,7 @@ export function attachDefinition(
   // A declaration that says it contains things has to reach the host, or every
   // caller of `isNetwork()` gets a confident no. See `Node.declaredContainer`.
   const container = (definition as { container?: string }).container;
-  if (container === 'subnet' || container === 'feedback' || container === 'array') {
+  if (container === 'subnet' || container === 'feedback' || container === 'foreach' || container === 'array') {
     node.declaredContainer = container;
   }
 

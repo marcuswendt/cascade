@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -550,6 +551,67 @@ describe('Studio scenes', () => {
       globalThis.fetch = original;
     }
   });
+});
+
+describe('loops in an export', () => {
+  it('ships the contents of For Each and Feedback, and the built worker runs them', async () => {
+    const root = project({ 'g.cascade': JSON.stringify({
+      version: '0.2',
+      nodes: [
+        { id: 'box', module: 'cascade.geo.Box' },
+        { id: 'each', module: 'cascade.geo.ForEach', props: { pieces: 'primitive' } },
+        { id: 'piece', module: 'cascade.geo.Piece', parent: 'each' },
+        { id: 'grow', module: 'cascade.geo.Transform', parent: 'each' },
+        { id: 'out', module: 'cascade.core.Output', parent: 'each', props: { outputIndex: 0 } },
+        { id: 'loop', module: 'cascade.core.Feedback', inputs: { steps: 3 } },
+        { id: 'prev', module: 'cascade.core.Previous', parent: 'loop' },
+        { id: 'lift', module: 'cascade.geo.Transform', parent: 'loop', inputs: { translate: [0, 0, 10] } },
+        { id: 'step', module: 'cascade.core.Output', parent: 'loop', props: { outputIndex: 0 } },
+        { id: 'unused', module: 'cascade.geo.Box' },
+      ],
+      connections: [
+        [['box', 0, 'geometry'], ['each', 0, 'geometry']],
+        [['piece', 0, 'geometry'], ['grow', 0, 'geometry']],
+        [['piece', 1, 'index'], ['grow', 4, 'uniformScale']],
+        [['grow', 0, 'geometry'], ['out', 0, 'input']],
+        [['each', 0, 'geometry'], ['loop', 0, 'initial']],
+        [['prev', 0, 'value'], ['lift', 0, 'geometry']],
+        [['lift', 0, 'geometry'], ['step', 0, 'input']],
+      ],
+      editor: { id: 'loops', parameters: [{ id: 'pieces', node: 'each', prop: 'pieces' }], outputs: [{ id: 'geo', node: 'loop', port: 'result', format: 'json', view: true }] },
+    }) });
+    const prepared = await prepareExport(path.join(root, 'g.cascade'));
+    expect(prepared.plan.excluded).toEqual(['unused']);
+    expect(prepared.document.nodes.find((node) => node.id === 'lift')).toMatchObject({ parent: 'loop', inputs: { translate: [0, 0, 10] } });
+    const out = path.join(root, 'site');
+    await exportEditor(path.join(root, 'g.cascade'), { out, log: () => {} });
+
+    // The shipped worker itself, driven by its own messages in a clean process.
+    fs.writeFileSync(path.join(root, 'drive.mjs'), `
+      const waiting = new Map();
+      globalThis.postMessage = (reply) => waiting.get(reply.id)(reply);
+      await import('./site/editor-worker.js');
+      let id = 0;
+      const call = async (method, ...args) => {
+        const reply = await new Promise((resolve) => { waiting.set(++id, resolve); globalThis.onmessage({ data: { id, method, args } }); });
+        if (!reply.ok) throw new Error(reply.error);
+        return reply.value;
+      };
+      await call('init', ${JSON.stringify(prepared.document)}, {});
+      const cook = async () => ({ run: await call('run', { reuse: true }), points: [...(await call('output', 'loop', 'result')).point.P.data] });
+      const perFace = await cook();
+      await call('setProps', [['each', 'pieces', 'connected']]);
+      const again = await cook();
+      console.log(JSON.stringify({ perFace, again }));
+      process.exit(0);`);
+    const { perFace, again } = JSON.parse(execFileSync(process.execPath, [path.join(root, 'drive.mjs')], { encoding: 'utf8' }));
+    expect(perFace.run).toEqual({ status: 'completed', messages: [] });
+    // Face k is scaled by its index k (a corner is k/2 from the middle), then lifted 10 in each of three steps.
+    const corner = (points: number[], face: number) => [points[face * 12], points[face * 12 + 1], points[face * 12 + 2] - 30].map(Math.abs);
+    expect([0, 1, 2, 3, 4, 5].map((face) => corner(perFace.points, face))).toEqual([0, 1, 2, 3, 4, 5].map((k) => [k / 2, k / 2, k / 2]));
+    // A changed setting on the box reruns both loops.
+    expect(again.points).not.toEqual(perFace.points);
+  }, 60_000);
 });
 
 describe('editor engine', () => {

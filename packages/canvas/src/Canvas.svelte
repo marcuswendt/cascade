@@ -388,7 +388,7 @@
     const subnetNode = graph.getNode(selectedNodes[0]);
     if (!subnetNode || !subnetNode.isNetwork()) return;
     // A loop's contents mean nothing outside it
-    if (subnetNode.declaredContainer === 'feedback') return;
+    if (['feedback', 'foreach'].includes(subnetNode.declaredContainer ?? '')) return;
     if (subnetNode.children().length === 0) return;
 
     recordHistory();
