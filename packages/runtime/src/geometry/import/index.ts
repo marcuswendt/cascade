@@ -2,6 +2,7 @@ import type { Geometry } from "@cascade/contracts";
 
 import { decodeText } from "../../builtins/gen/platform.js";
 import { geometryError } from "../attributes.js";
+import { isGlb, parseGlb } from "./glb.js";
 import { modelGeometry, type ModelMesh, type ModelOptions } from "./model.js";
 import { looksLikeObj, parseObj } from "./obj.js";
 import { isBinaryStl, parseAsciiStl, parseBinaryStl } from "./stl.js";
@@ -21,13 +22,14 @@ export function importModel(bytes: Uint8Array, options: ModelOptions = {}): Geom
 }
 
 function parse(bytes: Uint8Array): ModelMesh {
+  if (isGlb(bytes)) return parseGlb(bytes);
   if (isBinaryStl(bytes)) return parseBinaryStl(bytes);
   const start = decodeText(bytes.subarray(0, 4096));
   if (/^\s*solid\b/i.test(start) && !start.includes("\0")) return parseAsciiStl(decode(bytes));
   // Binary STL with bytes missing or left over.
   if (start.includes("\0")) return parseBinaryStl(bytes);
   if (looksLikeObj(start)) return parseObj(decode(bytes));
-  geometryError("model-format", "The file is not an STL or OBJ model");
+  geometryError("model-format", /^\s*\{/.test(start) ? "A .gltf file keeps its geometry in other files; export the model as .glb" : "The file is not an STL, OBJ or GLB model");
 }
 
 function decode(bytes: Uint8Array): string {
