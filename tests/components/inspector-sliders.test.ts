@@ -53,4 +53,15 @@ describe('Inspector parameter sliders', () => {
     expect(value.value).toBe('7');
     expect(value.disabled).toBe(true);
   });
+
+  it('shows the colour ramp, which loads on first use', async () => {
+    const graph = new Graph();
+    const node = new Node('ramp', 'project.ramp', graph);
+    graph.addElement(node);
+    node.props.colors = { value: [{ position: 0, color: '#000000', interpolation: 'linear' }] } as never;
+
+    const view = render(Inspector, { props: { node } });
+    expect(await view.findByText('Auto-update')).toBeTruthy();
+    expect(view.getAllByRole('button', { name: /Edit color stop/ }).length).toBeGreaterThan(0);
+  });
 });

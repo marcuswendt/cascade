@@ -14,7 +14,6 @@
   import ButtonInput from './components/ButtonInput.svelte';
   import CheckboxInput from './components/CheckboxInput.svelte';
   import FolderGroup from './components/FolderGroup.svelte';
-  import ColorRampEditor from './components/ColorRampEditor.svelte';
   import ExpressionInput from './components/ExpressionInput.svelte';
   import { isKeyable, keyState } from './keyframeGesture';
   import { keyParameterAt, parameterDragSourceFor, parameterGesturesFor } from './parameterRowActions';
@@ -1200,11 +1199,14 @@
                 </ExpressionInput>
               {/key}
             {:else if controlType === 'colorramp'}
-              <ColorRampEditor
-                {prop}
-                id={inputId}
-                onValueChange={(value) => handlePropChange([key, prop], value)}
-              />
+              <!-- Loaded on the first ramp shown: few nodes have one, and it is not worth its weight in first paint. -->
+              {#await import('./components/ColorRampEditor.svelte') then { default: ColorRampEditor }}
+                <ColorRampEditor
+                  {prop}
+                  id={inputId}
+                  onValueChange={(value) => handlePropChange([key, prop], value)}
+                />
+              {/await}
             {:else if controlType === 'image' || (controlType === 'text' && prop.params?.accept)}
               <FileInput
                 {prop}

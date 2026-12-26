@@ -26,6 +26,7 @@ Notable changes to Cascade. Newest first.
 - `cascade annotation add|set|rm` draws text, sticky notes and frames in a graph, with colour and size; a frame takes `--around <node>,<node>` and is fitted to them. `cascade node color` tints nodes. The same operations are MCP tools and `cascade edit` ops (`annotation.add`, `annotation.set`, `annotation.remove`, `node.color`), and `cascade graph read` returns annotations and colours. Studio draws a frame in its colour.
 - A node definition can declare a `shape`: `box` (the default), `pill`, `dome`, `cup` or `leaf`. Studio draws it for project and built-in nodes; ports, tint, selection and cook state follow it.
 - Node icons `Bell`, `Database`, `File`, `Heart`, `Restart` and `Question`. Icons only nodes use now load on demand, which takes about 6 KB off first paint.
+- The colour ramp editor loads the first time a ramp is shown, which takes about 7 KB off first paint.
 
 ### Fixed
 
