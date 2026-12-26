@@ -38,6 +38,7 @@ export const controlNodeRegistrations = Object.freeze([
   lazy("Group", controlDefinitions.groupDefinition, async () => (await controls()).executeGroup),
   lazy("Delete", controlDefinitions.deleteDefinition, async () => (await controls()).executeDelete),
   lazy("Attribute", controlDefinitions.attributeDefinition, async () => (await controls()).executeAttribute),
+  lazy("Material", controlDefinitions.materialDefinition, async () => (await controls()).executeMaterial),
   lazy("AttributePromote", controlDefinitions.attributePromoteDefinition, async () => (await controls()).executeAttributePromote),
   lazy("AttributeTransfer", controlDefinitions.attributeTransferDefinition, async () => (await controls()).executeAttributeTransfer),
   lazy("Resample", controlDefinitions.resampleDefinition, async () => (await controls()).executeResample),

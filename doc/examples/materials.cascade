@@ -1,0 +1,612 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Materials"
+  },
+  "nodes": [
+    {
+      "id": "ball",
+      "module": "cascade.geo.Sphere",
+      "source": "stdlib",
+      "position": [
+        660,
+        0
+      ],
+      "inputs": [
+        {
+          "name": "rows",
+          "defaultValue": 49
+        },
+        {
+          "name": "columns",
+          "defaultValue": 96
+        }
+      ]
+    },
+    {
+      "id": "smooth",
+      "module": "cascade.geo.Normal",
+      "source": "stdlib",
+      "position": [
+        660,
+        232
+      ],
+      "props": {
+        "level": "point"
+      },
+      "inputs": []
+    },
+    {
+      "id": "matte",
+      "module": "cascade.geo.Material",
+      "source": "stdlib",
+      "position": [
+        0,
+        696
+      ],
+      "props": {
+        "setColor": true
+      },
+      "inputs": [
+        {
+          "name": "baseColor",
+          "defaultValue": [
+            0.75,
+            0.16,
+            0.12,
+            1
+          ]
+        },
+        {
+          "name": "roughness",
+          "defaultValue": 1
+        }
+      ]
+    },
+    {
+      "id": "matte_place",
+      "module": "cascade.geo.Transform",
+      "source": "stdlib",
+      "position": [
+        0,
+        928
+      ],
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            -3.5999999999999996,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shiny",
+      "module": "cascade.geo.Material",
+      "source": "stdlib",
+      "position": [
+        440,
+        696
+      ],
+      "props": {
+        "setColor": true
+      },
+      "inputs": [
+        {
+          "name": "baseColor",
+          "defaultValue": [
+            0.75,
+            0.16,
+            0.12,
+            1
+          ]
+        },
+        {
+          "name": "roughness",
+          "defaultValue": 0.25
+        }
+      ]
+    },
+    {
+      "id": "shiny_place",
+      "module": "cascade.geo.Transform",
+      "source": "stdlib",
+      "position": [
+        440,
+        928
+      ],
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            -1.2,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metal",
+      "module": "cascade.geo.Material",
+      "source": "stdlib",
+      "position": [
+        880,
+        696
+      ],
+      "props": {
+        "setColor": true
+      },
+      "inputs": [
+        {
+          "name": "baseColor",
+          "defaultValue": [
+            0.95,
+            0.62,
+            0.22,
+            1
+          ]
+        },
+        {
+          "name": "roughness",
+          "defaultValue": 0.35
+        },
+        {
+          "name": "metallic",
+          "defaultValue": 1
+        }
+      ]
+    },
+    {
+      "id": "metal_place",
+      "module": "cascade.geo.Transform",
+      "source": "stdlib",
+      "position": [
+        880,
+        928
+      ],
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            1.2,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glowing",
+      "module": "cascade.geo.Material",
+      "source": "stdlib",
+      "position": [
+        1320,
+        696
+      ],
+      "props": {
+        "setColor": true
+      },
+      "inputs": [
+        {
+          "name": "baseColor",
+          "defaultValue": [
+            0.05,
+            0.05,
+            0.06,
+            1
+          ]
+        },
+        {
+          "name": "emission",
+          "defaultValue": [
+            0.1,
+            0.55,
+            0.9,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glowing_place",
+      "module": "cascade.geo.Transform",
+      "source": "stdlib",
+      "position": [
+        1320,
+        928
+      ],
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            3.5999999999999996,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "row",
+      "module": "cascade.geo.Merge",
+      "source": "stdlib",
+      "position": [
+        660,
+        1160
+      ],
+      "inputs": []
+    },
+    {
+      "id": "key",
+      "module": "cascade.scene.Light",
+      "source": "stdlib",
+      "position": [
+        1100,
+        1160
+      ],
+      "props": {
+        "type": "distant"
+      },
+      "inputs": [
+        {
+          "name": "direction",
+          "defaultValue": [
+            -0.5,
+            -0.7,
+            -0.8
+          ]
+        },
+        {
+          "name": "intensity",
+          "defaultValue": 0.9
+        }
+      ]
+    },
+    {
+      "id": "rim",
+      "module": "cascade.scene.Light",
+      "source": "stdlib",
+      "position": [
+        1540,
+        1160
+      ],
+      "props": {
+        "type": "point"
+      },
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            -6,
+            4,
+            3
+          ]
+        },
+        {
+          "name": "color",
+          "defaultValue": [
+            0.7,
+            0.82,
+            1,
+            1
+          ]
+        },
+        {
+          "name": "intensity",
+          "defaultValue": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fill",
+      "module": "cascade.scene.Light",
+      "source": "stdlib",
+      "position": [
+        1980,
+        1160
+      ],
+      "props": {
+        "type": "ambient"
+      },
+      "inputs": [
+        {
+          "name": "intensity",
+          "defaultValue": 0.12
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "module": "cascade.scene.Scene",
+      "source": "stdlib",
+      "position": [
+        660,
+        1392
+      ],
+      "inputs": []
+    },
+    {
+      "id": "camera",
+      "module": "cascade.core.Camera",
+      "source": "stdlib",
+      "position": [
+        220,
+        1392
+      ],
+      "props": {
+        "lookAt": true,
+        "resolution": [
+          1600,
+          560
+        ]
+      },
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            0,
+            1.2,
+            13
+          ]
+        },
+        {
+          "name": "lookat",
+          "defaultValue": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "picture",
+      "module": "cascade.geo.Render",
+      "source": "stdlib",
+      "position": [
+        660,
+        1624
+      ],
+      "props": {
+        "size": [
+          1600,
+          560
+        ]
+      },
+      "inputs": []
+    }
+  ],
+  "connections": [
+    [
+      [
+        "ball",
+        0,
+        "geometry"
+      ],
+      [
+        "smooth",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "smooth",
+        0,
+        "geometry"
+      ],
+      [
+        "matte",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "matte",
+        0,
+        "geometry"
+      ],
+      [
+        "matte_place",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "matte_place",
+        0,
+        "geometry"
+      ],
+      [
+        "row",
+        0,
+        "input_0"
+      ]
+    ],
+    [
+      [
+        "smooth",
+        0,
+        "geometry"
+      ],
+      [
+        "shiny",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "shiny",
+        0,
+        "geometry"
+      ],
+      [
+        "shiny_place",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "shiny_place",
+        0,
+        "geometry"
+      ],
+      [
+        "row",
+        1,
+        "input_1"
+      ]
+    ],
+    [
+      [
+        "smooth",
+        0,
+        "geometry"
+      ],
+      [
+        "metal",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "metal",
+        0,
+        "geometry"
+      ],
+      [
+        "metal_place",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "metal_place",
+        0,
+        "geometry"
+      ],
+      [
+        "row",
+        2,
+        "input_2"
+      ]
+    ],
+    [
+      [
+        "smooth",
+        0,
+        "geometry"
+      ],
+      [
+        "glowing",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "glowing",
+        0,
+        "geometry"
+      ],
+      [
+        "glowing_place",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "glowing_place",
+        0,
+        "geometry"
+      ],
+      [
+        "row",
+        3,
+        "input_3"
+      ]
+    ],
+    [
+      [
+        "row",
+        0,
+        "geometry"
+      ],
+      [
+        "scene",
+        0,
+        "input_0"
+      ]
+    ],
+    [
+      [
+        "key",
+        0,
+        "light"
+      ],
+      [
+        "scene",
+        1,
+        "input_1"
+      ]
+    ],
+    [
+      [
+        "rim",
+        0,
+        "light"
+      ],
+      [
+        "scene",
+        2,
+        "input_2"
+      ]
+    ],
+    [
+      [
+        "fill",
+        0,
+        "light"
+      ],
+      [
+        "scene",
+        3,
+        "input_3"
+      ]
+    ],
+    [
+      [
+        "scene",
+        0,
+        "scene"
+      ],
+      [
+        "picture",
+        0,
+        "scene"
+      ]
+    ],
+    [
+      [
+        "camera",
+        0,
+        "camera"
+      ],
+      [
+        "picture",
+        0,
+        "camera"
+      ]
+    ]
+  ]
+}

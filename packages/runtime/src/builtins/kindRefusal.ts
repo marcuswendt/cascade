@@ -9,6 +9,7 @@ const CARRY_BOTH = [
   "cascade.geo.Delete",
   "cascade.geo.Group",
   "cascade.geo.Attribute",
+  "cascade.geo.Material",
   "cascade.geo.AttributePromote",
   "cascade.geo.ForEach",
   "cascade.geo.Piece",

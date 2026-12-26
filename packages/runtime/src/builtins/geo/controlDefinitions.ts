@@ -147,6 +147,28 @@ export const attributeDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const materialDefinition = {
+  apiVersion: 1,
+  label: "Material",
+  description: "Set what faces are made of: matte, shiny, metal or glowing. Seen under a scene's lights, drawn on a graphics card.",
+  category: "adjust",
+  tags: ["shader", "roughness", "metallic", "emission", "colour", "3d", "geometry"],
+  icon: "Palette",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    baseColor: { kind: "data", type: "color", default: [0.72, 0.72, 0.74, 1], description: "Written to Cd when Set Base Color is on." },
+    roughness: { kind: "data", type: "float", default: 1, min: 0, max: 1, description: "1 is matte, near 0 a small sharp highlight. Written to rough." },
+    metallic: { kind: "data", type: "float", default: 0, min: 0, max: 1, description: "1 is metal: highlights take the base colour." },
+    emission: { kind: "data", type: "color", default: [0, 0, 0, 1], description: "The colour faces give off. Written to Ce." },
+  },
+  outputs: geometry,
+  props: {
+    group: { type: "string", default: "", label: "Group", description: "Primitives to change; empty is all. Takes any pattern the Group node's Base Group takes. A packed shape's own material wins." },
+    setColor: { type: "bool", default: false, label: "Set Base Color", description: "Off keeps the colours the geometry has." },
+  },
+} as const satisfies NodeDefinition;
+
 export const attributePromoteDefinition = {
   apiVersion: 1,
   label: "Attribute Promote",
@@ -511,6 +533,7 @@ export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Group", groupDefinition],
   ["cascade.geo.Delete", deleteDefinition],
   ["cascade.geo.Attribute", attributeDefinition],
+  ["cascade.geo.Material", materialDefinition],
   ["cascade.geo.AttributePromote", attributePromoteDefinition],
   ["cascade.geo.AttributeTransfer", attributeTransferDefinition],
   ["cascade.geo.Resample", resampleDefinition],

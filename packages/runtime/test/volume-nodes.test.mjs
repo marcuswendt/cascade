@@ -28,6 +28,7 @@ const CARRIES = {
   "geo.Delete": ["geometry", "geometry"],
   "geo.Group": ["geometry", "geometry"],
   "geo.Attribute": ["geometry", "geometry"],
+  "geo.Material": ["geometry", "geometry"],
   "geo.AttributePromote": ["geometry", "geometry"],
   "geo.ForEach": ["geometry", "geometry"],
   "geo.Piece": ["geometry", "geometry"],

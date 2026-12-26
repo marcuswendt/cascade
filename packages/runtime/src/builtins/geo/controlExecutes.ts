@@ -17,6 +17,7 @@ import { measureGeometry } from "../../geometry/measure.js";
 import { mergePieces, splitPieces, type PieceKind } from "../../geometry/pieces.js";
 import { promoteAttribute, type AttributeReduction } from "../../geometry/promote.js";
 import { resampleGeometry } from "../../geometry/resample.js";
+import { setMaterial } from "../../geometry/setMaterial.js";
 import type {
   attributeDefinition,
   attributePromoteDefinition,
@@ -31,6 +32,7 @@ import type {
   loopDefinition,
   loopEndDefinition,
   loopPieceDefinition,
+  materialDefinition,
   measureDefinition,
   pieceDefinition,
   resampleDefinition,
@@ -85,6 +87,16 @@ export function executeAttribute({ inputs, props, outputs }: NodeExecutionContex
     group: props.group,
     operation: props.operation as AttributeOperation,
   }, source));
+}
+
+export function executeMaterial({ inputs, props, outputs }: NodeExecutionContext<typeof materialDefinition>): void {
+  outputs.geometry.set(setMaterial(inputs.geometry ?? emptyGeometry(3), {
+    group: props.group,
+    color: props.setColor ? inputs.baseColor : undefined,
+    rough: inputs.roughness,
+    metallic: inputs.metallic,
+    glow: inputs.emission,
+  }));
 }
 
 export function executeAttributePromote({ inputs, props, outputs }: NodeExecutionContext<typeof attributePromoteDefinition>): void {

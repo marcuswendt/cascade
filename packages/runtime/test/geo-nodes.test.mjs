@@ -122,6 +122,7 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Group",
       "cascade.geo.Delete",
       "cascade.geo.Attribute",
+      "cascade.geo.Material",
       "cascade.geo.AttributePromote",
       "cascade.geo.AttributeTransfer",
       "cascade.geo.Resample",

@@ -184,6 +184,7 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Group',
       'cascade.geo.Delete',
       'cascade.geo.Attribute',
+      'cascade.geo.Material',
       'cascade.geo.AttributePromote',
       'cascade.geo.AttributeTransfer',
       'cascade.geo.Resample',
