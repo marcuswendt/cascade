@@ -92,7 +92,7 @@ fn shade(normal: vec3f, base: vec3f) -> vec3f {
   out.colour = vec4f(shade(normal, base.rgb) * alpha, alpha);
   return out;
 }
-@fragment fn fragment(in: Varying) -> @location(0) vec4f { return in.colour; }
+@fragment fn fragment(in: Varying) -> @location(0) vec4f { return in.colour * scene.opacity; }
 `;
 
 const MESH_BYTES = 80;

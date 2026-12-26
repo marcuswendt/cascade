@@ -176,6 +176,23 @@ function css(colour: Color): string {
   return `rgba(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)}, ${a})`;
 }
 
+/** The picture before anything is drawn on it: its size, and the background. */
+export function startSurface(options: Pick<RenderOptions, "size" | "background" | "surface">) {
+  const [width, height] = options.size;
+  const canvas = options.surface(
+    Math.max(1, Math.round(width)),
+    Math.max(1, Math.round(height)),
+  );
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("no 2D context on this surface");
+
+  if (options.background && (options.background as unknown as readonly number[])[3]! > 0) {
+    context.fillStyle = css(options.background);
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  return { canvas, context };
+}
+
 /**
  * A scene onto one surface: the background once, then every geometry through
  * the same camera.
@@ -190,19 +207,7 @@ export function renderScene(
   geometry: readonly Geometry[],
   options: RenderOptions,
 ): DrawingSurface {
-  const [width, height] = options.size;
-  const canvas = options.surface(
-    Math.max(1, Math.round(width)),
-    Math.max(1, Math.round(height)),
-  );
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("no 2D context on this surface");
-
-  if (options.background && (options.background as unknown as readonly number[])[3]! > 0) {
-    context.fillStyle = css(options.background);
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
+  const { canvas, context } = startSurface(options);
   const layers = geometry.map((one) =>
     one.packed && options.copies ? options.copies(one, options, canvas) : plainLayer(one),
   );

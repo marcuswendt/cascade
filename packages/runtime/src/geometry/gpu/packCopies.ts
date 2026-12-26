@@ -3,7 +3,7 @@
  * a place for every copy. Which colour and width a copy has is `copies.ts`'s to
  * say in the runtime. No GPU and no DOM here.
  */
-import { PRIMITIVE_KINDS, type Geometry } from '@cascade/contracts';
+import { PRIMITIVE_KINDS, type Color, type Geometry } from '@cascade/contracts';
 import { copyOnlyPoints, holdsSolidShape, numericAttribute, surfaceFaces } from '../shade.js';
 import { packFaces, recentre, type FacePack } from './packFaces.js';
 import { packLines, SEGMENT_WORDS, type LinePack, type LineStyle } from './packLines.js';
@@ -71,9 +71,9 @@ function spatial(geometry: Geometry): Geometry {
   return { ...geometry, point: { P: { storage: 'f64', size: 3, data: wide } } } as Geometry;
 }
 
-export function packShape(shape: Geometry, solid: boolean, style: LineStyle): ShapePack {
+export function packShape(shape: Geometry, solid: boolean, style: LineStyle, fill?: Color): ShapePack {
   const posed = solid ? spatial(shape) : shape;
-  const faces = packFaces(posed);
+  const faces = packFaces(posed, fill);
   const lines = packLines(posed, style, true);
   const strokes = lines?.strokes ?? 0;
   return {

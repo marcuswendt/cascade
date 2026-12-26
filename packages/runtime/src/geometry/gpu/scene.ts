@@ -17,6 +17,8 @@ struct Scene {
   // In pixels, and samples along each side of one.
   size: vec2f,
   samples: u32,
+  // Of each surface and each stroke by itself, so strokes that cross add up.
+  opacity: f32,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 

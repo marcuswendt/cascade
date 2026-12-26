@@ -19,12 +19,12 @@ const LINE_PERCENT = 1;
 interface Compared { name: string; covered: number; over2: number; over16: number; percent: number; largest: number; unpacked: number }
 interface Report { skip?: string; results: Compared[]; errors: string[] }
 
-async function child(mode: string, context: { skip(note: string): never }): Promise<Report> {
+async function child<T = Report>(mode: string, context: { skip(note: string): never }, script = 'viewport-gpu-child'): Promise<T> {
   let failure: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/fixtures/viewport-gpu-child.ts', mode], { timeout: 60_000, cwd: fileURLToPath(new URL('..', import.meta.url)) });
-      const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as Report;
+      const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', `tests/fixtures/${script}.ts`, mode], { timeout: 60_000, cwd: fileURLToPath(new URL('..', import.meta.url)) });
+      const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as T & { skip?: string };
       if (report.skip) return context.skip(`no Dawn adapter here: ${report.skip}`);
       return report;
     } catch (error) {
@@ -67,5 +67,42 @@ describe('the graphics-card view under Dawn', () => {
       expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(1_000);
       expect(percent, `${name}: ${over16} of ${covered} pixels are more than 16 levels out`).toBeLessThanOrEqual(LINE_PERCENT);
     }
+  }, 130_000);
+});
+
+// Render's pictures from the card, brought back over their background.
+describe('drawing a picture on the graphics card', () => {
+  interface Picture extends Omit<Compared, 'percent' | 'unpacked'> { size: number[]; percent2: number; percent16: number }
+  interface Failures { results: { name: string; outcome: string; left: number }[]; errors: string[] }
+
+  it('matches the software picture', async (context) => {
+    const { results, errors } = await child<{ results: Picture[]; errors: string[] }>('images', context, 'draw-image-child');
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(9);
+    expect(results.find(({ name }) => name === '4096')?.size).toEqual([4096, 4096]);
+    for (const { name, covered, percent2, percent16 } of results) {
+      expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(5_000);
+      // Faces alone, or else with lines and dots: dots are the furthest out, for the reason above.
+      if (['transparent background', 'packed copies'].includes(name)) expect(percent2, `${name}: percent more than 2 levels out`).toBeLessThanOrEqual(PERCENT);
+      else expect(percent16, `${name}: percent more than 16 levels out`).toBeLessThanOrEqual(LINE_PERCENT * 2);
+    }
+  }, 130_000);
+
+  it('rejects what it cannot draw, and leaves nothing on the card', async (context) => {
+    const { results, errors } = await child<Failures>('failures', context, 'draw-image-child');
+    expect(errors).toEqual([]);
+    expect(results.filter(({ left }) => left !== 0)).toEqual([]);
+    const stopped = expect.stringMatching(/card stopped/);
+    expect(results.map(({ name, outcome }) => [name, outcome])).toEqual([
+      ['ordinary', 'drawn'],
+      ['too wide', expect.stringMatching(/over this graphics card's limit of \d+ pixels/)],
+      ['too many bytes to hand back', expect.stringMatching(/more than this graphics card can hand back/)],
+      ['too large a geometry', expect.stringMatching(/larger than this graphics card can hold/)],
+      ['refused by the card', expect.stringMatching(/could not draw this: /)],
+      ['ordinary again', 'drawn'],
+      ['lost while drawing', stopped],
+      ['lost before', stopped],
+      ['renderer on a lost device', stopped],
+    ]);
   }, 130_000);
 });

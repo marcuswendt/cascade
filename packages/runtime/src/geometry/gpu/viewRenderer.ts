@@ -41,7 +41,9 @@ export interface ViewRenderer {
   /** `shapes` are the geometry's own, in its order. They must outlast the copies. */
   uploadCopies(pack: CopyPack, shapes: readonly ShapeMesh[]): CopyDraws;
   /** Clears the target, then draws every layer and submits. */
-  draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture): void;
+  draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture, opacity?: number): void;
+  /** Gives back what a picture of the last size took. The next one makes it again. */
+  release(): void;
   destroy(): void;
 }
 
@@ -84,6 +86,10 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
   const sceneUniform = device.createBuffer({ size: SCENE_BYTES, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
   const sceneBind = device.createBindGroup({ layout: sceneLayout, entries: [{ binding: 0, resource: { buffer: sceneUniform } }] });
   let samples: Samples | undefined;
+  const release = () => {
+    samples?.destroy();
+    samples = undefined;
+  };
 
   return {
     uploadFaces: faces.upload,
@@ -108,7 +114,7 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       };
     },
 
-    draw(camera, layers, target) {
+    draw(camera, layers, target, opacity = 1) {
       const { width, height } = target;
       if (!samples?.fits(width, height)) {
         samples?.destroy();
@@ -131,6 +137,7 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       }
       scene[22] = AMBIENT;
       scene.set([width, height], 24);
+      scene[27] = opacity;
       const whole = new Uint32Array(scene.buffer);
       whole[23] = perspective ? 1 : 0;
       whole[26] = samples.each;
@@ -155,9 +162,10 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       device.queue.submit([encoder.finish()]);
     },
 
+    release,
+
     destroy() {
-      samples?.destroy();
-      samples = undefined;
+      release();
       sceneUniform.destroy();
       unmoved.destroy();
       faces.destroy();

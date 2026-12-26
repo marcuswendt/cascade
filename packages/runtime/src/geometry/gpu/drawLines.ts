@@ -217,7 +217,7 @@ fn hidden(at: vec2f, depth: f32) -> bool {
     if (far > 0) { towards = from_ / far; }
     cover = share(in.half - far, towards) - share(-in.half - far, towards);
   }
-  let alpha = in.colour.a * cover;
+  let alpha = in.colour.a * cover * scene.opacity;
   return vec4f(in.colour.rgb * alpha, alpha);
 }
 `;
