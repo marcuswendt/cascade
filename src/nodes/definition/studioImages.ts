@@ -61,9 +61,25 @@ function clean(path: string): string {
 const size = ({ pixels, file, surface }: Kept) =>
   (pixels?.data.byteLength ?? 0) + (file?.byteLength ?? 0) + (surface ? surface.width * surface.height * 4 : 0);
 
+/** Pictures on show from an earlier pass of a loop, which later passes must not push out. */
+const pinned = new Map<string, number>();
+
+/** Keeps a picture until the returned call. Undefined for any other value. */
+export function pinStudioImage(value: unknown): (() => void) | undefined {
+  const path = (value as { path?: unknown } | null | undefined)?.path;
+  const name = typeof path === 'string' ? clean(path) : '';
+  if (!kept.has(name)) return undefined;
+  pinned.set(name, (pinned.get(name) ?? 0) + 1);
+  return () => {
+    const left = (pinned.get(name) ?? 1) - 1;
+    if (left) pinned.set(name, left);
+    else pinned.delete(name);
+  };
+}
+
 function drop(path: string): void {
   const entry = kept.get(path);
-  if (!entry) return;
+  if (!entry || pinned.has(path)) return;
   kept.delete(path);
   bytes -= size(entry);
   if (entry.file && entry.url) URL.revokeObjectURL(entry.url);

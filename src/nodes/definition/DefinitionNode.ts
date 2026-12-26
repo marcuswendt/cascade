@@ -69,6 +69,8 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
 /** What each node was built from, for the loop box that cooks it. */
 const attached = new WeakMap<Node, AttachedDefinition>();
 
+export const attachedTo = (node: Node): AttachedDefinition | undefined => attached.get(node);
+
 /** Nodes that take a picture from the page's own store, so it needs no file behind it. */
 const pageReaders = new WeakSet<object>();
 
@@ -84,7 +86,7 @@ const isTexture = (port: { readonly kind?: string; readonly type?: string }): bo
   port.kind === 'data' && port.type === 'texture';
 
 /** The graph's texture wires, loaded by the first node that has some. Null once the graph closed. */
-async function texturesOf(graph: GraphHost<Node> | undefined): Promise<GraphHost<Node>['textures']> {
+export async function texturesOf(graph: GraphHost<Node> | undefined): Promise<GraphHost<Node>['textures']> {
   if (!graph || graph.textures !== undefined) return graph?.textures;
   const { GraphTextures } = await import('./graphTextures.js');
   // Another node may have made it during the import, or the graph closed.
@@ -221,7 +223,7 @@ export function attachDefinition(
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
     if (loops && graph) {
       const signal = node.cookSignal;
-      return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member), signal, texturesOf);
+      return (await import('./loopRunner.js')).cookLoopBox(node, graph, attachedTo, signal, texturesOf);
     }
     for (const name of definition.capabilities ?? []) {
       if (!capabilities[name]) {

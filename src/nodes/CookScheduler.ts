@@ -139,6 +139,12 @@ export class CookScheduler implements NodeCookScheduler<Node> {
     return () => this.editListeners.delete(listener);
   }
 
+  /** What a person looks at changed, though nothing cooked: viewers read again, and kept frames are old. */
+  viewChanged(): void {
+    for (const listener of this.editListeners) listener();
+    this.emit();
+  }
+
   /** Runs `mark` with the invalidations it makes counted as time, not edits. */
   duringTimeChange(mark: () => void): void {
     this.timeChanges += 1;

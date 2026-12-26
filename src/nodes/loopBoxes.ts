@@ -11,6 +11,7 @@
 import { LOOP_END_MODULE, LOOP_START_MODULE, readLoops } from '../../packages/runtime/src/loopLayout.js';
 import type { Connection } from '../types/node.types.js';
 import type { LoopBlocks, NodeLookup } from './graphHost.js';
+import type { LoopView } from './loopShown.js';
 
 /** What this file needs of a node. Structural, so Node can import it without a cycle. */
 interface BoxNode<N> {
@@ -93,6 +94,11 @@ export function loopAbove<N extends BoxNode<N>>(node: N, blocks = node.loopBlock
   return null;
 }
 
+/** A loop box, or the Loop End of a block that can run. */
+export function isLoop<N extends BoxNode<N>>(node: N, blocks = node.loopBlocks): boolean {
+  return isLoopBox(node) || !!blocks?.bodies.has(node);
+}
+
 /** The outermost loop box around `node`, which cooks it. Null for a node that cooks itself. */
 export function loopOwner<N extends BoxNode<N>>(node: N): N | null {
   let owner: N | null = null;
@@ -102,7 +108,7 @@ export function loopOwner<N extends BoxNode<N>>(node: N): N | null {
 
 /** Every node inside a loop box or block at any depth, or nothing for any other node. Notes and frames do not cook. */
 export function loopMembers<N extends BoxNode<N>>(box: N, blocks = box.loopBlocks): N[] {
-  if (!isLoopBox(box) && !blocks?.bodies.has(box)) return [];
+  if (!isLoop(box, blocks)) return [];
   const members = new Set<N>();
   const collect = (node: N): void => {
     for (const child of [...node.children(), ...blocks?.bodies.get(node) ?? []]) {
@@ -181,6 +187,8 @@ export class LoopCook<N = unknown> {
     readonly members: ReadonlyMap<N, Readonly<Record<string, unknown>>>,
     /** Runs once the values are on the nodes, or were dropped. */
     readonly dispose: () => void = () => {},
+    /** Runs once the values are on the nodes: what a person looks at changes with them. */
+    readonly published: (counts?: LoopView['last']) => void = () => {},
   ) {}
 }
 

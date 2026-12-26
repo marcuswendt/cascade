@@ -18,6 +18,7 @@ import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
 import { LoopCook, LoopMemberError, loopAbove, loopMembers } from '../loopBoxes.js';
 import type { Node } from '../Node.js';
+import { watchPasses } from './loopPasses.js';
 
 /** What Studio attached to a node: see `attachDefinition`. */
 export interface AttachedDefinition {
@@ -127,6 +128,20 @@ function nodeTimeouts(graph: LoadedCascadeGraph, inside: ReadonlyMap<string, Nod
   };
 }
 
+/** What a run only to look may use: it writes no file, and its pictures do not push out the real ones. */
+function lookOnly(capabilities: RuntimeCapabilities | undefined): RuntimeCapabilities | undefined {
+  const assets = capabilities?.assets;
+  if (!assets) return capabilities;
+  const renamed = <V, M extends { suggestedName?: string }, R extends unknown[], T>(keep: ((value: V, metadata: M, ...rest: R) => T) | undefined) =>
+    keep && ((value: V, metadata: M, ...rest: R) => keep(value, { ...metadata, suggestedName: `look-${metadata.suggestedName ?? 'image.png'}` }, ...rest));
+  return { ...capabilities, assets: {
+    ...assets,
+    write: () => Promise.reject(new Error('a run only to look writes no file')),
+    ...(assets.keepImage ? { keepImage: renamed(assets.keepImage) } : {}),
+    ...(assets.keepTexture ? { keepTexture: renamed(assets.keepTexture) } : {}),
+  } };
+}
+
 export async function cookLoopBox(
   box: Node,
   graph: GraphHost<Node>,
@@ -134,6 +149,8 @@ export async function cookLoopBox(
   /** Taken when the cook began: one superseded since then must not start. */
   signal: AbortSignal | null,
   texturesOf: (graph: GraphHost<Node>) => Promise<GraphHost<Node>['textures']>,
+  /** Run only for the pass a person chose: the box's outputs stay, and it stops once it has that pass. */
+  look = false,
 ): Promise<LoopCook<Node>> {
   const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box, attachedTo(member)));
   await Promise.all(members.map(member => member.moduleLoading));
@@ -210,11 +227,16 @@ export async function cookLoopBox(
       ...host,
       nodeCapabilities: ({ id }) => {
         const node = inside.get(id);
-        return node && attachedTo(node)?.capabilities;
+        const capabilities = node && attachedTo(node)?.capabilities;
+        return look ? lookOnly(capabilities) : capabilities;
       },
     },
     values: 'trust',
   });
+  const stop = new AbortController();
+  const abort = (): void => stop.abort(signal?.reason);
+  let watch: ReturnType<typeof watchPasses> | undefined;
+  let unroot: (() => void) | undefined;
   try {
     const seed = box.documentSeed;
     const loaded = await runtime.load({
@@ -229,8 +251,27 @@ export async function cookLoopBox(
     const fps = (graph as { timeline?: { fps?: number } | null }).timeline?.fps;
     const when = { frame: box.currentFrame(), ...(fps ? { fps } : {}) };
     const timeouts = nodeTimeouts(loaded, inside);
-    const result = await Promise.race([loaded.run({ ...when, ...(signal ? { signal } : {}) }), timeouts.exceeded]).finally(timeouts.stop);
+    const valuesOf = (node: Node): Record<string, unknown> => {
+      const cooked = loaded.getOutputs(node.id);
+      return Object.fromEntries(node.outputs
+        .map((port, index) => [port, cooked.get(portName(node, 'output', index))] as const)
+        .filter(([port]) => port.portType !== 'trigger')
+        .map(([port, value]) => [port.name, value]));
+    };
+    const passes = watch = watchPasses(box, members, valuesOf);
+    unroot = textures?.forRun(box, inside).addRoots(() => passes.held());
+    signal?.addEventListener('abort', abort);
+    const result = await Promise.race([loaded.run({
+      ...when,
+      signal: stop.signal,
+      onLoopPass: pass => {
+        passes.pass(pass);
+        if (look && passes.found) stop.abort();
+      },
+    }), timeouts.exceeded]).finally(timeouts.stop);
     signal?.throwIfAborted();
+    const dispose = (): void => { unroot?.(); void runtime.dispose(); };
+    if (look && passes.found) return new LoopCook(new Map(), dispose, passes.publish);
     if (result.status !== 'completed') {
       const failure = result.diagnostics[result.diagnostics.length - 1];
       const member = failure?.path === undefined ? undefined : inside.get(failure.path);
@@ -241,21 +282,19 @@ export async function cookLoopBox(
       throw new LoopMemberError(member, new Error(message.startsWith(named) ? message.slice(named.length) : message));
     }
 
-    const valuesOf = (node: Node): Record<string, unknown> => {
-      const cooked = loaded.getOutputs(node.id);
-      return Object.fromEntries(node.outputs
-        .map((port, index) => [port, cooked.get(portName(node, 'output', index))] as const)
-        .filter(([port]) => port.portType !== 'trigger')
-        .map(([port, value]) => [port.name, value]));
-    };
+    if (look) return new LoopCook(new Map(), dispose, passes.publish);
     const cooked = new Map(members.map(member => [member, valuesOf(member)]));
     for (const [name, value] of Object.entries(valuesOf(box))) {
       box.outputs.find(port => port.name === name)?.setValue(value);
     }
-    return new LoopCook(cooked, () => { void runtime.dispose(); });
+    return new LoopCook(cooked, dispose, passes.publish);
   } catch (error) {
+    watch?.drop();
+    unroot?.();
     // Not awaited: a node past its limit may never finish, and this waits for it.
     void runtime.dispose();
     throw error;
+  } finally {
+    signal?.removeEventListener('abort', abort);
   }
 }

@@ -15,6 +15,7 @@ import {
 } from '../../../packages/runtime/src/textures.js';
 import type { RuntimeTextureStore } from '../../../packages/runtime/src/textures.js';
 import type { GraphHost, GraphTextureCook, GraphTextureStore } from '../graphHost.js';
+import { shownValue } from '../loopShown.js';
 import type { Node } from '../Node.js';
 
 /** Ports that can hold a texture. The rest are never walked: one may hold a million points. */
@@ -143,7 +144,7 @@ export class GraphTextures implements GraphTextureStore<Node> {
 
   private *values(): Iterable<unknown> {
     for (const node of this.graph.nodes) {
-      for (const port of node.outputs) if (mayHold(port.dataType)) yield port.value;
+      for (const port of node.outputs) if (mayHold(port.dataType)) { yield port.value; yield shownValue(node, port); }
       for (const port of node.inputs) if (mayHold(port.dataType)) yield port.value;
     }
   }
