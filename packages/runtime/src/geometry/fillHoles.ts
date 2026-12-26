@@ -17,7 +17,51 @@ interface HalfEdge {
   readonly toVertex: number;
 }
 
-const edgeKey = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},${a}`);
+/** One name for an edge, whichever way it runs. */
+export const edgeKey = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},${a}`);
+
+/**
+ * The loops of edges that only one polygon uses, out of every directed edge of
+ * the polygons. A loop is in the order of the polygon that would close it,
+ * which runs against its edges: its corners are the edges' `to`. With
+ * `counts`, only edges it accepts can be part of a loop.
+ */
+export function edgeLoops<E extends { readonly from: number; readonly to: number }>(edges: readonly E[], counts?: (edge: E) => boolean): E[][] {
+  // Counted without direction, so faces that wind differently still share their edge.
+  const uses = new Map<string, number>();
+  for (const { from, to } of edges) uses.set(edgeKey(from, to), (uses.get(edgeKey(from, to)) ?? 0) + 1);
+  const boundary = edges.filter((edge) => uses.get(edgeKey(edge.from, edge.to)) === 1 && (counts?.(edge) ?? true));
+  const endingAt = new Map<number, E[]>();
+  for (const edge of boundary) {
+    const list = endingAt.get(edge.to);
+    if (list) list.push(edge);
+    else endingAt.set(edge.to, [edge]);
+  }
+
+  const used = new Set<E>();
+  const loops: E[][] = [];
+  for (const first of boundary) {
+    if (used.has(first)) continue;
+    // Walk back along the hole. Reaching a point already on the path closes a
+    // loop there, so holes that touch at a point stay separate.
+    const path: E[] = [];
+    const indexAt = new Map<number, number>();
+    let current: E | undefined = first;
+    while (current) {
+      used.add(current);
+      indexAt.set(current.to, path.push(current) - 1);
+      const from: number = current.from;
+      const start = indexAt.get(from);
+      if (start !== undefined) {
+        const loop = path.splice(start);
+        for (const edge of loop) indexAt.delete(edge.to);
+        loops.push(loop);
+      }
+      current = endingAt.get(from)?.find((edge) => !used.has(edge));
+    }
+  }
+  return loops;
+}
 
 /**
  * Close each hole in a surface of closed polygons with one polygon. A hole is
@@ -32,8 +76,6 @@ const edgeKey = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},$
 export function fillHoles(geometry: Geometry, { maxSides }: FillHolesOptions): Geometry {
   const { primitiveCount, vertexCount, topology } = geometry;
   const { vertexPoints, offsets } = topology;
-  // Counted without direction, so faces that wind differently still share their edge.
-  const uses = new Map<string, number>();
   const edges: HalfEdge[] = [];
   for (let primitive = 0; primitive < primitiveCount; primitive += 1) {
     const kind = primitiveKind(geometry, primitive);
@@ -47,43 +89,11 @@ export function fillHoles(geometry: Geometry, { maxSides }: FillHolesOptions): G
       const toVertex = start + ((index + 1) % count);
       const to = vertexPoints[toVertex]!;
       if (from === to) continue;
-      const key = edgeKey(from, to);
-      uses.set(key, (uses.get(key) ?? 0) + 1);
       edges.push({ from, to, primitive, toVertex });
     }
   }
 
-  // An edge used once is on a hole. Its reverse is what the new polygon uses.
-  const boundary = edges.filter(({ from, to }) => uses.get(edgeKey(from, to)) === 1);
-  const endingAt = new Map<number, HalfEdge[]>();
-  for (const edge of boundary) {
-    const list = endingAt.get(edge.to);
-    if (list) list.push(edge);
-    else endingAt.set(edge.to, [edge]);
-  }
-
-  const used = new Set<HalfEdge>();
-  const loops: HalfEdge[][] = [];
-  for (const first of boundary) {
-    if (used.has(first)) continue;
-    // Walk back along the hole. Reaching a point already on the path closes a
-    // loop there, so holes that touch at a point stay separate.
-    const path: HalfEdge[] = [];
-    const indexAt = new Map<number, number>();
-    let current: HalfEdge | undefined = first;
-    while (current) {
-      used.add(current);
-      indexAt.set(current.to, path.push(current) - 1);
-      const from: number = current.from;
-      const start = indexAt.get(from);
-      if (start !== undefined) {
-        const loop = path.splice(start);
-        for (const edge of loop) indexAt.delete(edge.to);
-        if (maxSides === 0 || loop.length <= maxSides) loops.push(loop);
-      }
-      current = endingAt.get(from)?.find((edge) => !used.has(edge));
-    }
-  }
+  const loops = edgeLoops(edges).filter((loop) => maxSides === 0 || loop.length <= maxSides);
   if (loops.length === 0) return geometry;
 
   const added = loops.reduce((total, loop) => total + loop.length, 0);

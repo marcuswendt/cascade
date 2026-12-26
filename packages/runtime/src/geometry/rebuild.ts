@@ -45,6 +45,24 @@ export class Rebuild {
       this.addPoint(this.at(point), whole(point), loose[point] === 1 && !drop?.(point));
   }
 
+  /** Only the source's points that no primitive uses. */
+  addLoosePoints(keep: (point: number) => boolean): void {
+    loosePointMask(this.source).forEach((loose, point) => {
+      if (loose === 1 && keep(point)) this.addPoint(this.at(point), whole(point), true);
+    });
+  }
+
+  /** Where a new point is; the third axis of a flat geometry is zero. */
+  positionOf(made: number): number[] {
+    return [0, 1, 2].map((axis) => (axis < this.size ? this.position[made * this.size + axis]! : 0));
+  }
+
+  /** What a new point was made from. */
+  sourceOf(made: number): Blend {
+    return this.points[made]!;
+  }
+
+  /** Where a point of the source is. */
   at(point: number): number[] {
     return [this.read(point, 0), this.read(point, 1), this.read(point, 2)];
   }
