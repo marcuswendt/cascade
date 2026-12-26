@@ -12,6 +12,7 @@ import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../../p
 import { unpackError } from '../../../packages/runtime/src/loopWorker/index.js';
 import type { GraphHost } from '../graphHost.js';
 import { LoopCook, LoopMemberError } from '../loopBoxes.js';
+import { loopPlaces } from '../loopViewStore.js';
 import type { Node } from '../Node.js';
 import { showPasses, watchPasses } from './loopPasses.js';
 import type { Values } from './loopFollow.js';
@@ -74,10 +75,16 @@ export async function cookLoopBox(
   look = false,
 ): Promise<LoopCook<Node>> {
   const prepared = await prepareLoop(box, graph, attachedTo, signal);
-  if (loopWorkers.on && !loopWorkers.failed && mayMove(box, prepared) === 'yes') {
-    const cooked = await cookInWorker(box, graph, prepared, signal, look);
-    if (cooked) return cooked;
-    signal?.throwIfAborted();
+  loopPlaces.delete(box);
+  if (loopWorkers.on && !loopWorkers.failed) {
+    const move = mayMove(box, prepared);
+    if (move === 'yes') {
+      loopPlaces.set(box, 'In the background');
+      const cooked = await cookInWorker(box, graph, prepared, signal, look);
+      if (cooked) return cooked;
+      signal?.throwIfAborted();
+      loopPlaces.set(box, 'On the page: it could not run in the background');
+    } else loopPlaces.set(box, `On the page: ${move.nodeId} ${move.reason}`);
   }
   return cookOnPage(box, graph, prepared, attachedTo, signal, texturesOf, look);
 }

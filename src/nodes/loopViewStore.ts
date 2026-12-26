@@ -20,3 +20,6 @@ export interface LoopView<N> {
 
 /** By outermost loop. Typed for use in `loopShown.ts`. */
 export const loopViewStore = new WeakMap<object, unknown>();
+
+/** By outermost loop: where it last cooked, in words for a person. Absent before that, and where there is no choice. */
+export const loopPlaces = new WeakMap<object, string>();

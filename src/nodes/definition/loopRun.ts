@@ -4,6 +4,7 @@
  */
 import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
+import type { PieceMemory } from '../../../packages/runtime/src/pieceMemory.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
 import type { CascadeDocument, CreateRuntimeOptions, DefinitionNodeRegistration, LoadedCascadeGraph, LoopPass, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import type { PlanLoop } from './loopFollow.js';
@@ -136,6 +137,8 @@ export interface LoopHost {
   resolve(moduleId: string): DefinitionNodeRegistration | undefined;
   capabilitiesOf(nodeId: string): RuntimeCapabilities | undefined;
   readonly textures?: CreateRuntimeOptions['textures'];
+  /** What earlier runs of this graph's loops left: an unchanged piece is then not run again, unless it is shown. */
+  readonly pieces?: PieceMemory;
   /** Told of each node just before it runs. */
   started?(nodeId: string): void;
 }
@@ -152,6 +155,7 @@ export interface OpenLoop {
 export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop> {
   const runtime = createRuntime({
     ...(host.textures ? { textures: host.textures } : {}),
+    ...(host.pieces ? { pieces: host.pieces } : {}),
     host: {
       ...createBrowserRuntimeHost({ modules: { resolve: async id => host.resolve(id) ?? null } }),
       nodeCapabilities: ({ id }) => host.capabilitiesOf(id),
@@ -169,6 +173,8 @@ export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop
     const blocked = loaded.preflight()[0];
     if (blocked) throw new LoopFault(blocked.message, memberAt(blocked.path));
     const ports = new Map(plan.outputs.map(node => [node.id, node.ports]));
+    const chosen = new Map(plan.chosen);
+    const showsPiece = (loopId: string, index: number, count: number): boolean => index === Math.min(chosen.get(loopId) ?? count - 1, count - 1);
     return {
       valuesOf(nodeId) {
         const cooked = loaded.getOutputs(nodeId);
@@ -176,7 +182,7 @@ export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop
       },
       async run(signal, onLoopPass) {
         const timeouts = nodeTimeouts(loaded, new Map(plan.limits), host.started);
-        const result = await Promise.race([loaded.run({ ...plan.when, signal, onLoopPass }), timeouts.exceeded]).finally(timeouts.stop);
+        const result = await Promise.race([loaded.run({ ...plan.when, signal, onLoopPass, ...(host.pieces ? { showsPiece } : {}) }), timeouts.exceeded]).finally(timeouts.stop);
         if (result.status === 'completed') return undefined;
         const failure = result.diagnostics[result.diagnostics.length - 1];
         const message = failure?.message ?? `The loop ${result.status}`;

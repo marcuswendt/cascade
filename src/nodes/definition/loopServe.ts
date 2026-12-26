@@ -1,5 +1,6 @@
 /** The worker's side: runs one loop at a time from its plan and sends back every output. `loopThread.ts` is the page's. */
 import { Crossing, packError, type CrossingError, type CrossingMessage } from '../../../packages/runtime/src/loopWorker/index.js';
+import { PieceMemory } from '../../../packages/runtime/src/pieceMemory.js';
 import type { RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { solidKernel } from '../geo/manifoldKernel.js';
 import type { LoopPassInfo } from '../loopViewStore.js';
@@ -45,6 +46,8 @@ const HOST_OF: Readonly<Record<string, RuntimeCapabilities>> = {
 
 export function serveLoops(port: LoopServerPort): void {
   const crossing = new Crossing();
+  /** Of every loop of the graph: a worker serves one graph, and ends with it. */
+  const pieces = new PieceMemory();
   let current: { readonly run: number; readonly stop: AbortController } | undefined;
 
   async function cook(plan: ServedPlan, stop: AbortController, starts: MessagePort): Promise<{ outcome: LoopOutcome; message: CrossingMessage }> {
@@ -54,7 +57,7 @@ export function serveLoops(port: LoopServerPort): void {
     const started = (id?: string): void => starts.postMessage([id, clock()] satisfies NodeStart);
     try {
       // What the plan does not bring is a built-in, which the runtime finds itself.
-      const loop = await openLoop(plan, { resolve: id => modules.get(id), capabilitiesOf: id => HOST_OF[moduleOf.get(id) ?? ''], started });
+      const loop = await openLoop(plan, { resolve: id => modules.get(id), capabilitiesOf: id => HOST_OF[moduleOf.get(id) ?? ''], pieces, started });
       try {
         const last = followPasses(plan.loops, new Map());
         const shown = plan.chosen.length ? followPasses(plan.loops, new Map(plan.chosen), loop.valuesOf) : null;

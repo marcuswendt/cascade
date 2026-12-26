@@ -5,6 +5,7 @@
   import { sharedContextStore, panelLockStore } from '../dockview/renderer';
   import { onDestroy } from 'svelte';
   import { shownValue } from '@/nodes/loopShown';
+  import { loopPlaces } from '@/nodes/loopViewStore';
   import { coerceImageRef } from '@/types/coreTypes';
   import { isStudioImage } from '@/nodes/definition/studioImages';
   import './infoPanel.css';
@@ -161,6 +162,8 @@
   // Reactive buffer info
   $: bufferInfo = looked >= 0 && displayNode ? getBufferInfo(displayNode) : null;
 
+  $: loopPlace = looked >= 0 && displayNode ? loopPlaces.get(displayNode) : undefined;
+
   // Another piece or step of a loop to look at changes the image without a cook of this node.
   let looked = 0;
   let unsubscribe: (() => void) | undefined;
@@ -235,6 +238,12 @@
             <span class="label">Peak Memory</span>
             <span class="value">{formatBytes(displayNode.cookInfo.peakMemory)}</span>
           </div>
+          {#if loopPlace}
+            <div class="info-row">
+              <span class="label">Loop Runs</span>
+              <span class="value">{loopPlace}</span>
+            </div>
+          {/if}
         </div>
       </section>
 

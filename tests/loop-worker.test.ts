@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Graph } from '@/nodes/Graph';
 import { loopViews } from '@/nodes/loopShown';
+import { loopPlaces } from '@/nodes/loopViewStore';
 import { chooseLoopPass } from '@/nodes/definition/loopView';
 import { serveLoops, type LoopServerPort } from '@/nodes/definition/loopServe';
 import { loopWorkers, type LoopWorkerPort } from '@/nodes/definition/loopThread';
@@ -14,6 +15,7 @@ import { clock, watchLimits } from '@/nodes/definition/loopWatch';
 import { channelWorker as channel, type StartedWorker } from './loopChannelWorker.js';
 import type { Geometry } from '../packages/contracts/src/index.js';
 import { sameValue } from '../packages/runtime/src/pieceMemory.js';
+import { RuntimeGraphCook } from '../packages/runtime/src/runtimeGraphCook.js';
 import { cook, edit, loop, open, output, outputs, unsettled, useStudioLibraries, wire, within, type Entry, type Wire } from './studioLoopGraphs.js';
 
 useStudioLibraries();
@@ -124,6 +126,42 @@ describe('a loop on the page and in the worker', () => {
   });
 });
 
+describe('a piece that has not changed', () => {
+  /** How often `move` started in the runtime. */
+  const startsOf = () => {
+    const emit = vi.spyOn(RuntimeGraphCook.prototype as unknown as { emit(event: { type: string; nodeId?: string }): void }, 'emit');
+    return () => emit.mock.calls.splice(0).filter(([event]) => event.type === 'node:start' && event.nodeId === 'move').length;
+  };
+
+  it('is not run again, unless it is the last or the one shown', async () => {
+    const starts = startsOf();
+    const graph = await cooked(plain, true);
+    const first = result(graph);
+    expect(starts()).toBe(6);
+    const again = async () => { graph.getNode('each')!.markDirty(); await cook(graph); return starts(); };
+    expect(await again()).toBe(1);
+    expect(sameValue(result(graph), first)).toBe(true);
+    await chooseLoopPass(graph.getNode('each')!, graph, 2);
+    starts();
+    expect(await again()).toBe(2);
+    expect(sameValue(result(graph), first)).toBe(true);
+    expect([unsettled(graph), started.length]).toEqual([[], 1]);
+  });
+
+  it('runs again when a node in the loop changes, with the result of the page', async () => {
+    const starts = startsOf();
+    const [worker, page] = [await cooked(plain, true), await cooked(plain, false)];
+    starts();
+    for (const graph of [worker, page]) {
+      loopWorkers.on = graph === worker;
+      edit(graph, 'move', 'translate', [0, 2, 0]);
+      await cook(graph);
+      expect(starts()).toBe(6);
+    }
+    expect(sameValue(result(worker), result(page))).toBe(true);
+  });
+});
+
 describe('a chosen pass', () => {
   const nested = cases['a loop in a loop'];
   const show = (graph: Graph, id: string, index: number | null) => chooseLoopPass(graph.getNode(id)!, graph, index);
@@ -159,6 +197,14 @@ describe('a chosen pass', () => {
 });
 
 describe('a loop that cannot go', () => {
+  it('says where it runs, and what keeps it on the page', async () => {
+    const goes = await cooked(plain, true);
+    const stays = await cooked(each('kept', [at('each', 'move', 'Transform', moved), { id: 'kept', module: 'cascade.core.Cache', parent: 'each' }],
+      [g('piece', 'move'), g('move', 'kept', 'value')]), true);
+    expect(loopPlaces.get(goes.getNode('each')!)).toBe('In the background');
+    expect(loopPlaces.get(stays.getNode('each')!)).toBe('On the page: kept keeps its value on the host');
+  });
+
   it('stays on the page for a Feedback', async () => {
     const feedback = await open([loop({ initial: 1, steps: 3 }), within('previous', 'cascade.core.Previous'), out('loop')], [wire('previous', 'value', 'loop-out', 'input')]);
     expect([unsettled(feedback), runs()]).toEqual([[], 0]);

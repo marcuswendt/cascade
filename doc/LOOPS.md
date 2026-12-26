@@ -51,6 +51,10 @@ Select a node inside a loop and the viewer shows a **Piece** control under the p
 
 A loop that holds project nodes, or nodes that cost money, write files or need the server, is not run again just to look.
 
+## Heavy loops
+
+Studio runs a loop over pieces in the background, so the page stays responsive, and it does not run a piece again when nothing about it changed. A loop that holds a project node, a Feedback, or a node that works with files, pictures or the GPU runs on the page. Select the loop and look at **Loop Runs** in Node Info to see where it ran and which node kept it there.
+
 ## Feedback passes
 
 Loop End's `passes` sets how many times the loop runs. 0 gives the geometry back unchanged. Wire it from a node outside the loop, such as Time, to grow something over an animation.

@@ -3,8 +3,8 @@
  * open graph, which runs them one at a time. A loop that cannot go, or whose
  * worker fails, cooks on the page.
  *
- * Off unless asked for, with `?loopWorker=1` or `cascade-loop-worker` set to
- * `1` in the browser's local storage.
+ * `?loopWorker=0`, or `cascade-loop-worker` set to `0` in the browser's local
+ * storage, keeps every loop on the page.
  */
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { Crossing, loopMove, type LoopStays } from '../../../packages/runtime/src/loopWorker/index.js';
@@ -25,18 +25,18 @@ export interface LoopWorkerPort {
   onerror: ((event: { readonly message?: string }) => void) | null;
 }
 
-function askedFor(): boolean {
+function wanted(): boolean {
   try {
     const query = new URLSearchParams(globalThis.location?.search ?? '').get('loopWorker');
-    return (query ?? globalThis.localStorage?.getItem('cascade-loop-worker')) === '1';
+    return (query ?? globalThis.localStorage?.getItem('cascade-loop-worker')) !== '0';
   } catch {
-    return false; // storage the browser refuses
+    return true; // storage the browser refuses
   }
 }
 
 export const loopWorkers = {
   /** Only a page has a thread to keep free: in a worker already, a loop stays where it is. */
-  on: typeof document !== 'undefined' && typeof Worker === 'function' && askedFor(),
+  on: typeof document !== 'undefined' && typeof Worker === 'function' && wanted(),
   start: (): LoopWorkerPort => new Worker(new URL('./loopWorker.ts', import.meta.url), { type: 'module', name: 'cascade-loops' }) as unknown as LoopWorkerPort,
   /** Set once a worker did not start or died: loops then stay on the page until a reload. */
   failed: false,
