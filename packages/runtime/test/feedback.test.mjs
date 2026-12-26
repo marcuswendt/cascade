@@ -514,3 +514,14 @@ test("a history shorter than the cap holds every step", async () => {
   await graph.run();
   assert.deepEqual(graph.getOutput("loop", "history"), [1, 2]);
 });
+
+test("targeting a node inside a Feedback runs the Feedback it belongs to", async () => {
+  // Trap 6: the target's closure left out the enclosing container, and the
+  // main order then filtered the target out, so nothing cooked at all.
+  const runtime = createRuntime({ host: host() });
+  const graph = await runtime.load(counterGraph({ steps: 5, initial: 0 }));
+  const run = await graph.run({ target: { kind: "node", nodeId: "body" } });
+  assert.deepEqual(run.diagnostics, []);
+  assert.equal(graph.getOutput("loop", "result"), 5);
+});
+

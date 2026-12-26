@@ -31,7 +31,7 @@ import { isRemote, preflightDiagnostics } from "./runtimePreflight.js";
 import { noCachePlan, SERIAL_EXECUTION } from "./runtimeTypes.js";
 import type { ActiveRun, CachePlan, ExecutionOptions, RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
 import { graphBoundaries } from "./runtimeMaterialize.js";
-import { cooksAlone, dataDependencies, isGated } from "./runtimeTopology.js";
+import { cooksAlone, dataDependencies, isGated, nearestLoop } from "./runtimeTopology.js";
 
 /**
  * The only preflight code that does not stop a run.
@@ -298,7 +298,13 @@ export abstract class RuntimeGraphBase {
         "runtime/invalid-target",
         `Unknown output ${target.nodeId}.${target.outputName}`,
       );
-    const reachable = this.dataClosure(root.id);
+    let reachable = this.dataClosure(root.id);
+    // A node inside a loop cooks through that loop: the loop's closure joins the
+    // target's, so the loop runs its body and the target's value is the last pass's.
+    for (let loop = nearestLoop(root, this.byId); loop; loop = nearestLoop(loop, this.byId)) {
+      const seen = new Set(reachable.map((node) => node.id));
+      reachable = [...reachable, ...this.dataClosure(loop.id).filter((node) => !seen.has(node.id))];
+    }
     if (reachable.some(isGated))
       misuse(
         "runtime/invalid-target",
