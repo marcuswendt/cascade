@@ -89,7 +89,7 @@ describe('caches and packed copies', () => {
       value = next;
       producer.markDirty();
       await graph.scheduler.flush();
-      expect(seen.at(-1)).toBe(next);
+      expect(seen[seen.length - 1]).toBe(next);
     }
   });
 });

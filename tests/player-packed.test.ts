@@ -46,6 +46,22 @@ describe('packed copies in the player and the exported editor', () => {
     expect(root.textContent).toContain(MESSAGE);
   });
 
+  it('shows the message on its own card under Inspect stages, and the other outputs beside it', async () => {
+    const root = document.createElement('main');
+    document.body.append(root);
+    const outputs = [{ id: 'note', node: 'copies', port: 'note', format: 'json', view: true }];
+    try {
+      await startEditor({ document: graph({ id: 'packed', title: 'Packed', outputs }), registrations: [registration], assets: {}, root });
+      [...root.querySelectorAll('button')].find((item) => item.textContent === 'Inspect stages')!.click();
+      await vi.waitFor(() => expect(root.querySelector('.ce-stage')).not.toBeNull());
+      const cards = [...root.querySelectorAll('.ce-stage .out')].map((card) => card.textContent);
+      expect(cards[0]).toContain(MESSAGE);
+      expect(cards[1]).toContain('here');
+    } finally {
+      root.remove();
+    }
+  });
+
   it('shows the message in the exported editor, for the view and for a PNG export', async () => {
     const root = document.createElement('main');
     document.body.append(root);
