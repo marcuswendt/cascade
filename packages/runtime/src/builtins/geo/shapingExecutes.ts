@@ -2,7 +2,7 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 import { emptyGeometry, type Geometry } from "@cascade/contracts";
 
 import { clipGeometry, type ClipKeep } from "../../geometry/clip.js";
-import { bendGeometry, twistGeometry, type DeformRegion } from "../../geometry/deform.js";
+import { bendGeometry, taperGeometry, twistGeometry, type DeformRegion, type TaperOptions } from "../../geometry/deform.js";
 import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.js";
@@ -11,7 +11,7 @@ import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js"
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, twistDefinition } from "./shapingDefinitions.js";
+import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -134,4 +134,15 @@ export function executeBend({ inputs, props, outputs }: NodeExecutionContext<typ
 export function executeTwist({ inputs, props, outputs }: NodeExecutionContext<typeof twistDefinition>): void {
   const geometry = inputs.geometry ?? emptyGeometry(3);
   outputs.geometry.set(twistGeometry(geometry, { ...regionOf(geometry, { inputs, props }), angle: inputs.angle }));
+}
+
+export function executeTaper({ inputs, props, outputs }: NodeExecutionContext<typeof taperDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(taperGeometry(geometry, {
+    ...regionOf(geometry, { inputs, props }),
+    up: Array.from(inputs.up),
+    scale: inputs.scale,
+    smooth: props.shape === "smooth",
+    across: props.across as TaperOptions["across"],
+  }));
 }

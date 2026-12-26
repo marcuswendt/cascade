@@ -195,6 +195,7 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Mountain',
       'cascade.geo.Bend',
       'cascade.geo.Twist',
+      'cascade.geo.Taper',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });

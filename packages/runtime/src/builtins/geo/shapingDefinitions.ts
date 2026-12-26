@@ -315,6 +315,42 @@ export const twistDefinition = {
   props: regionProps,
 } as const satisfies NodeDefinition;
 
+export const taperDefinition = {
+  apiVersion: 1,
+  label: "Taper",
+  description: "Narrow or widen geometry along an axis.",
+  category: "adjust",
+  tags: ["taper", "narrow", "flare", "cone", "deform", "3d", "geometry"],
+  icon: "Telescope",
+  runsOn: "portable",
+  inputs: {
+    geometry: deformable,
+    scale: { kind: "data", type: "float", default: 0.5, min: 0, description: "Size at the end of the region against its start. At 0 the points meet in a tip; Fuse joins them." },
+    ...region,
+    up: vector([1, 0, 0], "The side that Across calls Up. Only the part square to Direction counts."),
+  },
+  outputs: deformed,
+  props: {
+    shape: {
+      type: "string",
+      default: "linear",
+      label: "Shape",
+      control: "select",
+      options: [{ value: "linear", label: "Linear" }, { value: "smooth", label: "Smooth" }],
+      description: "Linear is a straight slope. Smooth eases in and out, and stays even past the end.",
+    },
+    across: {
+      type: "string",
+      default: "both",
+      label: "Across",
+      control: "select",
+      options: [{ value: "both", label: "Both Ways" }, { value: "up", label: "Along Up" }, { value: "side", label: "Square to Up" }],
+      description: "Which way the size changes. One way alone makes a wedge.",
+    },
+    ...regionProps,
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -326,4 +362,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Mountain", mountainDefinition],
   ["cascade.geo.Bend", bendDefinition],
   ["cascade.geo.Twist", twistDefinition],
+  ["cascade.geo.Taper", taperDefinition],
 ] as const);

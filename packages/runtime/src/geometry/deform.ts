@@ -122,6 +122,28 @@ export function twistGeometry(geometry: Geometry, options: TwistOptions = {}): G
   });
 }
 
+export interface TaperOptions extends DeformRegion {
+  /** Size at the region's end against its start; 0 is a tip. */
+  readonly scale?: number;
+  /** Ease in and out of the change instead of a straight slope. */
+  readonly smooth?: boolean;
+  /** Which way across the axis the size changes. */
+  readonly across?: "both" | "up" | "side";
+}
+
+/** Scale geometry towards or away from the region's axis, more the further along it is. */
+export function taperGeometry(geometry: Geometry, options: TaperOptions = {}): Geometry {
+  const { scale = 0.5, smooth = false, across = "both" } = options;
+  if (!Number.isFinite(scale) || scale < 0) geometryError("taper-scale", `Scale must be zero or more; got ${scale}`);
+  return deform(geometry, options, ({ height, at, rise, side }, length) => {
+    const share = Math.abs(at) / length;
+    const eased = Math.min(1, share);
+    // A slope that runs on past the end stops at the tip, rather than turning inside out.
+    const size = Math.max(0, 1 + (scale - 1) * (smooth ? eased * eased * (3 - 2 * eased) : share));
+    return [height, across === "side" ? rise : rise * size, across === "up" ? side : side * size];
+  });
+}
+
 function radians(degrees: number, code: string): number {
   if (!Number.isFinite(degrees)) geometryError(code, "Angle must be finite");
   return (degrees * Math.PI) / 180;

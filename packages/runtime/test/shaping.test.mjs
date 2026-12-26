@@ -20,6 +20,7 @@ import {
   setGroup,
   subdivideGeometry,
   sweepGeometry,
+  taperGeometry,
   torusGeometry,
   twistGeometry,
 } from "../dist/index.js";
@@ -512,4 +513,23 @@ test("Twist turns the end against the start, counterclockwise seen from the end"
   closeTo(positions(twistGeometry(rail, { ...set, direction: [0, 9, 0], origin: [1, 0, 0] }))[2], [1, 2, 0], "the axis stays");
   assert.ok(Math.abs(volume(twistGeometry(bar(), { angle: 90 })) - 4) < 0.05);
   assert.throws(() => twistGeometry(rail, { angle: NaN }), /Angle must be finite/);
+});
+
+test("Taper narrows towards the end, straight or eased, one way across or both", () => {
+  const rail = outline([1, 0, 1, 1, 0.5, 1, 1, 2, 1, 1, 5, 1, 1, -1, 1], { closed: false }).build();
+  const set = { fit: false, length: 2, scale: 0.5 };
+  const [start, quarter, end, past, before] = positions(taperGeometry(rail, set));
+  closeTo(start, [1, 0, 1]);
+  closeTo(quarter, [0.875, 0.5, 0.875]);
+  closeTo(end, [0.5, 2, 0.5]);
+  closeTo(past, [0.5, 5, 0.5], "past the end");
+  closeTo(before, [1, -1, 1], "before the start");
+  closeTo(positions(taperGeometry(rail, { ...set, both: true }))[4], [0.75, -1, 0.75], "the other side narrows too");
+  closeTo(positions(taperGeometry(rail, { ...set, limit: false }))[3], [0, 5, 0], "unlimited stops at the tip");
+  closeTo(positions(taperGeometry(rail, { ...set, smooth: true }))[1], [1 - 0.5 * 0.15625, 0.5, 1 - 0.5 * 0.15625]);
+  closeTo(positions(taperGeometry(rail, { ...set, across: "up" }))[2], [0.5, 2, 1]);
+  closeTo(positions(taperGeometry(rail, { ...set, across: "side" }))[2], [1, 2, 0.5]);
+  // A frustum: height / 3 times (1 + 1/2 + 1/4).
+  assert.ok(Math.abs(volume(taperGeometry(bar())) - 7 / 3) < 0.01);
+  assert.throws(() => taperGeometry(rail, { scale: -1 }), /Scale must be zero or more/);
 });
