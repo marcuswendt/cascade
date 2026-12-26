@@ -141,9 +141,45 @@ export const clipDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const sweepDefinition = {
+  apiVersion: 1,
+  label: "Sweep",
+  description: "Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.",
+  category: "adjust",
+  tags: ["polywire", "tube", "pipe", "rail", "ribbon", "path", "3d", "geometry"],
+  icon: "Spline",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "The curves: polylines or polygons. Resample beziers first. A point's pscale sizes the section there." },
+    section: { kind: "data", type: "geometry", description: "Cross sections for Shape Cross Section, drawn in XY around the origin; +Y is up." },
+    radius: { kind: "data", type: "float", default: 0.1, description: "Of the round tube; half the width of the ribbon." },
+    columns: { kind: "data", type: "int", default: 8, min: 1, step: 1, description: "Faces around the round tube, at least 3, or across the ribbon." },
+    scale: { kind: "data", type: "float", default: 1, description: "Size of every section." },
+    roll: { kind: "data", type: "float", default: 0, description: "Degrees every section turns about the curve." },
+    twist: { kind: "data", type: "float", default: 0, description: "Degrees added evenly from start to end. A closed curve needs a turn that brings the section back onto itself." },
+    up: vector([0, 0, 0], "Where the section's +Y points at the start. Zero stands it square to the plane the curve bends in."),
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The surface, with attributes from the curve and the section. N is dropped; add a Normal node for a new one." } },
+  props: {
+    shape: {
+      type: "string",
+      default: "round",
+      label: "Shape",
+      control: "select",
+      options: [{ value: "section", label: "Cross Section" }, { value: "round", label: "Round Tube" }, { value: "ribbon", label: "Ribbon" }],
+      description: "What runs along the curve. Cross Section uses the second input.",
+    },
+    stretch: { type: "bool", default: true, label: "Stretch Around Turns", description: "Widen sections in corners so the sides keep their thickness." },
+    endCaps: { type: "bool", default: true, label: "End Caps", description: "Close both ends of an open curve." },
+    reverse: { type: "bool", default: false, label: "Reverse", description: "Turn every face to look the other way." },
+    capGroup: groupName("Cap Group", "Primitive group for the caps."),
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
   ["cascade.geo.Mirror", mirrorDefinition],
   ["cascade.geo.Clip", clipDefinition],
+  ["cascade.geo.Sweep", sweepDefinition],
 ] as const);

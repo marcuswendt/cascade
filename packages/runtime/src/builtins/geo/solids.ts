@@ -51,4 +51,5 @@ export const shapingNodeRegistrations = Object.freeze([
   lazy("Revolve", shapingDefinitions.revolveDefinition, async () => (await shaping()).executeRevolve),
   lazy("Mirror", shapingDefinitions.mirrorDefinition, async () => (await shaping()).executeMirror),
   lazy("Clip", shapingDefinitions.clipDefinition, async () => (await shaping()).executeClip),
+  lazy("Sweep", shapingDefinitions.sweepDefinition, async () => (await shaping()).executeSweep),
 ] as DefinitionNodeRegistration[]);

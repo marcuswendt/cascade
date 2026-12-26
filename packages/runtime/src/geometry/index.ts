@@ -43,5 +43,6 @@ export * from "./revolve.js";
 export * from "./solidKernel.js";
 export * from "./solids.js";
 export * from "./svg.js";
+export * from "./sweep.js";
 export * from "./transform.js";
 export * from "./transform3d.js";

@@ -6,7 +6,8 @@ import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
-import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition } from "./shapingDefinitions.js";
+import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
+import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, sweepDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -53,5 +54,19 @@ export function executeClip({ inputs, props, outputs }: NodeExecutionContext<typ
     origin: Array.from(origin),
     direction: Array.from(direction),
     distance,
+  }));
+}
+
+export function executeSweep({ inputs, props, outputs }: NodeExecutionContext<typeof sweepDefinition>): void {
+  const { geometry, section, up, radius, columns, scale, roll, twist } = inputs;
+  outputs.geometry.set(sweepGeometry(geometry ?? emptyGeometry(3), section ?? undefined, {
+    ...props,
+    shape: props.shape as SweepOptions["shape"],
+    up: Array.from(up),
+    radius,
+    columns,
+    scale,
+    roll,
+    twist,
   }));
 }

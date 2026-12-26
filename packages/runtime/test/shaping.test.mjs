@@ -13,6 +13,8 @@ import {
   primitivePoints,
   readAttribute,
   revolveGeometry,
+  setAttribute,
+  sweepGeometry,
   torusGeometry,
 } from "../dist/index.js";
 import { geoNodeRegistrations } from "../dist/builtins/geo/index.js";
@@ -263,4 +265,78 @@ test("the four nodes cook through their registrations with default values", asyn
   near(volume(await cook("Clip", boxGeometry(), { fill: true })), 0.5);
   for (const name of ["PolyExtrude", "Revolve", "Mirror", "Clip"])
     assert.equal((await cook(name, undefined)).pointCount, 0, `${name} takes an unconnected input`);
+});
+
+const pscale = (geometry, sizes) => setAttribute(geometry, "point", "pscale", { storage: "f64", size: 1, data: Float64Array.from(sizes) });
+const path = (positions, closed = false) => outline(positions, { closed }).build();
+/** A unit square around the origin, drawn either way round. */
+const section = (reversed = false) => path(reversed ? [-0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0, 0.5, -0.5, 0] : [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], true);
+
+test("Sweep makes a solid of a section along a line in any direction, whichever way it was drawn", () => {
+  for (const end of [[0, 0, 2], [0, 2, 0], [0, -2, 0], [2, 0, 0], [0, 0, -2]])
+    for (const reversed of [false, true]) {
+      const result = sweepGeometry(path([0, 0, 0, ...end]), section(reversed), { shape: "section", capGroup: "caps" });
+      near(volume(result), 2);
+      assert.equal(result.primitiveCount, 6);
+      assert.equal(groupIndices(result.primitiveGroups.caps).length, 2);
+    }
+  assert.ok(analyseMesh(sweepGeometry(path([0, 0, 0, 0, 0, 2]), section(), { shape: "section", reverse: true })).volume < 0);
+});
+
+test("Sweep keeps its thickness in corners, open and closed", () => {
+  const elbow = path([0, 0, 0, 4, 0, 0, 4, 4, 0]);
+  near(volume(sweepGeometry(elbow, section(), { shape: "section" })), 8);
+  assert.ok(volume(sweepGeometry(elbow, section(), { shape: "section", stretch: false })) < 7);
+  const frame = sweepGeometry(path([0, 0, 0, 4, 0, 0, 4, 4, 0, 0, 4, 0], true), section(), { shape: "section" });
+  near(volume(frame), 16);
+  assert.equal(frame.primitiveCount, 16, "a closed curve has no caps");
+});
+
+test("Sweep closes a curve that leaves its plane without a jump at the seam", () => {
+  const positions = [];
+  for (let step = 0; step < 48; step += 1) {
+    const angle = (step / 48) * Math.PI * 2;
+    positions.push(3 * Math.cos(angle), 3 * Math.sin(angle), Math.sin(2 * angle));
+  }
+  const result = sweepGeometry(path(positions, true), undefined, { radius: 0.2, columns: 12 });
+  volume(result);
+  const gap = (row, next) => Math.hypot(...getPosition(result, row * 12).map((value, axis) => value - getPosition(result, next * 12)[axis]));
+  const gaps = Array.from({ length: 48 }, (_, row) => gap(row, (row + 1) % 48));
+  assert.ok(gaps[47] < 1.2 * Math.max(...gaps.slice(0, 47)), `the seam is ${gaps[47]}`);
+});
+
+test("Sweep sizes sections by pscale, and a size of zero makes a point", () => {
+  const cone = sweepGeometry(pscale(path([0, 0, 0, 0, 0, 3]), [1, 0]), section(), { shape: "section" });
+  near(volume(cone), 1);
+  assert.equal(cone.pointCount, 5);
+  assert.equal(cone.point.pscale, undefined);
+});
+
+test("Sweep twists by distance and rolls", () => {
+  const spine = path([0, 0, 0, 0, 0, 1, 0, 0, 4]);
+  const at = (options, point) => getPosition(sweepGeometry(spine, undefined, { shape: "ribbon", radius: 1, columns: 1, up: [0, 1, 0], ...options }), point);
+  at({ twist: 360 }, 3).forEach((value, axis) => near(value, [0, 1, 1][axis]));
+  at({ roll: 90 }, 1).forEach((value, axis) => near(value, [0, 1, 0][axis]));
+});
+
+test("Sweep faces a ribbon along its up direction, and takes attributes from both inputs", () => {
+  const spine = setAttribute(path([0, 0, 0, 0, 0, 1]), "point", "heat", { storage: "f64", size: 1, data: Float64Array.of(0, 5) });
+  const ribbon = sweepGeometry(spine, undefined, { shape: "ribbon", up: [0, 1, 0], columns: 2 });
+  assert.equal(ribbon.primitiveCount, 2);
+  assert.deepEqual(values(ribbon, "point", "heat"), [0, 0, 0, 5, 5, 5]);
+  const [a, b, c] = [...primitivePoints(ribbon, 0)].map((point) => getPosition(ribbon, point));
+  assert.ok((b[2] - a[2]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[2] - b[2]) > 0);
+  const tinted = setAttribute(section(), "point", "tint", { storage: "f64", size: 1, data: Float64Array.of(1, 2, 3, 4) });
+  const both = sweepGeometry(spine, tinted, { shape: "section" });
+  assert.deepEqual(values(both, "point", "tint"), [1, 2, 3, 4, 1, 2, 3, 4]);
+  assert.deepEqual(values(both, "point", "heat"), [0, 0, 0, 0, 5, 5, 5, 5]);
+});
+
+test("Sweep skips repeated points and says what it cannot take", () => {
+  near(volume(sweepGeometry(path([0, 0, 0, 0, 0, 0, 0, 0, 2]), section(), { shape: "section" })), 2);
+  assert.equal(sweepGeometry(path([1, 1, 1, 1, 1, 1]), section(), { shape: "section" }).primitiveCount, 0);
+  assert.equal(sweepGeometry(path([0, 0, 0, 0, 0, 2]), undefined, { shape: "section" }).primitiveCount, 0);
+  assert.throws(() => sweepGeometry(curve(), section(), { shape: "section" }), /resample curves first/);
+  assert.throws(() => sweepGeometry(path([0, 0, 0, 0, 0, 2]), undefined, { columns: 2 }), /at least 3/);
+  assert.throws(() => sweepGeometry(path([0, 0, 0, 0, 0, 2]), undefined, { up: [0, 0, 1] }), /Up runs along/);
 });
