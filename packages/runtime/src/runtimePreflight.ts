@@ -21,6 +21,11 @@ export function isRemote(host: RuntimeHost, node: RuntimeNode): boolean {
   );
 }
 
+/** What the host gives this node: its own set when the host has one for it, else the shared one. */
+export function capabilitiesFor(host: RuntimeHost, node: RuntimeNode): RuntimeCapabilities {
+  return host.nodeCapabilities?.({ id: node.id, moduleId: node.moduleId }) ?? host.capabilities;
+}
+
 /**
  * Every reason this host cannot run these nodes, collected rather than
  * thrown. `assertPreflight` is the run path and raises the first of them;
@@ -87,14 +92,16 @@ export function preflightDiagnostics(
           node.id,
           `${node.moduleId} cannot send textures over the server bridge`,
         );
-    } else
-      for (const capability of node.definition.capabilities ?? [])
-        if (!ctx.host.capabilities[capability as NodeCapabilityName])
+    } else if (node.definition.capabilities?.length) {
+      const capabilities = capabilitiesFor(ctx.host, node);
+      for (const capability of node.definition.capabilities)
+        if (!capabilities[capability as NodeCapabilityName])
           push(
             "runtime/missing-capability",
             node.id,
-            `Missing capability ${capability} for ${node.moduleId} (node ${node.id}) — the ${ctx.host.environment} host ${hostProvides(ctx.host)}`,
+            `Missing capability ${capability} for ${node.moduleId} (node ${node.id}) — the ${ctx.host.environment} host ${provides(capabilities)}`,
           );
+    }
   }
   diagnostics.push(...bundleDiagnostics(ctx, nodes));
   return diagnostics;
@@ -181,11 +188,11 @@ function bundleDiagnostics(ctx: PreflightContext, nodes: readonly RuntimeNode[])
  * down. `serverBridge` is left out: it is how a node runs somewhere else,
  * not a capability a definition can declare.
  */
-function hostProvides(host: RuntimeHost): string {
+function provides(capabilities: RuntimeCapabilities): string {
   const supplied = (
-    Object.keys(host.capabilities) as (keyof RuntimeCapabilities)[]
+    Object.keys(capabilities) as (keyof RuntimeCapabilities)[]
   )
-    .filter((name) => name !== "serverBridge" && !!host.capabilities[name])
+    .filter((name) => name !== "serverBridge" && !!capabilities[name])
     .sort();
   return supplied.length
     ? `provides ${supplied.join(", ")}`

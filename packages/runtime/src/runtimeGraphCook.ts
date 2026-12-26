@@ -9,7 +9,7 @@ import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
-import { isRemote } from "./runtimePreflight.js";
+import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
 import { integerProp, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
@@ -310,9 +310,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         ],
       ),
     );
+    const provided = node.definition.capabilities?.length ? capabilitiesFor(this.host, node) : {};
     const capabilityEntries: [NodeCapabilityName, unknown][] = [];
     for (const name of node.definition.capabilities ?? []) {
-      const installed = this.host.capabilities[name];
+      const installed = provided[name];
       if (name === "gpu" && isGpuHost(installed)) {
         await installed.ensure();
         const gpu = installed.forNode(node.id);
@@ -324,7 +325,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         capabilityEntries.push([
           name,
           name === "shell"
-            ? bindShellToRun(this.host.capabilities.shell, signal)
+            ? bindShellToRun(provided.shell, signal)
             : installed,
         ]);
       }

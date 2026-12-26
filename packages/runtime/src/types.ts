@@ -108,6 +108,14 @@ export interface RuntimeCacheStore {
 export interface RuntimeHost {
   readonly environment: "browser" | "server";
   readonly capabilities: RuntimeCapabilities;
+  /**
+   * Capabilities for one node, for a host whose nodes do not all share a set
+   * (libraries that each bring their own `assets`, say). What it returns replaces
+   * `capabilities` for that node, nothing is merged; `undefined` means the node
+   * takes `capabilities`. Preflight and every cook ask, so keep it cheap.
+   * `serverBridge` is always read from `capabilities`.
+   */
+  readonly nodeCapabilities?: (node: { readonly id: string; readonly moduleId: string }) => RuntimeCapabilities | undefined;
   readonly modules: {
     resolve(moduleId: string): Promise<NodeRegistration | null>;
   };

@@ -148,6 +148,36 @@ test("preflight rejects missing capabilities before loading execute", async () =
   assert.deepEqual(loaded, []);
 });
 
+test("a host can give one node its own capabilities; the rest take the shared set", async () => {
+  const seen = {};
+  const node = registration(
+    "project.Shell",
+    { apiVersion: 1, runsOn: "server", capabilities: ["shell"], outputs: {} },
+    async ({ nodeId, capabilities }) => { seen[nodeId] = (await capabilities.shell.run("x", [])).stdout; },
+    [],
+  );
+  const shell = (stdout) => ({ run: async () => ({ code: 0, stdout, stderr: "" }) });
+  const asked = [];
+  const own = { own: { shell: shell("own") }, bare: {} };
+  const load = (ids) => createRuntime({
+    host: {
+      ...createNodeRuntimeHost({ shell: shell("shared"), modules: { resolve: async () => node } }),
+      nodeCapabilities: (item) => { asked.push(item); return own[item.id]; },
+    },
+  }).load(document(ids.map((id) => ({ id, module: "project.Shell" }))));
+
+  const run = await (await load(["own", "shared"])).run();
+  assert.deepEqual(run.diagnostics, []);
+  assert.deepEqual(seen, { own: "own", shared: "shared" });
+  assert.deepEqual(asked[0], { id: "own", moduleId: "project.Shell" });
+
+  // Replaced, not merged: a node given an empty set does not fall back to the shared shell.
+  const [missing] = (await load(["shared", "bare"])).preflight();
+  assert.equal(missing.code, "runtime/missing-capability");
+  assert.equal(missing.path, "bare");
+  assert.match(missing.message, /provides no capabilities/);
+});
+
 test("reports the same missing capability statically, without running", async () => {
   const loaded = [];
   const node = registration(
