@@ -2,12 +2,16 @@
  * A loop box gives the same values in Studio as in the runtime: one
  * document, cooked by both. How the box is scheduled is `loop-boxes.test.ts`.
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Graph } from '@/nodes/Graph';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { moduleNodeFunction } from '@/nodes/definition/projectDefinition';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
+import { exportStudio } from '../src/cli/studioExport.js';
 import { GeometryBuilder, createRuntime, readAttribute } from '../packages/runtime/src/index.js';
 import type { Geometry } from '../packages/contracts/src/index.js';
 import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
@@ -696,3 +700,41 @@ describe('a loop box in Studio and in the runtime', () => {
     });
   });
 });
+
+it('cooks both loops from the document `cascade export --studio` ships', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-studio-loop-'));
+  try {
+    const write = (name: string, text: string) => { fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); fs.writeFileSync(path.join(root, name), text); };
+    write('package.json', '{"name":"loops","type":"module"}');
+    write('studio/index.html', '<html><head></head></html>');
+    write('studio/assets/app.js', '');
+    write('g.cascade', JSON.stringify({
+      version: '0.2',
+      nodes: [
+        { id: 'grid', module: 'cascade.geo.Grid' },
+        { id: 'each', module: 'cascade.geo.ForEach', props: { pieces: 'primitive' } },
+        { id: 'piece', module: 'cascade.geo.Piece', parent: 'each' },
+        { id: 'loop', module: 'cascade.core.Feedback', parent: 'each', inputs: { steps: 2 } },
+        within('previous', 'cascade.core.Previous'),
+        within('move', 'cascade.geo.Transform', { inputs: { translate: [1, 0, 0] } }),
+        within('step', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+        { id: 'out', module: 'cascade.core.Output', parent: 'each', props: { outputIndex: 0 } },
+      ],
+      connections: [
+        wire('grid', 'geometry', 'each', 'geometry'), wire('piece', 'geometry', 'loop', 'initial'),
+        wire('previous', 'value', 'move', 'geometry'), wire('move', 'geometry', 'step', 'input'), wire('loop', 'result', 'out', 'input'),
+      ],
+      editor: { id: 'loops', outputs: [{ id: 'geo', node: 'each', port: 'geometry', format: 'json', view: true }] },
+    }));
+    const { manifest } = await exportStudio(path.join(root, 'g.cascade'), path.join(root, 'site'), path.join(root, 'studio'));
+    const shipped = manifest.graph.document as { nodes: Entry[]; connections: Wire[] };
+    const graph = await open(shipped.nodes, shipped.connections);
+    expect(unsettled(graph)).toEqual([]);
+    // 81 faces of 4 corners, each moved 1 along x in both steps; the grid itself is centred.
+    const x = [...(output(graph, 'each', 'geometry') as Geometry).point.P.data].filter((_, i) => i % 3 === 0);
+    expect(x).toHaveLength(324);
+    expect(x.reduce((sum, value) => sum + value, 0)).toBeCloseTo(648);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}, 60_000);
