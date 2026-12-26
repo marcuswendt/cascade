@@ -31,7 +31,7 @@ import { isRemote, preflightDiagnostics } from "./runtimePreflight.js";
 import { noCachePlan, SERIAL_EXECUTION } from "./runtimeTypes.js";
 import type { ActiveRun, CachePlan, ExecutionOptions, RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
 import { graphBoundaries } from "./runtimeMaterialize.js";
-import { cooksAlone, dataDependencies, isGated, nearestLoop } from "./runtimeTopology.js";
+import { cooksAlone, dataDependencies, isGated, loopLayout, nearestLoop, type LoopLayout } from "./runtimeTopology.js";
 
 /**
  * The only preflight code that does not stop a run.
@@ -55,6 +55,8 @@ function portType(port: { readonly kind: string; readonly type?: string } | unde
 export abstract class RuntimeGraphBase {
   protected graphState: GraphState = "ready";
   protected readonly byId: Map<string, RuntimeNode>;
+  /** Who owns each node: a box or block, for the loops in this graph. */
+  protected readonly loops: LoopLayout;
   protected readonly dataConnectionsByInput: ReadonlyMap<
     string,
     readonly RuntimeConnection[]
@@ -115,6 +117,7 @@ export abstract class RuntimeGraphBase {
   ) {
     this.values = execution.values;
     this.byId = new Map(nodes.map((node) => [node.id, node]));
+    this.loops = loopLayout(nodes, connections);
     this.textures = undefined;
     this.closeTextures = () => {};
     if (nodes.some((node) => hasTexturePorts(node.definition))) {
@@ -314,7 +317,7 @@ export abstract class RuntimeGraphBase {
     let reachable = this.dataClosure(root.id);
     // A node inside a loop cooks through that loop: the loop's closure joins the
     // target's, so the loop runs its body and the target's value is the last pass's.
-    for (let loop = nearestLoop(root, this.byId); loop; loop = nearestLoop(loop, this.byId)) {
+    for (let loop = nearestLoop(root, this.loops); loop; loop = nearestLoop(loop, this.loops)) {
       const seen = new Set(reachable.map((node) => node.id));
       reachable = [...reachable, ...this.dataClosure(loop.id).filter((node) => !seen.has(node.id))];
     }

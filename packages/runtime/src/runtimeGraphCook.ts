@@ -166,7 +166,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
      * execute, which passes its geometry input through as piece 0 of 1.
      */
     if (node.moduleId === PIECE_MODULE) {
-      const owner = nearestLoop(node, this.byId, "foreach");
+      const owner = nearestLoop(node, this.loops, "foreach");
       const piece = owner ? this.pieceState.get(owner.id) : undefined;
       if (piece) {
         node.outputs.set("geometry", piece.value);
@@ -473,7 +473,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   /** A loop container's body: the nodes this run reaches whose nearest loop is it, in order, and its Output 0. */
   protected loopBody(owner: RuntimeNode, runId: string): LoopBody {
     const nodes = this.orderFor(runId).filter(
-      (child) => this.runReachable.has(child.id) && nearestLoop(child, this.byId)?.id === owner.id,
+      (child) => this.runReachable.has(child.id) && nearestLoop(child, this.loops)?.id === owner.id,
     );
     const sink = nodes.find(
       (child) =>

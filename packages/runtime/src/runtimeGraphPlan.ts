@@ -257,12 +257,12 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
   protected loopDescendants(): Set<string> {
     const inside = new Set<string>();
     for (const node of this.nodes)
-      if (nearestLoop(node, this.byId)) inside.add(node.id);
+      if (nearestLoop(node, this.loops)) inside.add(node.id);
     return inside;
   }
 
   /** The nearest ancestor that is a feedback container, or undefined. */
   protected enclosingFeedback(node: RuntimeNode): string | undefined {
-    return nearestLoop(node, this.byId, "feedback")?.id;
+    return nearestLoop(node, this.loops, "feedback")?.id;
   }
 }

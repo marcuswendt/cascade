@@ -11,8 +11,119 @@ export function integerProp(value: unknown): number {
 /** The loop container kinds: their children run once per step or piece, not in the main order. */
 export type LoopKind = "feedback" | "foreach";
 
+/** The open-canvas loop nodes. A block is a Loop, the Loop Pieces wired from it, and the Loop End wired back to it. */
+const LOOP_START_MODULE = "cascade.geo.Loop";
+const LOOP_PIECE_MODULE = "cascade.geo.LoopPiece";
+const LOOP_END_MODULE = "cascade.geo.LoopEnd";
+
+/** A box, or a block's Loop End: the nodes that run a loop's body. */
 export function isLoopContainer(node: RuntimeNode): boolean {
-  return node.definition.container === "feedback" || node.definition.container === "foreach";
+  return node.definition.container === "feedback" || node.definition.container === "foreach" || node.moduleId === LOOP_END_MODULE;
+}
+
+/** The kind of loop a container runs. A Loop End runs by its mode: pieces (For Each) or passes (Feedback). */
+function loopKind(node: RuntimeNode): LoopKind | undefined {
+  if (node.moduleId === LOOP_END_MODULE) return node.props.mode === "feedback" ? "feedback" : "foreach";
+  const container = node.definition.container;
+  return container === "feedback" || container === "foreach" ? container : undefined;
+}
+
+/**
+ * Who directly owns each node's cooking, for one graph. A box's children are
+ * owned by the box. A block's body (its Loop, its Loop Pieces, and everything
+ * downstream of them up to its Loop End) is owned by its Loop End. Wires alone
+ * pair a Loop End with its Loop, so nothing is stored and copy, paste and rename
+ * need nothing special.
+ */
+export interface LoopLayout {
+  readonly byId: ReadonlyMap<string, RuntimeNode>;
+  /** The innermost block holding the node, else its parent. */
+  readonly owner: ReadonlyMap<string, string>;
+}
+
+/** Builds the ownership layout. Throws on a block that cannot run: see the messages. */
+export function loopLayout(
+  nodes: readonly RuntimeNode[],
+  connections: readonly RuntimeConnection[],
+): LoopLayout {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const starts = new Map<string, string>(); // Loop End id -> its Loop id
+  for (const node of nodes) {
+    if (node.moduleId !== LOOP_END_MODULE) continue;
+    const wire = connections.find(
+      (connection) =>
+        connection.kind === "data" &&
+        connection.target.nodeId === node.id &&
+        connection.target.inputName === "loop",
+    );
+    const start = wire ? byId.get(wire.source.nodeId) : undefined;
+    if (!start || start.moduleId !== LOOP_START_MODULE)
+      misuse("runtime/loop-unpaired", `Loop End ${node.id} has no Loop wired into its loop input, so it does not know which block it ends.`);
+    starts.set(node.id, start.id);
+  }
+  const ends = new Map<string, string>(); // Loop id -> its Loop End id
+  for (const [end, start] of starts) {
+    if (ends.has(start))
+      misuse("runtime/loop-two-ends", `Loop ${start} has two Loop Ends, ${ends.get(start)} and ${end}. A block has one.`);
+    ends.set(start, end);
+  }
+  for (const node of nodes)
+    if (node.moduleId === LOOP_START_MODULE && !ends.has(node.id))
+      misuse("runtime/loop-no-end", `Loop ${node.id} has no Loop End wired to it, so its block never finishes.`);
+
+  const successors = new Map<string, string[]>();
+  for (const connection of connections) {
+    if (connection.kind !== "data") continue;
+    const list = successors.get(connection.source.nodeId) ?? [];
+    list.push(connection.target.nodeId);
+    successors.set(connection.source.nodeId, list);
+  }
+  // Forward from each Loop, stopping at its own End. A nested block's End is passed through, so its body joins this one.
+  const bodies = new Map<string, Set<string>>(); // Loop End id -> body, not counting the End
+  for (const [start, end] of ends) {
+    const body = new Set<string>([start]);
+    const stack = [start];
+    while (stack.length) {
+      for (const id of successors.get(stack.pop()!) ?? []) {
+        if (id === end || body.has(id)) continue;
+        body.add(id);
+        stack.push(id);
+      }
+    }
+    bodies.set(end, body);
+  }
+  for (const [end, body] of bodies) {
+    for (const id of body) {
+      const nestedStart = starts.get(id);
+      if (nestedStart !== undefined && !body.has(nestedStart))
+        misuse("runtime/loop-crossed", `A wire leaves block ${end} into the Loop End ${id}, whose Loop is outside the block.`);
+    }
+  }
+  const inBlock = new Set<string>();
+  for (const [end, body] of bodies) {
+    inBlock.add(end);
+    for (const id of body) inBlock.add(id);
+  }
+  for (const connection of connections) {
+    if (connection.kind === "data") continue;
+    if (inBlock.has(connection.source.nodeId) || inBlock.has(connection.target.nodeId))
+      misuse("runtime/loop-trigger", `A trigger wire touches a loop block at ${connection.source.nodeId} or ${connection.target.nodeId}. A trigger cannot reach into a block.`);
+  }
+
+  const owner = new Map<string, string>();
+  for (const node of nodes) {
+    const holding = [...bodies].filter(([, body]) => body.has(node.id)).map(([end]) => end);
+    holding.sort((a, b) => bodies.get(a)!.size - bodies.get(b)!.size);
+    for (let index = 0; index + 1 < holding.length; index += 1) {
+      const outer = bodies.get(holding[index + 1])!;
+      for (const id of bodies.get(holding[index])!)
+        if (!outer.has(id))
+          misuse("runtime/loop-overlap", `Blocks ${holding[index]} and ${holding[index + 1]} overlap without one inside the other, so ${node.id} cannot belong to either.`);
+    }
+    const direct = holding[0] ?? node.parent;
+    if (direct) owner.set(node.id, direct);
+  }
+  return { byId, owner };
 }
 
 /**
@@ -22,28 +133,27 @@ export function isLoopContainer(node: RuntimeNode): boolean {
  */
 export function nearestLoop(
   node: RuntimeNode,
-  byId: ReadonlyMap<string, RuntimeNode>,
+  layout: LoopLayout,
   kind?: LoopKind,
 ): RuntimeNode | undefined {
   const seen = new Set<string>([node.id]);
-  let parentId = node.parent;
-  while (parentId && !seen.has(parentId)) {
-    seen.add(parentId);
-    const parent = byId.get(parentId);
-    if (!parent) return undefined;
-    if (isLoopContainer(parent) && (kind === undefined || parent.definition.container === kind))
-      return parent;
-    parentId = parent.parent;
+  let ownerId = layout.owner.get(node.id);
+  while (ownerId && !seen.has(ownerId)) {
+    seen.add(ownerId);
+    const owner = layout.byId.get(ownerId);
+    if (!owner) return undefined;
+    if (isLoopContainer(owner) && (kind === undefined || loopKind(owner) === kind))
+      return owner;
+    ownerId = layout.owner.get(ownerId);
   }
   return undefined;
 }
 
 /** Every node's nearest loop of any kind, by node id. Nodes with no loop above them are absent. */
-function loopOwners(nodes: readonly RuntimeNode[]): Map<string, string> {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
+function loopOwners(layout: LoopLayout, nodes: readonly RuntimeNode[]): Map<string, string> {
   const owners = new Map<string, string>();
   for (const node of nodes) {
-    const owner = nearestLoop(node, byId);
+    const owner = nearestLoop(node, layout);
     if (owner) owners.set(node.id, owner.id);
   }
   return owners;
@@ -220,9 +330,9 @@ export function dataDependencies(
    * the same loop orders the children only. Projecting it onto that shared
    * container would create a false container-to-itself cycle.
    */
-  const owners = loopOwners(nodes);
   const loopContainers = new Set(nodes.filter(isLoopContainer).map((node) => node.id));
   if (loopContainers.size) {
+    const owners = loopOwners(loopLayout(nodes, connections), nodes);
     const feedbackLineage = (id: string): readonly string[] => [
       ...(loopContainers.has(id) ? [id] : []),
       ...loopChain(id, owners),
