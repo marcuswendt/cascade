@@ -53,6 +53,10 @@
       "types": "./dist/nodeVersions.d.ts",
       "default": "./dist/nodeVersions.js"
     },
+    "./loop-worker": {
+      "types": "./dist/loopWorker/index.d.ts",
+      "default": "./dist/loopWorker/index.js"
+    },
     "./editor": {
       "types": "./dist/editor/index.d.ts",
       "default": "./dist/editor/index.js"
