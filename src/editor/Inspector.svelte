@@ -926,7 +926,7 @@
             class="toggle-button"
             class:active={(annotation.style?.fontWeight || 'normal') === 'bold'}
             on:click={() => {
-              const currentWeight = annotation.style?.fontWeight || 'normal';
+              const currentWeight = annotation?.style?.fontWeight || 'normal';
               handleAnnotationStyleChange('fontWeight', currentWeight === 'bold' ? 'normal' : 'bold');
             }}
             title="Bold"
@@ -937,7 +937,7 @@
             class="toggle-button"
             class:active={(annotation.style?.fontStyle || 'normal') === 'italic'}
             on:click={() => {
-              const currentStyle = annotation.style?.fontStyle || 'normal';
+              const currentStyle = annotation?.style?.fontStyle || 'normal';
               handleAnnotationStyleChange('fontStyle', currentStyle === 'italic' ? 'normal' : 'italic');
             }}
             title="Italic"

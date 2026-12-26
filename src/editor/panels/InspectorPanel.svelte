@@ -79,7 +79,7 @@
     skipAnimation={true}
     {onRecordHistory}
     onAction={onPanelAction}
-    onAnnotationEdited={() => sharedContextStore.update(context => ({ ...context }))}
+    onAnnotationEdited={() => sharedContextStore.update(context => context && { ...context })}
   />
 </div>
 
