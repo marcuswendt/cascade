@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade.geo.CopyToPoints` has Pack and Instance (`pack`): it places one shared shape many times instead of copying it, so a heavy shape on many points stays light. `cascade.geo.Unpack` turns such packed copies into ordinary geometry, the same as copying without it. Transform, Merge, Delete, Group, Attribute, AttributePromote, ForEach, the Loop nodes, Scene and the source of CopyToPoints keep packed copies; every other geometry and scene node refuses them and names `cascade.geo.Unpack`. They cannot be drawn yet: Studio's 3D view says so and shows a dot for each copy, and the player and exported editors refuse them.
 - Studio's 3D view names a selected volume, with its size, and says that volumes are not drawn yet; it looked empty.
 - `cascade.geo.PointsToVolume` turns points or particles into one solid or cloud: a sphere at every point, sized by Radius and `pscale`, melted together as far as Blend reaches. `cascade.geo.ConvertVolume` turns distances into density and density into distances, and the nodes that work on distances now name it when they refuse a density volume.
 - `cascade.geo.VolumeCombine` joins, intersects or subtracts the solids in distance volumes, with a hard edge or a soft join of any width. The two sides may have different voxel sizes and directions.

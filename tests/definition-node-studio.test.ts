@@ -168,6 +168,7 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Transform',
       'cascade.geo.Merge',
       'cascade.geo.CopyToPoints',
+      'cascade.geo.Unpack',
       'cascade.geo.SvgExport',
       'cascade.geo.Render',
       'cascade.geo.FromRects',

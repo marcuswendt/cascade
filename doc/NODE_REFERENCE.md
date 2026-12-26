@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.ConvertVolume`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PointsToVolume`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.VolumeReshape`, `cascade.geo.VolumeSmooth`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.ConvertVolume`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PointsToVolume`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.Unpack`, `cascade.geo.VolumeReshape`, `cascade.geo.VolumeSmooth`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.geo.VolumeCombine`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -1158,6 +1158,7 @@ Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, 
 | --- | --- | --- | --- | --- |
 | `targetGroup` | `string` | `""` |  | Copy onto this point group only; empty means every point. |
 | `useTargetOrientations` | `bool` | `true` |  | Read pscale and N from the target points. A 3D source aims +Z along N and also reads transform, orient, up, v, scale, rot, trans and pivot. |
+| `pack` | `bool` | `false` |  | Place one shared shape many times instead of copying it, so a heavy shape on many points stays light. Unpack turns the copies into ordinary geometry. A source that already holds packed copies has those placed as they are, one level deep, whether this is on or off. |
 
 **Outputs**
 
@@ -2233,6 +2234,24 @@ Runs on `portable`. Category `adjust`. Tags: twist, spiral, screw, deform, 3d, g
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | The moved points. N is dropped; add a Normal node for a new one. |
+
+### `cascade.geo.Unpack`
+
+Unpack — Turn packed copies into ordinary geometry that every node can edit.
+
+Runs on `portable`. Category `adjust`. Tags: packed, instance, copy, expand, points, geometry, 3d.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Packed copies, as Copy to Points makes with Pack and Instance on. Anything else in it passes through unchanged. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Every copy as its own points and faces. A copy passes on its attributes and groups; where the shape has an attribute of the same name, the shape's is kept. |
 
 ### `cascade.geo.VolumeCombine`
 
@@ -3968,7 +3987,7 @@ under `src/nodes/<library>/nodes/`.
 
 ### Geometry — `cascade.geo.*`
 
-**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
+**Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.Unpack` (Turn packed copies into ordinary geometry that every node can edit.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
 
 **Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.), `cascade.geo.ModelFile` (A 3D model from the project as solid geometry: STL, OBJ or GLB, with its normals, texture places, colours and part names.)
 
