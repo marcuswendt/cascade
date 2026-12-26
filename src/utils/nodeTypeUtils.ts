@@ -4,12 +4,13 @@
 
 import type { Node } from '@/nodes/Node';
 import type { GraphHost } from '@/nodes/graphHost';
+import type { LoopCook } from '@/nodes/loopBoxes';
 import { getLibraryIdFromType, nodeClassRegistries, packagePathToType } from './nodeTypePaths.js';
 
 export { getLibraryIdFromType, isStandardLibraryNode, packagePathToType, typeToPackagePath } from './nodeTypePaths.js';
 
 // Node function type - receives the node instance and graph
-export type NodeFunction = (node: Node, graph: GraphHost<Node>) => void | Promise<void>;
+export type NodeFunction = (node: Node, graph: GraphHost<Node>) => void | Promise<void | LoopCook<Node>>;
 
 // Type for class-based node constructors
 export type NodeClass = new (id: string, graph: GraphHost<Node>) => Node;

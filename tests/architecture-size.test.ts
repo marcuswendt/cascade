@@ -168,7 +168,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 132,550 for adding, wiring and moving nodes in loops from the CLI, and Studio's nesting (measured 132,495 before Studio).
 // 26 Dec 2026: 132,600 for the runtime options a host needs to run a loop: per-node capabilities and a supplied texture store (measured 132,575).
 // 26 Dec 2026: 132,800 for Studio scheduling a loop box and its contents as one unit.
-const SOURCE_LINES_CEILING = 132_800;
+// 26 Dec 2026: 133,000 for Studio handing a loop box to the runtime (measured 132,913).
+const SOURCE_LINES_CEILING = 133_000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

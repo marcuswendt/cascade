@@ -2348,7 +2348,7 @@ export class Node {
    * Base implementation calls nodeFunction if set (for code-based nodes).
    * Cook timing is handled automatically by execute().
    */
-  protected onCook(): void | Promise<void> {
+  protected onCook(): void | Promise<void | LoopCook<Node>> {
     // Base implementation calls nodeFunction for code-based nodes
     if (this.nodeFunction) {
       return this.nodeFunction(this, this.graph);

@@ -10,6 +10,7 @@ import type {
 import type { DataType, ParamOptions } from '../../types/node.types.js';
 import { packagePathToType, registerNodeClasses, registerNodeMetadata, type NodeClass, type NodeFunction } from '../../utils/nodeTypeUtils.js';
 import type { GraphHost } from '../graphHost.js';
+import type { AttachedDefinition } from './loopRunner.js';
 import { Node } from '../Node.js';
 import { cookedProps } from '../cookOverrides.js';
 import { gpuLimitShortfall, isGpuHost } from '../../../packages/runtime/src/gpu.js';
@@ -63,6 +64,9 @@ function bundlePortOptions(port: { readonly type?: string; readonly schema?: str
       : port.fields ? { bundleFields: port.fields as BundleFieldDefinitions } : {}),
   };
 }
+
+/** What each node was built from, for the loop box that cooks it. */
+const attached = new WeakMap<Node, AttachedDefinition>();
 
 /** Nodes that take a picture from the page's own store, so it needs no file behind it. */
 const pageReaders = new WeakSet<object>();
@@ -125,6 +129,8 @@ export function attachDefinition(
   if (container === 'subnet' || container === 'feedback' || container === 'foreach' || container === 'array') {
     node.declaredContainer = container;
   }
+  attached.set(node, { registration, capabilities });
+  const loops = container === 'feedback' || container === 'foreach';
 
   for (const [name, input] of Object.entries(definition.inputs ?? {})) {
     if (input.kind === 'trigger') {
@@ -201,6 +207,7 @@ export function attachDefinition(
     // Runtime trigger branches are dormant until an event reaches them. Studio
     // must not turn loading or an ordinary cook into an implicit trigger.
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
+    if (loops && graph) return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member));
     for (const name of definition.capabilities ?? []) {
       if (!capabilities[name]) {
         throw new Error(`${registration.moduleId} requires the Studio ${name} capability`);
