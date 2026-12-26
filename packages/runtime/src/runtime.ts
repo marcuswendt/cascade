@@ -295,7 +295,6 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         "runtime/invalid-input",
         `${nodeId}.${inputName} is not a data input`,
       );
-    this.edits += 1;
     node.inputs[inputName] = inputValue(
       value,
       definition,
@@ -328,7 +327,6 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
       false,
       `${nodeId}.${propName}`,
     );
-    this.edits += 1;
     node.props[propName] = resolved;
     this.rebind(node, propName, resolved);
   }
@@ -373,7 +371,6 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         ]);
       }
     }
-    this.edits += 1;
     for (const [node, name, value] of inputDrafts) node.inputs[name] = value;
     for (const [node, name, value] of propDrafts) {
       node.props[name] = value;

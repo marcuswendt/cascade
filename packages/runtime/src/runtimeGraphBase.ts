@@ -84,7 +84,7 @@ export abstract class RuntimeGraphBase {
   protected skipHitCones = false;
   protected onLoopPass: RunOptions["onLoopPass"];
   protected showsPiece: RunOptions["showsPiece"];
-  /** Counts changes to inputs, props and the clock, so a running loop sees that one happened. */
+  /** Counts changes to the clock, the only edit a running graph takes, so a running loop sees that one happened. */
   protected edits = 0;
   protected readonly memory: PieceMemory;
   protected cacheDrains: Promise<void>[] = [];

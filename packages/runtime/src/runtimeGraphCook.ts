@@ -643,7 +643,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     return this.memory.open(owner.id, loopSignature(owner, inside, body.result, count, {
       loops: this.loops,
       connections: this.connections,
-      common: [this.seed, this.values, this.host.graphFile],
+      common: [this.seed, this.values, this.host.environment, this.host.graphFile],
       output: (nodeId, name) => this.requireNode(nodeId).outputs.get(name),
       input: (nodeId, name) => this.dataInputValue(this.requireNode(nodeId), name),
     }));

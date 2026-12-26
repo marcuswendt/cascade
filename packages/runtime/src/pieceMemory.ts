@@ -30,8 +30,8 @@ const PURE_DESPITE_CAPABILITY: ReadonlySet<string> = new Set(["cascade.geo.Boole
 export interface LoopSignature {
   /** Compared by content: seed, wires, and each body node's id, props and inputs. */
   readonly settings: unknown;
-  /** Compared by identity. */
-  readonly executes: readonly unknown[];
+  /** Each body node's code, by identity. Its loader, because a few core nodes make a new execute function per load. */
+  readonly loaders: readonly unknown[];
   /** Values read from outside the body. */
   readonly outside: readonly unknown[];
 }
@@ -163,7 +163,7 @@ function isPacked(value: object): boolean {
 function sameSignature(record: LoopRecord, next: LoopSignature): boolean {
   const kept = record.signature;
   return (
-    sameItems(kept.executes, next.executes) &&
+    sameItems(kept.loaders, next.loaders) &&
     sameValue(kept.settings, next.settings) &&
     kept.outside.length === next.outside.length &&
     kept.outside.every((value, index) => {
@@ -314,7 +314,7 @@ export function loopSignature(
       body.map((node) => [node.id, node.moduleId, node.parent, node.bypassed, { ...node.props }, ignored.has(node.id) ? null : { ...node.inputs }]),
       wires.map(({ source, target, order, variadicIndex }) => [source.nodeId, source.outputName, target.nodeId, target.inputName, order, variadicIndex]),
     ],
-    executes: body.map((node) => node.execute),
+    loaders: body.map((node) => node.registration.loadExecute),
     outside,
   };
 }
