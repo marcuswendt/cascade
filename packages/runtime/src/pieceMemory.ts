@@ -80,8 +80,8 @@ export class PieceMemory {
     const replaces = forget(record, index);
     if (record.full && !replaces) return;
     const buffers = new Set<ArrayBufferLike>();
-    collect(piece, buffers, 0);
-    if (collect(result, buffers, 0)) record.holdsShapes = true;
+    collectBuffers(piece, buffers, 0);
+    if (collectBuffers(result, buffers, 0)) record.holdsShapes = true;
     let added = 0;
     for (const buffer of buffers) if (!record.buffers.has(buffer)) added += buffer.byteLength;
     let total = this.bytes + added;
@@ -127,7 +127,7 @@ function forget(record: LoopRecord, index: number): boolean {
 }
 
 /** Adds the buffers under `value`; true if it holds packed copies. */
-function collect(value: unknown, buffers: Set<ArrayBufferLike>, depth: number): boolean {
+export function collectBuffers(value: unknown, buffers: Set<ArrayBufferLike>, depth: number): boolean {
   if (typeof value !== "object" || value === null || depth > MAX_DEPTH) return false;
   if (ArrayBuffer.isView(value)) {
     buffers.add(value.buffer);
@@ -135,18 +135,18 @@ function collect(value: unknown, buffers: Set<ArrayBufferLike>, depth: number): 
   }
   let shapes = isPacked(value);
   if (Array.isArray(value)) {
-    for (const item of value) if (typeof item === "object" && collect(item, buffers, depth + 1)) shapes = true;
+    for (const item of value) if (typeof item === "object" && collectBuffers(item, buffers, depth + 1)) shapes = true;
   } else {
     for (const key in value) {
       const item = (value as Record<string, unknown>)[key];
-      if (typeof item === "object" && collect(item, buffers, depth + 1)) shapes = true;
+      if (typeof item === "object" && collectBuffers(item, buffers, depth + 1)) shapes = true;
     }
   }
   return shapes;
 }
 
 /** `PackedCopies`: merging gives one shape object one number, so its shapes are compared by identity. */
-function isPacked(value: object): boolean {
+export function isPacked(value: object): boolean {
   return "shapes" in value && "transforms" in value;
 }
 

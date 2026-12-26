@@ -4,6 +4,7 @@
  * and step a feedback container through its inner nodes.
  */
 import { selectBundleFields, type JsonValue, type NodeCapabilityName, type TriggerEvent } from "@cascade/contracts";
+import { LoopPassError } from "./error.js";
 import { outputValue, runtimeError, settle, snapshot } from "./runtimeValues.js";
 import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
 import { nodeSeed, seededRandom } from "./seed.js";
@@ -36,26 +37,10 @@ const YIELD_EVERY_MS = 50;
 // The runtime compiles without DOM or Node typings; timers exist on every host that runs it.
 declare function setTimeout(handler: () => void, ms: number): unknown;
 
-/**
- * A node's failure inside a loop pass, naming that node and the piece or step
- * it failed on. Only the innermost node names itself: a loop inside a loop
- * passes the error up unchanged rather than wrapping it again. The run puts
- * `nodeId` on its diagnostic as `path`.
- */
-export class LoopPassError extends Error {
-  readonly nodeId: string;
-  constructor(message: string, nodeId: string, cause: unknown) {
-    super(message);
-    this.name = "LoopPassError";
-    this.nodeId = nodeId;
-    (this as { cause?: unknown }).cause = cause;
-  }
-}
-
 function passError(error: unknown, nodeId: string, pass: { readonly kind: "piece" | "step"; readonly index: number }): unknown {
   if (error instanceof LoopPassError) return error;
   const detail = error instanceof Error ? error.message : String(error);
-  return new LoopPassError(`${nodeId} failed on ${pass.kind} ${pass.index}: ${detail}`, nodeId, error);
+  return new LoopPassError(`${nodeId} failed on ${pass.kind} ${pass.index}: ${detail}`, nodeId, error, pass.index);
 }
 
 export abstract class RuntimeGraphCook extends RuntimeGraphPlan {

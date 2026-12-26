@@ -3,7 +3,7 @@
  * plan caches and fusion, cook serially or concurrently, then report.
  */
 import { type CascadeAbortSignal, type Diagnostic, type JsonValue, type TriggerEvent } from "@cascade/contracts";
-import { CascadeRuntimeError } from "./error.js";
+import { CascadeRuntimeError, LoopPassError } from "./error.js";
 import { immutableMap, snapshot } from "./runtimeValues.js";
 import { AutoWriter } from "./autoCache.js";
 import type { RunResult, RunTarget } from "./types.js";
@@ -11,7 +11,7 @@ import { MutableAbortSignal } from "./runtimeAbort.js";
 import { isRemote } from "./runtimePreflight.js";
 import type { QueuedTrigger, RuntimeNode } from "./runtimeTypes.js";
 import { cooksAlone, graphDependencies, topological } from "./runtimeTopology.js";
-import { LoopPassError, RuntimeGraphCook } from "./runtimeGraphCook.js";
+import { RuntimeGraphCook } from "./runtimeGraphCook.js";
 
 export abstract class RuntimeGraphRun extends RuntimeGraphCook {
 
