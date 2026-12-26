@@ -371,7 +371,7 @@ test("Subdivide creases only edges between chosen points", () => {
   const top = Uint8Array.from({ length: 8 }, (_, point) => (getPosition(cube, point)[1] > 0 ? 1 : 0));
   const { bounds } = analyseMesh(subdivideGeometry(cube, { creaseWeight: 3, creasePoints: top, depth: 3 }));
   near(bounds.max[1], 0.5);
-  assert.ok(bounds.min[1] > -0.5 + 0.01 || bounds.min[1] === -0.5);
+  assert.ok(bounds.min[1] > -0.5 + 0.01, `the bottom rounds: ${bounds.min[1]}`);
   const rim = subdivideGeometry(cube, { creaseWeight: 1, creasePoints: top });
   const heights = Array.from({ length: 8 }, (_, point) => getPosition(rim, point)[1]).sort((a, b) => a - b);
   near(heights[7], 0.5);
