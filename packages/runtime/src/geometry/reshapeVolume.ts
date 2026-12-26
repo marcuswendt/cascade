@@ -75,9 +75,29 @@ export function smoothVolume(geometry: Geometry, { radius = 0.1, name = "" }: Sm
     blur(sharp, size, width);
     for (let at = 0; at < data.length; at += 1) data[at]! += sharp[at]!;
     const smooth = cropGrid(grid);
+    const soft = smooth.data.slice();
     redistance(smooth);
+    keepSurface(smooth, soft);
     return closeGrid(volume, smooth);
   });
+}
+
+/**
+ * Beside the surface, the distance a smooth field gives by its own slope.
+ * Measuring again reads the surface as flat pieces, which shows as ripples in
+ * a hollow bend.
+ */
+function keepSurface({ data, size: [a, b, c] }: DistanceGrid, soft: Float32Array): void {
+  const steps = [1, a, a * b] as const;
+  for (let z = 1; z < c - 1; z += 1)
+    for (let y = 1; y < b - 1; y += 1)
+      for (let x = 1; x < a - 1; x += 1) {
+        const at = x + a * (y + b * z);
+        if (!(Math.abs(data[at]!) < 1.5)) continue;
+        const slope = Math.hypot(...steps.map((step) => (soft[at + step]! - soft[at - step]!) / 2));
+        // Where the field hardly slopes, two surfaces meet and the measured distance is the better one.
+        if (slope > 0.3) data[at] = soft[at]! / slope;
+      }
 }
 
 /** The geometry with its chosen volumes replaced. Everything else is shared with the input. */

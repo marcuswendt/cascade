@@ -27,4 +27,23 @@ describe('the volume nodes in Studio', () => {
     expect(solid).toBe(true);
     expect(Math.abs(size! - (1 + 0.6 + 0.03 * Math.PI + (0.004 / 3) * Math.PI))).toBeLessThan(0.01);
   });
+
+  it('smooth a solid and hollow it out', async () => {
+    const graph = new Graph();
+    const types = ['Box', 'MeshToVolume', 'VolumeSmooth', 'VolumeReshape', 'VolumeToMesh'];
+    const [, volume, smooth, shell, mesh] = types.map((type, i) => graph.addNode(`cascade.geo.${type}`, { x: 0, y: i * 100 }));
+    volume.inputs.find((port) => port.name === 'divisions')!.value = 24;
+    smooth.inputs.find((port) => port.name === 'radius')!.value = 0.2;
+    shell.inputs.find((port) => port.name === 'thickness')!.value = 0.15;
+    shell.updateProp('operation', 'shell');
+    for (let i = 1; i < types.length; i += 1) graph.connect(graph.nodes[i - 1].outputs[0], graph.nodes[i].inputs[0]);
+    await graph.execute();
+
+    const { solid, parts, volume: size } = analyseMesh(mesh.outputs[0].value);
+    expect(solid).toBe(true);
+    expect(parts.map((part) => part.cavity).sort()).toEqual([false, true]);
+    // A sharp cube would leave 1 - 0.7 cubed; round corners take a little off.
+    expect(size!).toBeGreaterThan(0.5);
+    expect(size!).toBeLessThan(1 - 0.7 ** 3);
+  });
 });

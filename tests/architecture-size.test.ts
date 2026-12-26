@@ -180,7 +180,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 135,100 for every geometry node carrying a volume or refusing it.
 // 26 Dec 2026: 135,600 for turning a solid into a volume and a volume back into a solid (measured 135,514).
 // 26 Dec 2026: 135,750 for MeshToVolume and VolumeToMesh as nodes.
-const SOURCE_LINES_CEILING = 135_750;
+// 26 Dec 2026: 136,500 for VolumeReshape and VolumeSmooth, and for cutting finely divided hollow solids (measured 136,384).
+const SOURCE_LINES_CEILING = 136_500;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
