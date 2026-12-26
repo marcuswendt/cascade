@@ -20,6 +20,20 @@ export const FACE_BUDGET = 1_500_000;
  */
 const MAX_BOXES = 100_000;
 
+export interface CopyLimits {
+  /** Faces in one redraw, ordinary geometry included. */
+  faces: number;
+  /** Copies drawn as boxes. */
+  boxes: number;
+  /** Copies drawn whole, where that has a limit of its own. */
+  copies?: number;
+}
+
+const SOFTWARE: CopyLimits = { faces: FACE_BUDGET, boxes: MAX_BOXES };
+
+/** The graphics card's: a place takes 64 bytes there, and a shape is drawn from one copy of it. */
+export const CARD: CopyLimits = { faces: 500_000_000, boxes: 1_000_000, copies: 1_000_000 };
+
 export type CopyMode = 'whole' | 'boxes' | 'dots';
 
 export interface CopyPlan {
@@ -29,6 +43,8 @@ export interface CopyPlan {
   /** Faces to draw with every copy whole, and with every copy a box. */
   faces: number;
   boxFaces: number;
+  /** Those of them that are no copy's. */
+  ordinary: number;
   /** What the two numbers count: points, where no shape has a primitive. */
   unit: 'faces' | 'points';
 }
@@ -112,7 +128,7 @@ function withBoxes(geometry: Geometry): Geometry {
   return out;
 }
 
-export function planCopies(geometries: readonly Geometry[], budget = FACE_BUDGET): CopyPlan {
+export function planCopies(geometries: readonly Geometry[], limits: CopyLimits = SOFTWARE): CopyPlan {
   let ordinary = 0;
   let copied = 0;
   let asBoxes = 0;
@@ -134,17 +150,20 @@ export function planCopies(geometries: readonly Geometry[], budget = FACE_BUDGET
   const faces = ordinary + copied;
   const boxFaces = ordinary + asBoxes;
   // Without copies there is nothing to stand in for.
-  const mode = copied === 0 || faces <= budget ? 'whole' : boxFaces <= budget && count <= MAX_BOXES ? 'boxes' : 'dots';
+  const whole = copied === 0 || (faces <= limits.faces && count <= (limits.copies ?? Infinity));
+  const mode = whole ? 'whole' : boxFaces <= limits.faces && count <= limits.boxes ? 'boxes' : 'dots';
   return {
     mode,
     geometries: mode === 'boxes' ? geometries.map(withBoxes) : geometries,
     faces,
     boxFaces,
+    ordinary,
     unit: primitives || ordinary > 0 ? 'faces' : 'points',
   };
 }
 
 function amount(value: number): string {
+  if (value >= 1e9) return `${(value / 1e9).toLocaleString('en', { maximumSignificantDigits: 2 })} billion`;
   return value >= 1_000_000
     ? `${(value / 1_000_000).toLocaleString('en', { maximumSignificantDigits: 2 })} million`
     : value.toLocaleString('en');

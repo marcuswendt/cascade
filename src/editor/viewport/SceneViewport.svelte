@@ -42,7 +42,7 @@
 
   import type { ViewGpu } from './gpu/viewGpu';
   import { gridGeometry, gridPlaneFor, gridSpacing } from './grid';
-  import { copyNote, FACE_BUDGET, planCopies } from './packedDraw';
+  import { CARD, copyNote, type CopyPlan, FACE_BUDGET, planCopies } from './packedDraw';
   import { type ViewportTheme, viewportTheme } from './theme';
   import {
     type StandardView,
@@ -183,14 +183,23 @@
   }
 
   /**
-   * The graphics card draws scenes with shaded faces and no packed copies. Asked
-   * for at the first of those, and once: software draws until it is ready, or for
-   * good where it cannot be used. `waiting` is a scene too large to draw so meanwhile.
+   * The graphics card draws scenes with shaded faces. Asked for at the first that
+   * may have some, and once: software draws until it is ready, or for good where it
+   * cannot be used. `waiting` is a scene too large to draw so meanwhile.
    */
   let card: ViewGpu | undefined;
   let cardAsked: 'no' | 'pending' | 'answered' = 'no';
   let waiting = false;
   let gone = false;
+  const spatial = (geometry: Geometry) => (geometry.point.P?.size ?? 0) > 2;
+
+  /** How the card draws the scene's copies. Counting a million of them on every redraw would slow an orbit. */
+  let cardPlan: { scene: Scene; version: number; plan: CopyPlan } | undefined;
+  function planForCard(drawn: readonly Geometry[]): CopyPlan {
+    if (cardPlan?.scene !== scene || cardPlan.version !== version) cardPlan = { scene, version, plan: planCopies(drawn, CARD) };
+    return cardPlan.plan;
+  }
+
   function askForCard(): void {
     cardAsked = 'pending';
     void import('./gpu/viewGpu')
@@ -266,8 +275,8 @@
       budget -= geometry.primitiveCount;
     }
 
-    if (!shadeAsked && drawn.some((geometry) => geometry.packed || (geometry.point.P?.size ?? 0) > 2)) askForShade();
-    const solid = drawn.some((geometry) => (geometry.point.P?.size ?? 0) > 2) && !drawn.some((geometry) => geometry.packed);
+    if (!shadeAsked && drawn.some((geometry) => geometry.packed || spatial(geometry))) askForShade();
+    const solid = drawn.some((geometry) => spatial(geometry) || geometry.packed?.shapes.some(spatial));
     if (solid && cardAsked === 'no') askForCard();
 
     const perPixel = worldPerPixel(view, pixelSize);
@@ -295,9 +304,10 @@
     waiting = false;
     try {
       // Asked for every scene: one it does not draw lets go of the last.
-      onCard = !!card?.draw({ camera, grid: ground[0], layers: drawn, style, version });
-      const plan = planCopies(drawn);
-      waiting = solid && cardAsked === 'pending' && plan.faces > FACE_BUDGET;
+      let plan = card && planForCard(drawn);
+      onCard = !!card?.draw({ camera, grid: ground[0], layers: plan!.geometries, dots: plan!.mode === 'dots', style, version });
+      if (!plan || !onCard) plan = planCopies(drawn);
+      waiting = solid && cardAsked === 'pending' && plan.ordinary > FACE_BUDGET;
       const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);
       if (!onCard) paint(waiting ? ground : [...ground, ...shown], plan.mode === 'dots' ? undefined : drawing?.copies);
       packedNote =

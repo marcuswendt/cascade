@@ -29,9 +29,21 @@ vi.mock('@/editor/viewport/gpu/viewRenderer', () => {
     createViewRenderer: async () => ({
       uploadFaces: upload('faces'),
       uploadLines: upload('lines'),
-      draw: (_: unknown, layers: { faces?: object; lines?: object }[]) => {
+      uploadCopies: (pack: { groups: { shape: number }[] }, shapes: { faces?: object; lines?: object }[]) => {
+        const made = upload('copies')() as { destroy(): unknown };
+        const users = pack.groups.flatMap(({ shape }) => [shapes[shape]!.faces, shapes[shape]!.lines]).filter((mesh) => !!mesh);
+        const usable = () => users.every((mesh) => card.live.has(mesh!));
+        expect(usable()).toBe(true);
+        const { destroy } = made;
+        // Its shapes must outlast it.
+        return Object.assign(made, { usable, destroy: () => (expect(usable()).toBe(true), destroy()) });
+      },
+      draw: (_: unknown, layers: { faces?: object; lines?: object; copies?: object & { usable(): boolean } }[]) => {
         card.draws += 1;
-        for (const { faces, lines } of layers) for (const mesh of [faces, lines]) if (mesh) expect(card.live.has(mesh)).toBe(true);
+        for (const { faces, lines, copies } of layers) {
+          for (const mesh of [faces, lines, copies]) if (mesh) expect(card.live.has(mesh)).toBe(true);
+          if (copies) expect(copies.usable()).toBe(true);
+        }
       },
       destroy: () => {},
     }),
@@ -146,14 +158,67 @@ describe('the 3D view on the graphics card', () => {
     expect(context.unconfigure).toHaveBeenCalled();
   });
 
-  it('leaves lines, flat scenes and packed copies to software, and keeps nothing of them', async () => {
+  it('leaves lines, flat scenes and copies of lines to software, and keeps nothing of them', async () => {
     const view = await open();
     const draw = (...layers: Geometry[]) => view.draw({ camera: camera(), layers, style: style(), version: 1 });
     expect(draw(sheet())).toBe(true);
     expect(draw(lineShape())).toBe(false);
     expect(card.live.size).toBe(0);
     draw(sheet());
-    expect(draw(sheet(), packedGeometry())).toBe(false);
+    expect(draw(packedGeometry())).toBe(false);
+    expect(card.live.size).toBe(0);
+    expect(draw(sheet(), packedGeometry())).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('uploads a shape once for all that use it, and frees it with the last of them', async () => {
+    const view = await open();
+    const shape = sheet();
+    const [first, second] = [packedGeometry({ shapes: [shape] }), packedGeometry({ shapes: [shape, sheet(2)], shape: [0, 1] })];
+    const draw = (layers: Geometry[], version = 1, red = 1) => view.draw({ camera: camera(), layers, style: style(red), version });
+    expect(draw([first, second])).toBe(true);
+    expect(card.uploads).toEqual(['faces', 'faces', 'copies', 'copies']);
+    card.uploads.length = 0;
+    for (let i = 0; i < 3; i += 1) draw([first, second]);
+    expect(card.uploads).toEqual([]);
+    draw([first]);
+    expect(card.live.size).toBe(2);
+    draw([packedGeometry({ shapes: [shape], shape: [0] })]);
+    expect(card.uploads).toEqual(['copies']);
+    expect(card.live.size).toBe(2);
+    draw([first], 2);
+    expect(card.uploads).toEqual(['copies', 'faces', 'copies']);
+    draw([first], 2, 0);
+    expect(card.uploads.length).toBe(5);
+    expect(card.live.size).toBe(2);
+    draw([sheet()], 2);
+    expect(card.live.size).toBe(1);
+    view.destroy();
+    expect(card.live.size).toBe(0);
+  });
+
+  it('draws what stands beside the copies, and their points alone when they are to be dots', async () => {
+    const view = await open();
+    const geometry = packedGeometry({ shapes: [sheet()], line: true });
+    const scene = { camera: camera(), layers: [geometry], style: style(), version: 1 };
+    view.draw(scene);
+    expect(card.uploads).toEqual(['faces', 'lines', 'copies']);
+    card.uploads.length = 0;
+    expect(view.draw({ ...scene, dots: true })).toBe(true);
+    expect(card.uploads).toEqual(['lines']);
+    expect(card.live.size).toBe(1);
+    view.draw(scene);
+    expect(card.live.size).toBe(3);
+  });
+
+  it('gives software copies whose places are over the limit', async () => {
+    card.limit = 1000;
+    card.capabilities.gpu = { ensure: async () => {}, device: device() };
+    const view = await open();
+    const draw = (count: number) =>
+      view.draw({ camera: camera(), layers: [packedGeometry({ shapes: [sheet()], shape: new Array<number>(count).fill(0) })], style: style(), version: 1 });
+    expect(draw(15)).toBe(true);
+    expect(draw(16)).toBe(false);
     expect(card.live.size).toBe(0);
     expect(warn).not.toHaveBeenCalled();
   });

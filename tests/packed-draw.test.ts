@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGeometry, PRIMITIVE_KINDS, type Geometry } from '../packages/contracts/src/index';
-import { boxOf, copyNote, planCopies } from '@/editor/viewport/packedDraw';
+import { boxOf, CARD, copyNote, planCopies } from '@/editor/viewport/packedDraw';
 import { lineShape, packedGeometry } from './packed-fixture';
 
 /** `faces` quads in a row, wound as polygons. */
@@ -63,48 +63,58 @@ describe('the box standing in for a shape', () => {
 });
 
 describe('choosing how copies are drawn', () => {
+  const limits = (faces: number) => ({ faces, boxes: 100_000 });
   const sphere = strip(100);
 
   it('draws them whole up to the budget, ordinary geometry counted', () => {
-    expect(planCopies([copies(sphere, 10)], 1000).mode).toBe('whole');
-    const beside = planCopies([copies(sphere, 10, true)], 1000);
+    expect(planCopies([copies(sphere, 10)], limits(1000)).mode).toBe('whole');
+    const beside = planCopies([copies(sphere, 10, true)], limits(1000));
     expect([beside.mode, beside.faces]).toEqual(['boxes', 1001]);
   });
 
   it('swaps only the shapes for boxes over it, and says why', () => {
     const geometry = copies(sphere, 11);
-    const plan = planCopies([geometry], 1000);
+    const plan = planCopies([geometry], limits(1000));
     expect([plan.mode, plan.faces, plan.boxFaces]).toEqual(['boxes', 1100, 66]);
     expect(plan.geometries[0]!.packed!.shapes[0]).toBe(boxOf(sphere));
     expect(plan.geometries[0]!.packed!.transforms).toBe(geometry.packed!.transforms);
     expect(plan.geometries[0]!.point).toBe(geometry.point);
-    expect(planCopies([geometry], 1000).geometries[0]).toBe(plan.geometries[0]);
+    expect(planCopies([geometry], limits(1000)).geometries[0]).toBe(plan.geometries[0]);
     expect(copyNote(plan)).toBe(', shown as boxes: 1,100 faces is too many to draw here');
   });
 
   it('falls to dots when the boxes are too many as well', () => {
-    const plan = planCopies([copies(sphere, 200)], 1000);
+    const plan = planCopies([copies(sphere, 200)], limits(1000));
     expect(plan.mode).toBe('dots');
     expect(copyNote(plan)).toBe(', shown as dots: even as boxes, 1,200 faces is too many to draw here');
   });
 
   it('shows dots past 100,000 copies, however cheap their boxes', () => {
-    expect(planCopies([copies(sphere, 100_000)], 700_000).mode).toBe('boxes');
-    expect(planCopies([copies(sphere, 100_001)], 700_000).mode).toBe('dots');
+    expect(planCopies([copies(sphere, 100_000)], limits(700_000)).mode).toBe('boxes');
+    expect(planCopies([copies(sphere, 100_001)], limits(700_000)).mode).toBe('dots');
   });
 
   it('says millions in words, and points for copies of bare points', () => {
-    expect(copyNote(planCopies([copies(sphere, 504)], 40_000))).toContain('50,400 faces');
+    expect(copyNote(planCopies([copies(sphere, 504)], limits(40_000)))).toContain('50,400 faces');
     expect(copyNote(planCopies([copies(strip(5040), 10_000)]))).toContain('50 million faces');
-    const points = planCopies([copies(cloud(Array.from({ length: 300 }, (_, i) => i)), 20)], 1000);
+    const points = planCopies([copies(cloud(Array.from({ length: 300 }, (_, i) => i)), 20)], limits(1000));
     expect([points.mode, points.unit, points.faces]).toEqual(['boxes', 'points', 2000]);
   });
 
   it('leaves geometry without copies whole, however large', () => {
     const plain = strip(20);
-    const plan = planCopies([plain], 10);
+    const plan = planCopies([plain], limits(10));
     expect([plan.mode, plan.geometries[0]]).toEqual(['whole', plain]);
     expect(copyNote(plan)).toBe('');
     expect(planCopies([copies(lineShape(), 3)]).mode).toBe('whole');
+  });
+
+  it('gives the graphics card far more, and still a limit on faces and on copies', () => {
+    expect(planCopies([copies(sphere, 1_000_000)], CARD).mode).toBe('whole');
+    expect(planCopies([copies(sphere, 1_000_001)], CARD).mode).toBe('dots');
+    const heavy = planCopies([copies(strip(6000), 100_000)], CARD);
+    expect(copyNote(heavy)).toContain('shown as boxes: 600 million faces');
+    expect(copyNote(planCopies([copies(strip(5000), 300_000)], CARD))).toContain('1.5 billion faces');
+    expect(planCopies([copies(sphere, 10, true)], CARD).ordinary).toBe(1);
   });
 });

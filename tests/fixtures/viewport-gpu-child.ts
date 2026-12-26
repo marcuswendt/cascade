@@ -5,12 +5,14 @@ import { packFaces } from '../../src/editor/viewport/gpu/packFaces';
 import { isSolid, packCopies, packShape } from '../../src/editor/viewport/gpu/packCopies';
 import { packLines, type LineStyle } from '../../src/editor/viewport/gpu/packLines';
 import { createViewRenderer, type ViewLayer } from '../../src/editor/viewport/gpu/viewRenderer';
+import { boxOf } from '../../src/editor/viewport/packedDraw';
 import { gridGeometry } from '../../src/editor/viewport/grid';
 import { defaultView, viewCameraFor, worldPerPixel, type ViewState } from '../../src/editor/viewport/viewCamera';
 import { renderScene } from '../../packages/runtime/src/geometry/render';
 import { solidShader } from '../../packages/runtime/src/geometry/shade';
 import { packedLayer } from '../../packages/runtime/src/geometry/copies';
 import { unpack } from '../../packages/runtime/src/geometry/unpack';
+import { packedGeometry } from '../packed-fixture';
 import { copyLineScenes, copyScenes } from './viewport-gpu-copies';
 import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-gpu-shapes';
 
@@ -21,6 +23,7 @@ import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-g
 //   faces [folder]  every scene drawn both ways and compared; pictures to the folder
 //   lines [folder]  the same for lines, dots and the grid
 //   copies, copy-lines [folder]  the same for packed copies, also against the scene unpacked
+//   copy-bench      ten and a hundred thousand spheres, then boxes to a million
 //   line-bench      a hundred thousand and a million segments
 //   bench           a frame of a million faces, median ms
 const [, , mode = 'faces', folder] = process.argv;
@@ -242,7 +245,7 @@ const held: { destroy(): void }[] = [];
 function uploaded(geometry: Geometry, style: LineStyle): ViewLayer {
   if (geometry.packed) {
     const shapes = geometry.packed.shapes.map((shape) => packShape(shape, isSolid(geometry), style));
-    const pack = packCopies(geometry, shapes, style);
+    const pack = packCopies(geometry, shapes.map(({ facts }) => facts), style);
     const meshes = shapes.map(({ faces, lines }) => ({ faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines) }));
     const drawn = renderer.uploadCopies(pack, meshes);
     held.push(drawn, ...meshes.flatMap(({ faces, lines }) => [faces ?? [], lines ?? []].flat()));
@@ -279,6 +282,34 @@ if (!mode.endsWith('bench')) {
     results.push(fine ? { unpacked: loose, ...(await compare(`${name} fine`, finer(geometry, camera, size, style, fine), card, width, height)), name, direct: direct.percent } : { ...direct, unpacked: loose });
   }
   console.log(JSON.stringify({ results, errors }));
+} else if (mode === 'copy-bench') {
+  const texture = target(750, 1332);
+  const times = [];
+  const style = { stroke: [1, 1, 1, 1] as const, strokeWidth: 1, pointRadius: 1.5, drawPoints: true };
+  for (const [name, shape, count] of [['sphere', sphere(100, 51), 10_000], ['sphere', sphere(100, 51), 100_000], ['box', boxOf(sphere(8, 5)), 300_000], ['box', boxOf(sphere(8, 5)), 1_000_000]] as const) {
+    const side = Math.ceil(Math.cbrt(count));
+    const geometry = packedGeometry({ shapes: [shape], shape: new Array<number>(count).fill(0) });
+    const places = geometry.point.P!.data as Float32Array;
+    for (let i = 0; i < count; i += 1) places.set([i % side, Math.floor(i / side) % side, Math.floor(i / side / side)].map((at) => (at / side - 0.5) * 4), i * 3);
+    geometry.packed!.transforms.forEach((_, i, all) => (all[i]! *= 1.2 / side));
+    const started = performance.now();
+    const layer = uploaded(geometry, style);
+    await device.queue.onSubmittedWorkDone();
+    const ready = performance.now();
+    const frames: number[] = [];
+    for (let i = 0; i < 9; i += 1) {
+      const from = performance.now();
+      renderer.draw(viewCameraFor({ ...defaultView(false), yaw: i * 9, pitch: -25, distance: 7 }, [750, 1332]), [layer], texture);
+      await pixels(texture);
+      frames.push(performance.now() - from);
+    }
+    const first = frames.shift()!;
+    frames.sort((a, b) => a - b);
+    times.push({ name, count, faces: count * shape.primitiveCount, readyMs: ready - started, firstMs: first, medianMs: frames[4], maxMs: frames[7] });
+    held.splice(0).forEach((one) => one.destroy());
+  }
+  texture.destroy();
+  console.log(JSON.stringify({ times, errors }));
 } else if (mode === 'line-bench') {
   const texture = target(750, 1332);
   const times = [];

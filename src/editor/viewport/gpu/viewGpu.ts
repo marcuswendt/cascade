@@ -10,9 +10,10 @@ import type { Camera, Geometry } from '@cascade/contracts';
 import { surfaceFaces } from '@cascade/runtime/shade';
 import { studioCapabilities } from '@/nodes/definition/projectDefinition';
 import type { GpuHost } from '../../../../packages/runtime/src/gpu.js';
+import { isSolid, packCopies, packShape, type ShapeFacts, type ShapePack } from './packCopies';
 import { packFaces } from './packFaces';
 import { type LineStyle, packLines } from './packLines';
-import { createViewRenderer, type ViewLayer } from './viewRenderer';
+import { createViewRenderer, type ShapeMesh, type ViewLayer } from './viewRenderer';
 
 interface ViewScene {
   /** Its resolution is the size of the picture. */
@@ -20,6 +21,8 @@ interface ViewScene {
   readonly grid?: Geometry;
   readonly layers: readonly Geometry[];
   readonly style: LineStyle;
+  /** Packed copies are drawn as the dots of their points. */
+  readonly dots?: boolean;
   /** Advances with every cook: a node may have changed a geometry in place. */
   readonly version: number;
 }
@@ -33,6 +36,19 @@ export interface ViewGpu {
 interface Kept extends ViewLayer {
   readonly version: number;
   readonly style: string;
+  readonly dots: boolean;
+}
+
+interface KeptShape extends ShapeMesh {
+  readonly version: number;
+  readonly style: string;
+  readonly facts: ShapeFacts;
+}
+
+/** Whether software would shade any of it. */
+function shaded(geometry: Geometry): boolean {
+  if ((geometry.point.P?.size ?? 0) > 2 && surfaceFaces(geometry)) return true;
+  return !!geometry.packed && isSolid(geometry) && geometry.packed.shapes.some((shape) => surfaceFaces(shape));
 }
 
 let failed = false;
@@ -78,17 +94,34 @@ function viewOf(
   redraw: () => void,
 ): ViewGpu {
   const kept = new Map<Geometry, Kept>();
+  /** The shapes of packed copies, one for all that use it: those drawn flat, and those drawn solid. */
+  const shapes = [new Map<Geometry, KeptShape>(), new Map<Geometry, KeptShape>()] as const;
   const tooLarge = new WeakSet<Geometry>();
   const limit = Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize);
   let gone = false;
 
   function drop(geometry: Geometry): void {
     const layer = kept.get(geometry);
+    layer?.copies?.destroy();
     layer?.faces?.destroy();
     layer?.lines?.destroy();
     kept.delete(geometry);
   }
-  const dropAll = () => [...kept.keys()].forEach(drop);
+  /** After the copies of them. */
+  function dropShapes(unless: (shape: Geometry, kept: KeptShape, solid: number) => boolean): void {
+    shapes.forEach((held, solid) => {
+      for (const [shape, mesh] of held) {
+        if (unless(shape, mesh, solid)) continue;
+        mesh.faces?.destroy();
+        mesh.lines?.destroy();
+        held.delete(shape);
+      }
+    });
+  }
+  function dropAll(): void {
+    [...kept.keys()].forEach(drop);
+    dropShapes(() => false);
+  }
 
   function fail(error: unknown): void {
     giveUp(error);
@@ -100,43 +133,69 @@ function viewOf(
     !pack || Object.values(pack).every((part) => !ArrayBuffer.isView(part) || part.byteLength <= limit);
 
   return {
-    draw({ camera, grid, layers, style, version }) {
-      const shaded = (geometry: Geometry) => (geometry.point.P?.size ?? 0) > 2 && surfaceFaces(geometry);
-      if (failed || layers.some((geometry) => geometry.packed || tooLarge.has(geometry)) || !layers.some(shaded)) {
+    draw({ camera, grid, layers, style, dots = false, version }) {
+      if (failed || layers.some((geometry) => tooLarge.has(geometry)) || !layers.some(shaded)) {
         dropAll();
         return false;
       }
       const shown = grid ? [grid, ...layers] : layers;
-      for (const [geometry, layer] of kept)
-        if (!shown.includes(geometry) || (geometry !== grid && layer.version !== version)) drop(geometry);
+      const styled = JSON.stringify(style);
+      const asDots = (geometry: Geometry) => dots && !!geometry.packed;
+      for (const [geometry, layer] of kept) {
+        const stale = geometry !== grid && (layer.version !== version || layer.dots !== asDots(geometry));
+        // Copies hold the widths of the style, and their shapes' lines, so they are made again whole.
+        if (stale || !shown.includes(geometry) || (layer.copies && layer.style !== styled)) drop(geometry);
+      }
+      const used = shapes.map(() => new Set<Geometry>());
+      if (!dots) for (const geometry of layers) geometry.packed?.shapes.forEach((shape) => used[Number(isSolid(geometry))]!.add(shape));
+      dropShapes((shape, mesh, solid) => used[solid]!.has(shape) && mesh.version === version && mesh.style === styled);
 
       // Packed before anything is uploaded: what is wrong with a geometry is thrown here, and is no fault of the card.
-      const styled = JSON.stringify(style);
       const fresh = [];
+      const freshShapes = shapes.map(() => new Map<Geometry, ShapePack>());
       for (const geometry of new Set(shown)) {
         const layer = kept.get(geometry);
         if (layer?.style === styled) continue;
-        const faces = layer ? undefined : packFaces(geometry);
-        const lines = packLines(geometry, style);
-        if (!fits(faces) || !fits(lines)) {
+        const solid = Number(isSolid(geometry));
+        const facts = (dots ? undefined : geometry.packed?.shapes)?.map((shape) => {
+          const known = shapes[solid]!.get(shape) ?? freshShapes[solid]!.get(shape);
+          if (known) return known.facts;
+          const pack = packShape(shape, solid === 1, style);
+          freshShapes[solid]!.set(shape, pack);
+          return pack.facts;
+        });
+        const copies = facts && packCopies(geometry, facts, style);
+        const rest = copies ? copies.rest : geometry;
+        const faces = layer || !rest ? undefined : packFaces(rest);
+        const lines = rest && packLines(rest, style);
+        const shapePacks = geometry.packed?.shapes.flatMap((shape) => freshShapes[solid]!.get(shape) ?? []) ?? [];
+        // The card counts the segments of all copies of a shape in 32 bits.
+        const countable = !copies || copies.groups.every(({ shape, count }) => facts[shape]!.segments * count < 2 ** 32);
+        if (!countable || ![faces, lines, copies, ...shapePacks.flatMap((pack) => [pack.faces, pack.lines])].every(fits)) {
           tooLarge.add(geometry);
           dropAll();
           return false;
         }
-        fresh.push({ geometry, faces, lines });
+        fresh.push({ geometry, faces, lines, copies, solid });
       }
 
       device.pushErrorScope('out-of-memory');
       device.pushErrorScope('validation');
       try {
-        for (const { geometry, faces, lines } of fresh) {
+        freshShapes.forEach((packs, solid) => {
+          for (const [shape, { faces, lines, facts }] of packs)
+            shapes[solid]!.set(shape, { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines), facts, version, style: styled });
+        });
+        for (const { geometry, faces, lines, copies, solid } of fresh) {
           const before = kept.get(geometry);
           before?.lines?.destroy();
           kept.set(geometry, {
             faces: before ? before.faces : faces && renderer.uploadFaces(faces),
             lines: lines && renderer.uploadLines(lines),
+            copies: copies && renderer.uploadCopies(copies, geometry.packed!.shapes.map((shape) => shapes[solid]!.get(shape)!)),
             version,
             style: styled,
+            dots: asDots(geometry),
           });
         }
         const [width, height] = camera.resolution;

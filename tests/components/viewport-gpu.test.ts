@@ -9,7 +9,7 @@ import { lineShape, packedGeometry } from '../packed-fixture';
 
 const seen = vi.hoisted(() => ({
   software: [] as Geometry[][],
-  card: [] as { grid?: Geometry; layers: readonly Geometry[] }[],
+  card: [] as { grid?: Geometry; layers: readonly Geometry[]; dots?: boolean }[],
   destroyed: 0,
   answer: true,
   redraw: () => {},
@@ -115,6 +115,28 @@ describe('the 3D view and the graphics card', () => {
     await frame();
     expect(under(view)).toBe('visible');
   });
+
+  it('asks the card for copies of a solid shape whole, where software had boxes, and says what was drawn', async () => {
+    const many = (count: number) => packedGeometry({ shapes: [solid(100)], shape: new Array<number>(count).fill(0) });
+    const geometry = many(20_000);
+    const view = show(geometry);
+    const hud = () => view.container.querySelector('.hud')!.textContent!;
+    await waitFor(() => expect(hud()).toContain('shown as boxes'));
+    expect(view.queryByRole('status')).toBeNull();
+    await arrived(true);
+    expect(under(view)).toBe('visible');
+    expect(seen.card[seen.card.length - 1]).toMatchObject({ dots: false });
+    expect(seen.card[seen.card.length - 1]!.layers[0]).toBe(geometry);
+    expect(hud()).not.toContain('shown as');
+    seen.answer = false;
+    seen.redraw();
+    await frame();
+    expect(hud()).toContain('shown as boxes');
+    seen.answer = true;
+    await view.rerender({ value: many(1_000_001), version: 1 } as never);
+    await waitFor(() => expect(hud()).toContain('shown as dots'), { timeout: 8000 });
+    expect(seen.card[seen.card.length - 1]!.dots).toBe(true);
+  }, 20_000);
 
   it('shows the grid and says so while a scene too large for software waits, then draws it either way', async () => {
     const large = solid(1_500_001);

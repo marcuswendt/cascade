@@ -19,6 +19,18 @@ const PLACE_WORDS = 16;
 export interface ShapePack {
   faces?: FacePack;
   lines?: LinePack;
+  facts: ShapeFacts;
+}
+
+/** What placing a shape's copies takes to know, once its arrays are on the card. */
+export interface ShapeFacts {
+  origin: readonly [number, number, number];
+  radius: number;
+  /** Its lines and dots. */
+  segments: number;
+  strokes: boolean;
+  /** The width its last line sets, 0 where a copy is to say. */
+  lastWidth: number;
 }
 
 /** The copies of one shape, together in `places` and in their own order. */
@@ -61,11 +73,24 @@ function spatial(geometry: Geometry): Geometry {
 
 export function packShape(shape: Geometry, solid: boolean, style: LineStyle): ShapePack {
   const posed = solid ? spatial(shape) : shape;
-  return { faces: packFaces(posed), lines: packLines(posed, style, true) };
+  const faces = packFaces(posed);
+  const lines = packLines(posed, style, true);
+  const strokes = lines?.strokes ?? 0;
+  return {
+    faces,
+    lines,
+    facts: {
+      origin: (faces ?? lines)?.origin ?? [0, 0, 0],
+      radius: faces?.radius ?? 0,
+      segments: lines ? lines.segments.length / SEGMENT_WORDS : 0,
+      strokes: strokes > 0,
+      lastWidth: strokes > 0 ? new Float32Array(lines!.segments.buffer, lines!.segments.byteOffset)[strokes * SEGMENT_WORDS - 1]! : 0,
+    },
+  };
 }
 
-/** `shapes` are the geometry's own, packed, in its order. */
-export function packCopies(geometry: Geometry, shapes: readonly ShapePack[], style: LineStyle): CopyPack {
+/** `about` is of the geometry's own shapes, in its order. */
+export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], style: LineStyle): CopyPack {
   const { transforms, shape: shapeOf, shapes: held } = geometry.packed!;
   const { kinds, offsets, vertexPoints } = geometry.topology;
   const { data: raw, size } = geometry.point.P!;
@@ -91,15 +116,6 @@ export function packCopies(geometry: Geometry, shapes: readonly ShapePack[], sty
     first += counts[index]!;
   });
 
-  // What a shape does to the width in force: the last it sets itself, and whether it strokes anything.
-  const about = shapes.map(({ faces, lines }, index) => ({
-    origin: (faces ?? lines)?.origin ?? [0, 0, 0],
-    radius: faces?.radius ?? 0,
-    strokes: !!lines && lines.strokes > 0,
-    ownWidths: !!held[index]!.primitive.width,
-    last: lines && lines.strokes > 0 ? new Float32Array(lines.segments.buffer, lines.segments.byteOffset)[lines.strokes * SEGMENT_WORDS - 1]! : 0,
-  }));
-
   const places = new Float32Array(count * PLACE_WORDS);
   const words = new Uint32Array(places.buffer);
   const middles = new Float64Array(count * 3);
@@ -121,7 +137,8 @@ export function packCopies(geometry: Geometry, shapes: readonly ShapePack[], sty
       continue;
     }
     const index = shapeOf[copy]!;
-    const { origin, radius, strokes, ownWidths, last } = about[index]!;
+    const { origin, radius, strokes, lastWidth } = about[index]!;
+    const ownWidths = !!held[index]!.primitive.width;
     const to = next[index]!++;
     const at = to * PLACE_WORDS;
     const from = copy * 9;
@@ -147,7 +164,7 @@ export function packCopies(geometry: Geometry, shapes: readonly ShapePack[], sty
     }
     const width = ownWidths ? wide : inForce(asked(primitive));
     places[at + 14] = width;
-    if (strokes) wide = ownWidths ? last || wide : width;
+    if (strokes) wide = ownWidths ? lastWidth || wide : width;
     copy += 1;
   }
   const { positions, origin, radius } = recentre(middles, 3, count);
