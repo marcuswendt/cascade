@@ -1,4 +1,5 @@
 import { controlNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/controlDefinitions.js';
+import { shapingNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/shapingDefinitions.js';
 import { solidNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/solidDefinitions.js';
 import type { Category } from '../../types/library.types.js';
 
@@ -14,4 +15,11 @@ export const controlCategory: Category = {
   id: 'control',
   label: 'Control',
   nodes: controlNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
+};
+
+/** The shaping nodes: extruding, turning, mirroring and cutting. */
+export const shapingCategory: Category = {
+  id: 'shaping',
+  label: 'Shaping',
+  nodes: shapingNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
 };

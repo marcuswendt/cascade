@@ -1,0 +1,149 @@
+import type { NodeDefinition } from "@cascade/contracts";
+
+/**
+ * The nodes that give a geometry a new shape. Apart from `definitions.ts` for
+ * the same reason as `solidDefinitions.ts`: first paint.
+ */
+
+const geometry = { geometry: { kind: "data", type: "geometry" } } as const;
+const vector = (value: readonly [number, number, number], description: string) =>
+  ({ kind: "data", type: "vec3", default: value, description }) as const;
+const plane = {
+  origin: vector([0, 0, 0], "A place on the plane."),
+  distance: { kind: "data", type: "float", default: 0, description: "Moves the plane along Direction." },
+} as const;
+const groupName = (label: string, description: string) =>
+  ({ type: "string", default: "", label, description: `${description} Empty makes none.` }) as const;
+
+export const polyExtrudeDefinition = {
+  apiVersion: 1,
+  label: "PolyExtrude",
+  description: "Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.",
+  category: "adjust",
+  tags: ["extrude", "inset", "thicken", "shell", "outline", "3d", "geometry"],
+  icon: "ArrowUpFromDot",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    distance: { kind: "data", type: "float", default: 1, description: "How far to push, measured square to each polygon; below zero pushes in. 2D outlines go towards +Z." },
+    inset: { kind: "data", type: "float", default: 0, description: "Moves the front's outline inwards; below zero, outwards." },
+    divisions: { kind: "data", type: "int", default: 1, min: 1, step: 1, description: "Rows of polygons along each side." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The extruded polygons after the untouched ones. N is dropped; add a Normal node for a new one." } },
+  props: {
+    group: { type: "string", default: "", label: "Group", description: "Primitives to extrude; empty is all. Takes any pattern the Group node's Base Group takes." },
+    divideInto: {
+      type: "string",
+      default: "individual",
+      label: "Divide Into",
+      control: "select",
+      options: [{ value: "individual", label: "Individual Elements" }, { value: "connected", label: "Connected Components" }],
+      description: "Extrude each polygon on its own, or polygons that share an edge as one piece.",
+    },
+    outputFront: { type: "bool", default: true, label: "Output Front", description: "Keep the polygons that were pushed." },
+    outputBack: {
+      type: "string",
+      default: "auto",
+      label: "Output Back",
+      control: "select",
+      options: [{ value: "auto", label: "When Separate" }, { value: "on", label: "On" }, { value: "off", label: "Off" }],
+      description: "Keep a polygon where each one started. When Separate keeps it only for a piece that shares no edge with another polygon, so an outline becomes a solid and a face of a solid leaves no wall inside.",
+    },
+    outputSide: { type: "bool", default: true, label: "Output Side", description: "Make the walls between front and back." },
+    frontGroup: groupName("Front Group", "Primitive group for the fronts."),
+    backGroup: groupName("Back Group", "Primitive group for the backs."),
+    sideGroup: groupName("Side Group", "Primitive group for the sides."),
+  },
+} as const satisfies NodeDefinition;
+
+export const revolveDefinition = {
+  apiVersion: 1,
+  label: "Revolve",
+  description: "Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.",
+  category: "adjust",
+  tags: ["lathe", "spin", "turn", "vase", "profile", "3d", "geometry"],
+  icon: "Rotate3d",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Polygons or polylines, each on one side of the axis. Resample curves first." },
+    origin: vector([0, 0, 0], "A place on the axis."),
+    direction: vector([0, 1, 0], "The way the axis runs; any length above zero."),
+    divisions: { kind: "data", type: "int", default: 24, min: 1, step: 1, description: "Faces around the circle or along the arc; at least 3 for a circle." },
+    angles: { kind: "data", type: "vec2", default: [0, 360], description: "Degrees: where the arc starts and ends. A closed turn uses only the start." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The surface, facing out. N is dropped; add a Normal node for a new one." } },
+  props: {
+    type: {
+      type: "string",
+      default: "closed",
+      label: "Revolve Type",
+      control: "select",
+      options: [{ value: "closed", label: "Closed" }, { value: "arc", label: "Open Arc" }],
+      description: "A full turn, or the arc between the two Angles.",
+    },
+    endCaps: { type: "bool", default: true, label: "End Caps", description: "Close what the turn leaves open: an open profile towards the axis, and both ends of an arc. Off leaves an open surface, which a boolean refuses." },
+    reverse: { type: "bool", default: false, label: "Reverse", description: "Turn every face to look the other way." },
+    capGroup: groupName("Cap Group", "Primitive group for the caps."),
+  },
+} as const satisfies NodeDefinition;
+
+export const mirrorDefinition = {
+  apiVersion: 1,
+  label: "Mirror",
+  description: "Reflect geometry in a plane and join it to the original along the seam.",
+  category: "adjust",
+  tags: ["reflect", "symmetry", "flip", "seam", "3d", "geometry"],
+  icon: "FlipHorizontal2",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    ...plane,
+    direction: vector([1, 0, 0], "The way the plane faces; any length above zero."),
+  },
+  outputs: geometry,
+  props: {
+    clip: { type: "bool", default: false, label: "Clip First", description: "Remove what is behind the plane before mirroring, so the result is symmetrical." },
+    keepOriginal: { type: "bool", default: true, label: "Keep Original", description: "Return the original with its mirror image. Off returns the image alone." },
+    consolidate: { type: "bool", default: true, label: "Consolidate Seam", description: "Join points on the plane with their images, and remove polygons that would become a wall inside." },
+    tolerance: { type: "float", default: 0.001, min: 0, label: "Seam Tolerance", description: "How close to the plane a point counts as on it." },
+    mirrorGroup: groupName("Mirror Group", "Primitive group for the image."),
+  },
+} as const satisfies NodeDefinition;
+
+export const clipDefinition = {
+  apiVersion: 1,
+  label: "Clip",
+  description: "Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.",
+  category: "adjust",
+  tags: ["cut", "slice", "plane", "section", "split", "3d", "geometry"],
+  icon: "Slice",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry" },
+    ...plane,
+    direction: vector([0, 1, 0], "The way the plane faces; any length above zero."),
+  },
+  outputs: geometry,
+  props: {
+    keep: {
+      type: "string",
+      default: "above",
+      label: "Keep",
+      control: "select",
+      options: [{ value: "above", label: "Primitives Above the Plane" }, { value: "below", label: "Primitives Below the Plane" }, { value: "all", label: "All Primitives" }],
+      description: "Above is the side Direction points to.",
+    },
+    fill: { type: "bool", default: false, label: "Fill", description: "Close the cut with new polygons. With all kept, each side is closed on its own." },
+    tolerance: { type: "float", default: 0.001, min: 0, label: "Snapping Tolerance", description: "Points this close to the plane are moved onto it." },
+    filledGroup: groupName("Filled Group", "Primitive group for the new polygons."),
+    aboveGroup: groupName("Above Group", "Primitive group for the side above, when all is kept."),
+    belowGroup: groupName("Below Group", "Primitive group for the side below, when all is kept."),
+  },
+} as const satisfies NodeDefinition;
+
+export const shapingNodeDefinitions = Object.freeze([
+  ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
+  ["cascade.geo.Revolve", revolveDefinition],
+  ["cascade.geo.Mirror", mirrorDefinition],
+  ["cascade.geo.Clip", clipDefinition],
+] as const);

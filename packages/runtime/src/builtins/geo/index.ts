@@ -6,7 +6,7 @@ export { executeFromRects } from "./fromRects.js";
 import { circleRegistration, rectangleRegistration } from "./generators.js";
 import { mergeRegistration } from "./merge.js";
 import { renderRegistration } from "./render.js";
-import { controlNodeRegistrations, solidNodeRegistrations } from "./solids.js";
+import { controlNodeRegistrations, shapingNodeRegistrations, solidNodeRegistrations } from "./solids.js";
 import { svgExportRegistration } from "./svgExport.js";
 import { transformRegistration } from "./transform.js";
 
@@ -46,6 +46,7 @@ export const geoNodeRegistrations: readonly DefinitionNodeRegistration[] =
     fromRectsRegistration,
     ...solidNodeRegistrations,
     ...controlNodeRegistrations,
+    ...shapingNodeRegistrations,
   ]);
 
 const registrationsById = new Map(

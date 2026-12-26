@@ -1,0 +1,57 @@
+import type { NodeExecutionContext } from "@cascade/contracts";
+import { emptyGeometry } from "@cascade/contracts";
+
+import { clipGeometry, type ClipKeep } from "../../geometry/clip.js";
+import { matchGroupPattern } from "../../geometry/groupPattern.js";
+import { mirrorGeometry } from "../../geometry/mirror.js";
+import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
+import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
+import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition } from "./shapingDefinitions.js";
+
+/** The shaping nodes' bodies, loaded when one first cooks. */
+
+export function executePolyExtrude({ inputs, props, outputs }: NodeExecutionContext<typeof polyExtrudeDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(polyExtrude(geometry, {
+    ...props,
+    group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "primitive", props.group),
+    divideInto: props.divideInto as PolyExtrudeOptions["divideInto"],
+    outputBack: props.outputBack as PolyExtrudeOptions["outputBack"],
+    distance: inputs.distance,
+    inset: inputs.inset,
+    divisions: inputs.divisions,
+  }));
+}
+
+export function executeRevolve({ inputs, props, outputs }: NodeExecutionContext<typeof revolveDefinition>): void {
+  const { origin, direction, divisions, angles } = inputs;
+  outputs.geometry.set(revolveGeometry(inputs.geometry ?? emptyGeometry(3), {
+    ...props,
+    type: props.type as RevolveOptions["type"],
+    origin: Array.from(origin),
+    direction: Array.from(direction),
+    divisions,
+    angles: [angles[0]!, angles[1]!],
+  }));
+}
+
+export function executeMirror({ inputs, props, outputs }: NodeExecutionContext<typeof mirrorDefinition>): void {
+  const { origin, direction, distance } = inputs;
+  outputs.geometry.set(mirrorGeometry(inputs.geometry ?? emptyGeometry(3), {
+    ...props,
+    origin: Array.from(origin),
+    direction: Array.from(direction),
+    distance,
+  }));
+}
+
+export function executeClip({ inputs, props, outputs }: NodeExecutionContext<typeof clipDefinition>): void {
+  const { origin, direction, distance } = inputs;
+  outputs.geometry.set(clipGeometry(inputs.geometry ?? emptyGeometry(3), {
+    ...props,
+    keep: props.keep as ClipKeep,
+    origin: Array.from(origin),
+    direction: Array.from(direction),
+    distance,
+  }));
+}

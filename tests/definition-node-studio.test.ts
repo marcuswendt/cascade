@@ -184,6 +184,10 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.FillHoles',
       'cascade.geo.Connectivity',
       'cascade.geo.Measure',
+      'cascade.geo.PolyExtrude',
+      'cascade.geo.Revolve',
+      'cascade.geo.Mirror',
+      'cascade.geo.Clip',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });

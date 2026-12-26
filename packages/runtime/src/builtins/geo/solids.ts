@@ -3,10 +3,12 @@ import type { NodeDefinition, NodeExecute } from "@cascade/contracts";
 import type { DefinitionNodeRegistration } from "../../types.js";
 import * as controlDefinitions from "./controlDefinitions.js";
 import { geoModuleId } from "./namespace.js";
+import * as shapingDefinitions from "./shapingDefinitions.js";
 import * as definitions from "./solidDefinitions.js";
 
 const bodies = () => import("./solidExecutes.js");
 const controls = () => import("./controlExecutes.js");
+const shaping = () => import("./shapingExecutes.js");
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -41,4 +43,12 @@ export const controlNodeRegistrations = Object.freeze([
   lazy("FillHoles", controlDefinitions.fillHolesDefinition, async () => (await controls()).executeFillHoles),
   lazy("Connectivity", controlDefinitions.connectivityDefinition, async () => (await controls()).executeConnectivity),
   lazy("Measure", controlDefinitions.measureDefinition, async () => (await controls()).executeMeasure),
+] as DefinitionNodeRegistration[]);
+
+/** The nodes that give a geometry a new shape. */
+export const shapingNodeRegistrations = Object.freeze([
+  lazy("PolyExtrude", shapingDefinitions.polyExtrudeDefinition, async () => (await shaping()).executePolyExtrude),
+  lazy("Revolve", shapingDefinitions.revolveDefinition, async () => (await shaping()).executeRevolve),
+  lazy("Mirror", shapingDefinitions.mirrorDefinition, async () => (await shaping()).executeMirror),
+  lazy("Clip", shapingDefinitions.clipDefinition, async () => (await shaping()).executeClip),
 ] as DefinitionNodeRegistration[]);
