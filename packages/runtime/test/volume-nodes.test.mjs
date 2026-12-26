@@ -39,6 +39,7 @@ const CARRIES = {
   "geo.VolumeSmooth": ["geometry", "geometry"],
   "geo.VolumeCombine": ["a", "geometry"],
   "geo.ConvertVolume": ["geometry", "geometry"],
+  "geo.Unpack": ["geometry", "geometry"],
 };
 
 /** Those of them that refuse a density volume; reshape-volume.test.mjs and combine-volumes.test.mjs check what they do. */

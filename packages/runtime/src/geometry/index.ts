@@ -19,6 +19,7 @@ export * from "./combineVolumes.js";
 export * from "./connectivity.js";
 export * from "./convertVolume.js";
 export * from "./copy.js";
+export * from "./unpack.js";
 export * from "./cubic.js";
 export * from "./deform.js";
 export * from "./delete.js";

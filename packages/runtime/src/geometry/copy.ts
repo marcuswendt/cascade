@@ -1,9 +1,14 @@
 import {
+  createGeometry,
   emptyGeometry,
   isStringAttribute,
   POSITION_ATTRIBUTE,
+  PRIMITIVE_KINDS,
   type AnyAttribute,
+  type AttributeSet,
   type Geometry,
+  type Mat3,
+  type Mat4,
 } from "@cascade/contracts";
 
 import {
@@ -16,9 +21,11 @@ import {
   readComponent,
   readElement,
   readString,
+  removeAttribute,
   setAttribute,
 } from "./attributes.js";
 import { PLACING_ATTRIBUTES, targetMatrices } from "./copy3d.js";
+import { gatherAttributes } from "./delete.js";
 import { groupIndices, groupMask } from "./groups.js";
 import { transformMatrix } from "./matrix.js";
 import { mergeGeometries } from "./merge.js";
@@ -49,6 +56,9 @@ import { transformGeometry3D } from "./transform3d.js";
  *
  * Packed copies in the source are placed as they are, so the result is one level
  * of packed copies, never copies of copies.
+ *
+ * With `pack` the source is not copied at all: the result is one packed copy per
+ * target point, all sharing it. `unpack` then gives what this gives without.
  */
 export interface CopyToPointsOptions {
   /** Restrict to a target point group. Houdini's "Target Group". */
@@ -69,6 +79,11 @@ export interface CopyToPointsOptions {
   readonly transferTargetAttributes?: boolean;
   /** Primitive attribute recording the target point index; "" disables it. */
   readonly copyNumberAttribute?: string;
+  /**
+   * Place one shared source instead of copying it. Houdini's "Pack and
+   * Instance". A source that holds packed copies is placed as without this.
+   */
+  readonly pack?: boolean;
 }
 
 export function copyToPoints(
@@ -93,7 +108,8 @@ export function copyToPoints(
     return emptyGeometry(width);
 
   const orient = options.useTargetOrientations ?? true;
-  const place = width === 3 ? inSpace(source, target, orient) : flat(source, target, orient);
+  const matrix = width === 3 ? targetMatrices(target, orient) : flatMatrices(target, orient);
+  const move = width === 3 ? transformGeometry3D : transformGeometry;
   const copyNumber = options.copyNumberAttribute ?? "copynum";
   const transfer =
     (options.transferTargetAttributes ?? true)
@@ -104,10 +120,18 @@ export function copyToPoints(
             !Object.prototype.hasOwnProperty.call(source.point, name),
         )
       : [];
+  if (options.pack && !source.packed) {
+    const carried = Object.fromEntries(transfer.map((name) => [name, target.point[name]!]));
+    return packedCopies(source, indices, matrix, {
+      width,
+      copyNumber,
+      point: gatherAttributes(carried, indices, target.pointCount),
+    });
+  }
 
   const copies: Geometry[] = [];
   for (const index of indices) {
-    let copy = place(index);
+    let copy = move(source, matrix(index) as Mat4);
     if (copyNumber !== "")
       copy = setAttribute(copy, "primitive", copyNumber, {
         storage: "i32",
@@ -126,14 +150,50 @@ export function copyToPoints(
   return mergeGeometries(copies);
 }
 
-type Place = (index: number) => Geometry;
-
-function inSpace(source: Geometry, target: Geometry, orient: boolean): Place {
-  const matrix = targetMatrices(target, orient);
-  return (index) => transformGeometry3D(source, matrix(index));
+/**
+ * One packed copy of `source` for each target point in `indices`: its matrix
+ * is split into the place, which is the copy's point, and the 3x3.
+ */
+function packedCopies(
+  source: Geometry,
+  indices: readonly number[],
+  matrix: (index: number) => Mat3 | Mat4,
+  { width, copyNumber, point }: { readonly width: 2 | 3; readonly copyNumber: string; readonly point: AttributeSet },
+): Geometry {
+  const count = indices.length;
+  const position = new Float64Array(count * width);
+  const transforms = new Float64Array(count * 9);
+  indices.forEach((index, entry) => {
+    const m = matrix(index) as readonly number[];
+    const stride = width + 1;
+    for (let row = 0; row < width; row += 1) {
+      position[entry * width + row] = m[width * stride + row]!;
+      for (let column = 0; column < width; column += 1)
+        transforms[entry * 9 + column * 3 + row] = m[column * stride + row]!;
+    }
+    // A flat copy leaves z alone, as a mat3 does everywhere else.
+    if (width === 2) transforms[entry * 9 + 8] = 1;
+  });
+  // The copy's number replaces one the source was given by an earlier copy, and
+  // a shape's own attributes win when it is unpacked, so it leaves its own here.
+  const shape = copyNumber === "" ? source : removeAttribute(source, "primitive", copyNumber);
+  return createGeometry({
+    pointCount: count,
+    point: { ...point, [POSITION_ATTRIBUTE]: { storage: "f64", size: width, data: position } },
+    primitive: copyNumber === "" ? {} : { [copyNumber]: { storage: "i32", size: 1, data: Int32Array.from(indices) } },
+    detail: source.detail,
+    topology: {
+      vertexPoints: Int32Array.from({ length: count }, (_, entry) => entry),
+      offsets: Int32Array.from({ length: count + 1 }, (_, entry) => entry),
+      kinds: new Uint8Array(count).fill(PRIMITIVE_KINDS.indexOf("packed")),
+      closed: new Uint8Array(count),
+    },
+    packed: { shapes: [shape], shape: new Int32Array(count), transforms },
+  });
 }
 
-function flat(source: Geometry, target: Geometry, orient: boolean): Place {
+/** Where a flat copy goes: `pscale` and `N` in the plane, then the place. */
+function flatMatrices(target: Geometry, orient: boolean): (index: number) => Mat3 {
   const pscale = orient
     ? numericAttribute(target.point.pscale, "point.pscale", [1])
     : undefined;
@@ -152,14 +212,11 @@ function flat(source: Geometry, target: Geometry, orient: boolean): Place {
           ) *
             180) /
           Math.PI;
-    return transformGeometry(
-      source,
-      transformMatrix({
-        translate: [position[0], position[1]],
-        rotate,
-        scale: [scale, scale],
-      }),
-    );
+    return transformMatrix({
+      translate: [position[0], position[1]],
+      rotate,
+      scale: [scale, scale],
+    });
   };
 }
 

@@ -1,5 +1,5 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
-import { copyToPointsDefinition } from "./definitions.js";
+import { copyToPointsDefinition, unpackDefinition } from "./definitions.js";
 import { geoModuleId } from "./namespace.js";
 
 export const copyToPointsRegistration = {
@@ -10,4 +10,11 @@ export const copyToPointsRegistration = {
   loadExecute: async () => (await import("./copyToPointsExecute.js")).executeCopyToPoints,
 } satisfies DefinitionNodeRegistration<typeof copyToPointsDefinition>;
 
-export { copyToPointsDefinition } from "./definitions.js";
+export const unpackRegistration = {
+  kind: "definition-v1",
+  moduleId: geoModuleId("Unpack"),
+  definition: unpackDefinition,
+  loadExecute: async () => (await import("./copyToPointsExecute.js")).executeUnpack,
+} satisfies DefinitionNodeRegistration<typeof unpackDefinition>;
+
+export { copyToPointsDefinition, unpackDefinition } from "./definitions.js";

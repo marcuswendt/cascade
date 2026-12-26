@@ -186,7 +186,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 137,800 for ConvertVolume and PointsToVolume.
 // 26 Dec 2026: 138,100 for packed copies in the contract and the geometry functions (measured 137,957).
 // 26 Dec 2026: 138,400 for Studio and the player saying what they do with packed copies.
-const SOURCE_LINES_CEILING = 138_400;
+// 26 Dec 2026: 138,900 for Pack on CopyToPoints, and Unpack.
+const SOURCE_LINES_CEILING = 138_900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

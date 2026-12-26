@@ -2,7 +2,8 @@ import type { NodeExecutionContext } from "@cascade/contracts";
 import { emptyGeometry } from "@cascade/contracts";
 
 import { copyToPoints } from "../../geometry/copy.js";
-import type { copyToPointsDefinition } from "./definitions.js";
+import { unpack } from "../../geometry/unpack.js";
+import type { copyToPointsDefinition, unpackDefinition } from "./definitions.js";
 
 /**
  * Copy to Points SOP: the source instanced onto every point of the target.
@@ -28,6 +29,12 @@ export function executeCopyToPoints(
     copyToPoints(source, target, {
       targetGroup: context.props.targetGroup,
       useTargetOrientations: context.props.useTargetOrientations,
+      pack: context.props.pack,
     }),
   );
+}
+
+/** Unpack SOP: packed copies turned into ordinary geometry. */
+export function executeUnpack({ inputs, outputs }: NodeExecutionContext<typeof unpackDefinition>): void {
+  outputs.geometry.set(unpack(inputs.geometry ?? emptyGeometry(2)));
 }

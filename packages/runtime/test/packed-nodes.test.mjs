@@ -16,6 +16,8 @@ import { MIRROR, SKEW, copy, expanded, flat, packedGeometry, solid, wedge } from
  *   and to CARRIES here. Keeping means that every copy still has its shape and
  *   its 3x3, and that a node which moves points turns the 3x3s with them.
  * - It keeps them on one input only: name that input in both places.
+ * - It turns them into something else: add it to the packed carriers and to
+ *   CONVERTS here.
  */
 
 /** Node name: the input to feed, the output to look in, and what else it needs to run. */
@@ -37,6 +39,9 @@ const CARRIES = {
 
 /** Carriers that still refuse packed copies on these inputs. */
 const REFUSES_ON = { "geo.CopyToPoints": ["target"] };
+
+/** Takes packed copies and hands on ordinary geometry, every corner where the copy had it. */
+const CONVERTS = { "geo.Unpack": ["geometry", "geometry"] };
 
 const REFUSES = [
   "geo.Render", "geo.SvgExport", "geo.Normal", "geo.MeshCheck", "geo.Boolean",
@@ -67,7 +72,7 @@ const close = (actual, wanted) => {
 };
 
 test("every node that could be handed packed copies has been decided", () => {
-  const decided = [...Object.keys(CARRIES), ...REFUSES, ...UNGATED];
+  const decided = [...Object.keys(CARRIES), ...Object.keys(CONVERTS), ...REFUSES, ...UNGATED];
   const found = takers.map(shortName);
   assert.deepEqual(found.filter((name) => !decided.includes(name)), [], "new nodes: see the comment at the top of this test");
   assert.deepEqual(decided.filter((name) => !found.includes(name)), [], "names no node has any more");
@@ -87,6 +92,15 @@ test("every carrier keeps each copy's place, shape and 3x3", async () => {
       assert.equal(result.packed.shapes.length, geometry.packed.shapes.length, `${name} repeated a shape`);
       result.packed.shapes.forEach((shape, index) => assert.equal(shape, geometry.packed.shapes[index], `${name} copied a shape`));
     }
+});
+
+test("every converter hands on ordinary geometry in the same places", async () => {
+  const geometry = packedGeometry([0, copy(solid, [10, 0, 0], SKEW), copy(wedge, [20, 0, 1])]);
+  for (const [name, [input, output]] of Object.entries(CONVERTS)) {
+    const result = (await cook(node(name), { [input]: geometry }))[output];
+    assert.equal(result.packed, undefined, `${name} left packed copies`);
+    close(expanded(result), expanded(geometry));
+  }
 });
 
 test("every other geometry and scene input refuses packed copies", async () => {

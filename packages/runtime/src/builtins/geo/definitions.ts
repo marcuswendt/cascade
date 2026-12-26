@@ -123,6 +123,28 @@ export const copyToPointsDefinition = {
       label: "Transform Using Target Point Orientations",
       description: "Read pscale and N from the target points. A 3D source aims +Z along N and also reads transform, orient, up, v, scale, rot, trans and pivot.",
     },
+    pack: {
+      type: "bool",
+      default: false,
+      label: "Pack and Instance",
+      description: "Place one shared shape many times instead of copying it, so a heavy shape on many points stays light. Unpack turns the copies into ordinary geometry. A source that already holds packed copies has those placed as they are, one level deep, whether this is on or off.",
+    },
+  },
+} as const satisfies NodeDefinition;
+
+export const unpackDefinition = {
+  apiVersion: 1,
+  label: "Unpack",
+  description: "Turn packed copies into ordinary geometry that every node can edit.",
+  category: "adjust",
+  tags: ["packed", "instance", "copy", "expand", "points", "geometry", "3d"],
+  icon: "PackageOpen",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Packed copies, as Copy to Points makes with Pack and Instance on. Anything else in it passes through unchanged." },
+  },
+  outputs: {
+    geometry: { kind: "data", type: "geometry", description: "Every copy as its own points and faces. A copy passes on its attributes and groups; where the shape has an attribute of the same name, the shape's is kept." },
   },
 } as const satisfies NodeDefinition;
 
@@ -338,6 +360,7 @@ export const geoNodeDefinitions = Object.freeze([
   ["cascade.geo.Transform", transformDefinition],
   ["cascade.geo.Merge", mergeDefinition],
   ["cascade.geo.CopyToPoints", copyToPointsDefinition],
+  ["cascade.geo.Unpack", unpackDefinition],
   ["cascade.geo.SvgExport", svgExportDefinition],
   ["cascade.geo.Render", renderDefinition],
   ["cascade.geo.FromRects", fromRectsDefinition],

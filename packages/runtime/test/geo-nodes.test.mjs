@@ -106,6 +106,7 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Transform",
       "cascade.geo.Merge",
       "cascade.geo.CopyToPoints",
+      "cascade.geo.Unpack",
       "cascade.geo.Render",
       "cascade.geo.SvgExport",
       "cascade.geo.FromRects",

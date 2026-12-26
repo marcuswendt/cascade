@@ -1,6 +1,6 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
 import { gateKinds } from "../kindGate.js";
-import { copyToPointsRegistration } from "./copyToPoints.js";
+import { copyToPointsRegistration, unpackRegistration } from "./copyToPoints.js";
 import { fromRectsRegistration } from "./fromRects.js";
 export { fromRectsDefinition } from "./definitions.js";
 import { circleRegistration, rectangleRegistration } from "./generators.js";
@@ -31,6 +31,7 @@ export {
   renderRegistration,
   svgExportRegistration,
   transformRegistration,
+  unpackRegistration,
 };
 export { GEO_NAMESPACE, geoModuleId } from "./namespace.js";
 
@@ -41,6 +42,7 @@ export const geoNodeRegistrations: readonly DefinitionNodeRegistration[] =
     transformRegistration,
     mergeRegistration,
     copyToPointsRegistration,
+    unpackRegistration,
     renderRegistration,
     svgExportRegistration,
     fromRectsRegistration,
