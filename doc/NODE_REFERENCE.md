@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Measure`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.PolyExtrude`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Transform`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Measure`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.PolyExtrude`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -1873,6 +1873,37 @@ Runs on `portable`. Category `generate`. Tags: cylinder, cone, pipe, solid, mesh
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
 
+### `cascade.geo.Twist`
+
+Twist — Turn geometry about an axis, more the further along it is.
+
+Runs on `portable`. Category `adjust`. Tags: twist, spiral, screw, deform, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Only points move, so give it enough of them along Direction: Subdivide a mesh or Resample a curve first. |
+| `angle` | `float` | `90` |  | Degrees the end of the region turns against its start; may pass 360. Above zero is counterclockwise, seen from the end. |
+| `origin` | `vec3` | `[0,0,0]` |  | Where the region starts when Region is Set by Hand. |
+| `direction` | `vec3` | `[0,1,0]` |  | The way the region runs; any length above zero. |
+| `length` | `float` | `1` |  | Length of the region when it is Set by Hand. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `region` | `string` | `"fit"` |  | Fit runs through the middle of the points, from the first to the last along Direction. Set by Hand uses Origin and Length. |
+| `limit` | `bool` | `true` |  | What lies past the end moves along with the end. Off, it keeps deforming. |
+| `both` | `bool` | `false` |  | Also deform the other side of Origin, which otherwise stays. |
+| `group` | `string` | `""` |  | Points to move; empty is all. Takes any pattern the Group node's Base Group takes. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | The moved points. N is dropped; add a Normal node for a new one. |
+
 ### `cascade.image.Blur`
 
 Blur — Box (three passes, fast) or true Gaussian blur.
@@ -3507,7 +3538,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.), `cascade.geo.Fuse` (Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.), `cascade.geo.Clean` (Remove points nothing uses, and corners and polygons that have no length or area.), `cascade.geo.FillHoles` (Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.), `cascade.geo.Connectivity` (Number each connected piece of polygons, so that a later node can select or delete one piece at a time.), `cascade.geo.Measure` (Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.)
 
-**Shaping.** `cascade.geo.PolyExtrude` (Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.), `cascade.geo.Revolve` (Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.), `cascade.geo.Mirror` (Reflect geometry in a plane and join it to the original along the seam.), `cascade.geo.Clip` (Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.), `cascade.geo.Sweep` (Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.), `cascade.geo.Subdivide` (Split every polygon into four or so and round the shape, or only add points. A solid stays solid.), `cascade.geo.Scatter` (Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.), `cascade.geo.Mountain` (Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.), `cascade.geo.Bend` (Bend geometry along an arc, keeping its length.)
+**Shaping.** `cascade.geo.PolyExtrude` (Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.), `cascade.geo.Revolve` (Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.), `cascade.geo.Mirror` (Reflect geometry in a plane and join it to the original along the seam.), `cascade.geo.Clip` (Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.), `cascade.geo.Sweep` (Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.), `cascade.geo.Subdivide` (Split every polygon into four or so and round the shape, or only add points. A solid stays solid.), `cascade.geo.Scatter` (Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.), `cascade.geo.Mountain` (Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.), `cascade.geo.Bend` (Bend geometry along an arc, keeping its length.), `cascade.geo.Twist` (Turn geometry about an axis, more the further along it is.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

@@ -21,6 +21,7 @@ import {
   subdivideGeometry,
   sweepGeometry,
   torusGeometry,
+  twistGeometry,
 } from "../dist/index.js";
 import { geoNodeRegistrations } from "../dist/builtins/geo/index.js";
 import { joinHoles } from "../dist/geometry/section.js";
@@ -495,4 +496,20 @@ test("Bend keeps a solid sound, fits itself to the points, and leaves the group'
   assert.throws(() => bendGeometry(source, { up: [0, 2, 0] }), /Up must point away/);
   assert.throws(() => bendGeometry(source, { direction: [0, 0, 0] }), /length above zero/);
   assert.throws(() => bendGeometry(source, { fit: false, length: 0 }), /Length must be above zero/);
+});
+
+test("Twist turns the end against the start, counterclockwise seen from the end", () => {
+  const rail = outline([1, 0, 0, 1, 1, 0, 1, 2, 0, 1, 3, 0, 1, -1, 0], { closed: false }).build();
+  const set = { fit: false, length: 2, angle: 90 };
+  const [start, middle, end, past, before] = positions(twistGeometry(rail, set));
+  closeTo(start, [1, 0, 0]);
+  closeTo(middle, [Math.SQRT1_2, 1, -Math.SQRT1_2]);
+  closeTo(end, [0, 2, -1]);
+  closeTo(past, [0, 3, -1], "past the end");
+  closeTo(before, [1, -1, 0], "before the start");
+  closeTo(positions(twistGeometry(rail, { ...set, both: true }))[4], [Math.SQRT1_2, -1, Math.SQRT1_2], "the other side winds on");
+  closeTo(positions(twistGeometry(rail, { ...set, limit: false }))[3], [-Math.SQRT1_2, 3, -Math.SQRT1_2], "unlimited");
+  closeTo(positions(twistGeometry(rail, { ...set, direction: [0, 9, 0], origin: [1, 0, 0] }))[2], [1, 2, 0], "the axis stays");
+  assert.ok(Math.abs(volume(twistGeometry(bar(), { angle: 90 })) - 4) < 0.05);
+  assert.throws(() => twistGeometry(rail, { angle: NaN }), /Angle must be finite/);
 });

@@ -298,6 +298,23 @@ export const bendDefinition = {
   props: regionProps,
 } as const satisfies NodeDefinition;
 
+export const twistDefinition = {
+  apiVersion: 1,
+  label: "Twist",
+  description: "Turn geometry about an axis, more the further along it is.",
+  category: "adjust",
+  tags: ["twist", "spiral", "screw", "deform", "3d", "geometry"],
+  icon: "Wind",
+  runsOn: "portable",
+  inputs: {
+    geometry: deformable,
+    angle: { kind: "data", type: "float", default: 90, description: "Degrees the end of the region turns against its start; may pass 360. Above zero is counterclockwise, seen from the end." },
+    ...region,
+  },
+  outputs: deformed,
+  props: regionProps,
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -308,4 +325,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Scatter", scatterDefinition],
   ["cascade.geo.Mountain", mountainDefinition],
   ["cascade.geo.Bend", bendDefinition],
+  ["cascade.geo.Twist", twistDefinition],
 ] as const);

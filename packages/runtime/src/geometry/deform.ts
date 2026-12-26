@@ -13,7 +13,7 @@ export interface DeformRegion {
   readonly origin?: readonly number[];
   readonly direction?: readonly number[];
   readonly length?: number;
-  /** Square to `direction` once straightened: the way a bend goes. */
+  /** Square to `direction` once straightened: the way a bend goes, or a side to taper. */
   readonly up?: readonly number[];
   /** Past the end, carry on as at the end; off, keep deforming. */
   readonly limit?: boolean;
@@ -40,7 +40,9 @@ function deform(geometry: Geometry, options: DeformRegion, move: (place: Place, 
   const { fit = true, limit = true, both = false, group } = options;
   const axis = unit(options.direction ?? [0, 1, 0]);
   if (!axis) geometryError("deform-direction", "Direction must have a length above zero");
-  const wanted = options.up ?? [1, 0, 0];
+  // Without a side of its own, any up will do: the world axis furthest from the direction.
+  const flattest = axis.map(Math.abs).indexOf(Math.min(...axis.map(Math.abs)));
+  const wanted = options.up ?? [0, 1, 2].map((part) => (part === flattest ? 1 : 0));
   const up = unit(along(wanted, axis, -dot(wanted, axis)));
   if (!up || Math.abs(dot(up, axis)) > 1e-6) geometryError("deform-up", "Up must point away from Direction, not along it");
   const across = cross(axis, up);
@@ -102,6 +104,21 @@ export function bendGeometry(geometry: Geometry, options: BendOptions = {}): Geo
     const aside = turn === 0 ? 0 : (2 * Math.sin(turn / 2) ** 2) / turn;
     const past = height - at;
     return [at * ahead + past * cos - rise * sin, at * aside + past * sin + rise * cos, side];
+  });
+}
+
+export interface TwistOptions extends DeformRegion {
+  /** Degrees the region's end turns against its start, counterclockwise seen from the end. */
+  readonly angle?: number;
+}
+
+/** Turn geometry about the region's axis, more the further along it is. */
+export function twistGeometry(geometry: Geometry, options: TwistOptions = {}): Geometry {
+  const total = radians(options.angle ?? 90, "twist-angle");
+  return deform(geometry, options, ({ height, at, rise, side }, length) => {
+    const turn = (total * at) / length;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    return [height, rise * cos - side * sin, rise * sin + side * cos];
   });
 }
 
