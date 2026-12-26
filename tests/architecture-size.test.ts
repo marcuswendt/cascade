@@ -158,7 +158,8 @@ const LIMIT = 750;
 // 25 Dec 2026: 127,150 for `cascade node caption`, a comment beside the output dots (measured 127,142).
 // 26 Dec 2026: 128,420 for the PolyExtrude, Revolve, Mirror and Clip nodes (measured 128,390).
 // 26 Dec 2026: 129,400 for the Sweep, Subdivide, Scatter and Mountain nodes (measured 129,373).
-const SOURCE_LINES_CEILING = 129_400;
+// 26 Dec 2026: 130,200 for the Model File node, STL, OBJ and GLB import (measured 130,172).
+const SOURCE_LINES_CEILING = 130_200;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

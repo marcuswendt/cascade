@@ -27,7 +27,7 @@ export interface ModelOptions {
 }
 
 /** More than this is refused before anything is allocated for it: a small GLB can place one mesh many times. */
-export const MAX_MODEL_CORNERS = 60_000_000;
+const MAX_MODEL_CORNERS = 60_000_000;
 
 export function checkModelSize(corners: number): void {
   if (!(corners <= MAX_MODEL_CORNERS)) geometryError("model-size", `The model has more than ${MAX_MODEL_CORNERS / 3_000_000} million triangles; reduce it before importing`);
