@@ -176,10 +176,38 @@ export const sweepDefinition = {
   },
 } as const satisfies NodeDefinition;
 
-export const shapingNodeDefinitions = Object.freeze([
+export const subdivideDefinition = {
+  apiVersion: 1,
+  label: "Subdivide",
+  description: "Split every polygon into four or so and round the shape, or only add points. A solid stays solid.",
+  category: "adjust",
+  tags: ["smooth", "catmull-clark", "refine", "crease", "divide", "3d", "geometry"],
+  icon: "Grid2x2",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Polygons and polylines. Quads round best. Resample beziers first." },
+    depth: { kind: "data", type: "int", default: 1, min: 0, max: 6, step: 1, description: "How many times to split. Each step makes four times as many polygons." },
+    creaseWeight: { kind: "data", type: "float", default: 0, min: 0, description: "How many steps keep creased edges sharp. 0 rounds everything; the Depth keeps them sharp." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The finer geometry. N is dropped; add a Normal node for a new one." } },
+  props: {
+    algorithm: {
+      type: "string",
+      default: "catmull-clark",
+      label: "Algorithm",
+      control: "select",
+      options: [{ value: "catmull-clark", label: "Catmull-Clark" }, { value: "bilinear", label: "Bilinear" }],
+      description: "Catmull-Clark rounds the shape. Bilinear keeps it and only adds points, for noise to move.",
+    },
+    creaseGroup: { type: "string", default: "", label: "Crease Points", description: "Crease an edge when both its ends are in this point group; empty is every edge. Takes any pattern the Group node's Base Group takes." },
+  },
+} as const satisfies NodeDefinition;
+
+export const shapingNodeDefinitions =Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
   ["cascade.geo.Mirror", mirrorDefinition],
   ["cascade.geo.Clip", clipDefinition],
   ["cascade.geo.Sweep", sweepDefinition],
+  ["cascade.geo.Subdivide", subdivideDefinition],
 ] as const);

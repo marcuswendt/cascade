@@ -6,8 +6,9 @@ import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
+import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, sweepDefinition } from "./shapingDefinitions.js";
+import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -68,5 +69,15 @@ export function executeSweep({ inputs, props, outputs }: NodeExecutionContext<ty
     scale,
     roll,
     twist,
+  }));
+}
+
+export function executeSubdivide({ inputs, props, outputs }: NodeExecutionContext<typeof subdivideDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(subdivideGeometry(geometry, {
+    algorithm: props.algorithm as SubdivideOptions["algorithm"],
+    depth: inputs.depth,
+    creaseWeight: inputs.creaseWeight,
+    creasePoints: props.creaseGroup.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.creaseGroup),
   }));
 }

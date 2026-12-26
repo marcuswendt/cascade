@@ -14,6 +14,8 @@ import {
   readAttribute,
   revolveGeometry,
   setAttribute,
+  setGroup,
+  subdivideGeometry,
   sweepGeometry,
   torusGeometry,
 } from "../dist/index.js";
@@ -339,4 +341,64 @@ test("Sweep skips repeated points and says what it cannot take", () => {
   assert.throws(() => sweepGeometry(curve(), section(), { shape: "section" }), /resample curves first/);
   assert.throws(() => sweepGeometry(path([0, 0, 0, 0, 0, 2]), undefined, { columns: 2 }), /at least 3/);
   assert.throws(() => sweepGeometry(path([0, 0, 0, 0, 0, 2]), undefined, { up: [0, 0, 1] }), /Up runs along/);
+});
+
+const floats = (size, ...data) => ({ storage: "f64", size, data: Float64Array.from(data) });
+const nearAll = (actual, expected) => expected.forEach((value, axis) => near(actual[axis], value));
+
+test("Subdivide rounds a cube to the Catmull-Clark values and keeps it solid", () => {
+  const cube = boxGeometry();
+  const once = subdivideGeometry(cube);
+  assert.deepEqual([once.pointCount, once.primitiveCount], [8 + 12 + 6, 24]);
+  nearAll(getPosition(once, 0).map(Math.abs), [5 / 18, 5 / 18, 5 / 18]);
+  nearAll(getPosition(once, 8).map(Math.abs).sort(), [0, 0.375, 0.375]);
+  nearAll(getPosition(once, 20).map(Math.abs).sort(), [0, 0, 0.5]);
+  const thrice = subdivideGeometry(cube, { depth: 3 });
+  assert.equal(thrice.primitiveCount, 6 * 4 ** 3);
+  assert.ok(volume(thrice) < volume(once));
+  volume(subdivideGeometry(torusGeometry(), { depth: 2 }));
+});
+
+test("Subdivide keeps the shape when bilinear or fully creased", () => {
+  near(volume(subdivideGeometry(boxGeometry(), { algorithm: "bilinear", depth: 2 })), 1);
+  near(volume(subdivideGeometry(boxGeometry(), { creaseWeight: 2, depth: 2 })), 1);
+  const sizes = [0, 0.5, 1, 1.5, 2].map((creaseWeight) => volume(subdivideGeometry(boxGeometry(), { creaseWeight, depth: 2 })));
+  sizes.slice(1).forEach((size, index) => assert.ok(size > sizes[index], `${size} after ${sizes[index]}`));
+});
+
+test("Subdivide creases only edges between chosen points", () => {
+  const cube = boxGeometry();
+  const top = Uint8Array.from({ length: 8 }, (_, point) => (getPosition(cube, point)[1] > 0 ? 1 : 0));
+  const { bounds } = analyseMesh(subdivideGeometry(cube, { creaseWeight: 3, creasePoints: top, depth: 3 }));
+  near(bounds.max[1], 0.5);
+  assert.ok(bounds.min[1] > -0.5 + 0.01 || bounds.min[1] === -0.5);
+  const rim = subdivideGeometry(cube, { creaseWeight: 1, creasePoints: top });
+  const heights = Array.from({ length: 8 }, (_, point) => getPosition(rim, point)[1]).sort((a, b) => a - b);
+  near(heights[7], 0.5);
+  near(heights[0], -5 / 18);
+});
+
+test("Subdivide smooths borders along themselves and holds the ends of a line", () => {
+  const sheet = subdivideGeometry(square(3).build());
+  nearAll(getPosition(sheet, 0), [0.125, 0.125, 0]);
+  const line = subdivideGeometry(outline([0, 0, 0, 1, 2, 0, 2, 0, 0], { closed: false }).build());
+  assert.deepEqual([line.pointCount, line.primitiveCount, line.topology.closed[0]], [5, 1, 0]);
+  assert.deepEqual([...primitivePoints(line, 0)], [0, 3, 1, 4, 2]);
+  nearAll(getPosition(line, 0), [0, 0, 0]);
+  nearAll(getPosition(line, 1), [1, 1.5, 0]);
+  nearAll(getPosition(line, 3), [0.5, 1, 0]);
+});
+
+test("Subdivide smooths point attributes, interpolates vertex ones and carries groups", () => {
+  let sheet = setAttribute(square(3).build(), "point", "heat", floats(1, 0, 0, 8, 8));
+  sheet = setAttribute(sheet, "vertex", "uv", floats(2, 0, 0, 1, 0, 1, 1, 0, 1));
+  sheet = setAttribute(sheet, "point", "id", { storage: "i32", size: 1, data: Int32Array.of(4, 5, 6, 7) });
+  sheet = setGroup(sheet, "point", "low", Uint8Array.of(1, 1, 0, 0));
+  const result = subdivideGeometry(sheet);
+  assert.deepEqual(values(result, "point", "heat"), [1, 1, 7, 7, 0, 4, 8, 4, 4]);
+  assert.deepEqual(values(result, "vertex", "uv").slice(0, 4), [[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]]);
+  assert.deepEqual(values(result, "point", "id").slice(0, 4), [4, 5, 6, 7]);
+  assert.deepEqual(groupIndices(result.pointGroups.low), [0, 1, 4]);
+  assert.throws(() => subdivideGeometry(curve()), /resample curves first/);
+  assert.throws(() => subdivideGeometry(boxGeometry(), { depth: 20 }), /million vertices/);
 });
