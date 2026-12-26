@@ -40,6 +40,17 @@ describe('static player build', () => {
     expect(await fs.readFile(path.join(item.out, 'embed.js'), 'utf8')).toContain('player.html');
   });
 
+  it('ships the graphics card drawing of a solid with a Render', async () => {
+    const item = await fixture();
+    await fs.writeFile(item.file, JSON.stringify({ version: '0.2', nodes: [
+      { id: 'box', module: 'cascade.geo.Box' }, { id: 'camera', module: 'cascade.core.Camera' }, { id: 'render', module: 'cascade.geo.Render' },
+    ], connections: [[['box', 0, 'geometry'], ['render', 0, 'scene']], [['camera', 0, 'camera'], ['render', 0, 'camera']]] }));
+    await buildPlayer(item.file, { out: item.out });
+    const app = await fs.readFile(path.join(item.out, 'app.js'), 'utf8');
+    expect(app).toContain('@fragment');
+    expect(app).not.toMatch(/draw-gpu['"]/);
+  });
+
   it('ships the solid kernel as its own files only when the graph has a Boolean', async () => {
     const plain = await fixture();
     await buildPlayer(plain.file, { out: plain.out });

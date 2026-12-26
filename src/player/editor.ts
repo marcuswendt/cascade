@@ -48,11 +48,12 @@ import {
   isImageAsset,
   isSvgText,
   jsonReplacer,
-  renderSceneCanvas,
 } from './app.js';
+import { createBrowserGpuHost } from '../browser/gpu.js';
 import { mediaTypeForName } from './assets.js';
 import { createWorkerEngine, LocalEngine, type EditorEngine } from './editorEngine.js';
 import { PlaybackClock } from './editorPlayback.js';
+import { SceneCanvases } from './sceneCanvas.js';
 import { attachSheet, attachZoom, notch, shareFile, stepOf, stepValue, tick } from './editorTouch.js';
 
 /** What a project panel receives. Framework-free, so a Svelte `mount` fits it directly. */
@@ -266,6 +267,9 @@ class EditorController {
   private toastTimer?: ReturnType<typeof setTimeout>;
   /** Play/Pause, when the editor declares `playback`; every cook runs at its frame. */
   private readonly clock?: PlaybackClock;
+  /** The page's own card: the engine's may be in a worker. Not started until a shaded scene is drawn. */
+  private readonly gpu = createBrowserGpuHost();
+  private readonly scenes = new SceneCanvases(this.gpu);
 
   constructor(
     private readonly document: CascadeDocument,
@@ -374,6 +378,8 @@ class EditorController {
     this.viewRelease?.();
     this.panelDispose?.();
     await this.engine.dispose();
+    await this.scenes.idle();
+    await this.gpu?.dispose();
   }
 
   // ---------------------------------------------------------------- layout
@@ -1082,7 +1088,7 @@ class EditorController {
       const box = this.ui.viewer.getBoundingClientRect();
       const dark = d.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
       const ink: [number, number, number, number] = dark ? [0.92, 0.92, 0.92, 1] : [0.11, 0.11, 0.11, 1];
-      return { element: renderSceneCanvas(d, scene, width || Math.max(320, Math.round(box?.width ?? 800)), height || Math.max(240, Math.round(box?.height ?? 600)), ink) };
+      return { element: await this.scenes.draw(d, scene, width || Math.max(320, Math.round(box?.width ?? 800)), height || Math.max(240, Math.round(box?.height ?? 600)), ink) };
     }
     const pre = d.createElement('pre');
     pre.textContent = summarise(value);
@@ -1176,7 +1182,7 @@ class EditorController {
       return new Blob([value], { type: output.format === 'svg' ? 'image/svg+xml' : 'text/plain;charset=utf-8' });
     if (output.format === 'png' && (isGeometry(value) || isScene(value))) {
       const scene = isScene(value) ? value : sceneFromGeometry(value);
-      return canvasBlob(renderSceneCanvas(this.root.ownerDocument, scene, 2048, 2048));
+      return canvasBlob(await this.scenes.draw(this.root.ownerDocument, scene, 2048, 2048));
     }
     return new Blob([JSON.stringify(value, jsonReplacer, 2)], { type: 'application/json' });
   }

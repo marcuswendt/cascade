@@ -1,19 +1,14 @@
 import {
-  CAMERA_DEFAULTS,
   isScene,
   sceneFromGeometry,
   type AssetRef,
-  type Camera,
   type CascadeDocument,
   type Geometry,
   type ImageRef,
   type Scene,
 } from '../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../packages/runtime/src/browser.js';
-import { renderScene, type DrawingSurface } from '../../packages/runtime/src/geometry/render.js';
-import { packedLayer, solidShader } from '../../packages/runtime/src/geometry/shade.js';
 import { createRuntime, PREFLIGHT_WARNING_CODES } from '../../packages/runtime/src/runtime.js';
-import { sceneBounds } from '../../packages/runtime/src/scene/index.js';
 import type {
   DefinitionNodeRegistration,
   LoadedCascadeGraph,
@@ -23,6 +18,7 @@ import { installIoBridge } from '../../server/src/runtime/io.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { PlayerAssetStore, mediaTypeForName, throwCollectedErrors } from './assets.js';
 import type { PlayerAssetStoreOptions } from './assets.js';
+import { SceneCanvases } from './sceneCanvas.js';
 import type {
   PlayerController,
   PlayerEvent,
@@ -30,6 +26,7 @@ import type {
   PlayerOutputSelection,
 } from './types.js';
 
+export { renderSceneCanvas } from './sceneCanvas.js';
 export type { PlayerController, PlayerEvent, PlayerListener, PlayerOutputSelection } from './types.js';
 
 export interface StartPlayerOptions {
@@ -134,6 +131,7 @@ class BrowserPlayer implements PlayerController {
   private width: number;
   private height: number;
   private readonly frameWindow: Window | null;
+  private readonly scenes: SceneCanvases;
 
   constructor(private readonly context: {
     readonly graph: LoadedCascadeGraph;
@@ -147,6 +145,7 @@ class BrowserPlayer implements PlayerController {
     readonly initial: InitialState;
   }) {
     this.selected = context.initial.output;
+    this.scenes = new SceneCanvases(context.gpu);
     this.width = Math.max(1, context.root.clientWidth || 1280);
     this.height = Math.max(1, context.root.clientHeight || 720);
     this.frameWindow = context.root.ownerDocument.defaultView;
@@ -157,7 +156,8 @@ class BrowserPlayer implements PlayerController {
   }
 
   async start(): Promise<void> {
-    await this.cook(this.context.initial.frame);
+    // In the queue: the controls work already, and must not cook beside it.
+    await this.enqueue(() => this.cook(this.context.initial.frame));
     if (this.context.initial.autoplay) this.play();
   }
 
@@ -249,8 +249,11 @@ class BrowserPlayer implements PlayerController {
         type: isSvgText(value) ? 'image/svg+xml' : 'text/plain;charset=utf-8',
       });
     }
-    if ((isGeometry(value) || isScene(value)) && this.displayedElement instanceof HTMLCanvasElement)
-      return canvasBlob(this.displayedElement);
+    if (isGeometry(value) || isScene(value)) {
+      // Its picture may still be on its way from the graphics card.
+      await this.commandTail;
+      if (this.displayedElement instanceof HTMLCanvasElement) return canvasBlob(this.displayedElement);
+    }
     if (value instanceof HTMLCanvasElement) return canvasBlob(value);
     return new Blob([JSON.stringify(value, jsonReplacer, 2)], { type: 'application/json' });
   }
@@ -395,7 +398,7 @@ class BrowserPlayer implements PlayerController {
       }
     } else if (isScene(value) || isGeometry(value)) {
       const scene = isScene(value) ? value : sceneFromGeometry(value);
-      next = renderSceneCanvas(output.ownerDocument, scene, this.width, this.height);
+      next = await this.scenes.draw(output.ownerDocument, scene, this.width, this.height);
     } else {
       const pre = output.ownerDocument.createElement('pre');
       pre.textContent = value === undefined ? 'No output' : JSON.stringify(value, jsonReplacer, 2);
@@ -502,47 +505,6 @@ function createUi(hostDocument: Document, root: HTMLElement, chrome: boolean): P
   if (chrome) root.append(toolbar);
   root.append(error, output);
   return { play, frame, error, output };
-}
-
-export function renderSceneCanvas(hostDocument: Document, scene: Scene, width: number, height: number, stroke: readonly [number, number, number, number] = [1, 1, 1, 1]): HTMLCanvasElement {
-  let canvas: HTMLCanvasElement | undefined;
-  const camera = scene.camera ?? fitCamera(scene, width, height);
-  renderScene(scene.geometry, {
-    camera,
-    size: [width, height],
-    stroke: [...stroke],
-    strokeWidth: 1,
-    opacity: 1,
-    pointRadius: 1,
-    drawPoints: true,
-    shade: solidShader(),
-    copies: packedLayer,
-    surface: (surfaceWidth, surfaceHeight) => {
-      canvas = hostDocument.createElement('canvas');
-      canvas.width = surfaceWidth;
-      canvas.height = surfaceHeight;
-      return canvas as unknown as DrawingSurface;
-    },
-  });
-  return canvas!;
-}
-
-function fitCamera(scene: Scene, width: number, height: number): Camera {
-  const bounds = sceneBounds(scene);
-  if (!bounds) return { ...CAMERA_DEFAULTS, projection: 'orthographic', resolution: [width, height] };
-  const centerX = ((bounds.min[0] ?? 0) + (bounds.max[0] ?? 0)) / 2;
-  const centerY = ((bounds.min[1] ?? 0) + (bounds.max[1] ?? 0)) / 2;
-  const maxZ = bounds.max[2] ?? 0;
-  const spanX = (bounds.max[0] ?? 0) - (bounds.min[0] ?? 0);
-  const spanY = (bounds.max[1] ?? 0) - (bounds.min[1] ?? 0);
-  const frameAspect = width / height;
-  return {
-    ...CAMERA_DEFAULTS,
-    translate: [centerX, centerY, maxZ + Math.max(spanX, spanY, 1)],
-    projection: 'orthographic',
-    orthowidth: Math.max(spanX, spanY * frameAspect, 1) * 1.1,
-    resolution: [width, height],
-  };
 }
 
 function readInitialState(href: string | undefined): InitialState {

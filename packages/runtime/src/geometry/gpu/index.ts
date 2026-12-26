@@ -4,6 +4,7 @@
  * most graphs, and Studio's first paint, never need it.
  */
 export { createImageRenderer, type ImageOptions, type ImageRenderer } from './drawImage.js';
+export { drawOnCard } from './drawOnCard.js';
 export { isSolid, packCopies, packShape, type ShapeFacts, type ShapePack } from './packCopies.js';
 export { packFaces } from './packFaces.js';
 export { hasShadedFaces } from './shaded.js';

@@ -6,7 +6,6 @@ import {
   renderToPng,
   type DrawingSurface,
 } from "../../geometry/render.js";
-import { drawOnCard } from "./renderCard.js";
 import type { renderDefinition } from "./definitions.js";
 
 /**
@@ -86,6 +85,8 @@ export async function executeRender(
   const { gpu } = context.capabilities;
   if (gpu) {
     try {
+      // Loaded here, so that a host with no card never loads it.
+      const { drawOnCard } = await import("../../geometry/gpu/index.js");
       surface = await drawOnCard(gpu, scene.geometry, { ...options, fill: props.fill });
     } catch (error) {
       // Software's picture from a host with a card: it must not be kept under the card's key.
