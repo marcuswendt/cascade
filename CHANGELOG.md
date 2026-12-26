@@ -23,6 +23,7 @@ Notable changes to Cascade. Newest first.
 
 ### Fixed
 
+- Opening and saving a graph in Studio keeps the contents of a `cascade.core.Feedback` node inside it. They were moved to the top level on load and saved there, which broke the loop. Studio can now step into the node to show them; it still does not run the loop.
 - Copy and paste in Studio keeps a node's colour. It was dropped on copy.
 
 ## 0.27.0 — 2026-12-25

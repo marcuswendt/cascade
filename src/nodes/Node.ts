@@ -1673,7 +1673,7 @@ export class Node {
    * double-click handler and the i/o shortcuts both gate on `isNetwork()`, and
    * both were correct code asking a question that could only ever answer no.
    */
-  declaredContainer: 'subnet' | 'array' | null = null;
+  declaredContainer: 'subnet' | 'feedback' | 'array' | null = null;
 
   /** Set while this node's module is still compiling: its ports are not known yet. Never rejects. */
   moduleLoading: Promise<void> | null = null;
@@ -1687,7 +1687,7 @@ export class Node {
    * style that is not going anywhere yet.
    */
   isNetwork(): boolean {
-    return this.declaredContainer === 'subnet';
+    return this.declaredContainer === 'subnet' || this.declaredContainer === 'feedback';
   }
 
   /**

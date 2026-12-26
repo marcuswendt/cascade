@@ -26,7 +26,8 @@ export function pickDropPort(toElement: any, toPortId: string, variadicBase: str
 /**
  * Make the primary connection. Into a subnet, an Input node is created inside
  * it first and numbered after the Inputs it already has. From a subnet,
- * SubnetNode.update() handles its output, so this is a plain connect.
+ * SubnetNode.update() handles its output, so this is a plain connect. A Feedback
+ * has fixed ports, so a wire into it is plain too.
  */
 export function connectDroppedWire(
   graph: Graph,
@@ -35,7 +36,7 @@ export function connectDroppedWire(
   toPort: any,
   addChildToNetwork: (parent: Node, child: Node) => void,
 ): void {
-  if (toElement.isNetwork && toElement.isNetwork()) {
+  if (toElement.isNetwork?.() && toElement.declaredContainer !== 'feedback') {
     const inputsOf = () => toElement.children().filter((n: Node) => n.type === 'Input');
     const inputNode = graph.addNode('Input', {
       x: -200,
