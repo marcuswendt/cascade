@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { loopLayout, nearestLoop, loopKind } from "../dist/runtimeTopology.js";
+import { readLoops } from "../dist/loopLayout.js";
 
 /**
  * The ownership lookup for wired blocks (Loop, Loop Piece, Loop End). These
@@ -152,6 +153,31 @@ test("a trigger wire touching a block is refused", () => {
   const { nodes, connections, ids } = block();
   const trigger = wire(ids.B, "outside", "trigger", "trigger");
   assert.throws(() => loopLayout([...nodes, node("outside")], [...connections, trigger]), code("runtime/loop-trigger"));
+});
+
+test("readLoops reports a half-wired block on its own node and still lays out the good one", () => {
+  const good = block("a");
+  const read = (nodes, connections) => {
+    const { owner, faults } = readLoops([...good.nodes, ...nodes], [...good.connections, ...connections]);
+    assert.equal(owner.get("aB"), "aE");
+    return { owner, faults: faults.map(({ nodeId, code }) => [nodeId, code]) };
+  };
+  const bad = block("b");
+  const without = (from, to) => bad.connections.filter(({ source, target }) => source.nodeId !== from || target.nodeId !== to);
+
+  const unpaired = read(bad.nodes, without("bL", "bE"));
+  assert.deepEqual(unpaired.faults, [["bE", "runtime/loop-unpaired"], ["bL", "runtime/loop-no-end"]]);
+  assert.equal(unpaired.owner.has("bB"), false);
+
+  const leaving = read([...bad.nodes, node("bO")], [...bad.connections, wire("bB", "bO"), wire("bE", "bO", "other")]);
+  assert.deepEqual(leaving.faults, [["bE", "runtime/loop-leaves"]]);
+  assert.equal(leaving.owner.has("bB"), false);
+
+  const doubled = read([...bad.nodes, node("bE2", END)], [...bad.connections, wire("bL", "bE2", "loop")]);
+  assert.deepEqual(doubled.faults, [["bE2", "runtime/loop-two-ends"]]);
+  assert.equal(doubled.owner.has("bB"), false);
+
+  assert.deepEqual(read(bad.nodes, bad.connections).faults, []);
 });
 
 function byId(nodes, id) {

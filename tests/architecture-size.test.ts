@@ -172,7 +172,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 133,300 for the rest of Feedback in Studio (measured 133,011), with room for For Each there.
 // 26 Dec 2026: 133,400 for the open-canvas Loop, Loop Piece and Loop End in the runtime (measured 133,344).
 // 26 Dec 2026: 133,500 for loops nested in a block: whole boxes in a body, and each Loop Piece reading its own Loop (measured 133,408).
-const SOURCE_LINES_CEILING = 133_500;
+// 26 Dec 2026: 133,600 for a Loop added with its whole block, and loop layout that reports faults for Studio (measured 133,510).
+const SOURCE_LINES_CEILING = 133_600;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
