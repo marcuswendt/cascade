@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { rectsToGeometry, isRectLike } from "../dist/index.js";
-import { executeFromRects, fromRectsRegistration } from "../dist/builtins/geo/index.js";
+import { executeFromRects } from "../dist/builtins/geo/fromRectsExecute.js";
+import { fromRectsRegistration } from "../dist/builtins/geo/index.js";
 
 /**
  * `rects` into `geometry`.

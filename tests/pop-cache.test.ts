@@ -297,7 +297,7 @@ describe('the checkpoint cache', () => {
 
     const {
       executeSimulate,
-    } = await import('../packages/runtime/src/builtins/pop/definitions.js');
+    } = await import('../packages/runtime/src/builtins/pop/executes.js');
 
     const run = (which: Geometry) => {
       let out: Geometry | undefined;

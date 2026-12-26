@@ -11,8 +11,8 @@ import {
   executeNoiseForce,
   executeSeparate,
   executeSolver,
-} from "../dist/builtins/pop/definitions.js";
-import { noiseForceRegistration, separateRegistration, solverRegistration } from "../dist/builtins/pop/definitions.js";
+} from "../dist/builtins/pop/executes.js";
+import { noiseForceRegistration, separateRegistration, solverRegistration } from "../dist/builtins/pop/index.js";
 import { GeometryBuilder } from "../dist/index.js";
 
 /**

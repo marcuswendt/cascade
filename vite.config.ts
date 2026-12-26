@@ -1,10 +1,25 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { vendorAssets } from './server/src/vendorAssets';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * The packages' public entries, pointed at their source. Most of Studio imports
+ * that source by path; the package names lead to dist/, and with both in one
+ * build every shared module ships twice.
+ */
+const packageSources = ['contracts', 'runtime'].flatMap((name) => {
+  const directory = path.resolve(__dirname, 'packages', name);
+  const { exports } = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')) as { exports: Record<string, { default: string }> };
+  return Object.entries(exports).map(([entry, target]) => ({
+    find: new RegExp(`^@cascade/${name}${entry.slice(1)}$`),
+    replacement: path.join(directory, target.default.replace('./dist/', 'src/').replace(/\.js$/, '.ts')),
+  }));
+});
 
 export default defineConfig({
   plugins: [
@@ -18,11 +33,12 @@ export default defineConfig({
     },
   ],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, './src') },
       // Consumed as source: the canvas package is Svelte, compiled by this build.
-      '@cascade/canvas': path.resolve(__dirname, './packages/canvas/src')
-    }
+      { find: '@cascade/canvas', replacement: path.resolve(__dirname, './packages/canvas/src') },
+      ...packageSources,
+    ]
   },
   optimizeDeps: {
     // manifold-3d finds its wasm beside itself, which a prebundled copy is not.

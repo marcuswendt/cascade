@@ -18,7 +18,8 @@ import { createCanvas } from '@napi-rs/canvas';
 
 import { GeometryBuilder } from '../packages/runtime/src/geometry/builder.js';
 import { renderGeometry, renderScene } from '../packages/runtime/src/geometry/render.js';
-import { executeRender, renderDefinition } from '../packages/runtime/src/builtins/geo/render.js';
+import { renderDefinition } from '../packages/runtime/src/builtins/geo/render.js';
+import { executeRender } from '../packages/runtime/src/builtins/geo/renderExecute.js';
 import type { Scene } from '@cascade/contracts';
 
 /**

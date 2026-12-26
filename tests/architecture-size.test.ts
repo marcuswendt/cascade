@@ -198,7 +198,6 @@ const KNOWN_LARGE_FILES = [
   'packages/runtime/test/runtime.test.mjs',
   'src/cli/projectRuntime.ts',
   'packages/runtime/src/edit/graphEditor.ts',
-  'packages/runtime/src/builtins/pop/definitions.ts',
   'packages/contracts/src/geometry.ts',
 ];
 

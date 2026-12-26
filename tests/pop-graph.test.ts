@@ -235,7 +235,7 @@ describe('re-simulation and trails', () => {
 
 describe('optional POP operator inputs', () => {
   it('treats absent Trail history as empty but rejects a malformed supplied entry', async () => {
-    const { executeTrail } = await import('../packages/runtime/src/builtins/pop/definitions.js');
+    const { executeTrail } = await import('../packages/runtime/src/builtins/pop/executes.js');
     const particles = ParticleState.empty().toGeometry();
     let output: Geometry | undefined;
     const context = (history: unknown) => ({
@@ -252,7 +252,7 @@ describe('optional POP operator inputs', () => {
   });
 
   it('treats an absent FieldForce field as a no-op but rejects nonempty fields without N', async () => {
-    const { executeFieldForce } = await import('../packages/runtime/src/builtins/pop/definitions.js');
+    const { executeFieldForce } = await import('../packages/runtime/src/builtins/pop/executes.js');
     const particles = ParticleState.empty().toGeometry();
     let output: Geometry | undefined;
     const context = (field: Geometry | undefined) => ({
