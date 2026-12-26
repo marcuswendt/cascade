@@ -1,11 +1,13 @@
 import { coerceImageRef, isImageRef } from '@/types/coreTypes';
-import { coreGeometryView } from '@/utils/geometryView';
+import { coreGeometryView, volumeLabels } from '@/utils/geometryView';
 import { studioImageUrl } from '@/nodes/definition/studioImages';
 
 export type PresentationMode = 'compact' | 'inspect' | 'view';
 export type Point2 = [number, number];
 
 export interface GeometryPresentation {
+  /** Said in place of the drawing when there is nothing to draw. */
+  emptyLabel?: string;
   countLabel: string;
   bounds: { min: Point2; max: Point2 } | null;
   points: Point2[];
@@ -160,6 +162,7 @@ export function geometryPresentation(value: unknown, type: string): GeometryPres
     result.paths = view.paths;
     result.bounds = view.bounds;
     result.countLabel = view.summary;
+    if (volumeLabels(value).length > 0) result.emptyLabel = 'Volumes are not drawn yet';
     return result;
   } else if (type === 'points') {
     result.points = pointList(Array.isArray(data) ? data : data?.points);
@@ -256,6 +259,8 @@ export function geometryFacts(value: unknown): string[] {
       : null,
   ].filter(Boolean);
   if (counts.length > 0) facts.push(counts.join(' · '));
+  const volumes = volumeLabels(data);
+  if (volumes.length > 0) facts.push(`volumes: ${volumes.join(', ')}`);
 
   for (const [level, set] of [
     ['point', data.point],

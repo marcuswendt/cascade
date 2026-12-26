@@ -28,7 +28,7 @@
       {/each}
     </svg>
   {:else}
-    <div class="empty">No previewable geometry</div>
+    <div class="empty">{geometry.emptyLabel ?? 'No previewable geometry'}</div>
   {/if}
   <div class="meta">
     <span>{geometry.countLabel}</span>

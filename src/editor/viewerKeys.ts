@@ -72,9 +72,22 @@ function isCoreGeometry(value: any): boolean {
     && typeof value.pointCount === 'number';
 }
 
+const sampleIds = new WeakMap<object, number>();
+let sampleArrays = 0;
+
 /**
- * The fingerprint of a core `Geometry`: its counts, and the samples of every
- * point attribute.
+ * A volume's samples are never written once it exists, so the array stands for
+ * them. Hashing up to 134 million of them on every cook would not.
+ */
+function sampleId(data: object): number {
+  let id = sampleIds.get(data);
+  if (id === undefined) sampleIds.set(data, (id = ++sampleArrays));
+  return id;
+}
+
+/**
+ * The fingerprint of a core `Geometry`: its counts, the samples of every point
+ * attribute, and each volume's placement and sample array.
  *
  * Counts alone are not enough and that is the point of the bug. `line-repel`
  * and `compose-frame` move points without adding or removing one, so a key made
@@ -91,6 +104,8 @@ function geometryFingerprint(value: any): string {
   }
   // Topology, so a re-chained set of the same points is a different drawing.
   parts.push(`t=${hashNumericArray(value.topology?.offsets)}`);
+  for (const { name, class: meaning, size, origin, voxelSize, axes, data } of value.volumes ?? [])
+    parts.push(`v=${[name, meaning, size, origin, voxelSize, axes, sampleId(data)].join(':')}`);
   return parts.join('|');
 }
 

@@ -1,6 +1,8 @@
 export type GeometryPoint = [number, number];
 
 const BEZIER_KIND = 1;
+/** The last primitive kind: a grid with no vertices, so it draws no path here. */
+const VOLUME_KIND = 4;
 const MAX_PREVIEW_ITEMS = 100_000;
 
 export interface CoreGeometryView {
@@ -47,6 +49,17 @@ function cubic(
     aa * a[0] + bb * b[0] + cc * c[0] + dd * d[0],
     aa * a[1] + bb * b[1] + cc * c[1] + dd * d[1],
   ];
+}
+
+/** `name 64×64×64` for each volume, the first few spelled out. */
+export function volumeLabels(value: unknown): string[] {
+  const volumes = record(value)?.volumes;
+  if (!Array.isArray(volumes)) return [];
+  const named = volumes.slice(0, 3).map((item) => {
+    const volume = item as { name: string; size: readonly number[] };
+    return `${volume.name} ${volume.size.join('×')}`;
+  });
+  return volumes.length > named.length ? [...named, `${volumes.length - named.length} more`] : named;
 }
 
 /** A bounded, DOM-free view of the core geometry contract for Studio previews. */
@@ -128,7 +141,7 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
       end > vertexPoints.length ||
       !Number.isSafeInteger(kind) ||
       kind < 0 ||
-      kind > 3 ||
+      kind > VOLUME_KIND ||
       (isClosed !== 0 && isClosed !== 1)
     )
       return null;
@@ -182,10 +195,11 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
       seen += 1;
     }
   }
+  const volumes = volumeLabels(geometry);
   return {
     bounds,
     points: loose,
     paths,
-    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}`,
+    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}${volumes.length ? ` · volume ${volumes.join(', ')}` : ''}`,
   };
 }
