@@ -74,5 +74,6 @@ export function setGroup(
     topology: geometry.topology,
     pointGroups: level === "point" ? groups : geometry.pointGroups,
     primitiveGroups: level === "primitive" ? groups : geometry.primitiveGroups,
+    volumes: geometry.volumes,
   });
 }

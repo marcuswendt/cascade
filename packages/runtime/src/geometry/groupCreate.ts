@@ -2,9 +2,10 @@ import { isStringAttribute, levelCount, type Geometry, type Vec3 } from "@cascad
 
 import { geometryError } from "./attributes.js";
 import { faceAreaVector, isFace, positionReader } from "./faces.js";
-import { matchGroupPattern } from "./groupPattern.js";
+import { matchGroupPattern, primitiveCentre } from "./groupPattern.js";
 import { groupMask, setGroup, type GroupLevel } from "./groups.js";
 import { computeNormals } from "./normals.js";
+import { volumeReader } from "./volumes.js";
 
 export type GroupMergeMode = "replace" | "union" | "intersect" | "subtract";
 
@@ -69,11 +70,16 @@ function boundsTest(
   const position = positionReader(geometry);
   // The slack keeps points on the box's surface in, whatever the rounding.
   const reach = size.map((side, axis) => side / 2 + 1e-9 * (side / 2 + Math.abs(center[axis]!)));
-  const inside = (point: number) =>
-    reach.every((half, axis) => Math.abs(position(point, axis) - center[axis]!) <= half);
+  const near = (place: (axis: number) => number) =>
+    reach.every((half, axis) => Math.abs(place(axis) - center[axis]!) <= half);
+  const inside = (point: number) => near((axis) => position(point, axis));
   if (level === "point") return inside;
   const { vertexPoints, offsets } = geometry.topology;
+  // A volume counts as one point at its middle, as Houdini shows it to point nodes.
+  const volumeOf = volumeReader(geometry);
+  const centre = [0, 1, 2].map((axis) => primitiveCentre(geometry, axis));
   return (primitive) => {
+    if (volumeOf(primitive)) return near((axis) => centre[axis]!(primitive));
     const points = vertexPoints.subarray(offsets[primitive]!, offsets[primitive + 1]!);
     return points.length > 0 && (partial ? points.some(inside) : points.every(inside));
   };
@@ -92,7 +98,7 @@ function normalTest(
   const limit = Math.cos((Math.min(Math.max(spreadAngle, 0), 180) * Math.PI) / 180) - 1e-9;
   const facing = (x: number, y: number, z: number): boolean => {
     const size = Math.hypot(x, y, z);
-    // Curves, loose points and faces without area face nowhere.
+    // Volumes, curves, loose points and faces without area face nowhere.
     if (size === 0) return false;
     const cosine = (x * direction[0] + y * direction[1] + z * direction[2]) / (size * length);
     return cosine >= limit || (opposite === true && -cosine >= limit);

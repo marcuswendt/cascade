@@ -10,6 +10,7 @@ import { geometryError, hasAttribute, readAttribute } from "./attributes.js";
 import { connectedPieces, type ConnectivityBy } from "./connectivity.js";
 import { gather, gatherAttributes, gatherGroups } from "./delete.js";
 import { mergeGeometries } from "./merge.js";
+import { gatherVolumes, volumeReader } from "./volumes.js";
 
 export type PieceKind = "connected" | "attribute" | "primitive";
 
@@ -57,6 +58,7 @@ export function splitPieces(geometry: Geometry, options: PieceOptions): readonly
   // Shared by every piece: a point's entry counts only while `lastPiece` names the piece being built.
   const lastPiece = new Int32Array(pointCount).fill(-1);
   const renumbered = new Int32Array(pointCount);
+  const volumeOf = volumeReader(geometry);
   return primitivesOf.map((primitives, piece) => {
     const vertices: number[] = [];
     const used = pointsOf[piece]!;
@@ -86,6 +88,7 @@ export function splitPieces(geometry: Geometry, options: PieceOptions): readonly
       },
       pointGroups: gatherGroups(geometry.pointGroups, points, {}),
       primitiveGroups: gatherGroups(geometry.primitiveGroups, primitives, {}),
+      volumes: gatherVolumes(volumeOf, primitives),
     });
   });
 }

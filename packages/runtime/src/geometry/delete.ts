@@ -8,6 +8,7 @@ import {
 
 import { geometryError } from "./attributes.js";
 import type { GroupLevel } from "./groups.js";
+import { gatherVolumes, volumeReader } from "./volumes.js";
 
 export interface DeleteOptions {
   /** Leave the points that only deleted primitives used. */
@@ -79,6 +80,7 @@ export function deleteElements(
     },
     pointGroups: gatherGroups(geometry.pointGroups, points, options),
     primitiveGroups: gatherGroups(geometry.primitiveGroups, primitives, options),
+    volumes: gatherVolumes(volumeReader(geometry), primitives),
   });
 }
 

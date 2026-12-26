@@ -63,7 +63,7 @@ export function fillAttribute(geometry: Geometry, options: AttributeFillOptions,
   if (operation !== "set") {
     if (type === "string") geometryError("attribute-operation", `${path} is text, which can only be set`);
     // An unconnected input has nothing to add to, and still cooks.
-    if (!existing && geometry.pointCount > 0)
+    if (!existing && (geometry.pointCount > 0 || geometry.volumes))
       geometryError("missing-attribute", `there is no ${path} to ${operation === "add" ? "add to" : "multiply"}; use Set`);
   }
   if (existing && (mask || operation !== "set") && (isStringAttribute(existing) !== (type === "string") || existing.size !== size))

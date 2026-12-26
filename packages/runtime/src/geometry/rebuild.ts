@@ -4,6 +4,7 @@ import { geometryError, removeAttribute, setAttribute } from "./attributes.js";
 import { interpolate, nearer, type Sources } from "./blend.js";
 import { positionReader } from "./faces.js";
 import { loosePointMask } from "./primitives.js";
+import { gatherVolumes, volumeReader } from "./volumes.js";
 
 /** Where a new element's attributes come from: `a` at u = 0 to `b` at u = 1. */
 export interface Blend {
@@ -140,6 +141,7 @@ export class Rebuild {
       },
       pointGroups: groups(source.pointGroups, points),
       primitiveGroups,
+      volumes: gatherVolumes(volumeReader(source), this.primitives),
     });
   }
 }

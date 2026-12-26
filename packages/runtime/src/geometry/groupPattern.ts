@@ -3,6 +3,7 @@ import { isStringAttribute, levelCount, POSITION_ATTRIBUTE, type AttributeLevel,
 import { geometryError, hasAttribute, readString } from "./attributes.js";
 import { positionReader } from "./faces.js";
 import { groupMask, groupNames, type GroupLevel } from "./groups.js";
+import { volumeCentre, volumeReader } from "./volumes.js";
 
 /**
  * Houdini's group patterns, read left to right: group names with `*` and `?`,
@@ -71,7 +72,7 @@ export function matchGroupPattern(geometry: Geometry, level: GroupLevel, pattern
   const count = levelCount(geometry, level);
   const mask = new Uint8Array(count);
   // Nothing to select from, and an unconnected input has no names to check.
-  if (geometry.pointCount === 0) return mask;
+  if (geometry.pointCount === 0 && !geometry.volumes) return mask;
   for (const { operator, body } of terms(pattern)) {
     const test = termTest(geometry, level, body);
     for (let element = 0; element < count; element += 1) {
@@ -185,11 +186,14 @@ function attributeTest(geometry: Geometry, level: GroupLevel, parts: RegExpExecA
   return (element) => read(element) <= limit;
 }
 
-/** `P` of a primitive: the mean of its points, on one axis. */
+/** `P` of a primitive: the mean of its points, or the middle of a volume, on one axis. */
 export function primitiveCentre(geometry: Geometry, axis: number): (primitive: number) => number {
   const position = positionReader(geometry);
   const { vertexPoints, offsets } = geometry.topology;
+  const volumeOf = volumeReader(geometry);
   return (primitive) => {
+    const volume = volumeOf(primitive);
+    if (volume) return volumeCentre(volume, axis);
     const start = offsets[primitive]!;
     const end = offsets[primitive + 1]!;
     let total = 0;

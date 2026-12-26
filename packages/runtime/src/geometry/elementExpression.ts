@@ -102,7 +102,7 @@ function elementReader(geometry: Geometry, level: AttributeLevel, name: string, 
   };
   if (name in counts) return () => counts[name];
   // An unconnected input has no attributes to check.
-  if (geometry.pointCount === 0) return () => 0;
+  if (geometry.pointCount === 0 && !geometry.volumes) return () => 0;
   const elsewhere = (["point", "vertex", "primitive"] as const).filter((other) => attributeAt(geometry, other, name));
   return geometryError(
     "missing-attribute",

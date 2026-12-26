@@ -94,6 +94,7 @@ export function mergeGeometries(inputs: readonly Geometry[]): Geometry {
     topology: { vertexPoints, offsets, kinds, closed },
     pointGroups: mergeGroups(inputs, "point"),
     primitiveGroups: mergeGroups(inputs, "primitive"),
+    volumes: inputs.flatMap((input) => input.volumes ?? []),
   });
 }
 
