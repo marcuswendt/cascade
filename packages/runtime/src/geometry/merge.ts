@@ -16,6 +16,7 @@ import {
 } from "@cascade/contracts";
 
 import { createStringAttribute, geometryError, readString } from "./attributes.js";
+import { mergePacked } from "./carried.js";
 
 /**
  * Merge concatenates geometries and renumbers points, vertices and primitives.
@@ -95,6 +96,7 @@ export function mergeGeometries(inputs: readonly Geometry[]): Geometry {
     pointGroups: mergeGroups(inputs, "point"),
     primitiveGroups: mergeGroups(inputs, "primitive"),
     volumes: inputs.flatMap((input) => input.volumes ?? []),
+    packed: mergePacked(inputs),
   });
 }
 

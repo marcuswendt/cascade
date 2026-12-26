@@ -179,6 +179,7 @@ export function withAttributeSet(
     pointGroups: geometry.pointGroups,
     primitiveGroups: geometry.primitiveGroups,
     volumes: geometry.volumes,
+    packed: geometry.packed,
   });
 }
 
@@ -224,6 +225,7 @@ export function setDetail(
     pointGroups: geometry.pointGroups,
     primitiveGroups: geometry.primitiveGroups,
     volumes: geometry.volumes,
+    packed: geometry.packed,
   });
 }
 
@@ -243,6 +245,7 @@ export function removeDetail(geometry: Geometry, name: string): Geometry {
     pointGroups: geometry.pointGroups,
     primitiveGroups: geometry.primitiveGroups,
     volumes: geometry.volumes,
+    packed: geometry.packed,
   });
 }
 

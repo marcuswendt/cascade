@@ -2,9 +2,9 @@ import { attributeArrayFrom, createGeometry, POSITION_ATTRIBUTE, PRIMITIVE_KINDS
 
 import { geometryError, removeAttribute, setAttribute } from "./attributes.js";
 import { interpolate, nearer, type Sources } from "./blend.js";
+import { carriedReader } from "./carried.js";
 import { positionReader } from "./faces.js";
 import { loosePointMask } from "./primitives.js";
-import { gatherVolumes, volumeReader } from "./volumes.js";
 
 /** Where a new element's attributes come from: `a` at u = 0 to `b` at u = 1. */
 export interface Blend {
@@ -128,6 +128,7 @@ export class Rebuild {
       for (const member of members) mask[member] = 1;
     }
     return createGeometry({
+      ...carriedReader(source)(this.primitives),
       pointCount: kept.length,
       point: { ...attributes(source.point, points), [POSITION_ATTRIBUTE]: { storage, size, data: attributeArrayFrom(storage, position) } },
       vertex: attributes(source.vertex, vertices),
@@ -141,7 +142,6 @@ export class Rebuild {
       },
       pointGroups: groups(source.pointGroups, points),
       primitiveGroups,
-      volumes: gatherVolumes(volumeReader(source), this.primitives),
     });
   }
 }

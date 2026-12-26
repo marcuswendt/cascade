@@ -8,7 +8,7 @@ import {
 
 import { geometryError } from "./attributes.js";
 import type { GroupLevel } from "./groups.js";
-import { gatherVolumes, volumeReader } from "./volumes.js";
+import { carriedReader } from "./carried.js";
 
 export interface DeleteOptions {
   /** Leave the points that only deleted primitives used. */
@@ -67,6 +67,7 @@ export function deleteElements(
     newOffsets[index + 1] = newOffsets[index]! + offsets[primitive + 1]! - offsets[primitive]!;
   });
   return createGeometry({
+    ...carriedReader(geometry)(primitives),
     pointCount: points.length,
     point: gatherAttributes(geometry.point, points, pointCount),
     vertex: gatherAttributes(geometry.vertex, vertices, vertexCount),
@@ -80,7 +81,6 @@ export function deleteElements(
     },
     pointGroups: gatherGroups(geometry.pointGroups, points, options),
     primitiveGroups: gatherGroups(geometry.primitiveGroups, primitives, options),
-    volumes: gatherVolumes(volumeReader(geometry), primitives),
   });
 }
 

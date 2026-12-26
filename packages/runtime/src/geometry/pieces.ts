@@ -7,10 +7,10 @@ import {
 } from "@cascade/contracts";
 
 import { geometryError, hasAttribute, readAttribute } from "./attributes.js";
+import { carriedReader } from "./carried.js";
 import { connectedPieces, type ConnectivityBy } from "./connectivity.js";
 import { gather, gatherAttributes, gatherGroups } from "./delete.js";
 import { mergeGeometries } from "./merge.js";
-import { gatherVolumes, volumeReader } from "./volumes.js";
 
 export type PieceKind = "connected" | "attribute" | "primitive";
 
@@ -58,7 +58,7 @@ export function splitPieces(geometry: Geometry, options: PieceOptions): readonly
   // Shared by every piece: a point's entry counts only while `lastPiece` names the piece being built.
   const lastPiece = new Int32Array(pointCount).fill(-1);
   const renumbered = new Int32Array(pointCount);
-  const volumeOf = volumeReader(geometry);
+  const carriedBy = carriedReader(geometry);
   return primitivesOf.map((primitives, piece) => {
     const vertices: number[] = [];
     const used = pointsOf[piece]!;
@@ -75,6 +75,7 @@ export function splitPieces(geometry: Geometry, options: PieceOptions): readonly
     const points = Int32Array.from(used).sort();
     points.forEach((point, index) => { renumbered[point] = index; });
     return createGeometry({
+      ...carriedBy(primitives),
       pointCount: points.length,
       point: trimTables(gatherAttributes(geometry.point, points, pointCount)),
       vertex: trimTables(gatherAttributes(geometry.vertex, vertices, vertexCount)),
@@ -88,7 +89,6 @@ export function splitPieces(geometry: Geometry, options: PieceOptions): readonly
       },
       pointGroups: gatherGroups(geometry.pointGroups, points, {}),
       primitiveGroups: gatherGroups(geometry.primitiveGroups, primitives, {}),
-      volumes: gatherVolumes(volumeOf, primitives),
     });
   });
 }
