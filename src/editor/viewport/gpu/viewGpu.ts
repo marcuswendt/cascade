@@ -3,8 +3,8 @@
  * with the image nodes, a renderer, and the buffers of the scene last shown.
  *
  * Whatever goes wrong with the card, the view draws in software until a reload,
- * with one warning. `?gpuView=1`, or `cascade-gpu-view` set to `1` in the
- * browser's local storage, turns it on.
+ * with one warning. `?gpuView=0`, or `cascade-gpu-view` set to `0` in the
+ * browser's local storage, keeps it there.
  */
 import type { Camera, Geometry } from '@cascade/contracts';
 import { surfaceFaces } from '@cascade/runtime/shade';
@@ -39,9 +39,9 @@ let failed = false;
 
 function wanted(): boolean {
   try {
-    return (new URLSearchParams(location.search).get('gpuView') ?? localStorage.getItem('cascade-gpu-view')) === '1';
+    return (new URLSearchParams(location.search).get('gpuView') ?? localStorage.getItem('cascade-gpu-view')) !== '0';
   } catch {
-    return false; // storage the browser refuses
+    return true; // storage the browser refuses
   }
 }
 
