@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { createCanvas } from '@napi-rs/canvas';
-import type { Color, Geometry } from '@cascade/contracts';
+import { LIGHT_DEFAULTS, type Color, type Geometry, type Light } from '@cascade/contracts';
 import { createDawnGpuHost } from '../../src/cli/headlessGpu';
 import { createImageRenderer, type ImageOptions } from '../../packages/runtime/src/geometry/gpu/drawImage';
 import { packedLayer } from '../../packages/runtime/src/geometry/copies';
@@ -15,6 +16,7 @@ import { cube, sphere, strokes, type V } from './viewport-gpu-shapes';
 //   images [folder]  Render's pictures from the card and from software, compared
 //   failures         what the card refuses or cannot finish, and what is left on it after
 //   image-bench      about a million faces, both ways, ms
+//   lights [folder]  a ball of radius 1 under each kind of light, sampled
 const [, , mode = 'images', folder] = process.argv;
 
 const host = createDawnGpuHost();
@@ -123,6 +125,39 @@ if (mode === 'images') {
   results.push(await during, await attempt('lost before', options(size)));
   results.push({ name: 'renderer on a lost device', outcome: await createImageRenderer(device).then((late) => late.draw(scene, options(size))).then(() => 'drawn', (error: Error) => error.message), left: 0 });
   console.log(JSON.stringify({ results, errors }));
+} else if (mode === 'lights') {
+  const renderer = await createImageRenderer(device);
+  const ball = [sphere(120, 90)];
+  const front = options([256, 256], { camera: viewCameraFor({ ...defaultView(false), yaw: 0, pitch: 0, distance: 4 }, [256, 256]), fill: [0.8, 0.6, 0.4, 1] });
+  const lamp = (more: Partial<Light>): Light => ({ ...LIGHT_DEFAULTS, ...more });
+  const results: Record<string, { left: number[]; middle: number[]; right: number[]; covered: number; bytes: string }> = {};
+  for (const [name, lights] of [
+    ['none', undefined],
+    ['empty', []],
+    // As the Light node makes one with nothing wired or set.
+    ['new light', [lamp({ translate: [0, 0, 5] })]],
+    ['ambient', [lamp({ type: 'ambient' })]],
+    ['distant from the right', [lamp({ type: 'distant', direction: [-1, 0, 0] })]],
+    ['distant, half as strong and a stop up', [lamp({ type: 'distant', direction: [-1, 0, 0], intensity: 0.5, exposure: 1 })]],
+    ['point on the left', [lamp({ translate: [-2.5, 0, 1] })]],
+    ['point on the left, far', [lamp({ translate: [-250, 0, 100] })]],
+    ['spot', [lamp({ type: 'spot', translate: [0, 0, 4], coneangle: 12 })]],
+    ['spot turned away', [lamp({ type: 'spot', translate: [0, 0, 4], direction: [0, 0, 1] })]],
+    ['red and blue', [lamp({ type: 'distant', direction: [1, 0, -1], color: [1, 0, 0, 1] }), lamp({ type: 'distant', direction: [-1, 0, -1], color: [0, 0, 1, 1] })]],
+  ] as [string, Light[] | undefined][]) {
+    const picture = await renderer.draw(ball, { ...front, ...(lights && { lights }) });
+    const context = picture.getContext('2d')!;
+    const pixel = (x: number) => [...context.getImageData(x, 128, 1, 1).data];
+    const data = context.getImageData(0, 0, 256, 256).data;
+    let covered = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] === 255) covered += 1;
+    const png = await renderToPng(picture);
+    results[name] = { left: pixel(70), middle: pixel(128), right: pixel(186), covered, bytes: createHash('sha256').update(data).digest('hex') };
+    if (folder) await writeFile(`${folder}/${name.replace(/,? /g, '-')}.png`, png);
+  }
+  const refused = await renderer.draw(ball, { ...front, lights: Array.from({ length: 33 }, () => lamp({})) }).then(() => 'drawn', (error: Error) => error.message);
+  renderer.destroy();
+  console.log(JSON.stringify({ results, refused, errors }));
 } else {
   const geometry = [sphere(1000, 501)];
   const asked = options([1280, 720]);

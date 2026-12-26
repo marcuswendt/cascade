@@ -149,22 +149,14 @@ function describe(value: unknown): string {
 /**
  * `cascade.scene.Light` — Houdini's `/obj/hlight`, as a node.
  *
- * **Nothing shades with these yet**, and that is stated in the description so
- * that a light which appears to do nothing is understood rather than reported
- * as broken. Every piece in the vault today is lines — `cloud-volumes` is a
- * volume, `particle-type` is trails, `cloud-plots` is marks — so there is no
- * surface to light, and inventing a shading model before something needs one is
- * how you get a shading model nobody wants.
- *
- * It exists now because `Scene` accepts lights now. A type that gains a field
- * later invalidates every serialized scene and every node that builds one; the
- * node is the cheap half of a decision already taken in the type.
+ * Lights shade solid faces where a picture is drawn on a graphics card. The
+ * shading is in `geometry/gpu/lights.ts`.
  */
 const lightDefinition = {
   apiVersion: 1,
   label: "Light",
   description:
-    "A light, following Houdini's /obj/hlight. Nothing shades with lights yet — solids are lit from the camera.",
+    "A light, following Houdini's /obj/hlight. Lights solid faces in pictures drawn on a graphics card; with no light they are lit from the camera.",
   category: "generate",
   tags: ["3d", "lighting", "point", "distant", "ambient"],
   icon: "Lightbulb",
@@ -193,7 +185,13 @@ const lightDefinition = {
       type: "float",
       default: 1,
       min: 0,
-      description: "Houdini light_intensity.",
+      description: "Houdini light_intensity. The same at any distance.",
+    },
+    exposure: {
+      kind: "data",
+      type: "float",
+      default: 0,
+      description: "Houdini light_exposure, in stops: each one doubles the intensity.",
     },
   },
   outputs: {
@@ -237,6 +235,7 @@ function executeLight(
     direction: context.inputs.direction ?? LIGHT_DEFAULTS.direction,
     color: context.inputs.color ?? LIGHT_DEFAULTS.color,
     intensity: context.inputs.intensity ?? LIGHT_DEFAULTS.intensity,
+    exposure: context.inputs.exposure ?? 0,
     coneangle: context.props.coneangle,
   });
 }

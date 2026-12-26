@@ -6,7 +6,7 @@
  * refused by it, or the device lost. The caller then draws it in software. An
  * error in the scene itself is thrown here too, and software reports it again.
  */
-import type { Color, Geometry } from '@cascade/contracts';
+import type { Color, Geometry, Light } from '@cascade/contracts';
 import { startSurface, type DrawingSurface, type RenderOptions } from '../render.js';
 import { isSolid, packCopies, packShape, type CopyPack, type ShapePack } from './packCopies.js';
 import { packFaces, type FacePack } from './packFaces.js';
@@ -17,6 +17,8 @@ import { createViewRenderer, type ViewLayer, type ViewRenderer } from './viewRen
 export interface ImageOptions extends Omit<RenderOptions, 'shade' | 'copies'> {
   /** Colour of shaded faces with no `Cd`, as `solidShader` takes it. */
   readonly fill?: Color;
+  /** The scene's lights. With none, shaded faces are lit from the camera. */
+  readonly lights?: readonly Light[];
 }
 
 /** Holds only its pipelines between pictures. */
@@ -64,7 +66,7 @@ export async function createImageRenderer(device: GPUDevice): Promise<ImageRende
           held.push(target);
           const buffer = device.createBuffer({ size: stride * height, usage: MAP_READ | COPY_DST });
           held.push(buffer);
-          renderer.draw(options.camera, packed.map((one) => upload(renderer, one, held)), target, options.opacity);
+          renderer.draw(options.camera, packed.map((one) => upload(renderer, one, held)), target, options.opacity, options.lights);
           const encoder = device.createCommandEncoder();
           encoder.copyTextureToBuffer({ texture: target }, { buffer, bytesPerRow: stride }, [width, height]);
           device.queue.submit([encoder.finish()]);

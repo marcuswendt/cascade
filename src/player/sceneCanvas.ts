@@ -20,12 +20,20 @@ export class SceneCanvases {
   private tail: Promise<unknown> = Promise.resolve();
   private wait = 0;
   private retryAt = 0;
+  private warnedUnlit = false;
 
   constructor(private readonly gpu: GpuHost | undefined) {}
 
   draw(hostDocument: Document, scene: Scene, width: number, height: number, stroke?: Ink): Promise<HTMLCanvasElement> {
-    const drawn = this.tail.then(async () =>
-      (await this.onCard(hostDocument, scene, width, height, stroke)) ?? renderSceneCanvas(hostDocument, scene, width, height, stroke));
+    const drawn = this.tail.then(async () => {
+      const onCard = await this.onCard(hostDocument, scene, width, height, stroke);
+      if (onCard) return onCard;
+      if (scene.lights.length > 0 && !this.warnedUnlit) {
+        this.warnedUnlit = true;
+        console.warn("Cascade ignored the scene's lights: only solid faces drawn on a graphics card are lit.");
+      }
+      return renderSceneCanvas(hostDocument, scene, width, height, stroke);
+    });
     this.tail = drawn.catch(() => {});
     return drawn;
   }
@@ -46,7 +54,7 @@ export class SceneCanvases {
         this.failed();
         return undefined;
       }
-      const drawn = await drawOnCard(card, scene.geometry, sceneOptions(hostDocument, scene, width, height, stroke));
+      const drawn = await drawOnCard(card, scene.geometry, { ...sceneOptions(hostDocument, scene, width, height, stroke), lights: scene.lights });
       this.wait = 0;
       return drawn as unknown as HTMLCanvasElement | undefined;
     } catch (error) {

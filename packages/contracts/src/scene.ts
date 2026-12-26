@@ -73,11 +73,8 @@ export interface Scene {
  * the type already says it is a light. `type` keeps Houdini's own vocabulary,
  * including **`distant`** for what most renderers call a directional light.
  *
- * Nothing consumes lights yet — every piece in the vault is lines, and there is
- * no surface to shade. They are in the type from the start anyway, because
- * adding a field to `Scene` later means every serialized scene and every node
- * that constructs one changes, and the whole point of landing the type first is
- * that it stops changing.
+ * Lights shade solid faces where a picture is drawn on a graphics card
+ * (runtime `geometry/gpu/lights.ts`); software drawing ignores them.
  */
 export interface Light {
   /** Houdini `light_type`. `ambient` ignores `translate` and `direction`. */
@@ -90,6 +87,8 @@ export interface Light {
   readonly color: Vec4;
   /** Houdini `light_intensity`. */
   readonly intensity: number;
+  /** Houdini `light_exposure`, in stops: each one doubles the intensity. 0 when left out. */
+  readonly exposure?: number;
   /** Cone angle in degrees, `spot` only. Houdini `coneangle`. */
   readonly coneangle: number;
 }
@@ -100,8 +99,12 @@ export const LIGHT_DEFAULTS: Light = {
   direction: [0, 0, -1],
   color: [1, 1, 1, 1],
   intensity: 1,
+  exposure: 0,
   coneangle: 45,
 };
+
+/** The most lights a picture can be drawn with. */
+export const MAX_LIGHTS = 32;
 
 /** A scene with nothing in it. Not a failure — an empty graph produces one. */
 export const EMPTY_SCENE: Scene = { geometry: [], camera: null, lights: [] };

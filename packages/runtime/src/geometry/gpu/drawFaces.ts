@@ -1,8 +1,9 @@
 /**
- * Shaded faces: flat, one light fixed to the camera, nearest wins with no
- * see-through.
+ * Shaded faces: flat, lit by one light fixed to the camera or, when the scene has
+ * lights, by those alone (`lights.ts`). Nearest wins with no see-through.
  */
 import { NEAR_W } from '../shade.js';
+import { LIT } from './lights.js';
 import type { CopyGroup } from './packCopies.js';
 import type { FacePack } from './packFaces.js';
 import { ALONE, BUFFER, moveTo, SCENE, store, VERTEX, type Held } from './scene.js';
@@ -32,7 +33,14 @@ struct Mesh { view: mat4x4f, normals: u32, colours: u32, coloured: u32 }
 @group(1) @binding(4) var<storage> colours: array<vec4f>;
 @group(1) @binding(5) var<storage> places: array<Place>;
 
-struct Varying { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colour: vec4f }
+// Without lights the colour is the finished one. With them it is the face's own,
+// and each sample is lit where it is.
+struct Varying {
+  @builtin(position) at: vec4f,
+  @location(0) @interpolate(flat) colour: vec4f,
+  @location(1) @interpolate(flat) normal: vec3f,
+  @location(2) place: vec3f,
+}
 
 fn position(point: u32) -> vec3f {
   return vec3f(positions[point * 3], positions[point * 3 + 1], positions[point * 3 + 2]);
@@ -66,7 +74,7 @@ fn turned(place: Place, normal: vec3f) -> vec3f {
   return cross(y, z) * normal.x + cross(z, x) * normal.y + cross(x, y) * normal.z;
 }
 fn shade(normal: vec3f, base: vec3f) -> vec3f {
-  let light = scene.ambient + (1 - scene.ambient) * max(0.0, dot(normal, scene.lights[0].xyz));
+  let light = scene.ambient + (1 - scene.ambient) * max(0.0, dot(normal, scene.headlight.xyz));
   return round(clamp(base * light, vec3f(0), vec3f(1)) * 255) / 255;
 }
 
@@ -88,11 +96,19 @@ fn shade(normal: vec3f, base: vec3f) -> vec3f {
   if (mesh.colours == 1) { base = colours[triangle]; }
   if (mesh.coloured == 1) { base = placeColour(place); }
   let alpha = clamp(base.a, 0, 1);
-  out.at = toClip(toView(stand(place, position(packed[index % 3]))));
-  out.colour = vec4f(shade(normal, base.rgb) * alpha, alpha);
+  let corner = toView(stand(place, position(packed[index % 3])));
+  out.at = toClip(corner);
+  out.normal = normal;
+  out.place = corner;
+  if (scene.lampCount > 0) { out.colour = vec4f(base.rgb, alpha); }
+  else { out.colour = vec4f(shade(normal, base.rgb) * alpha, alpha); }
   return out;
 }
-@fragment fn fragment(in: Varying) -> @location(0) vec4f { return in.colour * scene.opacity; }
+${LIT}
+@fragment fn fragment(in: Varying) -> @location(0) vec4f {
+  if (scene.lampCount == 0) { return in.colour * scene.opacity; }
+  return vec4f(lit(in.colour.rgb, in.normal, in.place) * in.colour.a, in.colour.a) * scene.opacity;
+}
 `;
 
 const MESH_BYTES = 80;

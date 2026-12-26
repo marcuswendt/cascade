@@ -1,5 +1,5 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
-import { asScene } from "@cascade/contracts";
+import { asScene, MAX_LIGHTS } from "@cascade/contracts";
 
 import {
   renderScene,
@@ -48,6 +48,19 @@ function hostSurface(width: number, height: number): DrawingSurface {
   return new factory(width, height);
 }
 
+let warnedUnlit = false;
+
+/** Said once: an animation would say it at every frame. */
+function warnUnlit(): void {
+  if (warnedUnlit) return;
+  warnedUnlit = true;
+  warn("cascade.geo.Render ignored the scene's lights: only solid faces drawn on a graphics card are lit.");
+}
+
+function warn(message: string): void {
+  (globalThis as { console?: { warn(message: string): void } }).console?.warn(message);
+}
+
 export async function executeRender(
   context: NodeExecutionContext<typeof renderDefinition>,
 ): Promise<void> {
@@ -70,6 +83,10 @@ export async function executeRender(
     );
   }
 
+  if (scene.lights.length > MAX_LIGHTS) {
+    throw new Error(`cascade.geo.Render takes at most ${MAX_LIGHTS} lights; this scene has ${scene.lights.length}.`);
+  }
+
   const options = {
     camera,
     size: [props.size[0], props.size[1]] as [number, number],
@@ -87,14 +104,15 @@ export async function executeRender(
     try {
       // Loaded here, so that a host with no card never loads it.
       const { drawOnCard } = await import("../../geometry/gpu/index.js");
-      surface = await drawOnCard(gpu, scene.geometry, { ...options, fill: props.fill });
+      surface = await drawOnCard(gpu, scene.geometry, { ...options, fill: props.fill, lights: scene.lights });
     } catch (error) {
       // Software's picture from a host with a card: it must not be kept under the card's key.
       context.doNotCache?.();
-      (globalThis as { console?: { warn(message: string): void } }).console?.warn(`cascade.geo.Render drew in software: ${error instanceof Error ? error.message : error}`);
+      warn(`cascade.geo.Render drew in software: ${error instanceof Error ? error.message : error}`);
     }
   }
   if (!surface) {
+    if (scene.lights.length > 0) warnUnlit();
     // Loaded here so that the rasteriser stays out of Studio's first paint.
     const { packedLayer, solidShader } = await import("../../geometry/shade.js");
     surface = renderScene(scene.geometry, { ...options, shade: solidShader(props.fill), copies: packedLayer });

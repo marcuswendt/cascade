@@ -1,15 +1,19 @@
 /** What the renderer and its passes share: the camera's block, and small helpers. */
+import { MAX_LIGHTS } from '@cascade/contracts';
+import { LIGHT_FLOATS } from './lights.js';
 
 // The numbers WebGPU gives these names. A browser has them as globals, Dawn does not.
 export const BUFFER = { COPY_DST: 8, UNIFORM: 64, STORAGE: 128 } as const;
 export const VERTEX = 1;
 export const FRAGMENT = 2;
 
-export const SCENE_BYTES = 112;
+/** The camera's block, then a light count and room for every light. */
+export const SCENE_BYTES = 128 + MAX_LIGHTS * LIGHT_FLOATS * 4;
 export const SCENE = /* wgsl */ `
+struct Lamp { at: vec4f, colour: vec4f, aim: vec4f }
 struct Scene {
   projection: mat4x4f,
-  lights: array<vec4f, 1>,
+  headlight: vec4f,
   // Orthographic depth is z * depth.x + depth.y, 1 at the nearest.
   depth: vec2f,
   ambient: f32,
@@ -19,6 +23,9 @@ struct Scene {
   samples: u32,
   // Of each surface and each stroke by itself, so strokes that cross add up.
   opacity: f32,
+  // Of the scene's lights. With none, the headlight.
+  lampCount: u32,
+  lamps: array<Lamp, ${MAX_LIGHTS}>,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 

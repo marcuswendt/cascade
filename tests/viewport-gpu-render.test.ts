@@ -88,6 +88,32 @@ describe('drawing a picture on the graphics card', () => {
     }
   }, 130_000);
 
+  it('shades a ball by each kind of light', async (context) => {
+    interface Lit { results: Record<string, { left: number[]; middle: number[]; right: number[]; covered: number; bytes: string }>; refused: string; errors: string[] }
+    const { results, refused, errors } = await child<Lit>('lights', context, 'draw-image-child');
+    expect(errors).toEqual([]);
+    const of = (name: string) => results[name]!;
+    const dark = [0, 0, 0, 255];
+    expect(of('empty').bytes).toBe(of('none').bytes);
+    for (const { covered } of Object.values(results)) expect(covered).toBe(of('none').covered);
+    // Full light on a face is the face's own colour, and the same all round.
+    for (const side of ['left', 'middle', 'right'] as const) expect(of('ambient')[side]).toEqual([204, 153, 102, 255]);
+    // As strong at any distance: a new light five units off lights the front fully.
+    expect(Math.abs(of('new light').middle[0]! - 204)).toBeLessThanOrEqual(3);
+    expect(of('distant from the right').left).toEqual(dark);
+    expect(of('distant from the right').right[0]).toBeGreaterThan(150);
+    expect(of('distant, half as strong and a stop up').bytes).toBe(of('distant from the right').bytes);
+    expect(of('point on the left').left[0]).toBeGreaterThan(150);
+    expect(of('point on the left').right).toEqual(dark);
+    expect(Math.abs(of('point on the left, far').left[0]! - of('point on the left').left[0]!)).toBeLessThan(60);
+    expect(of('spot').middle[0]).toBeGreaterThan(190);
+    expect([of('spot').left, of('spot').right]).toEqual([dark, dark]);
+    expect(of('spot turned away').middle).toEqual(dark);
+    expect(of('red and blue').left[0]).toBeGreaterThan(of('red and blue').right[0]!);
+    expect(of('red and blue').right[2]).toBeGreaterThan(of('red and blue').left[2]!);
+    expect(refused).toMatch(/at most 32 lights/);
+  }, 130_000);
+
   it('rejects what it cannot draw, and leaves nothing on the card', async (context) => {
     const { results, errors } = await child<Failures>('failures', context, 'draw-image-child');
     expect(errors).toEqual([]);

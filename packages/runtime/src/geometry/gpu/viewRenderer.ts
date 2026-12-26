@@ -6,7 +6,7 @@
  * Every layer's faces come first, averaged from two by two samples. Then each
  * layer's lines and dots are drawn over them, hidden where a face is nearer.
  */
-import type { Camera } from '@cascade/contracts';
+import type { Camera, Light } from '@cascade/contracts';
 import { projectionMatrix, viewMatrix } from '../../camera/index.js';
 import { AMBIENT, LIGHT, SUPERSAMPLE_LIMIT } from '../shade.js';
 import { createFacePass, type FaceDraw, type FaceMesh } from './drawFaces.js';
@@ -14,6 +14,7 @@ import { createLinePass, type LineDraw, type LineMesh } from './drawLines.js';
 import type { CopyPack } from './packCopies.js';
 import type { FacePack } from './packFaces.js';
 import type { LinePack } from './packLines.js';
+import { LIGHT_FLOATS, packLights } from './lights.js';
 import { BUFFER, FRAGMENT, SCENE_BYTES, store, UNMOVED, VERTEX, type Held } from './scene.js';
 
 /** One geometry of the scene. The grid is one like any other, and goes first. */
@@ -40,8 +41,8 @@ export interface ViewRenderer {
   uploadLines(pack: LinePack): LineMesh;
   /** `shapes` are the geometry's own, in its order. They must outlast the copies. */
   uploadCopies(pack: CopyPack, shapes: readonly ShapeMesh[]): CopyDraws;
-  /** Clears the target, then draws every layer and submits. */
-  draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture, opacity?: number): void;
+  /** Clears the target, then draws every layer and submits. With no `lights` the one on the camera shines. */
+  draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture, opacity?: number, lights?: readonly Light[]): void;
   /** Gives back what a picture of the last size took. The next one makes it again. */
   release(): void;
   destroy(): void;
@@ -114,7 +115,7 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       };
     },
 
-    draw(camera, layers, target, opacity = 1) {
+    draw(camera, layers, target, opacity = 1, lights = []) {
       const { width, height } = target;
       if (!samples?.fits(width, height)) {
         samples?.destroy();
@@ -141,6 +142,9 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       const whole = new Uint32Array(scene.buffer);
       whole[23] = perspective ? 1 : 0;
       whole[26] = samples.each;
+      const lamps = packLights(lights, view);
+      whole[28] = lamps.length / LIGHT_FLOATS;
+      scene.set(lamps, 32);
       device.queue.writeBuffer(sceneUniform, 0, scene);
 
       const encoder = device.createCommandEncoder();

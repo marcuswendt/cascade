@@ -254,7 +254,7 @@ export const renderDefinition = {
   capabilities: ["assets"],
   optionalCapabilities: ["gpu"],
   // 2: shaded scenes are drawn on the graphics card where there is one.
-  version: 2,
+  version: 3,
   inputs: {
     /**
      * A scene, or a geometry — `geometry` widens to `scene`, so wiring a
