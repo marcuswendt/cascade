@@ -8,7 +8,6 @@
   import PortEditor from './components/PortEditor.svelte';
   import NumberInput from './components/NumberInput.svelte';
   import VectorInput from './components/VectorInput.svelte';
-  import ColorPicker from './components/ColorPicker.svelte';
   import FileInput from './components/FileInput.svelte';
   import SelectInput from './components/SelectInput.svelte';
   import ButtonInput from './components/ButtonInput.svelte';
@@ -63,6 +62,10 @@
   }
 
   // Listen for mouseup to reset history tracking after drag operations
+  /** Fetched once the Inspector is up: no colour row is on the first paint. Not `{#await}`, which would blink as a drag remounts the row. */
+  let ColorPicker: typeof import('./components/ColorPicker.svelte').default | null = null;
+  onMount(() => { void import('./components/ColorPicker.svelte').then(module => { ColorPicker = module.default; }); });
+
   onMount(() => {
     const handleMouseUp = () => resetHistoryTracking();
     window.addEventListener('mouseup', handleMouseUp);
@@ -955,7 +958,7 @@
           <span class="section-title">Text Color</span>
         </div>
         {#key `text-color-${annotation.id}-${annotation.style?.color || '#ffffff'}`}
-          <ColorPicker
+          <svelte:component this={ColorPicker}
             prop={{
               value: annotation.style?.color || '#ffffff',
               type: 'color'
@@ -1010,7 +1013,7 @@
           <span class="section-title">Background Color</span>
         </div>
         {#key `bg-color-${annotation.id}-${annotation.style?.backgroundColor || '#000000'}`}
-          <ColorPicker
+          <svelte:component this={ColorPicker}
             prop={{
               value: annotation.style?.backgroundColor || '#000000',
               type: 'color'
@@ -1191,7 +1194,7 @@
             {:else if controlType === 'color'}
               {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}`}
                 <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
-                  <ColorPicker
+                  <svelte:component this={ColorPicker}
                     {prop}
                     id={inputId}
                     onValueChange={(value) => handlePropChange([key, prop], value)}
