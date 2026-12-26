@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** The buffers of the 3D view on the graphics card, and what it does when the card fails. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Camera, Geometry } from '../packages/contracts/src/index';
-import { createGeometry } from '../packages/contracts/src/index';
+import type { Camera, Geometry, Light } from '../packages/contracts/src/index';
+import { createGeometry, LIGHT_DEFAULTS } from '../packages/contracts/src/index';
 import type { ViewGpu } from '@/editor/viewport/gpu/viewGpu';
 import { lineShape, packedGeometry } from './packed-fixture';
 
@@ -10,6 +10,8 @@ const card = vi.hoisted(() => ({
   live: new Set<object>(),
   uploads: [] as string[],
   draws: 0,
+  /** Of the last redraw. */
+  lights: undefined as unknown,
   /** What the next error scope reports. */
   error: null as { message: string } | null,
   lose: (_: { message: string }) => {},
@@ -41,8 +43,9 @@ vi.mock('@cascade/runtime/draw-gpu', async (original) => {
         // Its shapes must outlast it.
         return Object.assign(made, { usable, destroy: () => (expect(usable()).toBe(true), destroy()) });
       },
-      draw: (_: unknown, layers: { faces?: object; lines?: object; copies?: object & { usable(): boolean } }[]) => {
+      draw: (_: unknown, layers: { faces?: object; lines?: object; copies?: object & { usable(): boolean } }[], _target: unknown, _opacity?: number, lights?: unknown) => {
         card.draws += 1;
+        card.lights = lights;
         for (const { faces, lines, copies } of layers) {
           for (const mesh of [faces, lines, copies]) if (mesh) expect(card.live.has(mesh)).toBe(true);
           if (copies) expect(copies.usable()).toBe(true);
@@ -291,6 +294,29 @@ describe('the 3D view on the graphics card', () => {
     history.replaceState(null, '', '?gpuView=0');
     expect(await open()).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws with the lights of the scene, and uploads nothing when only they change', async () => {
+    const view = await open();
+    const scene = { camera: camera(), layers: [sheet()], style: style(), version: 1 };
+    const lights: Light[] = [{ ...LIGHT_DEFAULTS, translate: [0, 0, 3] }];
+    expect(view.draw({ ...scene, lights })).toBe(true);
+    expect(card.lights).toBe(lights);
+    expect(view.draw({ ...scene, lights: [...lights, LIGHT_DEFAULTS] })).toBe(true);
+    expect(card.lights).toHaveLength(2);
+    expect(view.draw(scene)).toBe(true);
+    expect(card.lights).toEqual([]);
+    expect(card.uploads).toEqual(['faces']);
+  });
+
+  it('refuses more lights than a picture can have, and keeps the card', async () => {
+    const view = await open();
+    const scene = { camera: camera(), layers: [sheet()], style: style(), version: 1 };
+    const lights = (count: number) => new Array<Light>(count).fill(LIGHT_DEFAULTS);
+    expect(() => view.draw({ ...scene, lights: lights(33) })).toThrow(/at most 32 lights; this one has 33/);
+    expect(card.scopes).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+    expect(view.draw({ ...scene, lights: lights(32) })).toBe(true);
   });
 
   it('lets a fault of the geometry through, for the view to say', async () => {

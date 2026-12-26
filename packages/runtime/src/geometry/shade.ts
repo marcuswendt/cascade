@@ -2,6 +2,7 @@ import type { Color, Geometry } from "@cascade/contracts";
 
 import { projectionMatrix, viewMatrix } from "../camera/index.js";
 import { isFace } from "./faces.js";
+import { holdsSolidShape } from "./packed.js";
 import { NEAR_W, type Piece, type SolidShader } from "./render.js";
 
 export { numericAttribute } from "./attributes.js";
@@ -37,6 +38,13 @@ export function surfaceFaces(geometry: Geometry): Uint8Array | undefined {
   let found = surfaces.get(geometry);
   if (found === undefined) surfaces.set(geometry, (found = findSurfaces(geometry)));
   return found ?? undefined;
+}
+
+/** Whether any of it is drawn shaded: only such a scene is worth a graphics card, or shows its lights. */
+export function hasShadedFaces(geometry: Geometry): boolean {
+  const solid = (geometry.point.P?.size ?? 0) > 2;
+  if (solid && surfaceFaces(geometry)) return true;
+  return !!geometry.packed && (solid || holdsSolidShape(geometry)) && geometry.packed.shapes.some((shape) => surfaceFaces(shape));
 }
 
 /** A `Map` of edges stops at 16.7 million, so they are hashed into typed arrays. */

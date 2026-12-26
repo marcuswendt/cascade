@@ -37,7 +37,7 @@
   import type { Geometry, Scene } from '@cascade/contracts';
   import { asScene } from '@cascade/contracts';
   import { type SolidShader, renderScene } from '@cascade/runtime/render';
-  import type { packedLayer } from '@cascade/runtime/shade';
+  import type { hasShadedFaces, packedLayer } from '@cascade/runtime/shade';
   import { sceneBounds, sceneDimensionality } from '@cascade/runtime/scene';
 
   import type { ViewGpu } from './gpu/viewGpu';
@@ -88,6 +88,8 @@
   $: packedNames = packedLabel(scene.geometry);
   /** How the copies are shown, and what is left out; set by each draw. */
   let packedNote = '';
+  /** Whether faces are drawn without the scene's lights, which only the card shows. */
+  let unlit = false;
   /** Why the renderer could not draw the last value. */
   let failure = '';
   $: onlyUndrawn = volumeCount > 0 && packedNames === '' && scene.geometry.every((geometry) => drawable(geometry) === 0 && geometry.pointCount === 0);
@@ -185,13 +187,13 @@
    * Loaded at the first draw of a 3D geometry or a packed copy. Until it arrives,
    * faces are outlines and copies are left out, so no dots flash before them.
    */
-  let drawing: { shade: SolidShader; copies: typeof packedLayer } | undefined;
+  let drawing: { shade: SolidShader; copies: typeof packedLayer; shaded: typeof hasShadedFaces } | undefined;
   let shadeAsked = false;
   function askForShade(): void {
     shadeAsked = true;
     void import('@cascade/runtime/shade').then(
       (module) => {
-        drawing = { shade: module.solidShader(), copies: module.packedLayer };
+        drawing = { shade: module.solidShader(), copies: module.packedLayer, shaded: module.hasShadedFaces };
         queueDraw();
       },
       // Asked again at the next draw.
@@ -309,19 +311,22 @@
 
     let onCard = false;
     waiting = false;
+    unlit = false;
     try {
       // Asked for every scene: one it does not draw lets go of the last.
       let plan = card && planForCard(drawn);
       if (card && plan) {
         const { mode, geometries, faces, boxFaces, ordinary } = plan;
         const fewer = mode === 'dots' || faces === ordinary ? 0 : mode === 'boxes' ? boxFaces : faces;
-        onCard = card.draw({ camera, grid: ground[0], layers: geometries, dots: mode === 'dots', faces: fewer, style, version });
+        onCard = card.draw({ camera, grid: ground[0], layers: geometries, lights: scene.lights, dots: mode === 'dots', faces: fewer, style, version });
         if (!onCard) ({ drawn, dropped, copiesDropped } = within(ITEM_CAP));
       }
       if (!plan || !onCard) plan = planCopies(drawn);
       waiting = solid && cardAsked === 'pending' && plan.ordinary > FACE_BUDGET;
       const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);
       if (!onCard) paint(waiting ? ground : [...ground, ...shown], plan.mode === 'dots' ? undefined : drawing?.copies);
+      // Not said while the card may still come.
+      unlit = !onCard && cardAsked === 'answered' && scene.lights.length > 0 && plan.mode !== 'dots' && !!drawing && shown.some(drawing.shaded);
       packedNote =
         copyNote(plan) +
         (copiesDropped > 0 ? `; ${copiesDropped.toLocaleString('en')} of them not drawn, over the drawing limit` : '');
@@ -555,6 +560,7 @@
       {#if itemNote}<span class="items">{itemNote}</span>{/if}
       {#if volumeCount > 0}<span class="items">volume {volumeNames}, not drawn yet</span>{/if}
       {#if packedNames}<span class="items">{packedNames}{packedNote}</span>{/if}
+      {#if unlit}<span class="items">lights need the graphics card</span>{/if}
     {/if}
   </div>
   {#if failure}

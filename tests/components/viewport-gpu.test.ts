@@ -2,14 +2,14 @@
 /** Which of its two canvases the 3D view draws on, and what each shows meanwhile. */
 import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Geometry } from '../../packages/contracts/src/index';
-import { createGeometry } from '../../packages/contracts/src/index';
+import type { Geometry, Light } from '../../packages/contracts/src/index';
+import { createGeometry, LIGHT_DEFAULTS } from '../../packages/contracts/src/index';
 import SceneViewport from '@/editor/viewport/SceneViewport.svelte';
 import { lineShape, packedGeometry } from '../packed-fixture';
 
 const seen = vi.hoisted(() => ({
   software: [] as Geometry[][],
-  card: [] as { grid?: Geometry; layers: readonly Geometry[]; dots?: boolean }[],
+  card: [] as { grid?: Geometry; layers: readonly Geometry[]; lights?: readonly Light[]; dots?: boolean }[],
   destroyed: 0,
   answer: true,
   limit: Infinity,
@@ -156,6 +156,37 @@ describe('the 3D view and the graphics card', () => {
     seen.redraw();
     await frame();
     expect(hud()).toContain('2 not drawn');
+  });
+
+  it('gives the card the lights of the scene, and says where faces are drawn without them', async () => {
+    const lights = [LIGHT_DEFAULTS];
+    const scene = (geometry: Geometry, lit = lights) => ({ kind: 'scene', geometry: [geometry], lights: lit, camera: null });
+    const view = show(scene(solid()));
+    const said = () => view.container.querySelector('.hud')!.textContent!.includes('lights need the graphics card');
+    await frame();
+    expect(said()).toBe(false);
+    await arrived(true);
+    expect(seen.card[seen.card.length - 1]!.lights).toEqual(lights);
+    expect(said()).toBe(false);
+    seen.answer = false;
+    seen.redraw();
+    await waitFor(() => expect(said()).toBe(true));
+    await view.rerender({ value: scene(lineShape()), version: 1 } as never);
+    await waitFor(() => expect(said()).toBe(false));
+    await view.rerender({ value: scene(packedGeometry({ shapes: [solid()], shape: [0, 0] })), version: 2 } as never);
+    await waitFor(() => expect(said()).toBe(true));
+    await view.rerender({ value: scene(solid(), []), version: 3 } as never);
+    await waitFor(() => expect(said()).toBe(false));
+    seen.answer = true;
+    await view.rerender({ value: scene(solid()), version: 4 } as never);
+    await frame();
+    expect(said()).toBe(false);
+  });
+
+  it('says that lights need the graphics card where there is none', async () => {
+    const view = show({ kind: 'scene', geometry: [solid()], lights: [LIGHT_DEFAULTS], camera: null });
+    await arrived(false);
+    await waitFor(() => expect(view.container.querySelector('.hud')!.textContent).toContain('lights need the graphics card'));
   });
 
   it('shows the grid and says so while a scene too large for software waits, then draws it either way', async () => {

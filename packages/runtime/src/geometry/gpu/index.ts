@@ -7,6 +7,6 @@ export { createImageRenderer, type ImageOptions, type ImageRenderer } from './dr
 export { drawOnCard } from './drawOnCard.js';
 export { isSolid, packCopies, packShape, type ShapeFacts, type ShapePack } from './packCopies.js';
 export { packFaces } from './packFaces.js';
-export { hasShadedFaces } from './shaded.js';
+export { hasShadedFaces } from '../shade.js';
 export { packLines, type LineStyle } from './packLines.js';
 export { createViewRenderer, type ShapeMesh, type ViewLayer } from './viewRenderer.js';

@@ -6,7 +6,7 @@
  * with one warning. `?gpuView=0`, or `cascade-gpu-view` set to `0` in the
  * browser's local storage, keeps it there.
  */
-import type { Camera, Geometry } from '@cascade/contracts';
+import { MAX_LIGHTS, type Camera, type Geometry, type Light } from '@cascade/contracts';
 import {
   createViewRenderer, hasShadedFaces, isSolid, packCopies, packFaces, packLines, packShape,
   type LineStyle, type ShapeFacts, type ShapeMesh, type ShapePack, type ViewLayer,
@@ -19,6 +19,8 @@ interface ViewScene {
   readonly camera: Camera;
   readonly grid?: Geometry;
   readonly layers: readonly Geometry[];
+  /** With none, the one on the camera shines. */
+  readonly lights?: readonly Light[];
   readonly style: LineStyle;
   /** Packed copies are drawn as the dots of their points. */
   readonly dots?: boolean;
@@ -167,11 +169,13 @@ function viewOf(
     !pack || Object.values(pack).every((part) => !ArrayBuffer.isView(part) || part.byteLength <= limit);
 
   return {
-    draw({ camera, grid, layers, style, dots = false, faces: count = 0, version }) {
+    draw({ camera, grid, layers, lights = [], style, dots = false, faces: count = 0, version }) {
       if (failed || layers.some((geometry) => tooLarge.has(geometry)) || !layers.some(hasShadedFaces)) {
         dropAll();
         return false;
       }
+      // Here, and not by the renderer: it is no fault of the card.
+      if (lights.length > MAX_LIGHTS) throw new Error(`A scene can have at most ${MAX_LIGHTS} lights; this one has ${lights.length}.`);
       const shown = grid ? [grid, ...layers] : layers;
       const styled = JSON.stringify(style);
       const asDots = (geometry: Geometry) => dots && !!geometry.packed;
@@ -247,7 +251,7 @@ function viewOf(
         // Setting either clears the canvas, even to the same number.
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
-        renderer.draw(camera, shown.map((geometry) => kept.get(geometry)!), context.getCurrentTexture());
+        renderer.draw(camera, shown.map((geometry) => kept.get(geometry)!), context.getCurrentTexture(), 1, lights);
         time(count, fresh.length > 0);
         return true;
       } catch (error) {

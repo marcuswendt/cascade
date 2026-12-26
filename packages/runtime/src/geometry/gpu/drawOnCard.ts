@@ -1,7 +1,7 @@
 import type { Geometry, GpuCapability } from '@cascade/contracts';
 import type { DrawingSurface } from '../render.js';
 import { createImageRenderer, type ImageOptions, type ImageRenderer } from './drawImage.js';
-import { hasShadedFaces } from './shaded.js';
+import { hasShadedFaces } from '../shade.js';
 
 interface Slot {
   made?: Promise<ImageRenderer>;
