@@ -9,21 +9,37 @@
 import type { Camera } from '@cascade/contracts';
 import { projectionMatrix, viewMatrix } from '@cascade/runtime/camera';
 import { AMBIENT, LIGHT, SUPERSAMPLE_LIMIT } from '@cascade/runtime/shade';
-import { createFacePass, type FaceMesh } from './drawFaces';
-import { createLinePass, type LineMesh } from './drawLines';
+import { createFacePass, type FaceDraw, type FaceMesh } from './drawFaces';
+import { createLinePass, type LineDraw, type LineMesh } from './drawLines';
+import type { CopyPack } from './packCopies';
 import type { FacePack } from './packFaces';
 import type { LinePack } from './packLines';
-import { BUFFER, FRAGMENT, SCENE_BYTES, VERTEX } from './scene';
+import { BUFFER, FRAGMENT, SCENE_BYTES, store, UNMOVED, VERTEX, type Held } from './scene';
 
 /** One geometry of the scene. The grid is one like any other, and goes first. */
 export interface ViewLayer {
+  readonly faces?: FaceDraw;
+  readonly lines?: LineDraw;
+  /** Its packed copies, drawn after what else it holds. */
+  readonly copies?: CopyDraws;
+}
+
+/** A shape on the card, shared by every copy of it. */
+export interface ShapeMesh {
   readonly faces?: FaceMesh;
   readonly lines?: LineMesh;
+}
+
+/** One geometry's packed copies: their places, and what is drawn at them. */
+export interface CopyDraws extends Held {
+  readonly draws: readonly ViewLayer[];
 }
 
 export interface ViewRenderer {
   uploadFaces(pack: FacePack): FaceMesh;
   uploadLines(pack: LinePack): LineMesh;
+  /** `shapes` are the geometry's own, in its order. They must outlast the copies. */
+  uploadCopies(pack: CopyPack, shapes: readonly ShapeMesh[]): CopyDraws;
   /** Clears the target, then draws every layer and submits. */
   draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture): void;
   destroy(): void;
@@ -58,9 +74,10 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       vertex: { module },
       fragment: { module, targets: [{ format }], constants: { SAMPLES: samples } },
     });
+  const unmoved = store(device, UNMOVED);
   const [faces, lines, one, four] = await Promise.all([
-    createFacePass(device, sceneLayout),
-    createLinePass(device, sceneLayout, format),
+    createFacePass(device, sceneLayout, unmoved),
+    createLinePass(device, sceneLayout, format, unmoved),
     averaging(1),
     averaging(2),
   ]);
@@ -72,14 +89,34 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
     uploadFaces: faces.upload,
     uploadLines: lines.upload,
 
+    uploadCopies({ origin, radius, places, groups }, shapes) {
+      const buffer = store(device, places);
+      const draws: ViewLayer[] = [];
+      const dots: ViewLayer[] = [];
+      for (const group of groups) {
+        const { faces, lines } = shapes[group.shape]!;
+        const strokes = lines?.at(buffer, group, origin);
+        draws.push({ faces: faces?.at(buffer, group, { origin, radius }), lines: strokes?.lines });
+        if (strokes?.dots) dots.push({ lines: strokes.dots });
+      }
+      draws.push(...dots);
+      const held = [buffer, ...draws.flatMap((draw) => [draw.faces ?? [], draw.lines ?? []].flat())];
+      return {
+        draws,
+        bytes: buffer.size + draws.reduce((sum, draw) => sum + (draw.faces?.bytes ?? 0) + (draw.lines?.bytes ?? 0), 0),
+        destroy: () => held.forEach((one) => one.destroy()),
+      };
+    },
+
     draw(camera, layers, target) {
       const { width, height } = target;
       if (!samples?.fits(width, height)) {
         samples?.destroy();
         samples = createSamples(device, width, height);
       }
-      const surfaces = layers.flatMap((layer) => layer.faces ?? []);
-      const strokes = layers.flatMap((layer) => layer.lines ?? []);
+      const all = layers.flatMap((layer) => [layer, ...(layer.copies?.draws ?? [])]);
+      const surfaces = all.flatMap((layer) => layer.faces ?? []);
+      const strokes = all.flatMap((layer) => layer.lines ?? []);
       const view = viewMatrix(camera);
       const perspective = camera.projection !== 'orthographic';
       const [near, far] = faces.place(surfaces, view);
@@ -122,6 +159,7 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
       samples?.destroy();
       samples = undefined;
       sceneUniform.destroy();
+      unmoved.destroy();
       faces.destroy();
     },
   };

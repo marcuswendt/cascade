@@ -111,3 +111,41 @@ export function strokes(paths: readonly Stroke[], loose: readonly V[] = []): Geo
     },
   });
 }
+
+interface Copy {
+  at: V;
+  /** Index into the shapes; the first unless given. */
+  shape?: number;
+  /** Where the shape's x, y and z go, nine numbers. */
+  turn?: readonly number[];
+  colour?: readonly number[];
+  width?: number;
+}
+
+/** Packed copies, then the lines between points of its own when asked for. */
+export function copies(shapes: readonly Geometry[], placed: readonly Copy[], paths: readonly Stroke[] = [], size: 2 | 3 = 3): Geometry {
+  const points = [...placed.map(({ at }) => at), ...paths.flatMap((path) => path.points)];
+  const all = [...placed, ...paths];
+  const offsets = [0];
+  for (const one of all) offsets.push(offsets[offsets.length - 1]! + ('points' in one ? one.points.length : 1));
+  const poly = PRIMITIVE_KINDS.indexOf('poly');
+  return createGeometry({
+    pointCount: points.length,
+    point: { P: { storage: 'f64', size, data: Float64Array.from(points.flatMap((point) => point.slice(0, size))) } },
+    primitive: {
+      ...(all.some((one) => one.colour) && { Cd: { storage: 'f32', size: 4, data: Float32Array.from(all.flatMap((one) => one.colour ?? [1, 1, 1, 1])) } }),
+      ...(all.some((one) => one.width !== undefined) && { width: { storage: 'f32', size: 1, data: Float32Array.from(all, (one) => one.width ?? 0) } }),
+    } as never,
+    topology: {
+      vertexPoints: Int32Array.from(points, (_, i) => i),
+      offsets: Int32Array.from(offsets),
+      kinds: Uint8Array.from(all, (one) => ('points' in one ? poly : PRIMITIVE_KINDS.indexOf('packed'))),
+      closed: Uint8Array.from(all, (one) => ('closed' in one && one.closed ? 1 : 0)),
+    },
+    packed: {
+      shapes,
+      shape: Int32Array.from(placed, ({ shape = 0 }) => shape),
+      transforms: Float64Array.from(placed.flatMap(({ turn }) => turn ?? [1, 0, 0, 0, 1, 0, 0, 0, 1])),
+    },
+  });
+}

@@ -19,7 +19,19 @@ struct Scene {
   samples: u32,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
+
+/** Where a copy stands, as packCopies.ts writes it: the columns of its turn and scale, then its middle. */
+struct Place { columns: array<f32, 12>, colour: vec2u, width: f32, unused: u32 }
+fn column(place: Place, i: u32) -> vec3f { return vec3f(place.columns[i * 3], place.columns[i * 3 + 1], place.columns[i * 3 + 2]); }
+fn stand(place: Place, p: vec3f) -> vec3f {
+  return column(place, 0) * p.x + column(place, 1) * p.y + column(place, 2) * p.z + column(place, 3);
+}
+fn placeColour(place: Place) -> vec4f { return vec4f(unpack2x16float(place.colour.x), unpack2x16float(place.colour.y)); }
 `;
+
+/** Something that is no copy: one of it, unmoved. */
+export const ALONE = { shape: 0, first: 0, count: 1, coloured: false } as const;
+export const UNMOVED = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
 
 /** Something on the card. */
 export interface Held {

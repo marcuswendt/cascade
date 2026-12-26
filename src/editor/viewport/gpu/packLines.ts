@@ -20,6 +20,8 @@ export interface LinePack {
    * point to itself. `NO_POINT` where the path has no such point.
    */
   segments: Uint32Array;
+  /** How many of them are lines. The dots come after. */
+  strokes: number;
 }
 
 export const NO_POINT = 0xffffffff;
@@ -27,8 +29,11 @@ export const SEGMENT_WORDS = 6;
 
 export type LineStyle = Pick<RenderOptions, 'stroke' | 'strokeWidth' | 'pointRadius' | 'drawPoints'>;
 
-/** Undefined where the geometry has neither lines nor dots. */
-export function packLines(geometry: Geometry, style: LineStyle): LinePack | undefined {
+/**
+ * Undefined where the geometry has neither lines nor dots. A shape `inCopies` has
+ * a width of 0 where a copy of it is to say.
+ */
+export function packLines(geometry: Geometry, style: LineStyle, inCopies = false): LinePack | undefined {
   const position = geometry.point.P;
   if (!position || position.storage === 'string') return undefined;
   const layer = plainLayer(geometry);
@@ -62,13 +67,14 @@ export function packLines(geometry: Geometry, style: LineStyle): LinePack | unde
       return true;
     };
     // A canvas ignores a width that is not above zero, and keeps the last one.
-    let wide = style.strokeWidth;
+    const unset = inCopies ? 0 : style.strokeWidth;
+    let wide = unset;
     let path = new Uint32Array(16);
     for (let primitive = 0; primitive < geometry.primitiveCount; primitive += 1) {
       if (!isStroked(primitive)) continue;
       const own = colour(primitive);
       const shade = own ? packed(own) : plain;
-      const asked = width(primitive) ?? style.strokeWidth;
+      const asked = width(primitive) ?? unset;
       if (asked > 0 && asked < Infinity) wide = asked;
 
       // The path without steps of no length, which have no direction to join.
@@ -92,10 +98,11 @@ export function packLines(geometry: Geometry, style: LineStyle): LinePack | unde
         );
     }
   });
+  const strokes = at / SEGMENT_WORDS;
   if (dotted) layer.dots((_, point) => add(NO_POINT, point, point, NO_POINT, plain, style.pointRadius * 2));
   if (at === 0) return undefined;
   const { positions, origin } = recentre(position.data as ArrayLike<number>, position.size, geometry.pointCount);
-  return { origin, positions, segments: segments.subarray(0, at) };
+  return { origin, positions, segments: segments.subarray(0, at), strokes };
 }
 
 function packed(colour: Color | readonly number[]): number {

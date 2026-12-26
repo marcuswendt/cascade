@@ -2,12 +2,16 @@ import { createCanvas } from '@napi-rs/canvas';
 import type { Camera, Geometry } from '@cascade/contracts';
 import { createDawnGpuHost } from '../../src/cli/headlessGpu';
 import { packFaces } from '../../src/editor/viewport/gpu/packFaces';
+import { isSolid, packCopies, packShape } from '../../src/editor/viewport/gpu/packCopies';
 import { packLines, type LineStyle } from '../../src/editor/viewport/gpu/packLines';
-import { createViewRenderer } from '../../src/editor/viewport/gpu/viewRenderer';
+import { createViewRenderer, type ViewLayer } from '../../src/editor/viewport/gpu/viewRenderer';
 import { gridGeometry } from '../../src/editor/viewport/grid';
 import { defaultView, viewCameraFor, worldPerPixel, type ViewState } from '../../src/editor/viewport/viewCamera';
 import { renderScene } from '../../packages/runtime/src/geometry/render';
 import { solidShader } from '../../packages/runtime/src/geometry/shade';
+import { packedLayer } from '../../packages/runtime/src/geometry/copies';
+import { unpack } from '../../packages/runtime/src/geometry/unpack';
+import { copyLineScenes, copyScenes } from './viewport-gpu-copies';
 import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-gpu-shapes';
 
 // Executed in a child by tests/viewport-gpu-render.test.ts: a native crash must
@@ -16,6 +20,7 @@ import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-g
 //
 //   faces [folder]  every scene drawn both ways and compared; pictures to the folder
 //   lines [folder]  the same for lines, dots and the grid
+//   copies, copy-lines [folder]  the same for packed copies, also against the scene unpacked
 //   line-bench      a hundred thousand and a million segments
 //   bench           a frame of a million faces, median ms
 const [, , mode = 'faces', folder] = process.argv;
@@ -29,6 +34,7 @@ try {
   console.log(JSON.stringify({ skip: error instanceof Error ? error.message : String(error) }));
   process.exit(0);
 }
+const lined = mode.endsWith('lines');
 const errors: string[] = [];
 device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
 
@@ -186,14 +192,14 @@ async function compare(name: string, software: Uint8ClampedArray, card: Uint8Arr
     });
     await writeFile(`${folder}/${name.replace(/ /g, '-')}.png`, canvas.toBuffer('image/png'));
   }
-  return { name, ...counts, percent: +((100 * (mode === 'lines' ? counts.over16 : counts.over2)) / counts.covered).toFixed(4), largest: Math.round(largest) };
+  return { name, ...counts, percent: +((100 * (lined ? counts.over16 : counts.over2)) / counts.covered).toFixed(4), largest: Math.round(largest) };
 }
 
 type Style = LineStyle & { strokeWidth: number };
 
 function drawn(geometry: Geometry[], camera: Camera, size: readonly [number, number], style: Style): Uint8ClampedArray {
   const canvas = renderScene(geometry, {
-    camera, size, ...style, opacity: 1, surface: (w, h) => createCanvas(w, h) as never, shade: solidShader(),
+    camera, size, ...style, opacity: 1, surface: (w, h) => createCanvas(w, h) as never, shade: solidShader(), copies: packedLayer,
   }) as never as ReturnType<typeof createCanvas>;
   return canvas.getContext('2d').getImageData(0, 0, size[0], size[1]).data as Uint8ClampedArray;
 }
@@ -204,7 +210,9 @@ function drawn(geometry: Geometry[], camera: Camera, size: readonly [number, num
  * dots more than 16 levels from their true cover; drawn larger, it matters less.
  */
 function finer(geometry: Geometry[], camera: Camera, [width, height]: readonly [number, number], style: Style, times: number): Uint8ClampedArray {
-  const wide = geometry.map((one) => !one.primitive.width ? one : ({ ...one, primitive: { ...one.primitive, width: { ...one.primitive.width!, data: (one.primitive.width!.data as Float32Array).map((value) => value * times) } } }) as Geometry);
+  const widen = (one: Geometry): Geometry => (one.packed ? { ...widened(one), packed: { ...one.packed, shapes: one.packed.shapes.map(widened) } } : widened(one));
+  const widened = (one: Geometry): Geometry => !one.primitive.width ? one : ({ ...one, primitive: { ...one.primitive, width: { ...one.primitive.width!, data: (one.primitive.width!.data as Float32Array).map((value) => value * times) } } }) as Geometry;
+  const wide = geometry.map(widen);
   const large = drawn(wide, camera, [width * times, height * times], { ...style, strokeWidth: style.strokeWidth * times, pointRadius: style.pointRadius * times });
   const out = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y += 1)
@@ -221,25 +229,45 @@ function finer(geometry: Geometry[], camera: Camera, [width, height]: readonly [
   return out;
 }
 
+const held: { destroy(): void }[] = [];
+function uploaded(geometry: Geometry, style: LineStyle): ViewLayer {
+  if (geometry.packed) {
+    const shapes = geometry.packed.shapes.map((shape) => packShape(shape, isSolid(geometry), style));
+    const pack = packCopies(geometry, shapes, style);
+    const meshes = shapes.map(({ faces, lines }) => ({ faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines) }));
+    const drawn = renderer.uploadCopies(pack, meshes);
+    held.push(drawn, ...meshes.flatMap(({ faces, lines }) => [faces ?? [], lines ?? []].flat()));
+    return { ...(pack.rest && uploaded(pack.rest, style)), copies: drawn };
+  }
+  const [faces, lines] = [packFaces(geometry), packLines(geometry, style)];
+  const layer = { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines) };
+  held.push(...[layer.faces ?? [], layer.lines ?? []].flat());
+  return layer;
+}
+
+async function onCard(geometry: readonly Geometry[], camera: Camera, [width, height]: readonly [number, number], style: LineStyle): Promise<Uint8Array> {
+  const texture = target(width, height);
+  renderer.draw(camera, geometry.map((one) => uploaded(one, style)), texture);
+  const card = await pixels(texture);
+  texture.destroy();
+  held.splice(0).forEach((one) => one.destroy());
+  return card;
+}
+
 if (!mode.endsWith('bench')) {
   const results = [];
-  const style = { stroke: [1, 1, 1, 1] as const, strokeWidth: 1, pointRadius: mode === 'lines' ? 1.5 : 1, drawPoints: mode === 'lines' };
-  for (const { name, geometry, view, size = [480, 360] as [number, number], camera: own, fine } of mode === 'lines' ? lineScenes : scenes) {
+  const style = { stroke: [1, 1, 1, 1] as const, strokeWidth: 1, pointRadius: lined ? 1.5 : 1, drawPoints: lined };
+  for (const { name, geometry, view, size = [480, 360] as [number, number], camera: own, fine } of { faces: scenes, lines: lineScenes, copies: copyScenes, 'copy-lines': copyLineScenes }[mode] as Scene[]) {
     const [width, height] = size;
     const camera = { ...viewCameraFor({ ...defaultView(false), yaw: 35, pitch: -25, ...view }, size), ...own };
     const software = drawn(geometry, camera, size, style);
-    const layers = geometry.map((one) => {
-      const faces = packFaces(one);
-      const lines = packLines(one, style);
-      return { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines) };
-    });
-    const texture = target(width, height);
-    renderer.draw(camera, layers, texture);
-    const card = await pixels(texture);
+    const card = await onCard(geometry, camera, size, style);
+    // Both on the card: how many pixels of a scene of copies differ once they are unpacked.
+    const unpacked = mode.startsWith('cop') ? await onCard(geometry.map(unpack), camera, size, style) : card;
+    let loose = 0;
+    for (let i = 0; i < card.length; i += 4) if ([0, 1, 2, 3].some((c) => Math.abs(card[i + c]! - unpacked[i + c]!) > (lined ? 16 : 2))) loose += 1;
     const direct = await compare(name, software, card, width, height);
-    results.push(fine ? { ...(await compare(`${name} fine`, finer(geometry, camera, size, style, fine), card, width, height)), name, direct: direct.percent } : direct);
-    layers.forEach(({ faces, lines }) => (faces?.destroy(), lines?.destroy()));
-    texture.destroy();
+    results.push(fine ? { unpacked: loose, ...(await compare(`${name} fine`, finer(geometry, camera, size, style, fine), card, width, height)), name, direct: direct.percent } : { ...direct, unpacked: loose });
   }
   console.log(JSON.stringify({ results, errors }));
 } else if (mode === 'line-bench') {

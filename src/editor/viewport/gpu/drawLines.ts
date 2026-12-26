@@ -4,22 +4,36 @@
  * than the middle of the line, as `shade.ts` decides it.
  */
 import { BIAS, NEAR_W } from '@cascade/runtime/shade';
+import type { CopyGroup } from './packCopies';
 import { NO_POINT, SEGMENT_WORDS, type LinePack } from './packLines';
-import { BUFFER, FRAGMENT, moveTo, SCENE, store, VERTEX, type Held } from './scene';
+import { ALONE, BUFFER, FRAGMENT, moveTo, SCENE, store, VERTEX, type Held } from './scene';
 
-/** One geometry's lines and dots on the card. */
-export interface LineMesh extends Held {
+/** Lines and dots to draw, at one place or at many. */
+export interface LineDraw extends Held {
   readonly origin: LinePack['origin'];
+  /** Segments, those of every copy together. */
   readonly count: number;
   readonly uniform: GPUBuffer;
   readonly bind: GPUBindGroup;
 }
 
+/** One geometry's lines and dots on the card, drawn where they are. */
+export interface LineMesh extends LineDraw {
+  /**
+   * The same at the places of a group: its lines, then its dots, apart because
+   * every copy's lines are drawn before any dot. As in `FaceMesh`.
+   */
+  at(places: GPUBuffer, group: CopyGroup, origin: LinePack['origin']): { lines?: LineDraw; dots?: LineDraw };
+}
+
 const LINES = /* wgsl */ `${SCENE}
 struct Segment { before: u32, start: u32, end: u32, after: u32, colour: u32, width: f32 }
-@group(1) @binding(0) var<uniform> view: mat4x4f;
+/** Which segments, how many of them, and the first place they are drawn at. */
+struct Mesh { view: mat4x4f, first: u32, count: u32, place: u32, coloured: u32 }
+@group(1) @binding(0) var<uniform> mesh: Mesh;
 @group(1) @binding(1) var<storage> positions: array<f32>;
 @group(1) @binding(2) var<storage> segments: array<Segment>;
+@group(1) @binding(3) var<storage> places: array<Place>;
 @group(2) @binding(0) var faces: texture_depth_2d;
 
 struct Varying {
@@ -35,8 +49,8 @@ struct Varying {
 }
 
 /** Clip x and y, w, and the view's z. */
-fn corner(point: u32) -> vec4f {
-  let v = view * vec4f(positions[point * 3], positions[point * 3 + 1], positions[point * 3 + 2], 1);
+fn corner(place: Place, point: u32) -> vec4f {
+  let v = mesh.view * vec4f(stand(place, vec3f(positions[point * 3], positions[point * 3 + 1], positions[point * 3 + 2])), 1);
   let c = scene.projection * v;
   return vec4f(c.xy, c.w, v.z);
 }
@@ -72,27 +86,30 @@ fn cut(a: vec4f, b: vec4f, reach: f32) -> Cut {
 }
 
 @vertex fn vertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> Varying {
-  let segment = segments[instance];
+  let segment = segments[mesh.first + instance % mesh.count];
+  let place = places[mesh.place + instance / mesh.count];
   var out: Varying;
-  out.half = segment.width / 2;
+  // A width of 0 is for the copy to say.
+  out.half = select(place.width, segment.width, segment.width > 0) / 2;
   let reach = out.half + 1;
-  let a = corner(segment.start);
-  let b = corner(segment.end);
+  let a = corner(place, segment.start);
+  let b = corner(place, segment.end);
   let own = cut(a, b, reach + 1);
   if (!own.shown) { return out; }
   out.own = own.ends;
   out.depths = own.depths;
   if (segment.before != ${NO_POINT}u) {
-    let before = cut(corner(segment.before), a, reach + 1);
+    let before = cut(corner(place, segment.before), a, reach + 1);
     out.before = before.ends;
     out.joins.x = u32(before.shown);
   }
   if (segment.after != ${NO_POINT}u) {
-    let after = cut(b, corner(segment.after), reach + 1);
+    let after = cut(b, corner(place, segment.after), reach + 1);
     out.after = after.ends;
     out.joins.y = u32(after.shown);
   }
   out.colour = unpack4x8unorm(segment.colour);
+  if (mesh.coloured == 1) { out.colour = round(clamp(placeColour(place), vec4f(0), vec4f(1)) * 255) / 255; }
   let along = own.ends.zw - own.ends.xy;
   let size = length(along);
   var x = vec2f(1, 0);
@@ -196,9 +213,12 @@ fn hidden(at: vec2f, depth: f32) -> bool {
 }
 `;
 
-export async function createLinePass(device: GPUDevice, sceneLayout: GPUBindGroupLayout, format: GPUTextureFormat) {
+const MESH_BYTES = 80;
+
+/** `unmoved` holds the one place of what is no copy. */
+export async function createLinePass(device: GPUDevice, sceneLayout: GPUBindGroupLayout, format: GPUTextureFormat, unmoved: GPUBuffer) {
   const layout = device.createBindGroupLayout({
-    entries: [0, 1, 2].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: binding === 0 ? 'uniform' : 'read-only-storage' } })),
+    entries: [0, 1, 2, 3].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: binding === 0 ? 'uniform' : 'read-only-storage' } })),
   });
   const facesLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'depth' } }] });
   const module = device.createShaderModule({ code: LINES });
@@ -211,20 +231,35 @@ export async function createLinePass(device: GPUDevice, sceneLayout: GPUBindGrou
   });
 
   return {
-    upload({ origin, positions, segments }: LinePack): LineMesh {
-      const uniform = device.createBuffer({ size: 64, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
-      const own = [uniform, store(device, positions), store(device, segments)];
+    upload({ origin, positions, segments, strokes }: LinePack): LineMesh {
+      const own = [store(device, positions), store(device, segments)];
+      const all = segments.length / SEGMENT_WORDS;
+      const part = (from: number, count: number, places: GPUBuffer, group: CopyGroup, middle: LinePack['origin'], coloured: boolean): LineDraw => {
+        const uniform = device.createBuffer({ size: MESH_BYTES, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
+        device.queue.writeBuffer(uniform, 64, new Uint32Array([from, count, group.first, coloured ? 1 : 0]));
+        return {
+          origin: middle,
+          count: count * group.count,
+          uniform,
+          bind: device.createBindGroup({ layout, entries: [uniform, ...own, places].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
+          bytes: uniform.size,
+          destroy: () => uniform.destroy(),
+        };
+      };
+      const alone = part(0, all, unmoved, ALONE, origin, false);
       return {
-        origin,
-        count: segments.length / SEGMENT_WORDS,
-        uniform,
-        bind: device.createBindGroup({ layout, entries: own.map((buffer, binding) => ({ binding, resource: { buffer } })) }),
-        bytes: own.reduce((sum, buffer) => sum + buffer.size, 0),
-        destroy: () => own.forEach((buffer) => buffer.destroy()),
+        ...alone,
+        at: (places, group, middle) => ({
+          lines: strokes > 0 ? part(0, strokes, places, group, middle, group.coloured) : undefined,
+          // A dot has the view's own colour, whatever the copy's.
+          dots: strokes < all ? part(strokes, all - strokes, places, group, middle, false) : undefined,
+        }),
+        bytes: own.reduce((sum, buffer) => sum + buffer.size, alone.bytes),
+        destroy: () => [alone, ...own].forEach((held) => held.destroy()),
       };
     },
 
-    place(meshes: readonly LineMesh[], view: ArrayLike<number>): void {
+    place(meshes: readonly LineDraw[], view: ArrayLike<number>): void {
       const moved = new Float32Array(16);
       for (const { origin, uniform } of meshes) {
         moveTo(moved, view, origin);
@@ -233,7 +268,7 @@ export async function createLinePass(device: GPUDevice, sceneLayout: GPUBindGrou
     },
 
     /** `depth` is that of the faces, 0 where there is none. */
-    draw(pass: GPURenderPassEncoder, meshes: readonly LineMesh[], depth: GPUTexture): void {
+    draw(pass: GPURenderPassEncoder, meshes: readonly LineDraw[], depth: GPUTexture): void {
       if (meshes.length === 0) return;
       pass.setPipeline(pipeline);
       pass.setBindGroup(2, device.createBindGroup({ layout: facesLayout, entries: [{ binding: 0, resource: depth.createView() }] }));

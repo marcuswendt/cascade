@@ -6,6 +6,7 @@ import type { Piece, SolidShader } from "./render.js";
 
 export { numericAttribute } from "./attributes.js";
 export { packedLayer } from "./copies.js";
+export { copyOnlyPoints, holdsSolidShape } from "./packed.js";
 
 /**
  * Solid faces for `renderScene`: a small software rasteriser with a depth
