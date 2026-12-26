@@ -41,6 +41,7 @@ Notable changes to Cascade. Newest first.
 - Three faults with a `cascade.core.Feedback` loop: cooking a node inside it now runs the loop instead of doing nothing, a node inside it that feeds nothing no longer fails the run when the loop is the target, and a Cache node inside it passes its value through and reports `off` instead of failing.
 - A cancel or a timer now lands during a long `cascade.core.Feedback` loop of synchronous nodes. It waited for every step before.
 - Copy and paste in Studio keeps a node's colour. It was dropped on copy.
+- A loop cook that was superseded after its run ended kept the pictures it had pinned for the Viewer, so they were never released. It gives them back now.
 
 ## 0.27.0 — 2026-12-25
 

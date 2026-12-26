@@ -259,6 +259,9 @@ export async function cookLoopBox(
         .map(([port, value]) => [port.name, value]));
     };
     const passes = watch = watchPasses(box, members, valuesOf);
+    // Set only when the values were put on the nodes. A cook superseded after its run ends never gets there.
+    let published = false;
+    const publish = (counts?: Parameters<typeof passes.publish>[0]): void => { published = true; passes.publish(counts); };
     unroot = textures?.forRun(box, inside).addRoots(() => passes.held());
     signal?.addEventListener('abort', abort);
     const result = await Promise.race([loaded.run({
@@ -270,8 +273,9 @@ export async function cookLoopBox(
       },
     }), timeouts.exceeded]).finally(timeouts.stop);
     signal?.throwIfAborted();
-    const dispose = (): void => { unroot?.(); void runtime.dispose(); };
-    if (look && passes.found) return new LoopCook(new Map(), dispose, passes.publish);
+    // Values nobody published must not keep their pictures pinned.
+    const dispose = (): void => { if (!published) passes.drop(); unroot?.(); void runtime.dispose(); };
+    if (look && passes.found) return new LoopCook(new Map(), dispose, publish);
     if (result.status !== 'completed') {
       const failure = result.diagnostics[result.diagnostics.length - 1];
       const member = failure?.path === undefined ? undefined : inside.get(failure.path);
@@ -282,12 +286,12 @@ export async function cookLoopBox(
       throw new LoopMemberError(member, new Error(message.startsWith(named) ? message.slice(named.length) : message));
     }
 
-    if (look) return new LoopCook(new Map(), dispose, passes.publish);
+    if (look) return new LoopCook(new Map(), dispose, publish);
     const cooked = new Map(members.map(member => [member, valuesOf(member)]));
     for (const [name, value] of Object.entries(valuesOf(box))) {
       box.outputs.find(port => port.name === name)?.setValue(value);
     }
-    return new LoopCook(cooked, dispose, passes.publish);
+    return new LoopCook(cooked, dispose, publish);
   } catch (error) {
     watch?.drop();
     unroot?.();
