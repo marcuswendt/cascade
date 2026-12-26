@@ -40,8 +40,9 @@
   import type { packedLayer } from '@cascade/runtime/shade';
   import { sceneBounds, sceneDimensionality } from '@cascade/runtime/scene';
 
-  import { gridGeometry, gridPlaneFor } from './grid';
-  import { copyNote, planCopies } from './packedDraw';
+  import type { ViewGpu } from './gpu/viewGpu';
+  import { gridGeometry, gridPlaneFor, gridSpacing } from './grid';
+  import { copyNote, FACE_BUDGET, planCopies } from './packedDraw';
   import { type ViewportTheme, viewportTheme } from './theme';
   import {
     type StandardView,
@@ -71,6 +72,8 @@
   export let showGrid = true;
 
   let canvas: HTMLCanvasElement;
+  /** Under it, drawn on the graphics card; hidden while the scene is drawn in software. */
+  let under: HTMLCanvasElement;
   let host: HTMLDivElement;
   let view: ViewState = defaultView(true);
   let scene: Scene = asScene(null);
@@ -179,6 +182,45 @@
     );
   }
 
+  /**
+   * The graphics card draws scenes with shaded faces and no packed copies. Asked
+   * for at the first of those, and once: software draws until it is ready, or for
+   * good where it cannot be used. `waiting` is a scene too large to draw so meanwhile.
+   */
+  let card: ViewGpu | undefined;
+  let cardAsked: 'no' | 'pending' | 'answered' = 'no';
+  let waiting = false;
+  let gone = false;
+  function askForCard(): void {
+    cardAsked = 'pending';
+    void import('./gpu/viewGpu')
+      .then((module) => module.createViewGpu(under, queueDraw))
+      .catch(() => undefined)
+      .then((made) => {
+        cardAsked = 'answered';
+        if (gone) return made?.destroy();
+        card = made;
+        queueDraw();
+      });
+  }
+
+  /** The same object until the grid itself changes, so the card keeps it as the camera moves. */
+  let grid: { key: string; geometry: Geometry } | undefined;
+  function gridFor(perPixel: number): Geometry {
+    const key = [gridPlaneFor(view), gridSpacing(perPixel), theme.grid, theme.gridRuler].join();
+    if (grid?.key !== key) {
+      const colours = {
+        line: theme.grid,
+        ruler: theme.gridRuler,
+        axisX: [0.85, 0.3, 0.3, 0.75],
+        axisY: [0.35, 0.8, 0.4, 0.75],
+        axisZ: [0.35, 0.5, 0.9, 0.75],
+      } as const;
+      grid = { key, geometry: gridGeometry(view, perPixel, colours) };
+    }
+    return grid.geometry;
+  }
+
   let frame = 0;
   function queueDraw(): void {
     if (frame) return;
@@ -225,22 +267,15 @@
     }
 
     if (!shadeAsked && drawn.some((geometry) => geometry.packed || (geometry.point.P?.size ?? 0) > 2)) askForShade();
+    const solid = drawn.some((geometry) => (geometry.point.P?.size ?? 0) > 2) && !drawn.some((geometry) => geometry.packed);
+    if (solid && cardAsked === 'no') askForCard();
 
     const perPixel = worldPerPixel(view, pixelSize);
     // Re-read per draw rather than on mount: a theme switch changes the tokens
     // under a mounted viewport, and nothing tells this component about it.
     theme = viewportTheme(host);
-    const grid = showGrid
-      ? [
-          gridGeometry(view, perPixel, {
-            line: theme.grid,
-            ruler: theme.gridRuler,
-            axisX: [0.85, 0.3, 0.3, 0.75],
-            axisY: [0.35, 0.8, 0.4, 0.75],
-            axisZ: [0.35, 0.5, 0.9, 0.75],
-          }),
-        ]
-      : [];
+    const ground = showGrid ? [gridFor(perPixel)] : [];
+    const style = { stroke: theme.stroke, strokeWidth: 1, pointRadius: 1.5, drawPoints: true };
 
     // The existing canvas as the surface. `renderScene` only ever asks the
     // factory for one, so handing back the same element is the whole
@@ -249,20 +284,21 @@
       renderScene(layers, {
         camera,
         size: pixelSize,
-        stroke: theme.stroke,
-        strokeWidth: 1,
+        ...style,
         opacity: 1,
-        pointRadius: 1.5,
-        drawPoints: true,
         surface: (() => canvas as unknown as never) as never,
         shade: drawing?.shade,
         copies,
       });
 
+    let onCard = false;
+    waiting = false;
     try {
+      onCard = solid && !!card?.draw({ camera, grid: ground[0], layers: drawn, style, version });
       const plan = planCopies(drawn);
+      waiting = solid && cardAsked === 'pending' && plan.faces > FACE_BUDGET;
       const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);
-      paint([...grid, ...shown], plan.mode === 'dots' ? undefined : drawing?.copies);
+      if (!onCard) paint(waiting ? ground : [...ground, ...shown], plan.mode === 'dots' ? undefined : drawing?.copies);
       packedNote =
         copyNote(plan) +
         (copiesDropped > 0 ? `; ${copiesDropped.toLocaleString('en')} of them not drawn, over the drawing limit` : '');
@@ -271,8 +307,10 @@
       failure = error instanceof Error ? error.message : String(error);
       packedNote = '';
       context.clearRect(0, 0, canvas.width, canvas.height);
-      paint(grid);
+      paint(ground);
     }
+    // In the same frame as the canvas above was cleared, so nothing flashes.
+    under.style.visibility = onCard ? 'visible' : 'hidden';
 
     drawGnomon(context, camera);
 
@@ -461,6 +499,8 @@
     queueDraw();
   });
   onDestroy(() => {
+    gone = true;
+    card?.destroy();
     observer?.disconnect();
     if (frame) cancelAnimationFrame(frame);
     saveView(currentKey, view);
@@ -476,6 +516,7 @@
   on:keydown={onKeyDown}
   on:keyup={onKeyUp}
 >
+  <canvas class="under" bind:this={under}></canvas>
   <canvas
     bind:this={canvas}
     on:pointerdown={onPointerDown}
@@ -498,6 +539,8 @@
       <strong>The 3D view cannot draw this</strong>
       <span>{failure}</span>
     </div>
+  {:else if waiting}
+    <div class="message" role="status"><span>Preparing the 3D view</span></div>
   {:else if onlyUndrawn}
     <div class="message undrawn">
       <strong>{volumeNames}</strong>
@@ -520,11 +563,18 @@
     background: var(--surface-void);
   }
   canvas {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
     touch-action: none;
     cursor: grab;
+  }
+  .under {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
   .hud {
     position: absolute;

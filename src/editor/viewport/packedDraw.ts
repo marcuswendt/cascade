@@ -12,7 +12,7 @@ import { createGeometry, PRIMITIVE_KINDS, type Geometry } from '@cascade/contrac
  * round number that stayed around 300 ms in Studio on an Apple silicon Mac
  * (1.5 million 320 ms, 2 million 390 ms, in a 750 by 1332 pixel view).
  */
-const FACE_BUDGET = 1_500_000;
+export const FACE_BUDGET = 1_500_000;
 
 /**
  * The most copies drawn as boxes. Placing a copy costs more than its six faces:
