@@ -19,6 +19,7 @@ const ENTRY_POINTS = [
   'server/src/runtime/net.ts', // cascade/net
   'server/src/runtime/shell.ts', // cascade/shell
   'src/nodes/definition/loopWorker.ts', // Studio's loop worker (new Worker in src/nodes/definition/loopThread.ts)
+  'src/editor/viewport/gpu/packFaces.ts', // 26 Dec 2026: built ahead of the view that draws from it; goes once Studio loads it
   'src/player/editor.ts', // player build entry (scripts/build-cli.mjs)
   'src/player/embed.ts', // cascade/player
   'src/player/solids.ts', // player build entry, bundled by src/cli/solidExport.ts

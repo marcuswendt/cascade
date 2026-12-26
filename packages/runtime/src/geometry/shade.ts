@@ -4,6 +4,7 @@ import { projectionMatrix, viewMatrix } from "../camera/index.js";
 import { isFace } from "./faces.js";
 import type { Piece, SolidShader } from "./render.js";
 
+export { numericAttribute } from "./attributes.js";
 export { packedLayer } from "./copies.js";
 
 /**
@@ -16,7 +17,7 @@ export { packedLayer } from "./copies.js";
  * Shading is flat, from one light fixed to the camera.
  */
 
-const DEFAULT_FILL: Color = [0.72, 0.72, 0.74, 1];
+export const DEFAULT_FILL: Color = [0.72, 0.72, 0.74, 1];
 
 /** Samples per pixel along each axis, dropped to 1 above this many pixels. */
 const SAMPLES = 2;
@@ -31,7 +32,7 @@ const AMBIENT = 0.28;
 const surfaces = new WeakMap<Geometry, Uint8Array | null>();
 
 /** Faces that share an edge with another face; undefined when there are none. */
-function surfaceFaces(geometry: Geometry): Uint8Array | undefined {
+export function surfaceFaces(geometry: Geometry): Uint8Array | undefined {
   let found = surfaces.get(geometry);
   if (found === undefined) surfaces.set(geometry, (found = findSurfaces(geometry)));
   return found ?? undefined;
