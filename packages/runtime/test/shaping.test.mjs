@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  GeometryBuilder,
+  analyseMesh,
+  boxGeometry,
+  clipGeometry,
+  getPosition,
+  groupIndices,
+  mirrorGeometry,
+  polyExtrude,
+  primitivePoints,
+  readAttribute,
+  revolveGeometry,
+  torusGeometry,
+} from "../dist/index.js";
+import { geoNodeRegistrations } from "../dist/builtins/geo/index.js";
+import { joinHoles } from "../dist/geometry/section.js";
+
+const values = (geometry, level, name) =>
+  Array.from({ length: geometry[`${level}Count`] }, (_, index) => readAttribute(geometry[level][name], index));
+const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? "value"}: ${actual} is not ${expected}`);
+
+/** One polygon or line from a flat list of positions. */
+function outline(positions, { size = 3, closed = true } = {}) {
+  const builder = new GeometryBuilder({ positionSize: size });
+  builder.addPolygon(positions, { closed });
+  return builder;
+}
+const square = (size = 2) => outline(size === 2 ? [0, 0, 1, 0, 1, 1, 0, 1] : [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], { size });
+
+/** The volume of a mesh that must be a sound solid facing outwards. */
+function volume(geometry) {
+  const report = analyseMesh(geometry);
+  assert.deepEqual(report.problems.map(({ message }) => message), []);
+  assert.equal(report.solid, true);
+  return report.volume;
+}
+const curve = () => {
+  const builder = new GeometryBuilder({ positionSize: 3 });
+  builder.addPolygon([0, 0, 0, 1, 0, 0, 2, 1, 0, 3, 1, 0], { kind: "bezier" });
+  return builder.build();
+};
+
+test("PolyExtrude makes a 2D outline a solid towards +Z, whichever way it was drawn", () => {
+  for (const positions of [[0, 0, 1, 0, 1, 1, 0, 1], [0, 0, 0, 1, 1, 1, 1, 0]]) {
+    const result = polyExtrude(outline(positions, { size: 2 }).build(), { distance: 2 });
+    assert.equal(result.primitiveCount, 6);
+    near(volume(result), 2);
+    assert.equal(analyseMesh(result).bounds.max[2], 2);
+    assert.equal(analyseMesh(result).bounds.min[2], 0);
+  }
+  near(volume(polyExtrude(square().build(), { distance: -2 })), 2, "pushed down it still faces out");
+});
+
+test("PolyExtrude pushes one face of a solid without a wall inside", () => {
+  const result = polyExtrude(boxGeometry(), { group: Uint8Array.of(0, 0, 0, 0, 0, 1), distance: 0.5, frontGroup: "front", sideGroup: "side", backGroup: "back" });
+  near(volume(result), 1.5);
+  assert.equal(result.primitiveCount, 5 + 1 + 4);
+  assert.equal(groupIndices(result.primitiveGroups.front).length, 1);
+  assert.equal(groupIndices(result.primitiveGroups.side).length, 4);
+  assert.equal(groupIndices(result.primitiveGroups.back).length, 0);
+});
+
+test("PolyExtrude of a whole connected solid is a shell of even thickness", () => {
+  near(volume(polyExtrude(boxGeometry(), { divideInto: "connected", distance: 0.5 })), 8 - 1);
+  near(volume(polyExtrude(boxGeometry(), { divideInto: "connected", distance: -0.25 })), 1 - 0.125);
+});
+
+test("PolyExtrude moves connected polygons as one piece", () => {
+  const builder = new GeometryBuilder({ positionSize: 2 });
+  builder.addPoints([0, 0, 1, 0, 2, 0, 0, 1, 1, 1, 2, 1]);
+  builder.addPrimitive([0, 1, 4, 3], { closed: true });
+  builder.addPrimitive([1, 2, 5, 4], { closed: true });
+  const result = polyExtrude(builder.build(), { divideInto: "connected" });
+  assert.equal(result.primitiveCount, 2 + 2 + 6, "no wall on the shared edge");
+  near(volume(result), 2);
+});
+
+test("PolyExtrude insets the front and divides the sides", () => {
+  const result = polyExtrude(square().build(), { inset: 0.25, divisions: 3 });
+  assert.equal(result.primitiveCount, 2 + 4 * 3);
+  near(volume(result), (1 + 0.25 + 0.5) / 3);
+  assert.throws(() => polyExtrude(square().build(), { inset: 0.6 }), /too large/);
+});
+
+test("PolyExtrude keeps attributes, drops N and refuses what is not a closed polygon", () => {
+  const builder = square(3);
+  builder.setNumericAttribute("point", "id", [1, 2, 3, 4]);
+  builder.setNumericAttribute("vertex", "uv", [5, 6, 7, 8]);
+  builder.setNumericAttribute("primitive", "piece", [9]);
+  builder.setNumericAttribute("point", "N", [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3);
+  const result = polyExtrude(builder.build());
+  assert.deepEqual(values(result, "point", "id"), [1, 2, 3, 4, 1, 2, 3, 4]);
+  assert.ok(values(result, "primitive", "piece").every((piece) => piece === 9));
+  assert.equal(result.point.N, undefined);
+  assert.throws(() => polyExtrude(curve()), /resample curves first/);
+  assert.throws(() => polyExtrude(outline([0, 0, 0, 1, 0, 0, 1, 1, 0], { closed: false }).build()), /closed/);
+  assert.equal(polyExtrude(curve(), { group: Uint8Array.of(0) }).primitiveCount, 1, "what is not chosen passes through");
+});
+
+// Twelve divisions of a unit circle have an area of exactly 3.
+test("Revolve caps an open profile into a solid, drawn either way", () => {
+  for (const line of [[1, 0, 0, 1, 2, 0], [1, 2, 0, 1, 0, 0]]) {
+    const profile = outline(line, { closed: false }).build();
+    const result = revolveGeometry(profile, { divisions: 12, capGroup: "caps" });
+    assert.equal(result.pointCount, 24);
+    near(volume(result), 6);
+    assert.equal(groupIndices(result.primitiveGroups.caps).length, 2);
+    assert.equal(analyseMesh(revolveGeometry(profile, { divisions: 12, endCaps: false })).openEdges, 24);
+  }
+});
+
+test("Revolve keeps a profile point on the axis as one point", () => {
+  const result = revolveGeometry(outline([0, 0, 0, 1, 0, 0, 0, 3, 0], { closed: false }).build(), { divisions: 12 });
+  assert.equal(result.pointCount, 14);
+  near(volume(result), 3);
+});
+
+test("Revolve turns an arc into a solid slice", () => {
+  const open = outline([1, 0, 0, 1, 2, 0], { closed: false }).build();
+  for (const angles of [[0, 90], [90, 0], [30, 120]])
+    near(volume(revolveGeometry(open, { type: "arc", angles, divisions: 3 })), 6 / 4);
+  const ring = outline([1, 0, 0, 2, 0, 0, 2, 1, 0, 1, 1, 0]).build();
+  near(volume(revolveGeometry(ring, { divisions: 12 })), 3 * (4 - 1));
+  near(volume(revolveGeometry(ring, { type: "arc", angles: [0, 90], divisions: 3 })), (3 * (4 - 1)) / 4);
+  assert.ok(analyseMesh(revolveGeometry(ring, { divisions: 12, reverse: true })).volume < 0);
+});
+
+test("Revolve takes any axis and refuses a profile that crosses it", () => {
+  const moved = outline([5, 1, 0, 7, 1, 0], { closed: false }).build();
+  near(volume(revolveGeometry(moved, { origin: [0, 0, 0], direction: [4, 0, 0], divisions: 12 })), 6);
+  assert.throws(() => revolveGeometry(outline([-1, 0, 0, 1, 1, 0], { closed: false }).build()), /crosses the axis/);
+  assert.throws(() => revolveGeometry(outline([0, 0, 0, 0, 1, 0], { closed: false }).build()), /lies on the axis/);
+  assert.throws(() => revolveGeometry(curve()), /resample curves first/);
+  assert.throws(() => revolveGeometry(moved, { divisions: 2 }), /at least 3/);
+});
+
+test("Mirror joins a solid to its image without a wall at the seam", () => {
+  const result = mirrorGeometry(boxGeometry({ center: [0.5, 0, 0] }), { mirrorGroup: "image" });
+  near(volume(result), 2);
+  assert.equal(result.primitiveCount, 10);
+  assert.equal(result.pointCount, 12);
+  assert.equal(groupIndices(result.primitiveGroups.image).length, 5);
+  const apart = mirrorGeometry(boxGeometry({ center: [0.5, 0, 0] }), { consolidate: false });
+  assert.equal(apart.primitiveCount, 12);
+});
+
+test("Mirror clips first, takes a moved plane and can return the image alone", () => {
+  near(volume(mirrorGeometry(boxGeometry({ center: [0.25, 0, 0] }), { clip: true })), 1.5);
+  const image = mirrorGeometry(boxGeometry({ center: [3, 0, 0] }), { origin: [1, 0, 0], distance: 1, keepOriginal: false });
+  near(volume(image), 1, "the image faces out");
+  near(analyseMesh(image).bounds.min[0], 0.5);
+});
+
+test("Mirror leaves a flat outline flat", () => {
+  const result = mirrorGeometry(square().build());
+  assert.equal(result.point.P.size, 2);
+  assert.equal(result.pointCount, 6);
+  for (const primitive of [0, 1]) {
+    const at = [...primitivePoints(result, primitive)].map((point) => getPosition(result, point));
+    const area = at.reduce((sum, a, index) => sum + a[0] * at[(index + 1) % 4][1] - at[(index + 1) % 4][0] * a[1], 0) / 2;
+    assert.equal(area, 1, "the image winds the way the original does");
+  }
+});
+
+test("Clip keeps either side, and closes it when asked", () => {
+  const cut = { origin: [0, 0.25, 0] };
+  near(volume(clipGeometry(boxGeometry(), { ...cut, fill: true })), 0.25);
+  near(volume(clipGeometry(boxGeometry(), { ...cut, keep: "below", fill: true })), 0.75);
+  near(volume(clipGeometry(boxGeometry(), { distance: 0.25, direction: [0, 3, 0], fill: true })), 0.25);
+  const open = clipGeometry(boxGeometry(), cut);
+  assert.equal(analyseMesh(open).openEdges, 4);
+  assert.equal(open.pointCount, 8);
+});
+
+test("Clip keeps both sides, joined or each closed on its own", () => {
+  const joined = clipGeometry(boxGeometry(), { keep: "all", aboveGroup: "up", belowGroup: "down" });
+  near(volume(joined), 1);
+  assert.equal(joined.pointCount, 12);
+  assert.equal(groupIndices(joined.primitiveGroups.up).length, 5);
+  assert.equal(groupIndices(joined.primitiveGroups.down).length, 5);
+  const split = clipGeometry(boxGeometry(), { keep: "all", fill: true, filledGroup: "cut", aboveGroup: "up" });
+  near(volume(split), 1);
+  assert.equal(analyseMesh(split).parts.length, 2);
+  assert.equal(groupIndices(split.primitiveGroups.cut).length, 2);
+  assert.equal(groupIndices(split.primitiveGroups.up).length, 6);
+});
+
+test("Clip through corners and along faces leaves no slivers", () => {
+  near(volume(clipGeometry(boxGeometry(), { direction: [1, 1, 0], fill: true })), 0.5);
+  near(volume(clipGeometry(boxGeometry(), { direction: [1, 1, 1], fill: true })), 0.5);
+  const whole = clipGeometry(boxGeometry(), { origin: [0, -0.5, 0], fill: true });
+  near(volume(whole), 1);
+  assert.equal(whole.primitiveCount, 6);
+  assert.equal(clipGeometry(boxGeometry(), { origin: [0, 0.5, 0], fill: true }).primitiveCount, 0);
+});
+
+test("Clip fills a cut that has a hole, and one in several pieces", () => {
+  const torus = torusGeometry({ radius: [2, 0.5], rows: 24, columns: 12 });
+  const all = volume(torus);
+  const flat = clipGeometry(torus, { fill: true, filledGroup: "cut" });
+  near(volume(flat), all / 2);
+  assert.equal(groupIndices(flat.primitiveGroups.cut).length, 1, "a ring is one bridged polygon");
+  const across = clipGeometry(torus, { direction: [1, 0, 0], fill: true, filledGroup: "cut" });
+  near(volume(across), all / 2);
+  assert.equal(groupIndices(across.primitiveGroups.cut).length, 2);
+});
+
+test("joinHoles bridges several holes and keeps the area", () => {
+  const loop = (...pairs) => pairs.map(([x, y]) => ({ x, y }));
+  const hole = (x, y) => loop([x, y], [x, y + 1], [x + 1, y + 1], [x + 1, y]);
+  const joined = joinHoles([loop([0, 0], [10, 0], [10, 10], [0, 10]), hole(2, 2), hole(6, 2), hole(4, 6)]);
+  assert.equal(joined.length, 1);
+  assert.equal(joined[0].length, 4 + 3 * (4 + 2));
+  const area = joined[0].reduce((sum, a, index) => {
+    const b = joined[0][(index + 1) % joined[0].length];
+    return sum + a.x * b.y - b.x * a.y;
+  }, 0) / 2;
+  assert.equal(area, 97);
+});
+
+test("Clip divides a concave polygon, and blends attributes at the cut", () => {
+  // A U: two arms above y = 1.
+  const builder = outline([0, 0, 3, 0, 3, 2, 2, 2, 2, 1, 1, 1, 1, 2, 0, 2], { size: 2 });
+  builder.setNumericAttribute("point", "height", [0, 0, 2, 2, 1, 1, 2, 2]);
+  const arms = clipGeometry(builder.build(), { origin: [0, 1.5, 0] });
+  assert.equal(arms.primitiveCount, 2);
+  assert.equal(arms.point.P.size, 2);
+  assert.deepEqual(values(arms, "point", "height").sort(), [1.5, 1.5, 1.5, 1.5, 2, 2, 2, 2]);
+  assert.equal(clipGeometry(builder.build(), { origin: [0, 1.5, 0], keep: "below" }).primitiveCount, 1);
+});
+
+test("Clip cuts lines into runs, keeps loose points on its side and refuses a cut curve", () => {
+  const builder = outline([0, 0, 0, 1, 2, 0, 2, 0, 0, 3, 2, 0], { closed: false });
+  builder.addPoints([9, 5, 0, 9, -5, 0]);
+  const result = clipGeometry(builder.build(), { origin: [0, 1, 0] });
+  assert.deepEqual([...result.topology.offsets], [0, 3, 5]);
+  assert.equal(result.pointCount, 5 + 1);
+  assert.throws(() => clipGeometry(curve(), { origin: [0, 0.5, 0] }), /resample curves first/);
+  assert.equal(clipGeometry(curve(), { origin: [0, -1, 0] }).primitiveCount, 1, "a curve the plane misses passes");
+});
+
+test("a plane or axis with no direction is refused", () => {
+  assert.throws(() => clipGeometry(boxGeometry(), { direction: [0, 0, 0] }), /Direction/);
+  assert.throws(() => mirrorGeometry(boxGeometry(), { direction: [0, 0, 0] }), /Direction/);
+});
+
+test("the four nodes cook through their registrations with default values", async () => {
+  const cook = async (name, geometry, given = {}) => {
+    const { definition, loadExecute } = geoNodeRegistrations.find(({ moduleId }) => moduleId === `cascade.geo.${name}`);
+    const pick = (set) => Object.fromEntries(Object.entries(set).map(([key, item]) => [key, given[key] ?? item.default]));
+    let result;
+    const execute = await loadExecute("server");
+    await execute({ inputs: { ...pick(definition.inputs), geometry }, props: pick(definition.props), outputs: { geometry: { set: (value) => { result = value; } } } });
+    return result;
+  };
+  near(volume(await cook("PolyExtrude", square().build())), 1);
+  near(volume(await cook("PolyExtrude", boxGeometry(), { group: "5" })), 2);
+  near(volume(await cook("Revolve", outline([1, 0, 0, 1, 1, 0], { closed: false }).build(), { divisions: 12 })), 3);
+  near(volume(await cook("Mirror", boxGeometry({ center: [0.5, 0, 0] }))), 2);
+  near(volume(await cook("Clip", boxGeometry(), { fill: true })), 0.5);
+  for (const name of ["PolyExtrude", "Revolve", "Mirror", "Clip"])
+    assert.equal((await cook(name, undefined)).pointCount, 0, `${name} takes an unconnected input`);
+});

@@ -114,7 +114,7 @@ export function revolveGeometry(geometry: Geometry, options: RevolveOptions = {}
     const flip = area < 0 !== reverse;
     const add = (points: number[], vertices: Blend[], group?: string): void => {
       if (flip) [points, vertices] = [[...points].reverse(), [...vertices].reverse()];
-      result.addPrimitive(primitive, points, vertices, group);
+      result.addPrimitive(primitive, points, vertices, group, true);
     };
     for (let edge = 0; edge < edges; edge += 1) {
       const next = (edge + 1) % count;

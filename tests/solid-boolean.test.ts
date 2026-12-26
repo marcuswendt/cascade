@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Geometry, StringAttribute } from '../packages/contracts/src/index.js';
 import {
-  analyseMesh, booleanGeometry, boxGeometry, createStringAttribute, GeometryBuilder, mergeGeometries, readString, setAttribute, setGroup, transform3DMatrix, transformGeometry3D, tubeGeometry,
+  analyseMesh, booleanGeometry, boxGeometry, clipGeometry, createStringAttribute, GeometryBuilder, mergeGeometries, polyExtrude, readString, revolveGeometry, setAttribute, setGroup, transform3DMatrix, transformGeometry3D, tubeGeometry,
   type SolidOperation,
 } from '../packages/runtime/src/geometry/index.js';
 import { solidKernel } from '../src/nodes/geo/manifoldKernel.js';
@@ -47,6 +47,24 @@ describe('Boolean', () => {
     expect(await volume(cook('union', a, b))).toBeCloseTo(15, 10);
     expect(await volume(cook('intersect', a, b))).toBeCloseTo(1, 10);
     expect(await volume(cook('subtract', a, b))).toBeCloseTo(7, 10);
+  });
+
+  it('takes a clipped solid whose filled cut has a hole, and an extruded outline', async () => {
+    const outline = (points: number[], size: 2 | 3) => {
+      const builder = new GeometryBuilder({ positionSize: size });
+      builder.addPolygon(points, { closed: true });
+      return builder.build();
+    };
+    // Twelve divisions: the ring between radius 1 and 2 has an area of exactly 9.
+    const pipe = revolveGeometry(outline([1, 0, 0, 2, 0, 0, 2, 1, 0, 1, 1, 0], 3), { divisions: 12 });
+    const half = clipGeometry(pipe, { origin: [0, 0.5, 0], keep: 'below', fill: true });
+    const right = box([4, 4, 4], [2, 0, 0]);
+    expect(await volume(Promise.resolve(half))).toBeCloseTo(4.5, 10);
+    expect(await volume(cook('intersect', half, right))).toBeCloseTo(2.25, 10);
+    expect(await volume(cook('subtract', half, right))).toBeCloseTo(2.25, 10);
+    expect(await volume(cook('subtract', box([6, 6, 6]), half))).toBeCloseTo(216 - 4.5, 10);
+    const plate = polyExtrude(outline([-1, -1, 1, -1, 1, 1, -1, 1], 2), { distance: 3 });
+    expect(await volume(cook('intersect', a, plate))).toBeCloseTo(4, 10);
   });
 
   it('takes overlapping shells in either input', async () => {

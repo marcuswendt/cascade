@@ -156,7 +156,8 @@ const LIMIT = 750;
 // 25 Dec 2026: 127,000 for the layout score, its search and `layoutDocument` (runtime layout/, edit/layoutDocument.ts).
 // 25 Dec 2026: 127,100 for `cascade graph layout`, the layout score in `cascade check` and the edit warning (src/cli/layoutReport.ts).
 // 25 Dec 2026: 127,150 for `cascade node caption`, a comment beside the output dots (measured 127,142).
-const SOURCE_LINES_CEILING = 127_150;
+// 26 Dec 2026: 128,420 for the PolyExtrude, Revolve, Mirror and Clip nodes (measured 128,390).
+const SOURCE_LINES_CEILING = 128_420;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

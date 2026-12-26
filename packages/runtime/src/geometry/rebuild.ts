@@ -27,6 +27,7 @@ export class Rebuild {
   private readonly vertexPoints: number[] = [];
   private readonly offsets: number[] = [0];
   private readonly primitives: number[] = [];
+  private readonly closed: number[] = [];
   private readonly made: Record<string, number[]> = {};
   private readonly read: (point: number, axis: number) => number;
 
@@ -74,8 +75,9 @@ export class Rebuild {
     return this.points.push(from) - 1;
   }
 
-  /** `primitive` gives the attributes, groups, kind and closedness. */
-  addPrimitive(primitive: number, points: readonly number[], vertices: readonly Blend[], group?: string): void {
+  /** `primitive` gives the attributes, groups and kind, and whether it is closed unless `closed` says. */
+  addPrimitive(primitive: number, points: readonly number[], vertices: readonly Blend[], group?: string, closed = this.source.topology.closed[primitive] === 1): void {
+    this.closed.push(closed ? 1 : 0);
     points.forEach((point, index) => {
       this.vertexPoints.push(point);
       this.vertices.push(vertices[index]!);
@@ -109,7 +111,7 @@ export class Rebuild {
     const points = columns(kept.map((point) => this.points[point]!));
     const vertices = columns(this.vertices);
     const primitives = columns(this.primitives.map(whole));
-    const { kinds, closed } = source.topology;
+    const { kinds } = source.topology;
     const poly = PRIMITIVE_KINDS.indexOf("poly");
     const storage = source.point[POSITION_ATTRIBUTE]?.storage === "f32" ? "f32" : "f64";
     const attributes = (set: AttributeSet, from: Sources): AttributeSet =>
@@ -134,7 +136,7 @@ export class Rebuild {
         vertexPoints: Int32Array.from(this.vertexPoints, (point) => renumbered[point]!),
         offsets: Int32Array.from(this.offsets),
         kinds: Uint8Array.from(this.primitives, (primitive) => kinds[primitive] ?? poly),
-        closed: Uint8Array.from(this.primitives, (primitive) => closed[primitive]!),
+        closed: Uint8Array.from(this.closed),
       },
       pointGroups: groups(source.pointGroups, points),
       primitiveGroups,
