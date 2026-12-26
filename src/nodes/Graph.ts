@@ -101,6 +101,8 @@ export class Graph implements GraphHost<Node> {
   connections: Connection[] = [];
   private _connectionMap: Map<string, Connection> = new Map(); // O(1) connection lookup
   private connectionIdCounter: number = 0;
+  /** Connection entries of a loaded file that are already bound. */
+  private readonly restored = new WeakSet<object>();
   loopBlocks: LoopBlocks<Node> | null = null;
   packageManager: PackageManager;
   assetManager: AssetManager;
@@ -2184,6 +2186,8 @@ export class Graph implements GraphHost<Node> {
    * @internal
    */
   tryRestoreConnection(connData: any, checkDuplicates = false): boolean {
+    // A file's wire is bound once: one to a variadic input by name takes the next free port each time.
+    if (this.restored.has(connData)) return true;
     if (!Array.isArray(connData) || !Array.isArray(connData[0]) || !Array.isArray(connData[1])) {
       return false;
     }
@@ -2221,7 +2225,10 @@ export class Graph implements GraphHost<Node> {
       typeof name === 'string' ? byName(ports, name) : ports?.[index];
 
     const fromPort = resolve(fromElement.outputs, fromPortName, fromPortIndex);
-    const toPort = resolve(toElement.inputs, toPortName, toPortIndex);
+    // The command line also takes the variadic input's own name: the next free port then.
+    const toPort = toPortName !== undefined && toPortName === (toElement as { variadicName?: string }).variadicName
+      ? (toElement.inputs as { variadic?: boolean; connections: unknown[] }[]).find(p => p.variadic && !p.connections.length) as typeof fromPort
+      : resolve(toElement.inputs, toPortName, toPortIndex);
     // Not an error: the target's ports may not exist until its code has run.
     // restoreConnections() keeps this one pending and tries again next pass.
     if (!fromPort || !toPort) return false;
@@ -2238,6 +2245,7 @@ export class Graph implements GraphHost<Node> {
 
     try {
       this.connect(fromPort, toPort);
+      this.restored.add(connData);
       return true;
     } catch (err) {
       // A rejection here IS a fault — both ports exist and the graph still

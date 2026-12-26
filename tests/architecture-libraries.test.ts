@@ -106,9 +106,9 @@ describe('architecture: node libraries', () => {
   });
 
   it('keeps the standard-library list in step with the manifests', () => {
-    // `scene` is runtime-only: it has no src/nodes folder, so no manifest. Optional libraries have one once they ship.
+    // Optional libraries have a manifest once they ship.
     const standard = [...manifests.keys()].filter((name) => !(OPTIONAL_LIBRARIES as readonly string[]).includes(name));
-    expect([...standard, 'scene'].sort()).toEqual([...STANDARD_LIBRARIES].sort());
+    expect(standard.sort()).toEqual([...STANDARD_LIBRARIES].sort());
   });
 
   it('names every built-in cascade.<library>.<Node> in a known library', () => {

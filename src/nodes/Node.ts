@@ -288,6 +288,8 @@ export class Node {
   lastCarryOverReport: ParameterCarryOverReport | null = null;
 
   variadic: boolean = false;
+  /** What a definition calls its variadic input; a file may wire to that name. */
+  variadicName?: string;
   protected variadicDefault: any = null;
   private variadicOptions: PortOptions = {};
 

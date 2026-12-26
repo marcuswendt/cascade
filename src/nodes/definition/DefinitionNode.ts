@@ -167,6 +167,7 @@ export function attachDefinition(
       continue;
     }
     if (input.variadic) {
+      node.variadicName = name;
       node.setVariadic(undefined, { type: input.type as DataType });
       continue;
     }
