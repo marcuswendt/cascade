@@ -143,6 +143,11 @@ test("a wire from inside a block into another block's Loop End, whose Loop is ou
   assert.throws(() => loopLayout(nodes, connections), code("runtime/loop-crossed"));
 });
 
+test("passes wired from inside the block is refused, naming the node", () => {
+  const { nodes, connections, ids } = block();
+  assert.throws(() => loopLayout(nodes, [...connections, wire(ids.B, ids.E, "passes")]), code("runtime/loop-passes-inside"));
+});
+
 test("a trigger wire touching a block is refused", () => {
   const { nodes, connections, ids } = block();
   const trigger = wire(ids.B, "outside", "trigger", "trigger");

@@ -475,6 +475,7 @@ export const loopEndDefinition = {
   inputs: {
     geometry: { kind: "data", type: "geometry", description: "The body's result: one piece's, or one pass's." },
     loop: { kind: "data", type: "geometry", description: "Wire from the Loop. It pairs the two and gives the geometry to split or start from." },
+    passes: { kind: "data", type: "int", default: 1, min: 0, description: "Feedback mode: how many passes to run. 0 gives the Loop's geometry unchanged. Wire it from outside the block, a Time node for example." },
   },
   outputs: { geometry: { kind: "data", type: "geometry", description: "All the pieces merged in piece order, or the last pass's result." } },
   props: {
@@ -486,7 +487,6 @@ export const loopEndDefinition = {
       options: [{ value: "pieces", label: "Pieces" }, { value: "feedback", label: "Feedback" }],
       description: "Pieces: one run per piece. Feedback: passes in order; the piece settings are not used.",
     },
-    passes: { type: "int", default: 1, label: "Passes", min: 0, description: "Feedback mode: how many passes to run. 0 gives the Loop's geometry unchanged." },
     pieces: {
       type: "string",
       default: "connected",

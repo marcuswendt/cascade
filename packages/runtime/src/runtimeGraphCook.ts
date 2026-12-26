@@ -631,12 +631,13 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   ): Promise<Readonly<{ result: unknown; history: readonly unknown[] }>> {
     const block = node.moduleId === LOOP_END_MODULE;
     const initial = block ? this.loopInput(node) : this.dataInputValue(node, "initial");
-    const requested = block ? node.props.passes : this.dataInputValue(node, "steps");
+    const count = block ? "passes" : "steps";
+    const requested = this.dataInputValue(node, count);
     const steps = Math.max(0, Math.trunc(Number(requested ?? 0)));
     if (!Number.isFinite(steps))
       throw runtimeError(
         "runtime/feedback-steps",
-        `${node.id}.steps is not a finite number`,
+        `${node.id}.${count} is not a finite number`,
       );
 
     // The step's result comes from the Output boundary at index 0, the same

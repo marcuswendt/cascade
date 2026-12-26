@@ -68,7 +68,7 @@ function triangles(count, loose = 0) {
 const xs = (geometry) => Array.from({ length: geometry.pointCount }, (_, index) => readAttribute(geometry.point.P, index)[0]);
 
 /** Given -> Loop -> Loop Piece -> Body -> Loop End, with Loop wired into the End's loop input and Loop Piece's loop input. */
-async function runBlock(geometry, { props = {}, map = (piece) => piece, options } = {}) {
+async function runBlock(geometry, { props = {}, passes = 1, map = (piece) => piece, options } = {}) {
   given = geometry;
   body = map;
   const { graph, run } = await runGraph(
@@ -77,7 +77,7 @@ async function runBlock(geometry, { props = {}, map = (piece) => piece, options 
       { id: "loop", module: "cascade.geo.Loop" },
       { id: "piece", module: "cascade.geo.LoopPiece" },
       { id: "body", module: "project.Body" },
-      { id: "end", module: "cascade.geo.LoopEnd", props },
+      { id: "end", module: "cascade.geo.LoopEnd", props, inputs: { passes } },
     ],
     [
       wire("given", "geometry", "loop", "geometry"),
@@ -168,7 +168,8 @@ test("a block with nothing wired into its geometry input names the End", async (
 test("Feedback mode runs the body in passes, each from the last, and Loop Piece gives the pass number and count", async () => {
   const seen = [];
   const block = await runBlock(triangles(2), {
-    props: { mode: "feedback", passes: 3, pieces: "primitive" },
+    props: { mode: "feedback", pieces: "primitive" },
+    passes: 3,
     map: (piece, index) => (seen.push([index, piece.pointCount]), piece),
   });
   assert.deepEqual(block.run.diagnostics, []);
@@ -204,7 +205,7 @@ function loopOf(kind, mode, id, passes = 2, parent) {
       nodes: [
         { id: `${id}L`, module: "cascade.geo.Loop", parent },
         { id: `${id}P`, module: "cascade.geo.LoopPiece", parent },
-        { id: `${id}E`, module: "cascade.geo.LoopEnd", parent, props: { mode, passes, pieces: "primitive" } },
+        { id: `${id}E`, module: "cascade.geo.LoopEnd", parent, props: { mode, pieces: "primitive" }, inputs: { passes } },
       ],
       wires: [wire(`${id}L`, "loop", `${id}P`, "loop"), wire(`${id}L`, "loop", `${id}E`, "loop")],
       feed: [`${id}L`, "geometry"],
@@ -547,4 +548,29 @@ test("Feedback mode gives the same result as a Feedback box on the same graph, w
     assert.deepEqual([...block.point.P.data], [...box.point.P.data]);
     assert.deepEqual(block, box);
   }
+});
+
+probe("project.Four", { outputs: { value: { kind: "data", type: "int" } } }, ({ outputs }) => outputs.value.set(4));
+test("passes can be wired from outside the block, and from an outer block's piece", async () => {
+  given = triangles(3);
+  const outer = loopOf("block", "pieces", "a");
+  const inner = loopOf("block", "feedback", "b");
+  const move = { id: "move", module: "cascade.geo.Transform", inputs: { translate: [0, 0, 1] } };
+  const heights = async (nodes, connections, id) => {
+    const { graph, run } = await runGraph([{ id: "given", module: "project.Given" }, move, ...nodes], connections);
+    assert.deepEqual(run.diagnostics, []);
+    const { data } = graph.getOutput(id, "geometry").point.P;
+    return [2, 11, 20].map((at) => data[at]);
+  };
+  const body = [...inner.wires, wire(...inner.piece, "move", "geometry"), wire("move", "geometry", ...inner.sink)];
+  const number = { id: "number", module: "project.Four" };
+  assert.deepEqual(await heights([...inner.nodes, number], [...body, wire("given", "geometry", ...inner.feed), wire("number", "value", "bE", "passes")], "bE"), [4, 4, 4]);
+  assert.deepEqual(
+    await heights(
+      [...outer.nodes, ...inner.nodes],
+      [...outer.wires, ...body, wire("given", "geometry", ...outer.feed), wire(...outer.piece, ...inner.feed), wire(...outer.index, "bE", "passes"), wire(...inner.result, ...outer.sink)],
+      "aE",
+    ),
+    [0, 1, 2],
+  );
 });

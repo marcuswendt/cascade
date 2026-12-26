@@ -125,6 +125,9 @@ export function loopLayout(
     for (const id of successors.get(end) ?? [])
       if (body.has(id))
         misuse("runtime/loop-leaves", `${id} reads both the inside of block ${end} and its result. Take everything outside the block from its Loop End.`);
+    const passes = connections.find(({ kind, source, target }) => kind === "data" && target.nodeId === end && target.inputName === "passes" && body.has(source.nodeId));
+    if (passes)
+      misuse("runtime/loop-passes-inside", `${passes.source.nodeId} is inside block ${end} and sets its passes, which are counted before the block runs. Wire passes from outside the block.`);
     bodies.set(end, body);
   }
   for (const [end, body] of bodies) {

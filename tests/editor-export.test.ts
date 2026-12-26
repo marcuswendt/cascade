@@ -628,7 +628,7 @@ describe('loops in an export', () => {
         { id: 'passes', module: 'cascade.geo.Loop' },
         { id: 'last', module: 'cascade.geo.LoopPiece' },
         { id: 'lift', module: 'cascade.geo.Transform', inputs: { translate: [0, 0, 10] } },
-        { id: 'lifted', module: 'cascade.geo.LoopEnd', props: { mode: 'feedback', passes: 3 } },
+        { id: 'lifted', module: 'cascade.geo.LoopEnd', props: { mode: 'feedback' }, inputs: { passes: 3 } },
         { id: 'merged', module: 'cascade.geo.LoopEnd', props: { mode: 'pieces', pieces: 'primitive' } },
         { id: 'unused', module: 'cascade.geo.Transform' },
       ],
@@ -646,7 +646,7 @@ describe('loops in an export', () => {
         [['lift', 0, 'geometry'], ['lifted', 0, 'geometry']],
         [['lifted', 0, 'geometry'], ['merged', 0, 'geometry']],
       ],
-      editor: { id: 'blocks', parameters: [{ id: 'passes', node: 'lifted', prop: 'passes' }], outputs: [{ id: 'geo', node: 'merged', port: 'geometry', format: 'json', view: true }] },
+      editor: { id: 'blocks', parameters: [{ id: 'mode', node: 'lifted', prop: 'mode' }], outputs: [{ id: 'geo', node: 'merged', port: 'geometry', format: 'json', view: true }] },
     }) });
     const prepared = await prepareExport(path.join(root, 'g.cascade'));
     expect(prepared.plan.excluded).toEqual(['unused']);
@@ -654,10 +654,10 @@ describe('loops in an export', () => {
     const { three, one } = driveWorker(root, prepared.document, `
       const cook = async () => ({ run: await call('run', { reuse: true }), points: [...(await call('output', 'merged', 'geometry')).point.P.data] });
       const three = await cook();
-      await call('setProps', [['lifted', 'passes', 1]]);
+      await call('setProps', [['lifted', 'mode', 'pieces']]);
       return { three, one: await cook() };`);
     expect(three.run).toEqual({ status: 'completed', messages: [] });
-    // Face k is scaled by its index k, then lifted 10 per pass.
+    // Face k is scaled by its index k, then lifted 10 per pass. As pieces, the inner block has one piece, so one lift.
     const corner = (points: number[], face: number, lift: number) => [points[face * 12], points[face * 12 + 1], points[face * 12 + 2] - lift].map(Math.abs);
     const scaled = [0, 1, 2, 3, 4, 5].map((k) => [k / 2, k / 2, k / 2]);
     expect(scaled.map((_, face) => corner(three.points, face, 30))).toEqual(scaled);

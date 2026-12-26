@@ -1358,13 +1358,13 @@ Runs on `portable`. Category `adjust`. Tags: loop, block, end, feedback, for eac
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | The body's result: one piece's, or one pass's. |
 | `loop` | `geometry` |  |  | Wire from the Loop. It pairs the two and gives the geometry to split or start from. |
+| `passes` | `int` | `1` |  | Feedback mode: how many passes to run. 0 gives the Loop's geometry unchanged. Wire it from outside the block, a Time node for example. |
 
 **Props**
 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `mode` | `string` | `"pieces"` |  | Pieces: one run per piece. Feedback: passes in order; the piece settings are not used. |
-| `passes` | `int` | `1` |  | Feedback mode: how many passes to run. 0 gives the Loop's geometry unchanged. |
 | `pieces` | `string` | `"connected"` |  | Pieces mode: what one piece is. Each Primitive leaves loose points out. |
 | `attributeName` | `string` | `""` |  | Pieces mode, Attribute Values: elements with the same value are one piece. |
 | `by` | `string` | `"point"` |  | Pieces mode, Connected Parts: pieces join at shared points, or only at shared edges. |
