@@ -22,6 +22,7 @@ import { PLACING_ATTRIBUTES, targetMatrices } from "./copy3d.js";
 import { groupIndices, groupMask } from "./groups.js";
 import { transformMatrix } from "./matrix.js";
 import { mergeGeometries } from "./merge.js";
+import { holdsSolidShape } from "./packed.js";
 import { transformGeometry } from "./transform.js";
 import { transformGeometry3D } from "./transform3d.js";
 
@@ -43,7 +44,11 @@ import { transformGeometry3D } from "./transform3d.js";
  * The source's `P` decides the dimension. A 2-wide source stays flat on any
  * target: x and y only, its +X along `N`. A 3-wide source is placed in space by
  * every instancing attribute (see `targetMatrices`), its +Z along `N`, and a
- * 2-wide `N` is then a direction in the XY plane.
+ * 2-wide `N` is then a direction in the XY plane. Packed copies of a solid shape
+ * are solid too, on 2-wide points as well.
+ *
+ * Packed copies in the source are placed as they are, so the result is one level
+ * of packed copies, never copies of copies.
  */
 export interface CopyToPointsOptions {
   /** Restrict to a target point group. Houdini's "Target Group". */
@@ -71,7 +76,7 @@ export function copyToPoints(
   target: Geometry,
   options: CopyToPointsOptions = {},
 ): Geometry {
-  const width = positionSize(source) === 3 ? 3 : 2;
+  const width = positionSize(source) === 3 || holdsSolidShape(source) ? 3 : 2;
   const selection =
     options.targetGroup === undefined || options.targetGroup === ""
       ? undefined
