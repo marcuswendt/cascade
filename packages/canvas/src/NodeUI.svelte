@@ -647,6 +647,9 @@
   {#if hasError}
     <div class="error-message">{node.error?.message}</div>
   {/if}
+  {#if node.warning}
+    <div class="warning-message" title={node.warning}>{node.warning}</div>
+  {/if}
 </div>
 
 <!-- Port tooltip -->
@@ -1212,6 +1215,20 @@
     background: var(--status-error-strong);
     color: var(--text-on-accent);
     font-size: 10px;
+    border-radius: 2px;
+  }
+
+  /* A warning is a note, not a failure: no border change, muted text on a faint tint. */
+  .warning-message {
+    margin-top: 2px;
+    padding: 1px 4px;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+    background: var(--status-warn-tint);
+    font-size: 9px;
     border-radius: 2px;
   }
   
