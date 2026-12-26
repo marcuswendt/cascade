@@ -184,7 +184,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 137,000 for VolumeCombine: joining distance volumes, and reading one grid on another.
 // 26 Dec 2026: 137,200 for our own volume mesher in place of the solid kernel's (measured 137,094).
 // 26 Dec 2026: 137,800 for ConvertVolume and PointsToVolume.
-const SOURCE_LINES_CEILING = 137_800;
+// 26 Dec 2026: 138,100 for packed copies in the contract and the geometry functions (measured 137,957).
+const SOURCE_LINES_CEILING = 138_100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
