@@ -140,6 +140,13 @@ state and bounded history are wired values, not sibling lookups. Result and
 history use normal output staging and cancellation, with transient loop state
 released even when a child throws.
 
+`cascade.geo.ForEach` is the other loop container. It splits a geometry once,
+runs its children once per piece through `context.each`, and merges once.
+Pieces are independent: no piece can read another's result, so a host may
+later run them in parallel, which Feedback's steps never can. Only its Output
+leaves the box. `nearestLoop` in `runtimeTopology.ts` is the one place that
+decides which loop a node belongs to; Feedback and For Each share one pass.
+
 POP checkpoints accelerate deterministic re-simulation; clearing them must not
 change particles **or trails**. The sparse derived cache is module-local, has a
 64-checkpoint bound across keys, and copies snapshots at its boundary. It does
