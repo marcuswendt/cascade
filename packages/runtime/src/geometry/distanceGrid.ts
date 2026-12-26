@@ -30,22 +30,24 @@ export function openGrid(volume: Volume, margin: number): DistanceGrid | null {
   // insideBox adds one layer of its own.
   const low = box.min.map((least) => Math.max(0, margin - 1 - least));
   const high = box.max.map((most, axis) => Math.max(0, margin - 1 - (size[axis]! - 1 - most)));
-  const grid = resize({ size, data, start: [0, 0, 0] }, low, high, voxelSize, 1 / voxelSize);
-  return grid;
+  return resize({ size, data, start: [0, 0, 0] }, low, high, voxelSize, 1 / voxelSize);
 }
 
-/** The volume a grid has become. A grid more than twice as large as its solid needs is cropped. */
+/** A grid more than twice as large as its solid needs, cropped. Any other is handed back. */
+export function cropGrid(grid: DistanceGrid): DistanceGrid {
+  const box = insideBox({ ...grid, class: "distance" }, 0);
+  if (!box) return grid;
+  const low = box.min.map((least) => Math.min(0, MARGIN - 1 - least));
+  const high = box.max.map((most, axis) => Math.min(0, MARGIN - 1 - (grid.size[axis]! - 1 - most)));
+  const kept = grid.size.reduce((total, n, axis) => total * (n + low[axis]! + high[axis]!), 1);
+  // Fewer samples than before, so the voxel size cannot matter to the limit.
+  return kept * 2 <= grid.data.length ? resize(grid, low, high, 1, 1) : grid;
+}
+
+/** The volume a grid has become, back in world units. */
 export function closeGrid(volume: Volume, grid: DistanceGrid): Volume {
   const { voxelSize, axes, origin } = volume;
-  let last = grid;
-  const box = insideBox({ ...grid, class: "distance" }, 0);
-  if (box) {
-    const low = box.min.map((least) => Math.min(0, MARGIN - 1 - least));
-    const high = box.max.map((most, axis) => Math.min(0, MARGIN - 1 - (grid.size[axis]! - 1 - most)));
-    const kept = grid.size.reduce((total, n, axis) => total * (n + low[axis]! + high[axis]!), 1);
-    if (kept * 2 <= grid.data.length) last = resize(grid, low, high, voxelSize, 1);
-  }
-  const { size, data, start } = last;
+  const { size, data, start } = cropGrid(grid);
   for (let index = 0; index < data.length; index += 1) data[index]! *= voxelSize;
   const moved = origin.map((value, axis) =>
     value + voxelSize * (start[0] * axes[axis]! + start[1] * axes[3 + axis]! + start[2] * axes[6 + axis]!));
@@ -131,7 +133,9 @@ export function redistance({ size, data }: DistanceGrid, side: -1 | 0 | 1 = 0, d
   let missed: boolean;
   do {
     for (let direction = 0; direction < 8; direction += 1) sweepFeet(work, direction, side);
-    missed = work.distance.some((value, index) => value === Infinity && !settled(data[index]!, side));
+    missed = false;
+    for (let index = 0; index < data.length && !missed; index += 1)
+      missed = work.distance[index] === Infinity && !(side !== 0 && data[index]! < 0 !== side < 0);
   } while (missed);
   slideFeet(work, side);
   const { distance } = work;
@@ -158,9 +162,6 @@ interface Near {
   /** How many of them are beside it. */
   readonly beside: number;
 }
-
-/** A sample on the side that is not being measured. */
-const settled = (value: number, side: number): boolean => side !== 0 && value < 0 !== side < 0;
 
 /** The samples with a face neighbour of the other sign, and all neighbours of those. */
 function findNear([nx, ny, nz]: VolumeVector, data: Float32Array): Near | null {
@@ -303,7 +304,7 @@ function cornerDistance(size: VolumeVector, source: Float32Array, at: number, si
   const [nx, ny, nz] = size;
   const i = at % nx, j = Math.floor(at / nx) % ny, k = Math.floor(at / (nx * ny));
   // A normal and how far along it the face lies, four numbers each.
-  const faces: number[] = [];
+  const found: { readonly doubt: number; readonly face: readonly [number, number, number, number] }[] = [];
   const out = new Float64Array(6);
   for (let z = Math.max(0, k - 2); z <= Math.min(nz - 1, k + 2); z += 1)
     for (let y = Math.max(0, j - 2); y <= Math.min(ny - 1, j + 2); y += 1)
@@ -314,8 +315,17 @@ function cornerDistance(size: VolumeVector, source: Float32Array, at: number, si
         if (out[4]! - out[3]! > 0.1 || out[3]! < 0.9) continue;
         const across = Math.hypot(out[0]!, out[1]!, out[2]!);
         const a = out[0]! / across, b = out[1]! / across, c = out[2]! / across;
-        faces.push(a, b, c, a * x + b * y + c * z - source[other]! / across);
+        const away = (x - i) ** 2 + (y - j) ** 2 + (z - k) ** 2;
+        found.push({ doubt: out[4]! - out[3]! + 0.005 * away, face: [a, b, c, a * x + b * y + c * z - source[other]! / across] });
       }
+  // One plane a face, the soundest: two that differ a little would meet far away.
+  const faces: number[] = [];
+  for (const { face } of found.sort((one, two) => one.doubt - two.doubt)) {
+    let known = false;
+    for (let f = 0; f < faces.length; f += 4)
+      known ||= face[0] * faces[f]! + face[1] * faces[f + 1]! + face[2] * faces[f + 2]! > 0.9;
+    if (!known) faces.push(...face);
+  }
   place[0] = i;
   place[1] = j;
   place[2] = k;

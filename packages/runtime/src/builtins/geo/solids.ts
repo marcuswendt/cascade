@@ -71,8 +71,10 @@ export const shapingNodeRegistrations = Object.freeze([
   lazy("Remesh", shapingDefinitions.remeshDefinition, async () => (await shaping()).executeRemesh),
 ] as DefinitionNodeRegistration[]);
 
-/** The nodes that turn a solid into a volume and a volume back into a solid. */
+/** The nodes that turn a solid into a volume, work on it, and turn it back into a solid. */
 export const volumeNodeRegistrations = Object.freeze([
   lazy("MeshToVolume", volumeDefinitions.meshToVolumeDefinition, async () => (await volumes()).executeMeshToVolume),
   lazy("VolumeToMesh", volumeDefinitions.volumeToMeshDefinition, async () => (await volumes()).executeVolumeToMesh),
+  lazy("VolumeReshape", volumeDefinitions.volumeReshapeDefinition, async () => (await volumes()).executeVolumeReshape),
+  lazy("VolumeSmooth", volumeDefinitions.volumeSmoothDefinition, async () => (await volumes()).executeVolumeSmooth),
 ] as DefinitionNodeRegistration[]);

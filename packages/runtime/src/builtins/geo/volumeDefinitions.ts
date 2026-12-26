@@ -61,7 +61,68 @@ export const volumeToMeshDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const volumeReshapeDefinition = {
+  apiVersion: 1,
+  label: "Volume Reshape",
+  description: "Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.",
+  category: "adjust",
+  tags: ["vdb reshape sdf", "vdb", "sdf", "dilate", "erode", "close", "open", "shell", "offset", "thicken", "hollow", "round", "volume", "3d", "geometry"],
+  icon: "Maximize2",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Distance volumes, from MeshToVolume. A density volume is refused; meshes and the volumes that Name leaves out pass through." },
+    distance: { kind: "data", type: "float", default: 0.1, min: 0, description: "How far the surface moves, in world units. Fill Gaps closes gaps up to twice this wide, and Remove Thin Parts takes away parts up to twice this thick. Shell does not use it." },
+    thickness: { kind: "data", type: "float", default: 0.1, min: 0, description: "For Shell: how thick the wall is, in world units. A wall under 1.5 voxels is refused, because it would have holes." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The same geometry with the volumes reshaped. A solid that shrinks to nothing leaves an empty volume." } },
+  props: {
+    operation: {
+      type: "string",
+      default: "dilate",
+      label: "Operation",
+      control: "select",
+      options: [
+        { value: "dilate", label: "Grow" },
+        { value: "erode", label: "Shrink" },
+        { value: "close", label: "Fill Gaps" },
+        { value: "open", label: "Remove Thin Parts" },
+        { value: "shell", label: "Shell" },
+      ],
+      description: "Grow rounds outer corners and Shrink keeps them sharp. Fill Gaps grows and then shrinks, so narrow slots and holes fill up. Remove Thin Parts shrinks and then grows, which also rounds outer corners. Shell leaves a hollow wall.",
+    },
+    side: {
+      type: "string",
+      default: "inside",
+      label: "Wall Side",
+      control: "select",
+      options: [{ value: "inside", label: "Inside" }, { value: "centered", label: "Centred" }, { value: "outside", label: "Outside" }],
+      description: "For Shell: where the wall lies. Inside keeps the outer size, Outside keeps the size of the hollow, and Centred puts half on each side.",
+    },
+    name: { type: "string", default: "", label: "Name", description: "Only volumes of this name; empty is every volume. The others stay as they are." },
+  },
+} as const satisfies NodeDefinition;
+
+export const volumeSmoothDefinition = {
+  apiVersion: 1,
+  label: "Volume Smooth",
+  description: "Smooth the surfaces in distance volumes: bumps, dents and hard joins soften, and the overall size stays almost the same.",
+  category: "adjust",
+  tags: ["vdb smooth sdf", "vdb", "sdf", "gaussian", "blur", "relax", "round", "fillet", "soften", "volume", "3d", "geometry"],
+  icon: "Waves",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Distance volumes, from MeshToVolume. A density volume is refused; meshes and the volumes that Name leaves out pass through." },
+    radius: { kind: "data", type: "float", default: 0.1, min: 0, description: "Bumps and dents smaller than about this go, and edges round off by about as much. In world units, so it looks the same at any number of divisions. Parts thinner than this may vanish." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The same geometry with the volumes smoothed." } },
+  props: {
+    name: { type: "string", default: "", label: "Name", description: "Only volumes of this name; empty is every volume. The others stay as they are." },
+  },
+} as const satisfies NodeDefinition;
+
 export const volumeNodeDefinitions = Object.freeze([
   ["cascade.geo.MeshToVolume", meshToVolumeDefinition],
   ["cascade.geo.VolumeToMesh", volumeToMeshDefinition],
+  ["cascade.geo.VolumeReshape", volumeReshapeDefinition],
+  ["cascade.geo.VolumeSmooth", volumeSmoothDefinition],
 ] as const);

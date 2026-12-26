@@ -1,7 +1,7 @@
 import { createGeometry, type Geometry, type Volume, type VolumeVector } from "@cascade/contracts";
 
 import { geometryError } from "./attributes.js";
-import { closeGrid, openGrid, redistance, type DistanceGrid } from "./distanceGrid.js";
+import { closeGrid, cropGrid, openGrid, redistance, type DistanceGrid } from "./distanceGrid.js";
 
 export type ReshapeOperation = "dilate" | "erode" | "close" | "open" | "shell";
 export type ShellSide = "inside" | "centered" | "outside";
@@ -67,15 +67,16 @@ export function smoothVolume(geometry: Geometry, { radius = 0.1, name = "" }: Sm
     const width = radius / 2 / volume.voxelSize;
     const grid = openGrid(volume, Math.ceil(3 * width) + 2);
     if (!grid) return volume;
-    redistance(grid);
+    redistance(grid, 1);
     const { data, size } = grid;
     const sharp = data.slice();
     blur(data, size, width);
     for (let at = 0; at < data.length; at += 1) sharp[at]! -= data[at]!;
     blur(sharp, size, width);
     for (let at = 0; at < data.length; at += 1) data[at]! += sharp[at]!;
-    redistance(grid);
-    return closeGrid(volume, grid);
+    const smooth = cropGrid(grid);
+    redistance(smooth);
+    return closeGrid(volume, smooth);
   });
 }
 

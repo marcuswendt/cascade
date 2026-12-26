@@ -1,9 +1,10 @@
 import { emptyGeometry, type NodeExecutionContext, type VolumeClass } from "@cascade/contracts";
 
 import { meshToVolume } from "../../geometry/meshToVolume.js";
+import { reshapeVolume, smoothVolume, type ReshapeOperation, type ShellSide } from "../../geometry/reshapeVolume.js";
 import type { SolidKernel } from "../../geometry/solidKernel.js";
 import { volumeToMesh } from "../../geometry/volumeToMesh.js";
-import type { meshToVolumeDefinition, volumeToMeshDefinition } from "./volumeDefinitions.js";
+import type { meshToVolumeDefinition, volumeReshapeDefinition, volumeSmoothDefinition, volumeToMeshDefinition } from "./volumeDefinitions.js";
 
 /** The volume nodes' bodies, loaded when one first cooks. */
 
@@ -25,4 +26,18 @@ export async function executeVolumeToMesh({ inputs, props, capabilities, outputs
     fogIsovalue: inputs.fogIsovalue,
     name: props.name,
   }));
+}
+
+export function executeVolumeReshape({ inputs, props, outputs }: NodeExecutionContext<typeof volumeReshapeDefinition>): void {
+  outputs.geometry.set(reshapeVolume(inputs.geometry ?? emptyGeometry(3), {
+    operation: props.operation as ReshapeOperation,
+    distance: inputs.distance,
+    thickness: inputs.thickness,
+    side: props.side as ShellSide,
+    name: props.name,
+  }));
+}
+
+export function executeVolumeSmooth({ inputs, props, outputs }: NodeExecutionContext<typeof volumeSmoothDefinition>): void {
+  outputs.geometry.set(smoothVolume(inputs.geometry ?? emptyGeometry(3), { radius: inputs.radius, name: props.name }));
 }

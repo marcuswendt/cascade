@@ -33,7 +33,12 @@ const CARRIES = {
   "geo.LoopPiece": ["loop", "geometry"],
   "geo.LoopEnd": ["loop", "geometry"],
   "scene.Scene": ["inputs", "scene"],
+  "geo.VolumeReshape": ["geometry", "geometry"],
+  "geo.VolumeSmooth": ["geometry", "geometry"],
 };
+
+/** Those of them that refuse a density volume; reshape-volume.test.mjs checks what they do. */
+const DISTANCE_ONLY = ["geo.VolumeReshape", "geo.VolumeSmooth"];
 
 /** Draws the rest and leaves volumes out; volume-render.test.mjs runs it. */
 const SKIPS = ["geo.Render"];
@@ -87,7 +92,8 @@ test("every carrier keeps the volume", async () => {
   for (const [name, [input, output]] of Object.entries(CARRIES)) {
     const registration = takers.find((item) => shortName(item) === name);
     const execute = await registration.loadExecute("server");
-    for (const primitives of [[grid("a")], [0, grid("a")]]) {
+    const volume = grid("a", DISTANCE_ONLY.includes(name) ? { class: "distance" } : {});
+    for (const primitives of [[volume], [0, volume]]) {
       const geometry = geometryOf(primitives);
       const written = {};
       await execute({

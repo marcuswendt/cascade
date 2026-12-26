@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade.geo.VolumeReshape` grows, shrinks or hollows out the solids in distance volumes, fills narrow gaps and removes thin parts; the grid grows by itself when a solid needs room. `cascade.geo.VolumeSmooth` softens bumps and hard joins by a radius in world units and keeps the overall size.
 - `cascade.geo.MeshToVolume` turns a closed solid into a volume of distances or density, sized by divisions or by voxel size, and `cascade.geo.VolumeToMesh` turns volumes back into closed solids. Raise its Isovalue to grow a solid with rounded corners, or go below 0 to shrink it. They are in the Create menu under Volumes. A node that cannot work on a volume says so and names `cascade.geo.VolumeToMesh`.
 - A guide to loops, `doc/LOOPS.md`, with an example graph that has one loop of each kind, `doc/examples/loops.cascade`.
 - Studio's Create menu lists Feedback and Previous. Undo and redo inside a subnet or loop box keep you in it, or in the nearest one still there; the canvas held on to the box of the graph that was replaced.

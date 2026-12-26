@@ -22,6 +22,8 @@ const VOLUME_CARRIERS: ReadonlySet<string> = new Set([
   "cascade.geo.LoopEnd",
   "cascade.geo.Render",
   "cascade.geo.VolumeToMesh",
+  "cascade.geo.VolumeReshape",
+  "cascade.geo.VolumeSmooth",
   "cascade.scene.Scene",
 ]);
 
