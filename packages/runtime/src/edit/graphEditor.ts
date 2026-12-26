@@ -57,6 +57,7 @@ import {
 import { flowStep, isOccupied, placeNode, type Point } from "./layout.js";
 import { layoutDocument, scoreLayout, type DocumentLayoutScore, type LayoutDocumentResult } from "./layoutDocument.js";
 import { applyParameterChange, parameterSlot, type ParameterChange } from "./parameters.js";
+import { leavesForEach } from "./leavesForEach.js";
 import { startingContents } from "./startingContents.js";
 
 export interface GraphEditorOptions {
@@ -278,10 +279,7 @@ export class GraphEditor {
     const box = left.map((id) => this.requireNode(id)).reverse().find((node) => this.containerKind(node) === "foreach");
     if (!box) return;
     const output = this.childrenOf(box.id).find((node) => moduleOf(node) === OUTPUT);
-    throw new GraphEditError(
-      `${source.node}.${source.port} is inside ${box.id}, which runs once per piece, so nothing outside can read it directly. ` +
-      `Wire it to ${output ? `${output.id}.input` : `an Output node in ${box.id}`} and read ${box.id}.geometry`,
-    );
+    throw new GraphEditError(leavesForEach(source, box.id, output?.id));
   }
 
   /**

@@ -1,6 +1,7 @@
+import { leavesForEach } from '../../packages/runtime/src/edit/leavesForEach.js';
 import type { GraphHost } from '../nodes/graphHost.js';
 import type { Node } from '../nodes/Node.js';
-import { loopAbove, loopMembers, loopOwner, orderedEnds, orderedNeighbours } from '../nodes/loopBoxes.js';
+import { forEachLeft, loopAbove, loopMembers, loopOwner, orderedEnds, orderedNeighbours } from '../nodes/loopBoxes.js';
 
 export interface ValidationError {
   type: 'cycle' | 'invalid_connection' | 'orphaned_node' | 'invalid_entry_point';
@@ -196,6 +197,17 @@ export class GraphValidator {
       return {
         type: 'invalid_connection',
         message: `Port type mismatch: cannot connect ${fromPort.portType} to ${toPort.portType}`,
+        nodeIds: [fromNodeId, toNodeId]
+      };
+    }
+
+    // Before the cycle check: a wire to the box itself is both, and this one says what to do.
+    const box = forEachLeft<Node>(fromNode, toNode);
+    if (box) {
+      const output = box.children().find(child => child.type === 'Output');
+      return {
+        type: 'invalid_connection',
+        message: leavesForEach({ node: fromNodeId, port: fromPort.name }, box.id, output?.id),
         nodeIds: [fromNodeId, toNodeId]
       };
     }

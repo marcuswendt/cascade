@@ -2686,11 +2686,14 @@
               ? collectFanInSources(graph, selectedNodes, selectedAnnotations, from.nodeId, nodeId)
               : [];
 
-            // Make the primary connection
-            graph.connect(fromPort, port);
-            connectFanInSources(graph, node, port, fanIn);
-
-            studioGraph.refresh({ connections: true });
+            // Make the primary connection. A refused one still ends the gesture below.
+            try {
+              graph.connect(fromPort, port);
+              connectFanInSources(graph, node, port, fanIn);
+              studioGraph.refresh({ connections: true });
+            } catch (err) {
+              console.error('Failed to connect:', err);
+            }
           }
         }
       }

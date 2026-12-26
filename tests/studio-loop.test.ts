@@ -473,6 +473,30 @@ describe('a loop box in Studio and in the runtime', () => {
       expect(xs(result.studio.each.geometry)).toEqual([0, 1, 0, 11, 12, 11, 22, 23, 22, 1003]);
     });
 
+    it('refuses a wire out of it in the CLI\'s words, and keeps what was there', async () => {
+      const [nodes, wires] = each();
+      const graph = await open([
+        ...nodes,
+        inside('each', 'loop', 'cascade.core.Feedback'),
+        within('deep', 'cascade.geo.Transform'),
+        inside('each', 'beside', 'cascade.geo.Transform'),
+        { id: 'after', module: 'cascade.geo.Transform' },
+      ], [...wires, wire('each', 'geometry', 'after', 'geometry')]);
+      const connect = (from: string, to: string) => {
+        const input = graph.getNode(to)!.inputs.find(port => port.name === 'geometry')!;
+        graph.connect(graph.getNode(from)!.outputs.find(port => port.name === 'geometry')!, input);
+        return input.connections.map(({ from: source }) => source.nodeId);
+      };
+      const refusal = (id: string) => `Invalid connection: ${id}.geometry is inside each, which runs once per piece, so nothing outside can read it directly. Wire it to out.input and read each.geometry`;
+      expect(() => connect('piece', 'after')).toThrow(refusal('piece'));
+      expect(() => connect('deep', 'after')).toThrow(refusal('deep'));
+      expect(() => connect('piece', 'each')).toThrow(refusal('piece'));
+      expect(graph.getNode('after')!.inputs[0].connections.map(({ from }) => from.nodeId)).toEqual(['each']);
+      // Out of the Feedback, but still inside the For Each; and into it from outside.
+      expect(connect('deep', 'beside')).toEqual(['deep']);
+      expect(connect('given', 'deep')).toEqual(['given']);
+    });
+
     it('shows a failure on the node that failed, with its piece, and recovers', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       work = (piece, index) => { if (index === 2) throw new Error('no twos'); return piece; };

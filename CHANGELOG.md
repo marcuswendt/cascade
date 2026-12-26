@@ -7,7 +7,7 @@ Notable changes to Cascade. Newest first.
 ### Added
 
 - `cascade.geo.ForEach` runs the nodes inside it once per piece of a geometry (connected parts, an attribute's values or each primitive) and merges the results in piece order; an empty result drops the piece. `cascade.geo.Piece` inside gives the piece, its index and the count. Boxes nest in each other and in Feedback. Studio runs them through the runtime, with the same results.
-- CLI and MCP: adding a For Each also adds its Piece and Output, wired. Wires and moves go straight into For Each and Feedback instead of inventing `input_N` ports, and a wire out of a For Each is refused with the way to do it. Studio keeps a For Each's contents nested on load and save. Exported editors run both loops.
+- CLI and MCP: adding a For Each also adds its Piece and Output, wired. Wires and moves go straight into For Each and Feedback instead of inventing `input_N` ports, and a wire out of a For Each is refused with the way to do it, in Studio too. Studio keeps a For Each's contents nested on load and save. Exported editors run both loops.
 - When a node inside a For Each or Feedback fails, the run's `runtime/execution-failed` diagnostic carries that node's id as `path`, so a host can mark the node.
 - A `RuntimeHost` can give one node its own capabilities with `nodeCapabilities({ id, moduleId })`, for libraries that each bring their own assets. Without it every node takes `capabilities`, as before.
 - `createRuntime({ textures })` takes a texture store from the host, so a texture a run returned can outlive that graph. `TextureStore` is exported for it. Without it each graph still frees its textures when it is disposed.

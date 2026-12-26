@@ -74,6 +74,15 @@ export function orderedEnds<N extends BoxNode<N>>(from: N, to: N): readonly [N, 
   return [source[shared], target[shared]];
 }
 
+/** The For Each a wire would leave, innermost first: outside one, only its merged result exists. */
+export function forEachLeft<N extends BoxNode<N>>(from: N, to: N): N | null {
+  const around = lineage(to);
+  for (let above: N | null = loopAbove(from); above; above = loopAbove(above)) {
+    if (above.declaredContainer === 'foreach' && (above === to || !around.includes(above))) return above;
+  }
+  return null;
+}
+
 /** The nodes ordered directly before or after `node`, counting its contents' wires as its own. */
 export function orderedNeighbours<N extends BoxNode<N>>(
   graph: NodeLookup<N>,
