@@ -254,7 +254,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         Object.entries(node.definition.props ?? {}).map(
           ([name, definition]) => [
             name,
-            { type: definition.type, value: snapshot(node.props[name]) },
+            { type: definition.type, value: snapshot(node.props[name]), ...(definition.file ? { file: true as const } : {}) },
           ],
         ),
       ),

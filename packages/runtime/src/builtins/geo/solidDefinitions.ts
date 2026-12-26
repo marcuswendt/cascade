@@ -213,6 +213,24 @@ export const booleanDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const modelFileDefinition = {
+  apiVersion: 1,
+  label: "Model File",
+  description: "A 3D model from the project as solid geometry: STL, binary or text.",
+  category: "load",
+  tags: ["import", "open", "stl", "mesh", "3d print", "scan", "3d", "geometry"],
+  icon: "File",
+  runsOn: "portable",
+  capabilities: ["assets"],
+  inputs: {},
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Closed polygons over shared points, facing outwards. Holes in the file stay; Mesh Check finds them and FillHoles closes them." } },
+  props: {
+    file: { type: "string", default: "", label: "File", description: "A project-relative path. The file's contents decide the format.", file: true },
+    weldDistance: { type: "float", default: 0, min: 0, label: "Weld Distance", description: "Points at most this far apart become one. Zero joins exact duplicates; raise it a little when a model that should be closed is not." },
+    zUp: { type: "bool", default: false, label: "Z Is Up", description: "Turn a model made with Z up, as most for 3D printing are, to Cascade's Y up." },
+  },
+} as const satisfies NodeDefinition;
+
 export const solidNodeDefinitions = Object.freeze([
   ["cascade.geo.Box", boxDefinition],
   ["cascade.geo.Sphere", sphereDefinition],
@@ -222,4 +240,5 @@ export const solidNodeDefinitions = Object.freeze([
   ["cascade.geo.Normal", normalDefinition],
   ["cascade.geo.MeshCheck", meshCheckDefinition],
   ["cascade.geo.Boolean", booleanDefinition],
+  ["cascade.geo.ModelFile", modelFileDefinition],
 ] as const);

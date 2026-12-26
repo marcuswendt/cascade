@@ -107,6 +107,22 @@ describe('static player build', () => {
     expect(await fs.readFile(path.join(item.out, 'assets', 'assets', 'picture.svg'), 'utf8')).toBe('<svg/>');
   });
 
+  it('ships the model a file prop names, and nothing of the importer without one', async () => {
+    const plain = await fixture();
+    await buildPlayer(plain.file, { out: plain.out });
+    expect((await fs.readdir(plain.out))).not.toContain('assets');
+
+    const item = await fixture();
+    await fs.mkdir(path.join(item.root, 'models'));
+    await fs.writeFile(path.join(item.root, 'models', 'part.stl'), 'solid part\nendsolid part\n');
+    const write = (file: string) => fs.writeFile(item.file, JSON.stringify({ version: '0.2', nodes: [{ id: 'part', module: 'cascade.geo.ModelFile', props: { file } }], connections: [] }));
+    await write('../secret.stl');
+    await expect(buildPlayer(item.file, { out: item.out })).rejects.toThrow();
+    await write('models/part.stl');
+    await buildPlayer(item.file, { out: item.out });
+    expect(await fs.readFile(path.join(item.out, 'assets', 'models', 'part.stl'), 'utf8')).toContain('solid part');
+  });
+
   it.each(['../outside.png', '.env', 'assets'])('rejects unsafe or non-file asset %s', async (asset) => {
     const item = await fixture();
     await fs.mkdir(path.join(item.root, 'assets'));

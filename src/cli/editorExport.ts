@@ -571,7 +571,7 @@ async function literalAssets(document: CascadeDocument, modules: readonly { id: 
     if (blocking.length) throw new Error(`This graph cannot run in the browser:\n${blocking.map((item) => `  ${item.path ?? ''} ${item.code}: ${item.message}`).join('\n')}`);
     for (const node of graph.inspect().nodes)
       for (const [name, port] of [...Object.entries(node.inputs), ...Object.entries(node.props)]) {
-        if (port.type !== 'image' && port.type !== 'asset') continue;
+        if (port.type !== 'image' && port.type !== 'asset' && !('file' in port)) continue;
         const value = port.value as unknown;
         const asset = typeof value === 'string' ? value : value && typeof value === 'object' && 'path' in value ? (value as { path: unknown }).path : undefined;
         if (typeof asset === 'string' && asset && !/^(https?:|data:|blob:)/.test(asset)) found.push({ path: asset, where: `${node.id}.${name}` });

@@ -18,7 +18,7 @@ function lazy<D extends NodeDefinition>(
   return { kind: "definition-v1", moduleId: geoModuleId(name), definition, loadExecute };
 }
 
-/** The solid-model nodes: generators, normals and the check. */
+/** The solid-model nodes: generators, model import, normals, the check and booleans. */
 export const solidNodeRegistrations = Object.freeze([
   lazy("Box", definitions.boxDefinition, async () => (await bodies()).executeBox),
   lazy("Sphere", definitions.sphereDefinition, async () => (await bodies()).executeSphere),
@@ -28,6 +28,7 @@ export const solidNodeRegistrations = Object.freeze([
   lazy("Normal", definitions.normalDefinition, async () => (await bodies()).executeNormal),
   lazy("MeshCheck", definitions.meshCheckDefinition, async () => (await bodies()).executeMeshCheck),
   lazy("Boolean", definitions.booleanDefinition, async () => (await bodies()).executeBoolean),
+  lazy("ModelFile", definitions.modelFileDefinition, async () => (await import("./modelExecute.js")).executeModelFile),
 ] as DefinitionNodeRegistration[]);
 
 /** The nodes that choose and edit parts of a geometry. */

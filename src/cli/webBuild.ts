@@ -82,7 +82,7 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
     if (diagnostics.length) throw new Error(`This graph cannot be exported to the browser player:\n${diagnostics.map(d => `${d.path ?? ''} ${d.code}: ${d.message}`).join('\n')}`);
     for (const node of graph.inspect().nodes) {
       for (const port of [...Object.values(node.inputs), ...Object.values(node.props)]) {
-        if (port.type !== 'image' && port.type !== 'asset') continue;
+        if (port.type !== 'image' && port.type !== 'asset' && !('file' in port)) continue;
         const value = port.value;
         const asset = typeof value === 'string' ? value : value && typeof value === 'object' && 'path' in value ? value.path : undefined;
         if (typeof asset === 'string' && asset && !/^(https?:|data:|blob:)/.test(asset)) assets.add(asset);

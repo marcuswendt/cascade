@@ -117,6 +117,7 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Normal",
       "cascade.geo.MeshCheck",
       "cascade.geo.Boolean",
+      "cascade.geo.ModelFile",
       "cascade.geo.Group",
       "cascade.geo.Delete",
       "cascade.geo.Attribute",
@@ -153,6 +154,7 @@ test("every geo node registers once, under one namespace", () => {
       ["cascade.geo.SvgExport", ["assets"]],
       // The host hands over the solid kernel as `assets.solids`.
       ["cascade.geo.Boolean", ["assets"]],
+      ["cascade.geo.ModelFile", ["assets"]],
     ],
   );
 });

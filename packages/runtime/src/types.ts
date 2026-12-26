@@ -216,6 +216,8 @@ export interface PortInspection {
 export interface PropInspection {
   readonly type: string;
   readonly value: unknown;
+  /** The value is a project path, so an export has to carry the file. */
+  readonly file?: true;
 }
 export interface NodeInspection {
   readonly id: string;

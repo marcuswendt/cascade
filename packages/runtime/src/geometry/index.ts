@@ -27,6 +27,7 @@ export * from "./generate.js";
 export * from "./groupCreate.js";
 export * from "./groupPattern.js";
 export * from "./groups.js";
+export * from "./import/index.js";
 export * from "./matrix.js";
 export * from "./measure.js";
 export * from "./merge.js";

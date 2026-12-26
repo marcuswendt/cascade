@@ -173,6 +173,7 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Normal',
       'cascade.geo.MeshCheck',
       'cascade.geo.Boolean',
+      'cascade.geo.ModelFile',
       'cascade.geo.Group',
       'cascade.geo.Delete',
       'cascade.geo.Attribute',
