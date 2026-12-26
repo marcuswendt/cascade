@@ -149,8 +149,8 @@ describe('packFaces', () => {
   });
 
   it('keeps positions from the middle only where the shape is far from zero', () => {
-    const pack = packFaces(cube([1000, 0, -3], 1))!;
-    expect(pack.origin).toEqual([1000, 0, -3]);
+    const pack = packFaces(cube([1000, 0, -30], 1))!;
+    expect(pack.origin).toEqual([1000, 0, -30]);
     expect(pack.radius).toBeCloseTo(Math.sqrt(3));
   });
 
