@@ -25,6 +25,8 @@ export function whyNotPure(node: AskedNode): string | undefined {
   if (definition.runsOn !== "portable") return `runs only on the ${definition.runsOn}`;
   if (definition.capabilities?.length && !PURE_DESPITE_CAPABILITY.has(moduleId))
     return `uses the host's ${definition.capabilities.join(", ")}`;
+  // A worker has no device: there it would draw another picture than on the page.
+  if (definition.optionalCapabilities?.length) return `uses the host's ${definition.optionalCapabilities.join(", ")} when there is one`;
   if (definition.source || definition.ioBound) return "reads from outside the graph";
   if (definition.keys?.length) return "needs a key";
   if (definition.requires?.length) return "needs something installed";

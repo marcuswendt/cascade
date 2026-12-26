@@ -32,6 +32,14 @@ const execute: NodeExecute<typeof scale> = ({
 
 void execute;
 
+const draws = { apiVersion: 1, runsOn: "portable", optionalCapabilities: ["gpu"] } as const satisfies NodeDefinition;
+const draw: NodeExecute<typeof draws> = ({ capabilities }) => {
+  void capabilities.gpu?.device;
+  // @ts-expect-error An optional capability may be missing.
+  void capabilities.gpu.device;
+};
+void draw;
+
 // @ts-expect-error AI integrations are project modules, not a core capability.
 const invalidAi: NodeDefinition = { apiVersion: 1, runsOn: "portable", capabilities: ["ai"] };
 

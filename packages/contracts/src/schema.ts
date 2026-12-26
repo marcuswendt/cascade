@@ -112,6 +112,7 @@ export const nodeDefinitionSchema = {
         items: { type: "string" },
         uniqueItems: true,
       },
+      optionalCapabilities: { type: "array", items: { enum: ["gpu"] }, uniqueItems: true },
       gpuLimits: record({ type: "number", minimum: 0 }),
       ioBound: { type: "boolean" },
       requires: { type: "array", items: { enum: ["webgl2"] }, uniqueItems: true },

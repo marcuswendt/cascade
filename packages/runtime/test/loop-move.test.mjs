@@ -76,6 +76,7 @@ test("each thing a definition can ask of the host keeps the loop on the page", (
   const data = (type) => ({ in: { kind: "data", type } });
   for (const [definition, reason] of [
     [{ capabilities: ["gpu"] }, "uses the host's gpu"],
+    [{ optionalCapabilities: ["gpu"] }, "uses the host's gpu when there is one"],
     [{ runsOn: "browser" }, "runs only on the browser"],
     [{ source: true }, "reads from outside the graph"],
     [{ ioBound: true }, "reads from outside the graph"],

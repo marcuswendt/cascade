@@ -41,7 +41,7 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities gpuLimits source ioBound requires keys label description category tags replaces version icon shape inputs outputs props",
+  "apiVersion runsOn container capabilities optionalCapabilities gpuLimits source ioBound requires keys label description category tags replaces version icon shape inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic alsoAccepts min max step accept control options schema fields",
@@ -83,6 +83,7 @@ const DEFINITION_FIELD_SINCE: Readonly<Record<string, string>> = {
   version: "0.26.3",
   alsoAccepts: "0.27.0",
   shape: "0.27.0",
+  optionalCapabilities: "0.28.0",
 };
 
 function unknownFields(
@@ -239,6 +240,18 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
       for (const [name, limit] of Object.entries(value.gpuLimits))
         if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0)
           add("invalid-gpu-limits", `gpuLimits.${name} must be a non-negative number`, `gpuLimits.${name}`);
+  }
+
+  const optional = value.optionalCapabilities;
+  if (optional !== undefined && !Array.isArray(optional))
+    add("invalid-capabilities", "optionalCapabilities must be an array", "optionalCapabilities");
+  for (const [index, capability] of (Array.isArray(optional) ? optional : []).entries()) {
+    const path = `optionalCapabilities.${index}`;
+    if (capability !== "gpu")
+      add("capability-not-optional", `${String(capability)} cannot be optional; only gpu can`, path);
+    if (seen.has(capability))
+      add("duplicate-capability", `${String(capability)} is duplicated`, path);
+    seen.add(capability);
   }
 
   // Two namespaces, not one. An output is addressed in the other direction from

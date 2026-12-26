@@ -108,7 +108,7 @@ function loopChain(id: string, owners: ReadonlyMap<string, string>): string[] {
 /** A node `cookConcurrently` never overlaps with another; see there. */
 export function cooksAlone(node: RuntimeNode): boolean {
   if (isLoopContainer(node)) return true;
-  if (node.definition.capabilities?.includes("gpu")) return true;
+  if (node.definition.capabilities?.includes("gpu") || node.definition.optionalCapabilities?.includes("gpu")) return true;
   const ports = [
     ...Object.values(node.definition.inputs ?? {}),
     ...Object.values(node.definition.outputs ?? {}),

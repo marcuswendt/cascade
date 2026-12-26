@@ -6,7 +6,7 @@
 import { selectBundleFields, type JsonValue, type NodeCapabilityName, type TriggerEvent } from "@cascade/contracts";
 import { LoopPassError } from "./error.js";
 import { outputValue, runtimeError, settle, snapshot } from "./runtimeValues.js";
-import { gpuLimitShortfall, isGpuHost } from "./gpu.js";
+import { gpuLimitShortfall, isGpuHost, optionalGpu } from "./gpu.js";
 import { nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
@@ -325,6 +325,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
             : installed,
         ]);
       }
+    }
+    if (node.definition.optionalCapabilities?.includes("gpu")) {
+      const gpu = await optionalGpu(capabilitiesFor(this.host, node).gpu, node.id);
+      if (gpu) capabilityEntries.push(["gpu", gpu]);
     }
     const capabilities = Object.freeze(Object.fromEntries(capabilityEntries));
     const props = Object.freeze({ ...node.props });

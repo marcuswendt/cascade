@@ -14,7 +14,7 @@ import type { GraphHost } from '../graphHost.js';
 import type { AttachedDefinition } from './loopRunner.js';
 import { Node } from '../Node.js';
 import { cookedProps } from '../cookOverrides.js';
-import { gpuLimitShortfall, isGpuHost } from '../../../packages/runtime/src/gpu.js';
+import { gpuLimitShortfall, isGpuHost, optionalGpu } from '../../../packages/runtime/src/gpu.js';
 import { graphSeed, nodeSeed, seededRandom } from '../../../packages/runtime/src/seed.js';
 import { bundleValueProblem, selectBundleFields, type BundleFieldDefinitions } from '../../../packages/contracts/src/bundle.js';
 
@@ -268,11 +268,18 @@ export function attachDefinition(
     const gpuHost = ((definition.capabilities ?? []) as readonly string[]).includes('gpu') && isGpuHost(capabilities.gpu)
       ? capabilities.gpu
       : null;
+    let gpu: RuntimeCapabilities['gpu'];
     if (gpuHost) {
       await gpuHost.ensure();
-      const gpu = gpuHost.forNode(node.id);
+      gpu = gpuHost.forNode(node.id);
       const shortfall = gpuLimitShortfall(node.id, definition.gpuLimits, gpu);
       if (shortfall) throw new Error(shortfall);
+    } else if (definition.optionalCapabilities?.includes('gpu')) {
+      gpu = await optionalGpu(capabilities.gpu, node.id);
+      // Not the host itself: its device would throw when read.
+      if (!gpu) nodeCapabilities = { ...capabilities, gpu: undefined };
+    }
+    if (gpu) {
       nodeCapabilities = { ...capabilities, gpu };
       // A texture is only for the page: a legacy, Python or shell reader gets the file it always got.
       const { keepTexture, ...files } = capabilities.assets ?? {};

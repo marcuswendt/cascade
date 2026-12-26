@@ -725,6 +725,14 @@ export const definition = {
 
 `max*` limits are floors; `min*Alignment` limits are ceilings.
 
+A node that can also do its work without a graphics card declares
+`optionalCapabilities: ['gpu']` instead. `context.capabilities.gpu` is then
+`undefined` when the host has no usable card, and that is never an error. Its
+result is cached like any other node's, whichever way it was made, so both ways
+must give the same result, near enough. Such a node cannot have texture ports or
+`gpuLimits`: read `context.capabilities.gpu.limits` and go without the card when
+they are too small.
+
 Use `runsOn: 'portable'` for shared WebGPU code without browser APIs. With
 `capabilities: ['gpu', 'assets']`, `renderTarget(context, w, h)` from
 `cascade/gpu` gives a cached `rgba8unorm` texture (the GPU's `surface()`), and

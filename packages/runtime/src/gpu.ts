@@ -57,6 +57,20 @@ export function isGpuHost(value: unknown): value is GpuHost {
   );
 }
 
+/**
+ * The device for a node that can do without one (`optionalCapabilities`), or
+ * nothing when the host has no gpu host or no device comes up.
+ */
+export async function optionalGpu(installed: unknown, nodeId: string): Promise<GpuCapability | undefined> {
+  if (!isGpuHost(installed)) return undefined;
+  try {
+    await installed.ensure();
+    return installed.forNode(nodeId);
+  } catch {
+    return undefined;
+  }
+}
+
 export function createGpuHost(options: GpuHostOptions): GpuHost {
   let active: ActiveAcquisition | null = null;
   let starting: Promise<void> | null = null;

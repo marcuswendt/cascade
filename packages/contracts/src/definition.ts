@@ -312,6 +312,13 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
   readonly container?: "subnet" | "feedback" | "foreach";
   readonly capabilities?: readonly CapabilityForEnvironment<E>[];
   /**
+   * What the node uses when the host has it, and cooks without when it does
+   * not. `context.capabilities.gpu` is then there or `undefined`, asked anew
+   * each cook; no graphics card is never an error. The node counts as a function
+   * of its inputs, so both ways must give the same result, near enough.
+   */
+  readonly optionalCapabilities?: readonly "gpu"[];
+  /**
    * GPU limits this node cannot run without, by WebGPU name, for a node that
    * declares `gpu`: `{ maxStorageBufferBindingSize: 512 * 2 ** 20 }`. The host
    * already asks for everything the adapter allows; this makes a GPU that
@@ -452,7 +459,17 @@ export type DeclaredCapabilities<D extends NodeDefinition> = Readonly<
       ? D["capabilities"][number]
       : never
   >
->;
+> &
+  Readonly<
+    Partial<
+      Pick<
+        CapabilityMap,
+        D["optionalCapabilities"] extends readonly NodeCapabilityName[]
+          ? D["optionalCapabilities"][number]
+          : never
+      >
+    >
+  >;
 export interface NodeExecutionContext<D extends NodeDefinition> {
   /**
    * This node instance's id, stable for the life of the graph.
