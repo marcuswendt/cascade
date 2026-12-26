@@ -20,7 +20,7 @@ Search from the CLI: `cascade help node --category <c>` or
 
 - **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.VolumeReshape`, `cascade.geo.VolumeSmooth`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
-- **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
+- **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.geo.VolumeCombine`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Box`, `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Grid`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.geo.Sphere`, `cascade.geo.Torus`, `cascade.geo.Tube`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
@@ -2176,6 +2176,33 @@ Runs on `portable`. Category `adjust`. Tags: twist, spiral, screw, deform, 3d, g
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | The moved points. N is dropped; add a Normal node for a new one. |
 
+### `cascade.geo.VolumeCombine`
+
+Volume Combine — Join, intersect or subtract the solids in distance volumes, with a hard edge or a soft, rounded join.
+
+Runs on `portable`. Category `composite`. Tags: vdb combine, vdb, sdf, union, intersect, subtract, difference, smooth union, soft join, blend, fillet, metaballs, boolean, csg, volume, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `a` | `geometry` |  |  | Set A: one or more distance volumes, from MeshToVolume. A density volume is refused; meshes and the volumes that Name leaves out pass through. |
+| `b` | `geometry` |  |  | Set B: the same. Its voxels may be of another size or turned. |
+| `blend` | `float` | `0` |  | How wide the join is rounded, in world units. 0 is a hard edge. Surfaces further from the other solid than this stay where they are. Faces of A and B that lie in one plane rise by up to a sixth of this where they overlap. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `operation` | `string` | `"union"` |  | Subtract removes B from A. Several volumes on one side are first united, with a hard edge. |
+| `name` | `string` | `""` |  | Only volumes of this name, on both sides; empty is every volume. The others stay as they are. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | One distance volume, in the place of A's first: its name and grid directions, at the finest voxel size of all. Then everything else in A, and in B. When nothing is left, the volume is empty. |
+
 ### `cascade.geo.VolumeReshape`
 
 Volume Reshape — Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.
@@ -3891,7 +3918,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Shaping.** `cascade.geo.PolyExtrude` (Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.), `cascade.geo.Revolve` (Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.), `cascade.geo.Mirror` (Reflect geometry in a plane and join it to the original along the seam.), `cascade.geo.Clip` (Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.), `cascade.geo.Sweep` (Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.), `cascade.geo.Subdivide` (Split every polygon into four or so and round the shape, or only add points. A solid stays solid.), `cascade.geo.Scatter` (Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.), `cascade.geo.Mountain` (Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.), `cascade.geo.Bend` (Bend geometry along an arc, keeping its length.), `cascade.geo.Twist` (Turn geometry about an axis, more the further along it is.), `cascade.geo.Taper` (Narrow or widen geometry along an axis.), `cascade.geo.Ray` (Project points onto the surface of another geometry: drape, shrink-wrap, or measure the way there.), `cascade.geo.Reduce` (Lower the number of polygons while keeping the shape: flat areas go first, corners and edges last. A solid stays solid.), `cascade.geo.Remesh` (Rebuild a surface from even triangles of about one edge length. Creases, open edges and seams stay, and a solid stays solid.)
 
-**Volumes.** `cascade.geo.MeshToVolume` (Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.), `cascade.geo.VolumeToMesh` (Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.), `cascade.geo.VolumeReshape` (Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.), `cascade.geo.VolumeSmooth` (Smooth the surfaces in distance volumes: bumps, dents and hard joins soften, and the overall size stays almost the same.)
+**Volumes.** `cascade.geo.MeshToVolume` (Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.), `cascade.geo.VolumeToMesh` (Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.), `cascade.geo.VolumeReshape` (Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.), `cascade.geo.VolumeSmooth` (Smooth the surfaces in distance volumes: bumps, dents and hard joins soften, and the overall size stays almost the same.), `cascade.geo.VolumeCombine` (Join, intersect or subtract the solids in distance volumes, with a hard edge or a soft, rounded join.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

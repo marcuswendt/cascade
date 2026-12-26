@@ -120,9 +120,41 @@ export const volumeSmoothDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const volumeCombineDefinition = {
+  apiVersion: 1,
+  label: "Volume Combine",
+  description: "Join, intersect or subtract the solids in distance volumes, with a hard edge or a soft, rounded join.",
+  category: "composite",
+  tags: ["vdb combine", "vdb", "sdf", "union", "intersect", "subtract", "difference", "smooth union", "soft join", "blend", "fillet", "metaballs", "boolean", "csg", "volume", "3d", "geometry"],
+  icon: "Combine",
+  runsOn: "portable",
+  inputs: {
+    a: { kind: "data", type: "geometry", description: "Set A: one or more distance volumes, from MeshToVolume. A density volume is refused; meshes and the volumes that Name leaves out pass through." },
+    b: { kind: "data", type: "geometry", description: "Set B: the same. Its voxels may be of another size or turned." },
+    blend: { kind: "data", type: "float", default: 0, min: 0, description: "How wide the join is rounded, in world units. 0 is a hard edge. Surfaces further from the other solid than this stay where they are. Faces of A and B that lie in one plane rise by up to a sixth of this where they overlap." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "One distance volume, in the place of A's first: its name and grid directions, at the finest voxel size of all. Then everything else in A, and in B. When nothing is left, the volume is empty." } },
+  props: {
+    operation: {
+      type: "string",
+      default: "union",
+      label: "Operation",
+      control: "select",
+      options: [
+        { value: "union", label: "Union" },
+        { value: "intersect", label: "Intersect" },
+        { value: "subtract", label: "Subtract" },
+      ],
+      description: "Subtract removes B from A. Several volumes on one side are first united, with a hard edge.",
+    },
+    name: { type: "string", default: "", label: "Name", description: "Only volumes of this name, on both sides; empty is every volume. The others stay as they are." },
+  },
+} as const satisfies NodeDefinition;
+
 export const volumeNodeDefinitions = Object.freeze([
   ["cascade.geo.MeshToVolume", meshToVolumeDefinition],
   ["cascade.geo.VolumeToMesh", volumeToMeshDefinition],
   ["cascade.geo.VolumeReshape", volumeReshapeDefinition],
   ["cascade.geo.VolumeSmooth", volumeSmoothDefinition],
+  ["cascade.geo.VolumeCombine", volumeCombineDefinition],
 ] as const);

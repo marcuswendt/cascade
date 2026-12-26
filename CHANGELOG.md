@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- `cascade.geo.VolumeCombine` joins, intersects or subtracts the solids in distance volumes, with a hard edge or a soft join of any width. The two sides may have different voxel sizes and directions.
 - `cascade.geo.VolumeReshape` grows, shrinks or hollows out the solids in distance volumes, fills narrow gaps and removes thin parts; the grid grows by itself when a solid needs room. `cascade.geo.VolumeSmooth` softens bumps and hard joins by a radius in world units and keeps the overall size.
 - `cascade.geo.Boolean` cuts a finely divided hollow solid in seconds; it took minutes or longer.
 - `cascade.geo.MeshToVolume` turns a closed solid into a volume of distances or density, sized by divisions or by voxel size, and `cascade.geo.VolumeToMesh` turns volumes back into closed solids. Raise its Isovalue to grow a solid with rounded corners, or go below 0 to shrink it. They are in the Create menu under Volumes. A node that cannot work on a volume says so and names `cascade.geo.VolumeToMesh`.

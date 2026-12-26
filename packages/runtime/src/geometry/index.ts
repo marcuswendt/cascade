@@ -15,6 +15,7 @@ export * from "./boolean.js";
 export * from "./builder.js";
 export * from "./clean.js";
 export * from "./clip.js";
+export * from "./combineVolumes.js";
 export * from "./connectivity.js";
 export * from "./copy.js";
 export * from "./cubic.js";

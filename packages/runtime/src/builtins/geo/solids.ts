@@ -77,4 +77,5 @@ export const volumeNodeRegistrations = Object.freeze([
   lazy("VolumeToMesh", volumeDefinitions.volumeToMeshDefinition, async () => (await volumes()).executeVolumeToMesh),
   lazy("VolumeReshape", volumeDefinitions.volumeReshapeDefinition, async () => (await volumes()).executeVolumeReshape),
   lazy("VolumeSmooth", volumeDefinitions.volumeSmoothDefinition, async () => (await volumes()).executeVolumeSmooth),
+  lazy("VolumeCombine", volumeDefinitions.volumeCombineDefinition, async () => (await volumes()).executeVolumeCombine),
 ] as DefinitionNodeRegistration[]);

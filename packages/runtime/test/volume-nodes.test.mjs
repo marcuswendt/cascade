@@ -35,10 +35,11 @@ const CARRIES = {
   "scene.Scene": ["inputs", "scene"],
   "geo.VolumeReshape": ["geometry", "geometry"],
   "geo.VolumeSmooth": ["geometry", "geometry"],
+  "geo.VolumeCombine": ["a", "geometry"],
 };
 
-/** Those of them that refuse a density volume; reshape-volume.test.mjs checks what they do. */
-const DISTANCE_ONLY = ["geo.VolumeReshape", "geo.VolumeSmooth"];
+/** Those of them that refuse a density volume; reshape-volume.test.mjs and combine-volumes.test.mjs check what they do. */
+const DISTANCE_ONLY = ["geo.VolumeReshape", "geo.VolumeSmooth", "geo.VolumeCombine"];
 
 /** Draws the rest and leaves volumes out; volume-render.test.mjs runs it. */
 const SKIPS = ["geo.Render"];
@@ -100,6 +101,7 @@ test("every carrier keeps the volume", async () => {
         nodeId: "node",
         inputs: {
           ...defaults(registration.definition.inputs),
+          ...(name === "geo.VolumeCombine" ? { b: geometryOf([]) } : {}),
           [input]: input === "inputs" ? [geometry] : geometry,
         },
         props: { ...defaults(registration.definition.props), ...(name === "geo.LoopEnd" ? { mode: "pieces" } : {}) },

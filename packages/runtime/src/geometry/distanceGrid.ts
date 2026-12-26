@@ -13,23 +13,32 @@ export interface DistanceGrid {
   readonly start: VolumeVector;
 }
 
+/** Bounds in a grid's samples, both ends counted. */
+export interface GridBox {
+  readonly min: readonly number[];
+  readonly max: readonly number[];
+}
+
 /** Outside samples kept around a solid, as MeshToVolume leaves by default. */
-const MARGIN = 3;
+export const MARGIN = 3;
 /** How far a foot may be from the zero surface, in voxels, to be believed. */
 const FOOT_TOLERANCE = 0.6;
 
 /**
  * A working copy with at least `margin` outside samples on every side of the
  * solid, or null when the volume holds nothing. Refused before allocating when
- * the grid would be too large.
+ * the grid would be too large. With `within`, bounds in the volume's samples,
+ * it grows past the usual margin only as far as they reach.
  */
-export function openGrid(volume: Volume, margin: number): DistanceGrid | null {
+export function openGrid(volume: Volume, margin: number, within?: GridBox): DistanceGrid | null {
   const box = insideBox(volume, 0);
   if (!box) return null;
   const { size, data, voxelSize } = volume;
   // insideBox adds one layer of its own.
-  const low = box.min.map((least) => Math.max(0, margin - 1 - least));
-  const high = box.max.map((most, axis) => Math.max(0, margin - 1 - (size[axis]! - 1 - most)));
+  const needed = (inner: number, reach: number): number =>
+    Math.max(0, Math.min(margin, MARGIN) - 1 - inner, Math.min(margin - 1 - inner, Math.ceil(reach)));
+  const low = box.min.map((least, axis) => needed(least, within ? -within.min[axis]! : Infinity));
+  const high = box.max.map((most, axis) => needed(size[axis]! - 1 - most, within ? within.max[axis]! - size[axis]! + 1 : Infinity));
   return resize({ size, data, start: [0, 0, 0] }, low, high, voxelSize, 1 / voxelSize);
 }
 
@@ -370,30 +379,50 @@ function nearestCrossing([nx, ny, nz]: VolumeVector, data: Float32Array, at: num
 function sweepFeet({ size: [nx, ny, nz], source, distance, seed, feet }: Work, direction: number, side: number): void {
   const sx = direction & 1 ? -1 : 1, sy = direction & 2 ? -1 : 1, sz = direction & 4 ? -1 : 1;
   const backY = -nx * sy, backZ = -nx * ny * sz;
+  const outside = side > 0;
   for (let k = sz > 0 ? 0 : nz - 1, kn = 0; kn < nz; k += sz, kn += 1)
     for (let j = sy > 0 ? 0 : ny - 1, jn = 0; jn < ny; j += sy, jn += 1) {
       let at = (sx > 0 ? 0 : nx - 1) + nx * (j + ny * k);
+      /** The seed of the sample just passed. */
+      let passed = -1;
       for (let i = sx > 0 ? 0 : nx - 1, n = 0; n < nx; i += sx, n += 1, at += sx) {
+        const before = seed[at]!;
+        const byX = passed, byY = jn === 0 ? -1 : seed[at + backY]!, byZ = kn === 0 ? -1 : seed[at + backZ]!;
+        passed = before;
+        // Most samples agree with all their neighbours, and have nothing to gain.
+        if ((byX === before || byX < 0) && (byY === before || byY < 0) && (byZ === before || byZ < 0)) continue;
         let own = distance[at]!;
         // Those beside the surface are measured already.
-        if (own <= 1 || (side !== 0 && source[at]! < 0 !== side < 0)) continue;
-        let mine = seed[at]!;
-        const before = mine;
-        for (let axis = 0; axis < 3; axis += 1) {
-          if (axis === 0 ? n === 0 : axis === 1 ? jn === 0 : kn === 0) continue;
-          const neighbour = at + (axis === 0 ? -sx : axis === 1 ? backY : backZ);
-          const other = seed[neighbour]!;
-          if (other < 0 || other === mine) continue;
-          const dx = i - feet[other * 3]!, dy = j - feet[other * 3 + 1]!, dz = k - feet[other * 3 + 2]!;
+        if (own <= 1 || (side !== 0 && source[at]! >= 0 !== outside)) continue;
+        let mine = before;
+        if (byX >= 0 && byX !== mine) {
+          const dx = i - feet[byX * 3]!, dy = j - feet[byX * 3 + 1]!, dz = k - feet[byX * 3 + 2]!;
           const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
           if (length < own) {
             own = length;
-            mine = other;
+            mine = byX;
+          }
+        }
+        if (byY >= 0 && byY !== mine) {
+          const dx = i - feet[byY * 3]!, dy = j - feet[byY * 3 + 1]!, dz = k - feet[byY * 3 + 2]!;
+          const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (length < own) {
+            own = length;
+            mine = byY;
+          }
+        }
+        if (byZ >= 0 && byZ !== mine) {
+          const dx = i - feet[byZ * 3]!, dy = j - feet[byZ * 3 + 1]!, dz = k - feet[byZ * 3 + 2]!;
+          const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (length < own) {
+            own = length;
+            mine = byZ;
           }
         }
         if (mine !== before) {
           distance[at] = own;
           seed[at] = mine;
+          passed = mine;
         }
       }
     }

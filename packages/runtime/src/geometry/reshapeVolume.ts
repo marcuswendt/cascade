@@ -85,31 +85,41 @@ export function smoothVolume(geometry: Geometry, { radius = 0.1, name = "" }: Sm
 /**
  * Beside the surface, the distance a smooth field gives by its own slope.
  * Measuring again reads the surface as flat pieces, which shows as ripples in
- * a hollow bend.
+ * a hollow bend. Samples marked in `right` hold a true distance already and get
+ * it back unchanged; without `sloped` only those are touched.
  */
-function keepSurface({ data, size: [a, b, c] }: DistanceGrid, soft: Float32Array): void {
+export function keepSurface({ data, size: [a, b, c] }: DistanceGrid, soft: Float32Array, right?: Uint8Array, sloped = true): void {
   const steps = [1, a, a * b] as const;
   for (let z = 1; z < c - 1; z += 1)
     for (let y = 1; y < b - 1; y += 1)
       for (let x = 1; x < a - 1; x += 1) {
         const at = x + a * (y + b * z);
         if (!(Math.abs(data[at]!) < 1.5)) continue;
+        if (right?.[at]) data[at] = soft[at]!;
+        if (right?.[at] || !sloped) continue;
         const slope = Math.hypot(...steps.map((step) => (soft[at + step]! - soft[at - step]!) / 2));
         // Where the field hardly slopes, two surfaces meet and the measured distance is the better one.
         if (slope > 0.3) data[at] = soft[at]! / slope;
       }
 }
 
-/** The geometry with its chosen volumes replaced. Everything else is shared with the input. */
-function replaceDistances(geometry: Geometry, name: string, node: string, change: (volume: Volume) => Volume): Geometry {
-  const { volumes } = geometry;
-  if (!volumes?.length) return geometry;
+/** The volumes of a name, or all of them. A name that is not there and a density volume are refused. */
+export function chooseDistances({ volumes = [] }: Geometry, name: string, node: string): readonly Volume[] {
+  if (volumes.length === 0) return volumes;
   const chosen = volumes.filter((volume) => !name || volume.name === name);
   if (chosen.length === 0)
     geometryError("volume-name", `no volume is named "${name}"; there is ${[...new Set(volumes.map((volume) => `"${volume.name}"`))].join(", ")}`);
   const fog = chosen.find((volume) => volume.class !== "distance");
   if (fog)
     geometryError("volume-class", `${node} works on distance volumes, and "${fog.name}" is a density volume. Make a distance volume with MeshToVolume's Output, or choose another volume by Name`);
+  return chosen;
+}
+
+/** The geometry with its chosen volumes replaced. Everything else is shared with the input. */
+function replaceDistances(geometry: Geometry, name: string, node: string, change: (volume: Volume) => Volume): Geometry {
+  const { volumes } = geometry;
+  const chosen = chooseDistances(geometry, name, node);
+  if (!volumes || chosen.length === 0) return geometry;
   const changed = volumes.map((volume) => (chosen.includes(volume) ? change(volume) : volume));
   return changed.every((volume, index) => volume === volumes[index]) ? geometry : createGeometry({ ...geometry, volumes: changed });
 }
