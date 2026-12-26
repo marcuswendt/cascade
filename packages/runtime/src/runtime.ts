@@ -410,6 +410,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
     // what the previous run left behind.
     this.deferCacheWrites = options.deferCacheWrites === true;
     this.skipHitCones = options.skipHitCones === true;
+    this.onLoopPass = options.onLoopPass;
     if (options.fps !== undefined) this.setFps(options.fps);
     if (options.frame !== undefined) this.setFrame(options.frame);
     // Every bound parameter, resolved before any node executes — so a node
@@ -429,6 +430,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
     payload?: JsonValue,
     options: Readonly<{ signal?: CascadeAbortSignal; runId?: string }> = {},
   ): Promise<RunResult> {
+    this.onLoopPass = undefined;
     const node = this.requireNode(nodeId);
     if (node.definition.inputs?.[inputName]?.kind !== "trigger")
       return Promise.reject(

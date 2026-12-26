@@ -24,6 +24,8 @@ import type {
   RunResult,
   RunTarget,
   RuntimeEvent,
+  LoopPass,
+  RunOptions,
   RuntimeHost,
   RuntimeValuePolicy,
 } from "./types.js";
@@ -79,6 +81,7 @@ export abstract class RuntimeGraphBase {
   protected autoWriter: AutoWriter | undefined;
   protected deferCacheWrites = false;
   protected skipHitCones = false;
+  protected onLoopPass: RunOptions["onLoopPass"];
   protected cacheDrains: Promise<void>[] = [];
   protected activeRun?: Promise<RunResult>;
   protected disposal?: Promise<void>;
@@ -413,6 +416,18 @@ export abstract class RuntimeGraphBase {
           message: error instanceof Error ? error.message : String(error),
         });
       }
+  }
+  /** Tells the host a loop finished a pass; its failure is not the loop's. */
+  protected passDone(pass: LoopPass): void {
+    try {
+      this.onLoopPass?.(pass);
+    } catch (error) {
+      this.host.report({
+        phase: "event",
+        code: "runtime/listener-failed",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
   protected requireReady(): void {
     if (this.graphState !== "ready")

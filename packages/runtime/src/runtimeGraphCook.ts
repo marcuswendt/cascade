@@ -613,6 +613,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
           );
         results.push(value);
         kept.push(value);
+        this.passDone({ loopId: owner.id, kind: "piece", index, count: items.length });
       }
     } finally {
       this.pieceState.delete(owner.id);
@@ -679,6 +680,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         const value = await this.runPass(body, runId, signal, enqueue, { kind: "step", index: step });
         if (signal.aborted) break;
         carried = value;
+        this.passDone({ loopId: node.id, kind: "step", index: step, count: steps });
         if (keep > 0) {
           history.push(carried);
           // Trimmed inside the loop rather than after it, so the peak memory is

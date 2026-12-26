@@ -163,6 +163,15 @@ export type RunTarget =
       readonly nodeId: string;
       readonly outputName: string;
     };
+/** One finished pass of a loop: a For Each piece or a Feedback step, of a box or an open-canvas block. */
+export interface LoopPass {
+  /** The box, or the block's Loop End. */
+  readonly loopId: string;
+  readonly kind: "piece" | "step";
+  /** From 0. */
+  readonly index: number;
+  readonly count: number;
+}
 export interface RunOptions {
   readonly target?: RunTarget;
   readonly signal?: CascadeAbortSignal;
@@ -204,6 +213,14 @@ export interface RunOptions {
    * run` with no --node/--out-node): a skipped node has no outputs to show.
    */
   readonly skipHitCones?: boolean;
+  /**
+   * Called after each pass of every loop, while the nodes inside still hold
+   * that pass's outputs: `getOutputs(id)` reads them there, and they are gone
+   * at the next pass. For a host that shows one piece of a loop. It only
+   * watches: what it throws is reported to the host, and the run goes on. A
+   * texture read here must be rooted in the host's store to outlive the pass.
+   */
+  readonly onLoopPass?: (pass: LoopPass) => void;
 }
 export interface RunResult {
   readonly runId: string;
