@@ -147,6 +147,10 @@ later run them in parallel, which Feedback's steps never can. Only its Output
 leaves the box. `nearestLoop` in `runtimeTopology.ts` is the one place that
 decides which loop a node belongs to; Feedback and For Each share one pass.
 
+A Loop block is the same loop without a box: `cascade.geo.LoopEnd` owns and
+runs every node downstream of its `cascade.geo.Loop`, in either mode.
+`loopLayout` works the body out from the wires, so nothing about it is stored.
+
 POP checkpoints accelerate deterministic re-simulation; clearing them must not
 change particles **or trails**. The sparse derived cache is module-local, has a
 64-checkpoint bound across keys, and copies snapshots at its boundary. It does

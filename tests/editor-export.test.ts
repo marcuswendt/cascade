@@ -553,6 +553,24 @@ describe('Studio scenes', () => {
   });
 });
 
+/** Runs the shipped worker in `site`, driven by its own messages in a clean process, and returns what `body` returns. */
+function driveWorker(root: string, document: unknown, body: string) {
+  fs.writeFileSync(path.join(root, 'drive.mjs'), `
+    const waiting = new Map();
+    globalThis.postMessage = (reply) => waiting.get(reply.id)(reply);
+    await import('./site/editor-worker.js');
+    let id = 0;
+    const call = async (method, ...args) => {
+      const reply = await new Promise((resolve) => { waiting.set(++id, resolve); globalThis.onmessage({ data: { id, method, args } }); });
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.value;
+    };
+    await call('init', ${JSON.stringify(document)}, {});
+    console.log(JSON.stringify(await (async () => {${body}})()));
+    process.exit(0);`);
+  return JSON.parse(execFileSync(process.execPath, [path.join(root, 'drive.mjs')], { encoding: 'utf8' }));
+}
+
 describe('loops in an export', () => {
   it('ships the contents of For Each and Feedback, and the built worker runs them', async () => {
     const root = project({ 'g.cascade': JSON.stringify({
@@ -586,31 +604,64 @@ describe('loops in an export', () => {
     const out = path.join(root, 'site');
     await exportEditor(path.join(root, 'g.cascade'), { out, log: () => {} });
 
-    // The shipped worker itself, driven by its own messages in a clean process.
-    fs.writeFileSync(path.join(root, 'drive.mjs'), `
-      const waiting = new Map();
-      globalThis.postMessage = (reply) => waiting.get(reply.id)(reply);
-      await import('./site/editor-worker.js');
-      let id = 0;
-      const call = async (method, ...args) => {
-        const reply = await new Promise((resolve) => { waiting.set(++id, resolve); globalThis.onmessage({ data: { id, method, args } }); });
-        if (!reply.ok) throw new Error(reply.error);
-        return reply.value;
-      };
-      await call('init', ${JSON.stringify(prepared.document)}, {});
+    const { perFace, again } = driveWorker(root, prepared.document, `
       const cook = async () => ({ run: await call('run', { reuse: true }), points: [...(await call('output', 'loop', 'result')).point.P.data] });
       const perFace = await cook();
       await call('setProps', [['each', 'pieces', 'connected']]);
-      const again = await cook();
-      console.log(JSON.stringify({ perFace, again }));
-      process.exit(0);`);
-    const { perFace, again } = JSON.parse(execFileSync(process.execPath, [path.join(root, 'drive.mjs')], { encoding: 'utf8' }));
+      return { perFace, again: await cook() };`);
     expect(perFace.run).toEqual({ status: 'completed', messages: [] });
     // Face k is scaled by its index k (a corner is k/2 from the middle), then lifted 10 in each of three steps.
     const corner = (points: number[], face: number) => [points[face * 12], points[face * 12 + 1], points[face * 12 + 2] - 30].map(Math.abs);
     expect([0, 1, 2, 3, 4, 5].map((face) => corner(perFace.points, face))).toEqual([0, 1, 2, 3, 4, 5].map((k) => [k / 2, k / 2, k / 2]));
     // A changed setting on the box reruns both loops.
     expect(again.points).not.toEqual(perFace.points);
+  }, 60_000);
+
+  it('ships a Loop block with a Feedback block inside it, and the built worker runs them', async () => {
+    const root = project({ 'g.cascade': JSON.stringify({
+      version: '0.2',
+      nodes: [
+        { id: 'box', module: 'cascade.geo.Box' },
+        { id: 'faces', module: 'cascade.geo.Loop' },
+        { id: 'face', module: 'cascade.geo.LoopPiece' },
+        { id: 'grow', module: 'cascade.geo.Transform' },
+        { id: 'passes', module: 'cascade.geo.Loop' },
+        { id: 'last', module: 'cascade.geo.LoopPiece' },
+        { id: 'lift', module: 'cascade.geo.Transform', inputs: { translate: [0, 0, 10] } },
+        { id: 'lifted', module: 'cascade.geo.LoopEnd', props: { mode: 'feedback', passes: 3 } },
+        { id: 'merged', module: 'cascade.geo.LoopEnd', props: { mode: 'pieces', pieces: 'primitive' } },
+        { id: 'unused', module: 'cascade.geo.Transform' },
+      ],
+      connections: [
+        [['box', 0, 'geometry'], ['faces', 0, 'geometry']],
+        [['faces', 0, 'loop'], ['face', 0, 'loop']],
+        [['faces', 0, 'loop'], ['merged', 1, 'loop']],
+        [['face', 0, 'geometry'], ['grow', 0, 'geometry']],
+        [['face', 1, 'index'], ['grow', 4, 'uniformScale']],
+        [['face', 0, 'geometry'], ['unused', 0, 'geometry']],
+        [['grow', 0, 'geometry'], ['passes', 0, 'geometry']],
+        [['passes', 0, 'loop'], ['last', 0, 'loop']],
+        [['passes', 0, 'loop'], ['lifted', 1, 'loop']],
+        [['last', 0, 'geometry'], ['lift', 0, 'geometry']],
+        [['lift', 0, 'geometry'], ['lifted', 0, 'geometry']],
+        [['lifted', 0, 'geometry'], ['merged', 0, 'geometry']],
+      ],
+      editor: { id: 'blocks', parameters: [{ id: 'passes', node: 'lifted', prop: 'passes' }], outputs: [{ id: 'geo', node: 'merged', port: 'geometry', format: 'json', view: true }] },
+    }) });
+    const prepared = await prepareExport(path.join(root, 'g.cascade'));
+    expect(prepared.plan.excluded).toEqual(['unused']);
+    await exportEditor(path.join(root, 'g.cascade'), { out: path.join(root, 'site'), log: () => {} });
+    const { three, one } = driveWorker(root, prepared.document, `
+      const cook = async () => ({ run: await call('run', { reuse: true }), points: [...(await call('output', 'merged', 'geometry')).point.P.data] });
+      const three = await cook();
+      await call('setProps', [['lifted', 'passes', 1]]);
+      return { three, one: await cook() };`);
+    expect(three.run).toEqual({ status: 'completed', messages: [] });
+    // Face k is scaled by its index k, then lifted 10 per pass.
+    const corner = (points: number[], face: number, lift: number) => [points[face * 12], points[face * 12 + 1], points[face * 12 + 2] - lift].map(Math.abs);
+    const scaled = [0, 1, 2, 3, 4, 5].map((k) => [k / 2, k / 2, k / 2]);
+    expect(scaled.map((_, face) => corner(three.points, face, 30))).toEqual(scaled);
+    expect(scaled.map((_, face) => corner(one.points, face, 10))).toEqual(scaled);
   }, 60_000);
 });
 
