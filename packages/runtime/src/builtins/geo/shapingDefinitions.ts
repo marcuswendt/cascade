@@ -441,6 +441,27 @@ export const reduceDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const remeshDefinition = {
+  apiVersion: 1,
+  label: "Remesh",
+  description: "Rebuild a surface from even triangles of about one edge length. Creases, open edges and seams stay, and a solid stays solid.",
+  category: "adjust",
+  tags: ["retopology", "isotropic", "triangulate", "even", "uniform", "mesh", "3d", "geometry"],
+  icon: "Aperture",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Polygons to rebuild. Faces that touch without sharing points count as open there: Fuse first." },
+    length: { kind: "data", type: "float", default: 0.1, min: 0, description: "Edge length to aim for, above zero. Edges end up between about 0.8 and 1.33 times it; a detail smaller than that keeps its own." },
+    creaseAngle: { kind: "data", type: "float", default: 40, min: 0, max: 180, description: "Edges that bend by more than this many degrees stay sharp. 180 rounds everything." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Triangles on the original surface. N is dropped; add a Normal node for a new one." } },
+  props: {
+    iterations: { type: "int", default: 5, min: 0, max: 50, label: "Iterations", description: "More rounds make the triangles more even." },
+    holdSeams,
+    group: { type: "string", default: "", label: "Group", description: "Primitives to rebuild; empty is all. The rest, and the edges they share, stay." },
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -455,4 +476,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Taper", taperDefinition],
   ["cascade.geo.Ray", rayDefinition],
   ["cascade.geo.Reduce", reduceDefinition],
+  ["cascade.geo.Remesh", remeshDefinition],
 ] as const);

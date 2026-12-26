@@ -208,9 +208,16 @@ export class TriangleMesh {
     this.move(keep, to);
   }
 
-  /** Whether an edge has a middle to give away. */
+  /**
+   * Whether an edge may be split: only the longest of its triangles, so that all
+   * edges made are shorter. Beside a locked edge it would otherwise never end.
+   */
   canSplit(a: number, b: number): boolean {
-    return !this.locked.has(keyOf(a, b));
+    const most = this.distance(a, b) * (1 + 1e-9);
+    return !this.locked.has(keyOf(a, b)) && this.facesOn(a, b).every((triangle) => {
+      const across = this.opposite(triangle, a, b);
+      return this.distance(a, across) <= most && this.distance(b, across) <= most;
+    });
   }
 
   /** Put a point in the middle of an edge. */
@@ -256,9 +263,9 @@ export class TriangleMesh {
     return true;
   }
 
-  /** The closest place on the original surface that a point may be at, or along its line. */
-  original(point: number): readonly number[] | undefined {
-    return this.originalAt(point, this.place(point))?.at;
+  /** The closest place to `place` on the part of the original surface, or the line, that a point belongs to. */
+  original(point: number, place: readonly number[]): readonly number[] | undefined {
+    return this.originalAt(point, place)?.at;
   }
 
   private originalAt(point: number, place: readonly number[]): { at: readonly number[]; sample: Sample } | undefined {
@@ -344,7 +351,7 @@ export class TriangleMesh {
       const patch = this.patches.get(region)!;
       const centre = [0, 1, 2].map((axis) => own.reduce((sum, point) => sum + this.at[point * 3 + axis]!, 0) / 3);
       const hit = mixed && !same ? this.search(region, patch, false).nearest(centre) : undefined;
-      primitives.push(only(hit ? this.primitive[this.firstOf(region) [hit.primitive]!]! : this.primitive[triangle]!));
+      primitives.push(only(hit ? this.primitive[this.firstOf(region)[hit.primitive]!]! : this.primitive[triangle]!));
       own.forEach((point, corner) => {
         if (same || !hasVertices) return void vertices.push(only(same ? from[corner]! : 0));
         const place = this.place(point);

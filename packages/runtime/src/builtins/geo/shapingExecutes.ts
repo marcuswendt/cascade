@@ -9,11 +9,12 @@ import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { rayGeometry, type RayOptions } from "../../geometry/ray.js";
 import { reduceGeometry } from "../../geometry/reduce.js";
+import { remeshGeometry } from "../../geometry/remesh.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, rayDefinition, reduceDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
+import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, rayDefinition, reduceDefinition, remeshDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -177,6 +178,17 @@ export function executeReduce({ inputs, props, outputs }: NodeExecutionContext<t
     count: props.target === "count" ? inputs.count : undefined,
     percent: inputs.percent,
     holdBoundary: props.holdBoundary,
+    seams: props.holdSeams,
+    group: facesIn(geometry, props.group),
+  }));
+}
+
+export function executeRemesh({ inputs, props, outputs }: NodeExecutionContext<typeof remeshDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(remeshGeometry(geometry, {
+    length: inputs.length,
+    creaseAngle: inputs.creaseAngle,
+    iterations: props.iterations,
     seams: props.holdSeams,
     group: facesIn(geometry, props.group),
   }));

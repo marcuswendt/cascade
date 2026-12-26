@@ -43,6 +43,7 @@ export * from "./promote.js";
 export * from "./ray.js";
 export * from "./rects.js";
 export * from "./reduce.js";
+export * from "./remesh.js";
 export * from "./resample.js";
 export * from "./revolve.js";
 export * from "./scatter.js";
