@@ -141,11 +141,14 @@ export class Graph implements GraphHost<Node> {
   readonly scheduler: CookScheduler;
   /** The textures on this graph's wires: see `GraphHost.textures`. */
   textures?: GraphHost<Node>['textures'];
+  loopThread?: GraphHost<Node>['loopThread'];
 
-  /** The graph was closed or replaced: free its GPU textures, and make no more. */
+  /** The graph was closed or replaced: free its GPU textures and end its loop worker, and make no more. */
   closeTextures(): void {
     this.textures?.dispose();
     this.textures = null;
+    this.loopThread?.end();
+    this.loopThread = null;
   }
 
   // Execution state

@@ -44,6 +44,8 @@ export default defineConfig({
     // manifold-3d finds its wasm beside itself, which a prebundled copy is not.
     exclude: ['svelte', 'manifold-3d']
   },
+  // The loop worker loads node bodies on demand, which only a module worker can.
+  worker: { format: 'es' },
   build: {
     // scripts/build.mjs points this at a staging directory and swaps it in on success.
     outDir: process.env.CASCADE_DIST_DIR ?? 'dist',

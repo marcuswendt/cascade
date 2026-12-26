@@ -13,8 +13,11 @@ import type { RuntimeNode } from "./runtimeTypes.js";
  */
 const PURE_DESPITE_CAPABILITY: ReadonlySet<string> = new Set(["cascade.geo.Boolean"]);
 
+/** What is asked of a node here. A host that has not loaded the code yet may give its loader as `execute`. */
+export type AskedNode = Pick<RuntimeNode, "id" | "moduleId" | "definition" | "props" | "bindings"> & { readonly execute?: unknown };
+
 /** Why `node` is not a pure function, in a few plain words, or nothing when it is. */
-export function whyNotPure(node: RuntimeNode): string | undefined {
+export function whyNotPure(node: AskedNode): string | undefined {
   const { definition, moduleId } = node;
   if (!moduleId.startsWith("cascade.")) return "is a project node";
   if (moduleId === CACHE_MODULE) return "keeps its value on the host";

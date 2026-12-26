@@ -72,6 +72,8 @@ export interface GraphHost<N> extends NodeLookup<N> {
   readonly scheduler: NodeCookScheduler<N>;
   /** The textures on this graph's wires, made by the first cook that needs them. Null once the graph closed. */
   textures?: GraphTextureStore<N> | null;
+  /** The worker that cooks this graph's loops: see `loopThread.ts`. Null once the graph closed. */
+  loopThread?: { end(): void } | null;
   generateUniqueNodeId(baseId: string, excludeElementId?: string): string;
   nodeByPath(path: string): N | null;
   renameElement(oldId: string, newId: string): boolean;

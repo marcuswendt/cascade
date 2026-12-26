@@ -53,10 +53,10 @@ export function unpackError(packed: CrossingError): unknown {
   return error;
 }
 
-const STANDARD = { TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError };
+const STANDARD = new Map([TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError].map((type) => [type.name, type]));
 
 function make({ name, message, diagnostics, code, nodeId, index }: CrossingError, cause: unknown): Error {
   if (diagnostics) return new CascadeRuntimeError(String(code), diagnostics, message);
   if (nodeId !== undefined) return new LoopPassError(message, nodeId, cause, index);
-  return new (Object.hasOwn(STANDARD, name) ? STANDARD[name as keyof typeof STANDARD] : Error)(message);
+  return new (STANDARD.get(name) ?? Error)(message);
 }

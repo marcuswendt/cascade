@@ -18,7 +18,7 @@ export function isLoopContainer(node: RuntimeNode): boolean {
 }
 
 /** The kind of loop a container runs. A Loop End runs by its mode: pieces (For Each) or passes (Feedback). */
-export function loopKind(node: RuntimeNode): LoopKind | undefined {
+export function loopKind(node: Pick<RuntimeNode, "moduleId" | "props" | "definition">): LoopKind | undefined {
   if (node.moduleId === LOOP_END_MODULE) return node.props.mode === "feedback" ? "feedback" : "foreach";
   const container = node.definition.container;
   return container === "feedback" || container === "foreach" ? container : undefined;
@@ -310,7 +310,7 @@ export function expressionPaths(expression: string): string[] {
 }
 
 /** Whether any of a node's bound parameters reads a wired bundle field. */
-export function readsBundleFields(node: RuntimeNode): boolean {
+export function readsBundleFields(node: Pick<RuntimeNode, "bindings" | "definition">): boolean {
   for (const binding of Object.values(node.bindings))
     if (binding.expression)
       for (const reference of bundleFieldReferences(binding.expression)) {

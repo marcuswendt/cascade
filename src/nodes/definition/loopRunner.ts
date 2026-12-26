@@ -9,12 +9,14 @@
 import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { hasTexturePorts } from '../../../packages/runtime/src/textures.js';
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
+import { unpackError } from '../../../packages/runtime/src/loopWorker/index.js';
 import type { GraphHost } from '../graphHost.js';
 import { LoopCook, LoopMemberError } from '../loopBoxes.js';
 import type { Node } from '../Node.js';
 import { watchPasses } from './loopPasses.js';
 import { prepareLoop, type AttachedDefinition, type PreparedLoop } from './loopPlan.js';
 import { LoopFault, openLoop, planModules, type OpenLoop } from './loopRun.js';
+import { loopThreadOf, loopWorkers, mayMove } from './loopThread.js';
 
 export type { AttachedDefinition } from './loopPlan.js';
 
@@ -71,7 +73,26 @@ export async function cookLoopBox(
   look = false,
 ): Promise<LoopCook<Node>> {
   const prepared = await prepareLoop(box, graph, attachedTo, signal);
+  if (!look && loopWorkers.on && !loopWorkers.failed && mayMove(box, prepared) === 'yes') {
+    const cooked = await cookInWorker(box, graph, prepared, signal);
+    if (cooked) return cooked;
+    signal?.throwIfAborted();
+  }
   return cookOnPage(box, graph, prepared, attachedTo, signal, texturesOf, look);
+}
+
+/** Nothing means the loop has to cook on the page after all. */
+async function cookInWorker(box: Node, graph: GraphHost<Node>, prepared: PreparedLoop, signal: AbortSignal | null): Promise<LoopCook<Node> | undefined> {
+  const thread = loopThreadOf(graph);
+  if (!thread) throw new Error('the graph was closed');
+  const passes = watchPasses(box, prepared.members, () => ({}));
+  const result = await thread.run(prepared.plan, signal);
+  signal?.throwIfAborted();
+  if (!result) return undefined;
+  if (result.kind === 'error') throw unpackError(result.error);
+  if (result.kind === 'fault') throw blame(new LoopFault(result.text, result.nodeId), prepared.inside);
+  for (const pass of result.passes) passes.pass(pass);
+  return publishLoop(box, prepared, id => result.values.get(id) ?? {}, () => {}, counts => passes.publish(counts));
 }
 
 async function cookOnPage(

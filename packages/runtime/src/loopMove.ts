@@ -2,9 +2,8 @@
  * Whether a loop can cook on a worker thread. Asked once, before the run: a
  * loop never moves after it has started.
  */
-import { whyNotPure } from "./pureNode.js";
+import { whyNotPure, type AskedNode } from "./pureNode.js";
 import { loopKind } from "./runtimeTopology.js";
-import type { RuntimeNode } from "./runtimeTypes.js";
 
 /** The first node that keeps a loop on the page, and why: "`nodeId` `reason`" reads as a sentence. */
 export interface LoopStays {
@@ -23,7 +22,7 @@ export interface LoopStays {
  * loop around it. What a node is given is not looked at: a value that cannot
  * cross is refused when it is packed.
  */
-export function loopMove(owner: RuntimeNode, body: readonly RuntimeNode[]): "yes" | LoopStays {
+export function loopMove(owner: AskedNode, body: readonly AskedNode[]): "yes" | LoopStays {
   if (loopKind(owner) === "feedback") return { nodeId: owner.id, reason: FEEDBACK };
   for (const node of body) {
     const reason = loopKind(node) === "feedback" ? FEEDBACK : whyNotPure(node);
