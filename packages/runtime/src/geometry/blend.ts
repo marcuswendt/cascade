@@ -32,3 +32,24 @@ export function interpolate(attribute: AnyAttribute, from: Sources): AnyAttribut
   }
   return { storage, size, data };
 }
+
+/** One weight for each of three elements. */
+export type Weights = readonly [number, number, number];
+
+/** Each new element from three by weight; text and whole numbers come from the heaviest. */
+export function weighted(attribute: AnyAttribute, count: number, elementOf: (index: number, corner: number) => number, weightsOf: (index: number) => Weights): AnyAttribute {
+  const heaviest = (index: number): number => {
+    const weights = weightsOf(index);
+    return elementOf(index, weights.indexOf(Math.max(...weights)));
+  };
+  if (isStringAttribute(attribute)) return { ...attribute, data: Int32Array.from({ length: count }, (_, index) => attribute.data[heaviest(index)]!) };
+  const { size, storage, data } = attribute;
+  const out = attributeArray(storage, size * count);
+  const whole = INTEGER_STORAGE.has(storage);
+  for (let index = 0; index < count; index += 1)
+    for (let part = 0; part < size; part += 1)
+      out[index * size + part] = whole
+        ? data[heaviest(index) * size + part]!
+        : weightsOf(index).reduce((sum, weight, corner) => sum + weight * data[elementOf(index, corner) * size + part]!, 0);
+  return { storage, size, data: out };
+}

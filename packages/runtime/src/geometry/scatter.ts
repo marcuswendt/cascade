@@ -1,7 +1,8 @@
-import { attributeArray, createGeometry, isStringAttribute, POSITION_ATTRIBUTE, type AnyAttribute, type AttributeSet, type Geometry } from "@cascade/contracts";
+import { createGeometry, isStringAttribute, POSITION_ATTRIBUTE, type AttributeSet, type Geometry } from "@cascade/contracts";
 
 import { seededRandom } from "../seed.js";
 import { geometryError, numericAttribute } from "./attributes.js";
+import { weighted } from "./blend.js";
 import { faceAreaVector, isFace, positionReader } from "./faces.js";
 import { along } from "./rebuild.js";
 import { triangles } from "./surface.js";
@@ -142,7 +143,7 @@ export function scatterGeometry(geometry: Geometry, options: ScatterOptions = {}
   }
 
   const sample = (set: AttributeSet, elementOf: (vertex: number, triangle: number) => number): AttributeSet =>
-    Object.fromEntries(Object.entries(set).map(([key, attribute]) => [key, blended(attribute, landings, (triangle, corner) => elementOf(corners[triangle * 3 + corner]!, triangle))]));
+    Object.fromEntries(Object.entries(set).map(([key, attribute]) => [key, weighted(attribute, count, (index, corner) => elementOf(corners[landings[index]!.triangle * 3 + corner]!, landings[index]!.triangle), (index) => landings[index]!.weights)]));
   const point = sample(geometry.point, (vertex) => vertexPoints[vertex]!);
   const vertex = sample(geometry.vertex, (corner) => corner);
   const primitive = sample(geometry.primitive, (_, triangle) => faces[triangle]!);
@@ -165,20 +166,4 @@ export function scatterGeometry(geometry: Geometry, options: ScatterOptions = {}
     },
     detail: geometry.detail,
   });
-}
-
-/** Three elements by weight; text and whole numbers come from the nearest. */
-function blended(attribute: AnyAttribute, landings: readonly Landing[], elementOf: (triangle: number, corner: number) => number): AnyAttribute {
-  const nearest = ({ triangle, weights }: Landing): number => elementOf(triangle, weights.indexOf(Math.max(...weights)));
-  if (isStringAttribute(attribute)) return { ...attribute, data: Int32Array.from(landings, (landing) => attribute.data[nearest(landing)]!) };
-  const { size, storage, data } = attribute;
-  const out = attributeArray(storage, size * landings.length);
-  const whole = storage !== "f32" && storage !== "f64";
-  landings.forEach((landing, index) => {
-    for (let part = 0; part < size; part += 1)
-      out[index * size + part] = whole
-        ? data[nearest(landing) * size + part]!
-        : landing.weights.reduce((sum, weight, corner) => sum + weight * data[elementOf(landing.triangle, corner) * size + part]!, 0);
-  });
-  return { storage, size, data: out };
 }

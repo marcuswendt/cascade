@@ -216,8 +216,11 @@ function closest(places: Float64Array, t: number, from: readonly number[], out: 
   return away(v, w);
 }
 
-/** A face as triangles of its vertices, by cutting ears, so a concave outline is not overfilled. */
-export function triangles(geometry: Geometry, primitive: number, place: (vertex: number) => number[]): number[][] {
+/**
+ * A face as triangles of its vertices, by cutting ears, so a concave outline is
+ * not overfilled. `every` keeps the ones without area, so that each vertex is used.
+ */
+export function triangles(geometry: Geometry, primitive: number, place: (vertex: number) => number[], every = false): number[][] {
   const { offsets } = geometry.topology;
   const start = offsets[primitive]!;
   const left = Array.from({ length: offsets[primitive + 1]! - start }, (_, index) => start + index);
@@ -239,7 +242,7 @@ export function triangles(geometry: Geometry, primitive: number, place: (vertex:
     });
     // A straight corner is no ear; when only those are left, drop the straightest.
     const at = ear >= 0 ? ear : left.reduce((best, _, index) => (bend(index) < bend(best) ? index : best), 0);
-    if (ear >= 0) result.push([left[(at + length - 1) % length]!, left[at]!, left[(at + 1) % length]!]);
+    if (ear >= 0 || every) result.push([left[(at + length - 1) % length]!, left[at]!, left[(at + 1) % length]!]);
     left.splice(at, 1);
   }
   result.push(left);
