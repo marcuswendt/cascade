@@ -3509,7 +3509,7 @@ Runs on `portable`. Category `generate`. Tags: particles, lines, history, polyli
 
 ### `cascade.scene.Light`
 
-Light — A light, following Houdini's /obj/hlight. Nothing shades with lights yet — solids are lit from the camera.
+Light — A light, following Houdini's /obj/hlight. Lights solid faces in pictures drawn on a graphics card; with no light they are lit from the camera.
 
 Runs on `portable`. Category `generate`. Tags: 3d, lighting, point, distant, ambient.
 
@@ -3520,7 +3520,8 @@ Runs on `portable`. Category `generate`. Tags: 3d, lighting, point, distant, amb
 | `translate` | `vec3` | `[0,0,5]` |  | World position. Ignored for a distant or ambient light. |
 | `direction` | `vec3` | `[0,0,-1]` |  | Direction the light points. Used by distant and spot. |
 | `color` | `color` | `[1,1,1,1]` |  | Houdini light_color. |
-| `intensity` | `float` | `1` |  | Houdini light_intensity. |
+| `intensity` | `float` | `1` |  | Houdini light_intensity. The same at any distance. |
+| `exposure` | `float` | `0` |  | Houdini light_exposure, in stops: each one doubles the intensity. |
 
 **Props**
 

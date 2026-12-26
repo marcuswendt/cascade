@@ -145,3 +145,35 @@ describe('Render on this machine\'s card', () => {
     expect(apart / covered).toBeLessThan(0.05);
   }, 130_000);
 });
+
+describe('Render with lights and no card', () => {
+  /** A box in a scene with `count` distant lights, into Render. */
+  function lit(count: number) {
+    const file = project();
+    const graph = JSON.parse(fs.readFileSync(file, 'utf8'));
+    graph.nodes.push({ id: 'light', module: 'cascade.scene.Light', props: { type: 'distant' } }, { id: 'scene', module: 'cascade.scene.Scene' });
+    graph.connections[0] = [['box', 0, 'geometry'], ['scene', 0, 'inputs']];
+    graph.connections.push([['scene', 0, 'scene'], ['render', 0, 'scene']]);
+    for (let i = 0; i < count; i += 1) graph.connections.push([['light', 0, 'light'], ['scene', i + 1, 'inputs']]);
+    fs.writeFileSync(file, JSON.stringify(graph));
+    return file;
+  }
+  const picture = (file: string) => {
+    const folder = path.join(path.dirname(file), '.cascade-cache');
+    return fs.readFileSync(path.join(folder, fs.readdirSync(folder).find((name) => name.endsWith('.png'))!));
+  };
+
+  it('keeps the plain picture, warns once, and refuses more than 32', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const unlit = lit(0);
+    await run(unlit);
+    const said = () => warn.mock.calls.filter(([message]) => String(message).includes("lights"));
+    expect(said()).toEqual([]);
+    const first = lit(1);
+    await run(first);
+    await run(lit(2));
+    expect(picture(first).equals(picture(unlit))).toBe(true);
+    expect(said()).toHaveLength(1);
+    await expect(run(lit(33))).rejects.toThrow("at most 32 lights");
+  });
+});

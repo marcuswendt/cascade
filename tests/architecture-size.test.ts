@@ -202,7 +202,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 142,600 for nodes that can use the graphics card when there is one (measured 142,568).
 // 26 Dec 2026: 142,700 for Render drawing on the graphics card, keyed by how it drew (measured 142,679).
 // 26 Dec 2026: 142,800 for the player and exported editors drawing on the graphics card (measured 142,755).
-const SOURCE_LINES_CEILING = 142_800;
+// 26 Dec 2026: 142,900 for the lights of a scene shading Render's picture (measured 142,893).
+const SOURCE_LINES_CEILING = 142_900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
