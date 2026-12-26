@@ -142,12 +142,12 @@
       <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot bind:measures />
     {/await}
   {/if}
-  </div>
   {#if inLoop && graph && displayNode && !resolvedAnnotation}
     {#await import('../viewport/LoopPassTools.svelte') then passes}
-      {#key graph}<svelte:component this={passes.default} {graph} node={displayNode} />{/key}
+      <div class="loop-pass-place">{#key graph}<svelte:component this={passes.default} {graph} node={displayNode} />{/key}</div>
     {/await}
   {/if}
+  </div>
   {#if missingNodeId}
     <div class="missing-node" role="status">
       <span>Pinned to <code>{missingNodeId}</code>, which is not in this graph.</span>
@@ -168,6 +168,9 @@
   }
 
   .stage { position: relative; flex: 1; min-height: 0; }
+
+  /* Over the bottom of the picture, not beside it: the picture keeps its size when the strip appears. */
+  .loop-pass-place { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
 
   /* A node dragged out of the graph is hovering this viewer (or its tab). */
   .panel-wrapper:global(.cascade-viewer-drop-target)::after {

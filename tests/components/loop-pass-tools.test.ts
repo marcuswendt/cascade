@@ -83,6 +83,16 @@ describe('which pass of a loop to look at', () => {
     expect(outputs(graph)).toEqual(before);
   });
 
+  it('lets go of the number once it is typed, or it would take no drag', async () => {
+    const graph = await steps(4);
+    const viewer = await view(graph, 'map');
+    viewer.fields()[0].focus();
+    expect(document.activeElement).toBe(viewer.fields()[0]);
+    await viewer.type('2');
+    expect(document.activeElement).not.toBe(viewer.fields()[0]);
+    expect(viewer.fields()[0].value).toBe('2');
+  });
+
   it('steps, and follows the last again once it is back there', async () => {
     const graph = await steps(4);
     const { container, fields } = await view(graph, 'map');

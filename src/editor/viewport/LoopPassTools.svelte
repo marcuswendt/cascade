@@ -3,7 +3,7 @@
    * Which piece or step of the loops around the viewed node to look at: a
    * number per loop, outermost first, counted from 1. Changes only what is
    * shown (`definition/loopView.ts`). The last one means "follow the last".
-   * A strip under the picture, so it never covers the viewer's own bars.
+   * A strip over the bottom edge of the picture, which keeps its size, and below the viewer's own bars.
    */
   import { onMount } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -57,6 +57,8 @@
   function type(loop: Node, input: HTMLInputElement): void {
     if (input.value.trim()) choose(loop, Number(input.value));
     input.value = String(rowOf(loop)?.at ?? '');
+    // Enter leaves it focused, and a focused field takes no drag.
+    input.blur();
   }
 
   const options = (loop: Node): ScrubOptions => ({
