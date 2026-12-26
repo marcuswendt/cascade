@@ -20,6 +20,15 @@ export interface ConnectivityOptions {
  */
 export function connectPrimitives(geometry: Geometry, { name, by }: ConnectivityOptions): Geometry {
   checkAttributeName(name);
+  for (let primitive = 0; primitive < geometry.primitiveCount; primitive += 1) {
+    const kind = primitiveKind(geometry, primitive);
+    if (kind !== "poly") geometryError("connectivity-kind", `primitive ${primitive} is a ${kind}; Connectivity takes polygons`);
+  }
+  return setAttribute(geometry, "primitive", name, { storage: "i32", size: 1, data: connectedPieces(geometry, by) });
+}
+
+/** The connected piece each primitive of any kind belongs to, numbered from 0 by first appearance. */
+export function connectedPieces(geometry: Geometry, by: ConnectivityBy): Int32Array {
   const { pointCount, primitiveCount, topology } = geometry;
   const { vertexPoints, offsets, closed } = topology;
   const { find, join } = disjointSets(primitiveCount);
@@ -27,8 +36,6 @@ export function connectPrimitives(geometry: Geometry, { name, by }: Connectivity
   const pointOwner = new Int32Array(pointCount).fill(-1);
   const edgeOwner = new Map<string, number>();
   for (let primitive = 0; primitive < primitiveCount; primitive += 1) {
-    const kind = primitiveKind(geometry, primitive);
-    if (kind !== "poly") geometryError("connectivity-kind", `primitive ${primitive} is a ${kind}; Connectivity takes polygons`);
     const start = offsets[primitive]!;
     const end = offsets[primitive + 1]!;
     if (by === "point") {
@@ -63,5 +70,5 @@ export function connectPrimitives(geometry: Geometry, { name, by }: Connectivity
     }
     numbers[primitive] = piece;
   }
-  return setAttribute(geometry, "primitive", name, { storage: "i32", size: 1, data: numbers });
+  return numbers;
 }

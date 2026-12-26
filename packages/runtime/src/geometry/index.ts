@@ -37,6 +37,7 @@ export * from "./mirror.js";
 export * from "./mountain.js";
 export * from "./nearest.js";
 export * from "./normals.js";
+export * from "./pieces.js";
 export * from "./polyExtrude.js";
 export * from "./primitives.js";
 export * from "./promote.js";

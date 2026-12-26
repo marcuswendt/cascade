@@ -162,7 +162,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 130,900 for the Bend, Twist, Taper and Ray nodes (measured 130,853).
 // 26 Dec 2026: 131,850 for the Reduce and Remesh nodes (measured 131,812).
 // 26 Dec 2026: 131,950 for the For Each loop container: its lookup, the shared loop pass and the contract docs (measured 131,890).
-const SOURCE_LINES_CEILING = 131_950;
+// 26 Dec 2026: 132,100 for the For Each piece splitter, geometry/pieces.ts (measured 132,076).
+const SOURCE_LINES_CEILING = 132_100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
