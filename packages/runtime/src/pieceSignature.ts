@@ -2,37 +2,13 @@
  * Whether a loop's pieces can be reused, and what must be unchanged for that:
  * the signature `pieceMemory.ts` compares.
  */
-import { CACHE_MODULE } from "./nodeCache.js";
-import { loopPieceEnd, LOOP_PIECE_MODULE, nearestBox, nearestLoop, integerProp, readsBundleFields, type LoopLayout } from "./runtimeTopology.js";
+import { whyNotPure } from "./pureNode.js";
+import { loopPieceEnd, LOOP_PIECE_MODULE, nearestBox, nearestLoop, integerProp, type LoopLayout } from "./runtimeTopology.js";
 import { LOOP_START_MODULE } from "./loopLayout.js";
 import type { RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
 import type { LoopSignature } from "./pieceMemory.js";
 
 const PIECE_MODULE = "cascade.geo.Piece";
-/**
- * Nodes that declare a capability and are still a function of their inputs.
- * Boolean declares `assets` only to reach the solid kernel; it reads no file.
- */
-const PURE_DESPITE_CAPABILITY: ReadonlySet<string> = new Set(["cascade.geo.Boolean"]);
-
-/** Whether a node's outputs depend on nothing but what a signature holds. */
-function reusable(node: RuntimeNode): boolean {
-  const { definition, moduleId } = node;
-  return (
-    moduleId.startsWith("cascade.") &&
-    moduleId !== CACHE_MODULE &&
-    node.execute !== undefined &&
-    definition.runsOn === "portable" &&
-    (!definition.capabilities?.length || PURE_DESPITE_CAPABILITY.has(moduleId)) &&
-    !definition.source &&
-    !definition.keys?.length &&
-    !definition.requires?.length &&
-    !definition.ioBound &&
-    ![definition.inputs, definition.outputs].some((ports) =>
-      Object.values(ports ?? {}).some((port) => port.kind === "trigger" || port.type === "texture")) &&
-    !readsBundleFields(node)
-  );
-}
 
 /** What `loopSignature` reads from the graph that is cooking. */
 export interface SignatureGraph {
@@ -59,7 +35,7 @@ export function loopSignature(
   count: number,
   graph: SignatureGraph,
 ): LoopSignature | undefined {
-  if (nearestLoop(owner, graph.loops) || !body.every(reusable)) return undefined;
+  if (nearestLoop(owner, graph.loops) || body.some(whyNotPure)) return undefined;
   const inside = new Map(body.map((node) => [node.id, node]));
   if (!result || !inside.has(result.nodeId)) return undefined;
   const wires = graph.connections.filter((wire) => inside.has(wire.target.nodeId));
