@@ -20,7 +20,7 @@ const DECIDED = {
     core.Subnet core.Input core.Output core.Switch core.Merge core.Null core.Select core.Look core.Pick core.Pack
     core.Random core.Remap core.Camera core.Time core.Previous core.Frozen core.Thread
     geo.Rectangle geo.Circle geo.Transform geo.Merge geo.CopyToPoints geo.Unpack geo.FromRects geo.Box geo.Sphere
-    geo.Tube geo.Torus geo.Grid geo.Normal geo.MeshCheck geo.Boolean geo.Group geo.Delete geo.Attribute
+    geo.Tube geo.Torus geo.Grid geo.Normal geo.MeshCheck geo.Boolean geo.Group geo.Delete geo.Attribute geo.Material
     geo.AttributePromote geo.AttributeTransfer geo.Resample geo.Fuse geo.Clean geo.FillHoles geo.Connectivity
     geo.Measure geo.ForEach geo.Piece geo.Loop geo.LoopPiece geo.LoopEnd geo.PolyExtrude geo.Revolve geo.Mirror
     geo.Clip geo.Sweep geo.Subdivide geo.Scatter geo.Mountain geo.Bend geo.Twist geo.Taper geo.Ray geo.Reduce
