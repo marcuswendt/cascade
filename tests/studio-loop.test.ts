@@ -461,7 +461,7 @@ describe('a Feedback box in Studio and in the runtime', () => {
         node('loopnone.Add', { capabilities: ['assets'], runsOn: 'server' }, adds),
         node('loopnone.Pack', { outputs: { info: { kind: 'data', type: 'bundle' } } }, ({ inputs, outputs }) => outputs.info.set({ amount: inputs.value })),
         node('loopnone.Gain', {
-          inputs: { info: { kind: 'data', type: 'bundle', default: null } },
+          inputs: { info: { kind: 'data', type: 'bundle' } },
           props: { gain: { type: 'float', default: 1 } },
         }, ({ props, outputs }) => outputs.value.set(props.gain)),
       ]);

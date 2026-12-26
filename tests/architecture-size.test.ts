@@ -169,7 +169,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 132,600 for the runtime options a host needs to run a loop: per-node capabilities and a supplied texture store (measured 132,575).
 // 26 Dec 2026: 132,800 for Studio scheduling a loop box and its contents as one unit.
 // 26 Dec 2026: 133,000 for Studio handing a loop box to the runtime (measured 132,913).
-const SOURCE_LINES_CEILING = 133_000;
+// 26 Dec 2026: 133,300 for the rest of Feedback in Studio (measured 133,011), with room for For Each there.
+const SOURCE_LINES_CEILING = 133_300;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
