@@ -9,6 +9,7 @@ import { get } from 'svelte/store';
 import { annotationRegistry, setDefaultCanvasHost, type CanvasHost } from '@cascade/canvas';
 import { Graph, type CanvasAnnotation } from '@/nodes/Graph';
 import type { Node } from '@/nodes/Node';
+import { shownValue } from '@/nodes/loopShown';
 import type { Annotation } from '@/nodes/annotations/Annotation';
 import { TextAnnotation } from '@/nodes/annotations/Text';
 import type { Connection } from '@/types/node.types';
@@ -75,7 +76,7 @@ export const studioCanvasHost: CanvasHost = {
     runsOnByModule, iconByModule, shapeByModule, moduleName, getNodeIcon,
     getNodeShape: (type) => getNodeMetadata(type)?.shape,
   },
-  portFacts: { bundleFacts, declaredBundleFields, geometryFacts },
+  portFacts: { bundleFacts, declaredBundleFields, geometryFacts, shownValue: shownValue as NonNullable<CanvasHost['portFacts']['shownValue']> },
   theme: { getPortColor, dataTypeColors: DATA_TYPE_COLORS },
   renderers: { icon: Icon, preview: CoreValue, behind: LoopTint, annotations: annotationRegistry },
 };

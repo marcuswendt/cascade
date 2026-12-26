@@ -114,6 +114,8 @@ export interface CanvasPortFacts {
   bundleFacts(value: unknown, declared: unknown): string[];
   declaredBundleFields(port: unknown, node?: unknown): unknown;
   geometryFacts(value: unknown): string[];
+  /** The value to describe for a port, when it is not the port's own (a chosen piece of a loop). */
+  shownValue?(node: unknown, port: unknown): unknown;
 }
 
 /** Per-node badge: where the module runs and its icon. */

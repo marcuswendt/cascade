@@ -6,6 +6,7 @@
   import type { Node } from '@/nodes/Node';
   import type { Annotation } from '@/nodes/annotations/Annotation';
   import type { Vec3Tuple, ViewportRig } from '../../../packages/contracts/src/index.js';
+  import { loopAbove } from '@/nodes/loopBoxes';
   import { viewportHookOf, viewportHooksRevision } from '@/nodes/viewportHooks';
   import Viewer from '../Viewer.svelte';
   import {
@@ -54,6 +55,8 @@
       })())
     : null;
   $: displayNode = isLocked ? lockedNode : selectedNode;
+  // Wiring an open loop puts nodes in it, so the structure is read too. Editor mode shows results only.
+  $: inLoop = $graphStructure >= 0 && $studioMode === 'studio' && !!displayNode && !!loopAbove<Node>(displayNode);
   // Pinned to a node the loaded graph does not have: say so, and keep the pin
   // (it binds again if the node comes back), rather than quietly falling back
   // to the selection.
@@ -121,7 +124,8 @@
   }
 </script>
 
-<div class="panel-wrapper" data-viewer-drop={panelId} bind:this={panelEl}>
+<div class="panel-wrapper" data-viewer-drop={panelId}>
+  <div class="stage" bind:this={panelEl}>
   <Viewer {graph} selectedNode={displayNode} selectedAnnotation={resolvedAnnotation} />
   {#if panelEl && !resolvedAnnotation}
     {#await import('../viewport/CameraRig.svelte') then rig}
@@ -136,6 +140,12 @@
   {#if panelEl && !resolvedAnnotation && hasViewportHook}
     {#await import('../viewport/ViewportTools.svelte') then tools}
       <svelte:component this={tools.default} host={panelEl} node={displayNode} bind:pivot bind:measures />
+    {/await}
+  {/if}
+  </div>
+  {#if inLoop && graph && displayNode && !resolvedAnnotation}
+    {#await import('../viewport/LoopPassTools.svelte') then passes}
+      {#key graph}<svelte:component this={passes.default} {graph} node={displayNode} />{/key}
     {/await}
   {/if}
   {#if missingNodeId}
@@ -153,7 +163,11 @@
     overflow: hidden;
     background: var(--surface-void);
     position: relative;
+    display: flex;
+    flex-direction: column;
   }
+
+  .stage { position: relative; flex: 1; min-height: 0; }
 
   /* A node dragged out of the graph is hovering this viewer (or its tab). */
   .panel-wrapper:global(.cascade-viewer-drop-target)::after {

@@ -3,6 +3,8 @@
   import type { Graph } from '@/nodes/Graph';
   import type { Node } from '@/nodes/Node';
   import { sharedContextStore, panelLockStore } from '../dockview/renderer';
+  import { onDestroy } from 'svelte';
+  import { shownValue } from '@/nodes/loopShown';
   import { coerceImageRef } from '@/types/coreTypes';
   import { isStudioImage } from '@/nodes/definition/studioImages';
   import './infoPanel.css';
@@ -20,10 +22,7 @@
   $: displayNode = isLocked ? lockState?.lockedNode : selectedNode;
 
   // Subscribe to context store for reactive updates
-  $: if ($sharedContextStore) {
-    graph = $sharedContextStore.graph;
-    selectedNode = $sharedContextStore.selectedNode;
-  }
+  $: if ($sharedContextStore) ({ graph, selectedNode } = $sharedContextStore);
 
   /**
    * The manual retry.
@@ -121,7 +120,8 @@
   // The first image output: its size and format, from the ImageRef itself.
   function getBufferInfo(node: Node) {
     for (const port of node.outputs) {
-      const image = port.value ? coerceImageRef(port.value) : null;
+      const value = shownValue(node, port);
+      const image = value ? coerceImageRef(value) : null;
       if (!image || !Array.isArray(image.size)) continue;
       const [width, height] = image.size;
       if (!width || !height) continue;
@@ -159,7 +159,17 @@
   }
 
   // Reactive buffer info
-  $: bufferInfo = displayNode ? getBufferInfo(displayNode) : null;
+  $: bufferInfo = looked >= 0 && displayNode ? getBufferInfo(displayNode) : null;
+
+  // Another piece or step of a loop to look at changes the image without a cook of this node.
+  let looked = 0;
+  let unsubscribe: (() => void) | undefined;
+  $: follow(graph);
+  function follow(of: Graph | undefined): void {
+    unsubscribe?.();
+    unsubscribe = of?.scheduler?.subscribe(() => { looked += 1; });
+  }
+  onDestroy(() => unsubscribe?.());
 </script>
 
 <div class="info-panel">

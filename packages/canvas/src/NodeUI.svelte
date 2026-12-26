@@ -11,6 +11,8 @@
   const { propUpdateCounters, graphStructure, nodeMotion, ensureNodePreviewSetting, nodePreviews } = host.stores;
   const { runsOnByModule, iconByModule, shapeByModule, moduleName, getNodeIcon, getNodeShape } = host.nodeBadge;
   const { bundleFacts, declaredBundleFields, geometryFacts } = host.portFacts;
+  /** Read when the pointer arrives, so it is the value shown now. */
+  const shown = (port: any): unknown => host.portFacts.shownValue ? host.portFacts.shownValue(node, port) : port.value;
   const { getPortColor } = host.theme;
   const Icon = host.renderers.icon;
   const CoreValue = host.renderers.preview;
@@ -460,7 +462,7 @@
                 on:click={(e) => handlePortClick(port.id, 'input', e)}
                 on:mousedown={(e) => handlePortMouseDown(port.id, 'input', e)}
                 on:keydown={(e) => handleKeyDown(port.id, 'input', e)}
-                on:mouseenter={(e) => showPortTooltip(e, port.name, port.dataType || 'any', portColor, 'input', port.value, port)}
+                on:mouseenter={(e) => showPortTooltip(e, port.name, port.dataType || 'any', portColor, 'input', shown(port), port)}
                 on:mouseleave={hidePortTooltip}
                 data-node-id={node.id}
                 data-port-id={port.id}
@@ -480,7 +482,7 @@
                   on:click={(e) => handlePortClick(displayPort.firstPort.id, 'input', e)}
                   on:mousedown={(e) => handlePortMouseDown(displayPort.firstPort.id, 'input', e)}
                   on:keydown={(e) => handleKeyDown(displayPort.firstPort.id, 'input', e)}
-                  on:mouseenter={(e) => showPortTooltip(e, displayPort.baseName, displayPort.firstPort.dataType || 'any', portColor, 'input', displayPort.firstPort.value)}
+                  on:mouseenter={(e) => showPortTooltip(e, displayPort.baseName, displayPort.firstPort.dataType || 'any', portColor, 'input', shown(displayPort.firstPort))}
                   on:mouseleave={hidePortTooltip}
                   data-node-id={node.id}
                   data-port-id={displayPort.firstPort.id}
@@ -588,7 +590,7 @@
               on:click={(e) => handlePortClick(port.id, 'output', e)}
               on:mousedown={(e) => handlePortMouseDown(port.id, 'output', e)}
               on:keydown={(e) => handleKeyDown(port.id, 'output', e)}
-              on:mouseenter={(e) => showPortTooltip(e, port.name, port.dataType || 'any', portColor, 'output', port.value, port)}
+              on:mouseenter={(e) => showPortTooltip(e, port.name, port.dataType || 'any', portColor, 'output', shown(port), port)}
               on:mouseleave={hidePortTooltip}
               data-node-id={node.id}
               data-port-id={port.id}

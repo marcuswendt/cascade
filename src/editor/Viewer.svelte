@@ -2,6 +2,7 @@
   import { editorViewOutput, studioMode } from './editorMode';
   import { registerViewerHost } from './panels/timeline/viewerHost';
   import { cookOverrideKey } from '@/nodes/cookOverrides';
+  import { shownPort, shownValue, shownValues } from '@/nodes/loopShown';
   import { looksLikeSvg, svgDataUrl } from './svgPreview';
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Graph } from '@/nodes/Graph';
@@ -37,6 +38,8 @@
   let typedVersion = 0;
   let portsVersion = 0;
   let portsFingerprint = '';
+  /** The chosen piece or step of a loop around the node; another one is no cook. */
+  let portsShown: ReturnType<typeof shownValues> = null;
 
   // Track what's currently rendered to avoid unnecessary DOM updates (prevents flickering)
   let lastRenderedId: string | null = null;
@@ -121,7 +124,7 @@
     void version;
     // A texture output a cook left unset stays listed: the Viewer says the stage made nothing.
     const cooked = !!displayNode?.cookInfo?.cookCount;
-    return displayNode?.outputs?.filter((port: any) => port.value !== undefined || (cooked && normalizeType(port.dataType) === 'texture')) ?? [];
+    return displayNode?.outputs?.map((port: any) => shownPort(displayNode!, port)).filter((port: any) => port.value !== undefined || (cooked && normalizeType(port.dataType) === 'texture')) ?? [];
   }
 
   $: outputPorts = currentOutputs(portsVersion);
@@ -145,10 +148,12 @@
 
   function refreshPorts() {
     const next = displayNode
-      ? `${displayNode.id}:${displayNode.cookInfo?.cookCount ?? 0}:${displayNode.outputs?.map((port: any) => `${port.id}=${valueFingerprint(port.value)}`).join('|')}`
+      ? `${displayNode.id}:${displayNode.cookInfo?.cookCount ?? 0}:${displayNode.outputs?.map((port: any) => `${port.id}=${valueFingerprint(shownValue(displayNode!, port))}`).join('|')}`
       : '';
-    if (next !== portsFingerprint) {
+    const values = displayNode && shownValues(displayNode);
+    if (next !== portsFingerprint || values !== portsShown) {
       portsFingerprint = next;
+      portsShown = values;
       portsVersion += 1;
       // After the bump has flushed: before it, activeOutput still describes
       // the previous selection, so the old image was re-fetched at the new
@@ -193,11 +198,12 @@
       const activePath = imagePathFromValue(activeOutput.value);
       if (activePath) return activePath;
     }
+    const outputs = node.outputs.map((port: any) => shownPort(node, port));
     const named = PATH_PORTS
-      .map(name => node.outputs.find((p: any) => p.name === name))
+      .map(name => outputs.find((p: any) => p.name === name))
       .find((port: any) => imagePathFromValue(port?.value));
     if (named) return imagePathFromValue(named.value);
-    const any = node.outputs.find((port: any) => imagePathFromValue(port?.value));
+    const any = outputs.find((port: any) => imagePathFromValue(port?.value));
     return any ? imagePathFromValue(any.value) : null;
   }
 
@@ -1260,7 +1266,7 @@
     probeTimer = setTimeout(() => {
       probeTimer = null;
       const cooks = displayNode?.cookInfo?.cookCount ?? -1;
-      const landed = displayNode !== null && displayNode === seenNode && cooks !== seenCooks;
+      const landed = displayNode !== null && displayNode === seenNode && (cooks !== seenCooks || shownValues(displayNode) !== portsShown);
       seenNode = displayNode;
       seenCooks = cooks;
       scheduleCheck(landed);

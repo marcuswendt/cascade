@@ -17,10 +17,15 @@ export const loopChoices = new WeakMap<Node, number>();
 /** By outermost loop. */
 export const loopViews = loopViewStore as WeakMap<Node, LoopView>;
 
+/** The values shown in place of the ports' own, or null while they are the same. Another object each time they change. */
+export function shownValues(node: Node): LoopView['values'] {
+  const owner = loopOwner<Node>(node);
+  return (owner && loopViews.get(owner)?.values) ?? null;
+}
+
 /** What to show for a port: its value in the chosen pass of the loops around it. */
 export function shownValue(node: Node, port: { readonly id: string; readonly name: string; readonly value?: unknown }): unknown {
-  const owner = loopOwner<Node>(node);
-  const values = owner && loopViews.get(owner)?.values;
+  const values = shownValues(node);
   if (!values) return port.value;
   const output = node.outputs.find(({ id }) => id === port.id);
   if (output) return values.has(node) ? values.get(node)![port.name] : port.value;
@@ -32,4 +37,10 @@ export function shownValue(node: Node, port: { readonly id: string; readonly nam
   const loop = loopAbove<Node>(source);
   for (let around = loopAbove<Node>(node); around; around = loopAbove<Node>(around)) if (around === loop) return values.get(source)![from.name];
   return port.value;
+}
+
+/** The port as it is to be looked at: itself, or a stand-in that differs only in its value. */
+export function shownPort<P extends Parameters<typeof shownValue>[1]>(node: Node, port: P): P {
+  const value = shownValue(node, port);
+  return value === port.value ? port : Object.create(port, { value: { value, enumerable: true } }) as P;
 }
