@@ -200,7 +200,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 142,350 for lines cut at the camera, and limits the graphics card sets itself (measured 142,314).
 // 26 Dec 2026: 142,550 for bringing a picture back from the graphics card (measured 142,510).
 // 26 Dec 2026: 142,600 for nodes that can use the graphics card when there is one (measured 142,568).
-const SOURCE_LINES_CEILING = 142_600;
+// 26 Dec 2026: 142,700 for Render drawing on the graphics card, keyed by how it drew (measured 142,679).
+const SOURCE_LINES_CEILING = 142_700;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

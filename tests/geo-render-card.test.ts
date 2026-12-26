@@ -89,11 +89,11 @@ describe('Render with a card that fails', () => {
     const file = project(true);
     await run(file);
     await run(file);
-    expect(warned).toHaveBeenCalledTimes(2);
-    expect(String(warned.mock.calls[0]![0])).toContain('drew in software');
+    // Cooked both times: nothing was stored to serve the second run.
+    expect(warned.mock.calls.filter(([message]) => String(message).includes('drew in software'))).toHaveLength(2);
     expect(await entries(file, 'render')).toEqual([]);
     expect(await entries(file, 'keep')).toEqual([]);
-    expect(await entries(file, 'box')).toHaveLength(1);
+    expect((await listCache(file)).map((entry) => entry.node)).toEqual(['camera']);
   });
 });
 
@@ -116,11 +116,10 @@ async function onTheCard(file: string, context: { skip(note: string): never }): 
 
 /** The pictures the store holds for `render`, as pixels. */
 async function pictures(file: string) {
-  return Promise.all((await entries(file, 'render')).map(async ({ key, manifest }) => {
-    const directory = path.join(path.dirname(file), '.cascade-cache', 'nodes', 'render', key);
+  return Promise.all((await entries(file, 'render')).map(async ({ key, path: directory }) => {
     const names = fs.readdirSync(directory, { recursive: true }).map(String);
     const png = names.find((name) => name.endsWith('.png'));
-    expect(png, `${manifest.key} holds ${names.join(', ')}`).toBeDefined();
+    expect(png, `${key} holds ${names.join(', ')}`).toBeDefined();
     const image = await loadImage(path.join(directory, png!));
     const context = createCanvas(image.width, image.height).getContext('2d');
     context.drawImage(image, 0, 0);
