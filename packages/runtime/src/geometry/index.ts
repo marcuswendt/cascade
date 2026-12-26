@@ -33,6 +33,7 @@ export * from "./matrix.js";
 export * from "./measure.js";
 export * from "./merge.js";
 export * from "./meshCheck.js";
+export * from "./meshToVolume.js";
 export * from "./mirror.js";
 export * from "./mountain.js";
 export * from "./nearest.js";
