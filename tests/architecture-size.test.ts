@@ -195,7 +195,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 141,200 for the graphics-card renderer of shaded faces.
 // 26 Dec 2026: 141,650 for the graphics-card renderer's lines, dots and grid.
 // 26 Dec 2026: 141,900 for the 3D view drawing on the graphics card.
-const SOURCE_LINES_CEILING = 141_900;
+// 26 Dec 2026: 142,100 for packed copies on the graphics card.
+const SOURCE_LINES_CEILING = 142_100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

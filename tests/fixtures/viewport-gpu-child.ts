@@ -199,9 +199,18 @@ type Style = LineStyle & { strokeWidth: number };
 
 function drawn(geometry: Geometry[], camera: Camera, size: readonly [number, number], style: Style): Uint8ClampedArray {
   const canvas = renderScene(geometry, {
-    camera, size, ...style, opacity: 1, surface: (w, h) => createCanvas(w, h) as never, shade: solidShader(), copies: packedLayer,
+    camera, size, ...style, opacity: 1, surface: (w, h) => browserCanvas(w, h) as never, shade: solidShader(), copies: packedLayer,
   }) as never as ReturnType<typeof createCanvas>;
   return canvas.getContext('2d').getImageData(0, 0, size[0], size[1]).data as Uint8ClampedArray;
+}
+
+/** A canvas that ignores a width of 0, as a browser's does and this one's does not. */
+function browserCanvas(width: number, height: number) {
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d');
+  const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(context), 'lineWidth')!;
+  Object.defineProperty(context, 'lineWidth', { get: () => own.get!.call(context), set: (value: number) => { if (value > 0) own.set!.call(context, value); } });
+  return canvas;
 }
 
 /**

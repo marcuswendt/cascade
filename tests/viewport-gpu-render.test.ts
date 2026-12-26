@@ -16,7 +16,7 @@ const PERCENT = 0.1;
 // here moves corners to quarter pixels (see `finer` in the child).
 const LINE_PERCENT = 1;
 
-interface Compared { name: string; covered: number; over2: number; over16: number; percent: number; largest: number }
+interface Compared { name: string; covered: number; over2: number; over16: number; percent: number; largest: number; unpacked: number }
 interface Report { skip?: string; results: Compared[]; errors: string[] }
 
 async function child(mode: string, context: { skip(note: string): never }): Promise<Report> {
@@ -35,6 +35,20 @@ async function child(mode: string, context: { skip(note: string): never }): Prom
 }
 
 describe('the graphics-card view under Dawn', () => {
+  for (const { mode, count, least, bar } of [
+    { mode: 'copies', count: 11, least: 10_000, bar: PERCENT },
+    { mode: 'copy-lines', count: 6, least: 1_000, bar: LINE_PERCENT },
+  ]) it(`draws packed ${mode} as the software renderer does, and as unpacked`, async (context) => {
+    const { results, errors } = await child(mode, context);
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(count);
+    for (const { name, covered, percent, unpacked } of results) {
+      expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(least);
+      expect(percent, `${name}: percent of pixels apart`).toBeLessThanOrEqual(bar);
+      expect(unpacked, `${name}: pixels apart from the scene unpacked`).toBeLessThanOrEqual(10);
+    }
+  }, 130_000);
+
   it('draws shaded faces as the software renderer does', async (context) => {
     const { results, errors } = await child('faces', context);
     expect(errors).toEqual([]);

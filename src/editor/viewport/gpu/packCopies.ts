@@ -13,7 +13,7 @@ import { packLines, SEGMENT_WORDS, type LinePack, type LineStyle } from './packL
  * floats each; the colour as four half floats, which a colour brighter than 1
  * needs; the width in pixels; and one unused.
  */
-export const PLACE_WORDS = 16;
+const PLACE_WORDS = 16;
 
 /** A shape's own faces and lines, whatever copies there are of it. */
 export interface ShapePack {
