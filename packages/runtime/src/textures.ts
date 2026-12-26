@@ -1,7 +1,7 @@
 /**
  * Texture wires: who owns the GPU textures that travel between nodes.
  *
- * One store per graph. A cook writes into a texture nobody can see, then
+ * One store per graph, unless the host supplies one that outlives it. A cook writes into a texture nobody can see, then
  * publishes it; the one it replaces is recycled once no output, no running
  * cook and no outside hold reaches it. Reachability is read from the graph
  * (`roots`) rather than counted, so a bypassed node, a Switch or a Feedback
@@ -146,7 +146,22 @@ export interface TextureCook {
   end(published?: () => boolean): void;
 }
 
-export class TextureStore {
+/**
+ * What a graph needs of a texture store. A host passes one as `createRuntime({
+ * textures })` when a texture a run returned must outlive that graph; a
+ * `TextureStore` is one.
+ */
+export interface RuntimeTextureStore {
+  /**
+   * A node starts to cook. `maker` is its id in the run. A store recycles for
+   * makers its `has` knows, so a host that keeps nodes of its own maps the id here.
+   */
+  begin(maker: string, label: string, gpu: GpuCapability, inputs: Readonly<Record<string, unknown>>): TextureCook;
+  /** Values that also keep their textures, asked on every collect, until the returned call. */
+  addRoots(roots: () => Iterable<unknown>): () => void;
+}
+
+export class TextureStore implements RuntimeTextureStore {
   private readonly used = new Set<Slot>();
   private readonly spare: Slot[] = [];
   private readonly cooks = new Set<{ readonly slots: Set<Slot>; done: () => boolean }>();
@@ -154,9 +169,18 @@ export class TextureStore {
   private readonly demand = new Map<unknown, Map<string, number>>();
   private readonly watched = new WeakSet<object>();
   private readonly lost = new WeakSet<object>();
+  private readonly extraRoots = new Set<() => Iterable<unknown>>();
   private disposed = false;
 
   constructor(private readonly options: TextureStoreOptions) {}
+
+  addRoots(roots: () => Iterable<unknown>): () => void {
+    const entry = () => roots(); // its own identity, so adding one function twice is two entries
+    this.extraRoots.add(entry);
+    return () => {
+      if (this.extraRoots.delete(entry)) this.collect();
+    };
+  }
 
   /** Start a cook: its inputs stay as they are until `end`. */
   begin(maker: unknown, label: string, gpu: GpuCapability, inputs: Readonly<Record<string, unknown>>): TextureCook {
@@ -197,11 +221,12 @@ export class TextureStore {
       else for (const slot of cook.slots) reached.add(slot);
     }
     if (!this.disposed)
-      for (const root of this.options.roots())
-        for (const handle of texturesIn(root)) {
-          const slot = slots.get(handle)?.slot;
-          if (slot) reached.add(slot);
-        }
+      for (const roots of [() => this.options.roots(), ...this.extraRoots])
+        for (const root of roots())
+          for (const handle of texturesIn(root)) {
+            const slot = slots.get(handle)?.slot;
+            if (slot) reached.add(slot);
+          }
     for (const slot of this.used)
       if (!slot.holds && !reached.has(slot)) {
         this.used.delete(slot);

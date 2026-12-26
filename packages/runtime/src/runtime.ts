@@ -94,6 +94,7 @@ export function createRuntime(options: CreateRuntimeOptions): CascadeRuntime {
       ...(options.onIoActive ? { onIoActive: options.onIoActive } : {}),
       ...(options.nodeScope ? { nodeScope: options.nodeScope } : {}),
       ...(options.gpuRuns ? { gpuRuns: options.gpuRuns } : {}),
+      ...(options.textures ? { textures: options.textures } : {}),
     },
   );
 }

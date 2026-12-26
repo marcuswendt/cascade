@@ -4,7 +4,7 @@ import type { NodeDefinition, TextureHandle } from '@cascade/contracts';
 import { createGpuHost } from '../packages/runtime/src/gpu.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 import { createRuntime } from '../packages/runtime/src/runtime.js';
-import { textureAlive } from '../packages/runtime/src/textures.js';
+import { holdTexture, textureAlive, TextureStore, type RuntimeTextureStore } from '../packages/runtime/src/textures.js';
 
 const texture = { kind: 'data', type: 'texture' } as const;
 const maker = {
@@ -16,11 +16,17 @@ const filter = {
   props: { gain: { type: 'float', default: 1 } },
 } as const satisfies NodeDefinition;
 
-async function load(options: { bypass?: boolean; raw?: boolean } = {}) {
+function fakeGpu() {
+  const destroy = vi.fn();
+  const device = { lost: new Promise(() => {}), createTexture: vi.fn(() => ({ destroy: () => destroy() })), destroy: vi.fn() };
+  return { device, destroyed: () => destroy.mock.calls.length };
+}
+
+async function load(options: { bypass?: boolean; raw?: boolean; textures?: RuntimeTextureStore; gpu?: ReturnType<typeof fakeGpu> } = {}) {
   const cooks: string[] = [];
   const seen: Record<string, unknown> = {};
-  const createTexture = vi.fn(() => ({ destroy: vi.fn() }));
-  const device = { lost: new Promise(() => {}), createTexture, destroy: vi.fn() };
+  const { device } = options.gpu ?? fakeGpu();
+  const { createTexture } = device;
   const execute = async (context: any) => {
     cooks.push(context.nodeId);
     seen[context.nodeId] = context.inputs.source;
@@ -29,6 +35,7 @@ async function load(options: { bypass?: boolean; raw?: boolean } = {}) {
     context.outputs.color.set(options.raw ? made.texture : made);
   };
   const runtime = createRuntime({
+    ...(options.textures ? { textures: options.textures } : {}),
     host: createNodeRuntimeHost({
       gpu: createGpuHost({ acquire: async () => ({ device, info: {}, limits: {} }) as never }),
       modules: { resolve: async () => null },
@@ -50,6 +57,18 @@ async function load(options: { bypass?: boolean; raw?: boolean } = {}) {
   } as never);
   const out = (id: string) => graph.getOutput(id, 'color') as TextureHandle | undefined;
   return { graph, cooks, seen, out, createTexture };
+}
+
+/** A host with nodes of its own: it keeps `kept`, and knows the run's nodes as its own objects. */
+function hostStore() {
+  const kept = new Set<unknown>();
+  const own = new Map(['a', 'b', 'c'].map((id) => [id, { id }]));
+  const store = new TextureStore({ roots: () => kept, has: (node) => [...own.values()].includes(node as { id: string }) });
+  const textures: RuntimeTextureStore = {
+    begin: (id, label, gpu, inputs) => store.begin(own.get(id), label, gpu, inputs),
+    addRoots: (roots) => store.addRoots(roots),
+  };
+  return { kept, store, textures };
 }
 
 describe('texture wires in the runtime', () => {
@@ -97,5 +116,55 @@ describe('texture wires in the runtime', () => {
     const last = out('c')!;
     await graph.dispose();
     expect(textureAlive(last)).toBe(false);
+  });
+
+  it('leaves a returned texture alive after dispose when the host supplies the store', async () => {
+    const { kept, store, textures } = hostStore();
+    const { graph, out } = await load({ textures });
+    expect((await graph.run()).diagnostics).toEqual([]);
+    const [inner, last] = [out('a')!, out('c')!];
+    // Nothing in the host reaches them yet: the open graph keeps them.
+    store.collect();
+    expect([textureAlive(inner), textureAlive(last)]).toEqual([true, true]);
+    kept.add(last);
+    await graph.dispose();
+    expect([textureAlive(inner), textureAlive(last)]).toEqual([false, true]);
+    kept.clear();
+    store.collect();
+    expect(textureAlive(last)).toBe(false);
+  });
+
+  it('carries a held texture over the gap between dispose and the host keeping it', async () => {
+    const { store, textures } = hostStore();
+    const { graph, out } = await load({ textures });
+    await graph.run();
+    const last = out('c')!;
+    const release = holdTexture(last);
+    await graph.dispose();
+    store.collect();
+    expect(textureAlive(last)).toBe(true);
+    release();
+    store.collect();
+    expect(textureAlive(last)).toBe(false);
+  });
+
+  it('recycles across graphs that share a supplied store', async () => {
+    const { kept, store, textures } = hostStore();
+    const gpu = fakeGpu();
+    const made: number[] = [];
+    for (let run = 0; run < 4; run++) {
+      const { graph, out } = await load({ textures, gpu });
+      await graph.run();
+      kept.clear();
+      kept.add(out('c'));
+      await graph.dispose();
+      made.push(gpu.device.createTexture.mock.calls.length);
+    }
+    // Without the shared store every run would make its three textures again.
+    expect(made[3]).toBeLessThan(12);
+    store.dispose();
+    kept.clear();
+    store.collect();
+    expect(gpu.destroyed()).toBe(made[3]);
   });
 });

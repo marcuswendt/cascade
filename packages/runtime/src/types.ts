@@ -1,4 +1,5 @@
 import type { GpuRuns } from "./gpuRuns.js";
+import type { RuntimeTextureStore } from "./textures.js";
 import type {
   AssetCapability,
   AssetRef,
@@ -363,6 +364,15 @@ export interface CreateRuntimeOptions {
    * (see `gpuRuns.ts`). Unset, every node cooks on its own kernels.
    */
   readonly gpuRuns?: GpuRuns;
+  /**
+   * The store for textures on wires, when one must outlive the graph that made
+   * it. The graph's values keep their textures until it is disposed; after that
+   * only what the store's own `roots` reach, or `holdTexture` holds, stays. The
+   * host disposes the store, and hears of a lost device from the store's
+   * `onLost` in place of a `textures:lost` event. Unset, each graph has its own
+   * store and frees every texture it made when it is disposed.
+   */
+  readonly textures?: RuntimeTextureStore;
 }
 export interface CascadeRuntime {
   registerNode(registration: NodeRegistration): void;

@@ -17,7 +17,7 @@ import { DEFAULT_FPS, MIN_FRAME } from "./expressions/time.js";
 import { NO_GPU_RUNS, type GpuRunPlan } from "./gpuRuns.js";
 import { DEFAULT_GRAPH_SEED } from "./seed.js";
 import { AutoWriter } from "./autoCache.js";
-import { carriesTextures, hasTexturePorts, TextureStore } from "./textures.js";
+import { carriesTextures, hasTexturePorts, TextureStore, type RuntimeTextureStore } from "./textures.js";
 import type {
   CascadeDocument,
   GraphState,
@@ -99,7 +99,9 @@ export abstract class RuntimeGraphBase {
   /** What happens to a value a node hands over; see `RuntimeValuePolicy`. */
   protected readonly values: RuntimeValuePolicy;
   /** The textures on this graph's wires; absent when no node has a `texture` port. */
-  protected readonly textures: TextureStore | undefined;
+  protected readonly textures: RuntimeTextureStore | undefined;
+  /** Called when the graph closes: frees its own store, or lets go of the host's. */
+  protected readonly closeTextures: () => void;
   constructor(
     protected readonly host: RuntimeHost,
     protected readonly nodes: readonly RuntimeNode[],
@@ -113,13 +115,22 @@ export abstract class RuntimeGraphBase {
   ) {
     this.values = execution.values;
     this.byId = new Map(nodes.map((node) => [node.id, node]));
-    this.textures = nodes.some((node) => hasTexturePorts(node.definition))
-      ? new TextureStore({
+    this.textures = undefined;
+    this.closeTextures = () => {};
+    if (nodes.some((node) => hasTexturePorts(node.definition))) {
+      if (execution.textures) {
+        this.textures = execution.textures;
+        this.closeTextures = execution.textures.addRoots(() => this.textureRoots());
+      } else {
+        const own = new TextureStore({
           roots: () => this.textureRoots(),
           has: (maker) => this.byId.has(maker as string),
           onLost: (makers) => this.emit({ type: "textures:lost", nodeIds: makers as string[] }),
-        })
-      : undefined;
+        });
+        this.textures = own;
+        this.closeTextures = () => own.dispose();
+      }
+    }
     const byInput = new Map<string, RuntimeConnection[]>();
     const byNode = new Map<string, RuntimeConnection[]>();
     const connectedInputs = new Set<string>();
