@@ -6,10 +6,12 @@
 import { misuse, outputValue, sameJson, sameValues } from "./runtimeValues.js";
 import { NO_GPU_RUNS, planGpuRuns, type GpuRunPlan } from "./gpuRuns.js";
 import { nodeSeed } from "./seed.js";
+import { drawnOn, isOffKey } from "./drawnOn.js";
+import { optionalGpu } from "./gpu.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
-import { isRemote } from "./runtimePreflight.js";
+import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import { isLoopContainer, nearestBox, nearestLoop } from "./runtimeTopology.js";
 import { textureAlive, texturesIn } from "./textures.js";
 import { noCachePlan } from "./runtimeTypes.js";
@@ -80,6 +82,13 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         nodeId: connection.source.nodeId,
         output: connection.source.outputName,
       }));
+    // Asked before anything cooks, as the keys are: a node that draws on the card when there is one.
+    const drawn = new Map<string, string>();
+    for (const node of ordered) {
+      if (!node.definition.optionalCapabilities?.includes("gpu")) continue;
+      node.plannedOn = drawnOn(await optionalGpu(capabilitiesFor(this.host, node).gpu, node.id));
+      drawn.set(node.id, `${node.plannedOn}@${node.definition.version ?? 1}`);
+    }
     for (const node of this.nodes) {
       let sources = Object.keys(node.definition.inputs ?? {}).flatMap((name) => wires(node.id, name, name));
       let inputs = node.inputs;
@@ -100,6 +109,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         inputs,
         seed: nodeSeed(this.seed, node.id),
         sources,
+        ...(drawn.has(node.id) ? { drawn: drawn.get(node.id) } : {}),
         stateful: isLoopContainer(node) || insideLoop.has(node.id) || triggerPort(node),
       });
     }
@@ -155,7 +165,8 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       outputValue(value, { type: "any" }, `${node.id}.cache`, this.values);
     const info = plan.info.get(node.id);
     // Only the main order is planned: a cache in a loop body has no key, and its value changes every pass.
-    const off = plan.off.get(node.id) ?? (info ? undefined : "it is inside a loop, which runs it once per pass");
+    const off = plan.off.get(node.id) ?? (!info ? "it is inside a loop, which runs it once per pass"
+      : this.offKey(node.id, info.cone) ? "a node upstream did not draw as the key says (the graphics card failed or changed)" : undefined);
     if (off !== undefined || !info) {
       pending.set("cache", status({ state: "off", cached: false, mode, reason: off }));
       return;
@@ -190,6 +201,11 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       if ((error as { code?: string }).code !== "cache/unstorable") throw error;
       pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: (error as Error).message }));
     }
+  }
+
+  /** Whether a node, or one its key is built from, drew otherwise than the key says: nothing is stored then. */
+  protected offKey(id: string, cone: readonly string[]): boolean {
+    return [id, ...cone].some((one) => isOffKey(this.byId.get(one)));
   }
 
   /**

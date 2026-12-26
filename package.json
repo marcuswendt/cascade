@@ -99,6 +99,10 @@
       "types": "./dist/runtime/geometry/shade.d.ts",
       "default": "./dist/runtime/geometry/shade.js"
     },
+    "./runtime/draw-gpu": {
+      "types": "./dist/runtime/geometry/gpu/index.d.ts",
+      "default": "./dist/runtime/geometry/gpu/index.js"
+    },
     "./runtime/scene": {
       "types": "./dist/runtime/scene/index.d.ts",
       "default": "./dist/runtime/scene/index.js"

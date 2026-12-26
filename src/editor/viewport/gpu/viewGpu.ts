@@ -8,10 +8,9 @@
  */
 import type { Camera, Geometry } from '@cascade/contracts';
 import {
-  createViewRenderer, isSolid, packCopies, packFaces, packLines, packShape,
+  createViewRenderer, hasShadedFaces, isSolid, packCopies, packFaces, packLines, packShape,
   type LineStyle, type ShapeFacts, type ShapeMesh, type ShapePack, type ViewLayer,
 } from '@cascade/runtime/draw-gpu';
-import { surfaceFaces } from '@cascade/runtime/shade';
 import { studioCapabilities } from '@/nodes/definition/projectDefinition';
 import type { GpuHost } from '../../../../packages/runtime/src/gpu.js';
 
@@ -62,12 +61,6 @@ interface KeptShape extends ShapeMesh {
 
 const bytesOf = (...packs: (object | undefined)[]): number =>
   packs.reduce<number>((sum, pack) => sum + Object.values(pack ?? {}).reduce<number>((all, part) => all + (ArrayBuffer.isView(part) ? part.byteLength : 0), 0), 0);
-
-/** Whether software would shade any of it. */
-function shaded(geometry: Geometry): boolean {
-  if ((geometry.point.P?.size ?? 0) > 2 && surfaceFaces(geometry)) return true;
-  return !!geometry.packed && isSolid(geometry) && geometry.packed.shapes.some((shape) => surfaceFaces(shape));
-}
 
 let failed = false;
 
@@ -175,7 +168,7 @@ function viewOf(
 
   return {
     draw({ camera, grid, layers, style, dots = false, faces: count = 0, version }) {
-      if (failed || layers.some((geometry) => tooLarge.has(geometry)) || !layers.some(shaded)) {
+      if (failed || layers.some((geometry) => tooLarge.has(geometry)) || !layers.some(hasShadedFaces)) {
         dropAll();
         return false;
       }

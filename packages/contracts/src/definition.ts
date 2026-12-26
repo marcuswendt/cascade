@@ -511,6 +511,13 @@ export interface NodeExecutionContext<D extends NodeDefinition> {
   readonly signal: CascadeAbortSignal;
   readonly progress: ProgressReporter;
   /**
+   * Says that this cook's outputs are not what its cache key says they are, so
+   * neither they nor anything made from them is stored. For a node with an
+   * optional gpu whose graphics card failed it, and which drew without one. A
+   * host with no cache leaves it out.
+   */
+  readonly doNotCache?: () => void;
+  /**
    * This node's seed, derived from the graph's `seed` and the node id
    * (`nodeSeed` in `@cascade/runtime`). Every host computes it the same way,
    * so a seeded node draws the same thing headless and in Studio. Pass it on

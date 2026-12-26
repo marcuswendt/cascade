@@ -64,6 +64,9 @@ export interface RuntimeNode {
   /** Pass inputs through instead of cooking. Only ever true with `texture` outputs, so no older graph changes. */
   readonly bypassed: boolean;
   execute?: NodeExecute;
+  /** With an optional gpu: how this run's cache keys say it draws, and how its outputs were drawn. See `drawnOn.ts`. */
+  plannedOn?: string;
+  drew?: string;
   /** What the last execution saw, for `run({ reuse: true })`. */
   lastCook?: { readonly inputs: readonly unknown[]; readonly props: readonly unknown[] };
 }

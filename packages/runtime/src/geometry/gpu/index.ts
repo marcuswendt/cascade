@@ -6,5 +6,6 @@
 export { createImageRenderer, type ImageOptions, type ImageRenderer } from './drawImage.js';
 export { isSolid, packCopies, packShape, type ShapeFacts, type ShapePack } from './packCopies.js';
 export { packFaces } from './packFaces.js';
+export { hasShadedFaces } from './shaded.js';
 export { packLines, type LineStyle } from './packLines.js';
 export { createViewRenderer, type ShapeMesh, type ViewLayer } from './viewRenderer.js';

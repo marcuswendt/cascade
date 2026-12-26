@@ -252,6 +252,9 @@ export const renderDefinition = {
   icon: "Camera",
   runsOn: "portable",
   capabilities: ["assets"],
+  optionalCapabilities: ["gpu"],
+  // 2: shaded scenes are drawn on the graphics card where there is one.
+  version: 2,
   inputs: {
     /**
      * A scene, or a geometry — `geometry` widens to `scene`, so wiring a

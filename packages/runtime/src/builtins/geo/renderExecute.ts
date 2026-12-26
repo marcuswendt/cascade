@@ -6,6 +6,7 @@ import {
   renderToPng,
   type DrawingSurface,
 } from "../../geometry/render.js";
+import { drawOnCard } from "./renderCard.js";
 import type { renderDefinition } from "./definitions.js";
 
 /**
@@ -22,11 +23,12 @@ import type { renderDefinition } from "./definitions.js";
  * a file; a node produces a value other nodes consume, and the second is the
  * whole point of the graph.
  *
- * `portable` with only `assets`, like `SvgExport`: both hosts supply
- * `OffscreenCanvas`, so nothing here needs a GPU. The plan argues for the CPU
- * path first on the grounds that this vault's work is lines and a node that
- * runs in every host — including CI — is worth more than one that is faster in
- * one.
+ * `portable`, needing only `assets`: both hosts supply `OffscreenCanvas`, and
+ * software draws everything, so it runs in every host including CI. Where the
+ * host has a graphics card (`optionalCapabilities`), shaded scenes are drawn on
+ * it instead, with slightly different edges. The runtime's cache keys say which.
+ * Bump the definition's `version` with every change to the picture, the card's
+ * included: its drawing code is loaded on demand and so is in no key.
  */
 /**
  * The one host assumption, and it lives here rather than in the renderer.
@@ -69,11 +71,9 @@ export async function executeRender(
     );
   }
 
-  // Loaded here so that the rasteriser stays out of Studio's first paint.
-  const { packedLayer, solidShader } = await import("../../geometry/shade.js");
-  const surface = renderScene(scene.geometry, {
+  const options = {
     camera,
-    size: [props.size[0], props.size[1]],
+    size: [props.size[0], props.size[1]] as [number, number],
     ...(props.background[3] > 0 ? { background: props.background } : {}),
     stroke: props.stroke,
     strokeWidth: props.strokeWidth,
@@ -81,9 +81,23 @@ export async function executeRender(
     pointRadius: props.pointRadius,
     drawPoints: props.drawPoints,
     surface: hostSurface,
-    shade: solidShader(props.fill),
-    copies: packedLayer,
-  });
+  };
+  let surface: DrawingSurface | undefined;
+  const { gpu } = context.capabilities;
+  if (gpu) {
+    try {
+      surface = await drawOnCard(gpu, scene.geometry, { ...options, fill: props.fill });
+    } catch (error) {
+      // Software's picture from a host with a card: it must not be kept under the card's key.
+      context.doNotCache?.();
+      (globalThis as { console?: { warn(message: string): void } }).console?.warn(`cascade.geo.Render drew in software: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  if (!surface) {
+    // Loaded here so that the rasteriser stays out of Studio's first paint.
+    const { packedLayer, solidShader } = await import("../../geometry/shade.js");
+    surface = renderScene(scene.geometry, { ...options, shade: solidShader(props.fill), copies: packedLayer });
+  }
 
   const bytes = await renderToPng(surface);
   const asset = await context.capabilities.assets.write(

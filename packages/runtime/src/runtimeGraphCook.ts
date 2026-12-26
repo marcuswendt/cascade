@@ -7,6 +7,7 @@ import { selectBundleFields, type JsonValue, type NodeCapabilityName, type Trigg
 import { LoopPassError } from "./error.js";
 import { outputValue, runtimeError, settle, snapshot } from "./runtimeValues.js";
 import { gpuLimitShortfall, isGpuHost, optionalGpu } from "./gpu.js";
+import { drawnOn, OFF_KEY } from "./drawnOn.js";
 import { nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
@@ -91,6 +92,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     this.emit({ type: "node:start", runId, nodeId: node.id });
     const autoHit = this.cachePlan.auto.hits.get(node.id);
     if (autoHit) {
+      node.drew = node.plannedOn;
       // Every output this node set last time comes off disk; the node does not cook.
       const stored = (autoHit.value as { outputs: Record<string, unknown> }).outputs;
       for (const [name, value] of Object.entries(stored)) {
@@ -329,7 +331,8 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     if (node.definition.optionalCapabilities?.includes("gpu")) {
       const gpu = await optionalGpu(capabilitiesFor(this.host, node).gpu, node.id);
       if (gpu) capabilityEntries.push(["gpu", gpu]);
-    }
+      node.drew = drawnOn(gpu);
+    } else node.drew = undefined;
     const capabilities = Object.freeze(Object.fromEntries(capabilityEntries));
     const props = Object.freeze({ ...node.props });
     const progress = {
@@ -363,6 +366,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       capabilities,
       signal,
       progress,
+      doNotCache: () => { node.drew = OFF_KEY; },
       seed,
       // Fresh per cook: a node that draws N numbers draws the same N each time.
       random: seededRandom(seed),
@@ -401,7 +405,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     // A fused tail never enters the cache: GPU pixels are not the libvips reference.
     // Nor does a texture (a Switch passing one on): its maker cooks again.
     const wired = !!this.textures && [...pendingData.values()].some((value) => texturesIn(value).length > 0);
-    if (!fusedRun && !wired && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs) {
+    if (!fusedRun && !wired && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs && !this.offKey(node.id, autoKey.cone)) {
       const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
       this.cachePlan.auto.writes.push(write);
       if (!signal.aborted) this.autoWriter?.add(write);
