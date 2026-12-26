@@ -2142,6 +2142,7 @@
       recordHistory();
       return newNode;
     }
+    host.nodeAdded?.(graph, newNode, nodeType);
 
     // Auto-connect previously selected nodes and annotations to the new node
     const previouslySelectedNodes = previouslySelectedNodeIds
@@ -2163,8 +2164,8 @@
     
     // Pan canvas to center on the new node
     // Convert node position to screen coordinates
-    const nodeScreenX = centerX * internalTransform.zoom + internalTransform.x;
-    const nodeScreenY = centerY * internalTransform.zoom + internalTransform.y;
+    const nodeScreenX = newNode.position.x * internalTransform.zoom + internalTransform.x;
+    const nodeScreenY = newNode.position.y * internalTransform.zoom + internalTransform.y;
     
     // Calculate how much to pan to center the node
     const panX = viewportCenterX - nodeScreenX;

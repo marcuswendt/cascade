@@ -18,6 +18,7 @@ import { adaptModule } from '@/nodes/definition/projectDefinition';
 import { getPortColor, DATA_TYPE_COLORS } from '@/utils/portColors';
 import { studioMode } from './editorMode';
 import { StudioGraphController } from './StudioGraphController';
+import { addStartingNodes } from './startingNodes';
 import { graphStructure } from './stores/graphStructure';
 import { bumpNodeMotion, nodeMotion } from './stores/nodeMotion';
 import { ensureNodePreviewSetting, nodePreviews } from './stores/nodePreview';
@@ -59,6 +60,7 @@ export const studioCanvasHost: CanvasHost = {
   createGraph: () => new Graph(),
   createController: (getGraph) => new StudioGraphController(getGraph),
   recordHistory: recordSnapshotImmediate,
+  nodeAdded: addStartingNodes,
   setSelectedNodeIds,
   isSuspended: () => get(studioMode) === 'editor',
   ownsKeyboard: (scope) => ownsKeyboard(scope),

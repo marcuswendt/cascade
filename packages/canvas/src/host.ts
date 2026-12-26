@@ -128,6 +128,8 @@ export interface CanvasHost {
   createController(getGraph: () => Graph): CanvasController;
   /** Record an undo step for the document as it is now. */
   recordHistory(graph: Graph, selectedNodeId: string | null, selectedAnnotation: string | null): void;
+  /** Add what a node just put on the canvas starts with. Same undo step, before the selection is wired in. */
+  nodeAdded?(graph: Graph, node: Node, type: string): void;
   /** Publish the canvas selection to the rest of the app. */
   setSelectedNodeIds(ids: string[]): void;
   /** True while the canvas is mounted but hidden (keyboard goes elsewhere). */
