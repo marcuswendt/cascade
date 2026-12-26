@@ -53,9 +53,9 @@
  * allocate.
  */
 
-/** Position attribute name, by convention rather than by privilege. */
 import { checkVolume, volumeFromJson, volumeToJson, type Volume, type VolumeJson } from "./volume.js";
 
+/** Position attribute name, by convention rather than by privilege. */
 export const POSITION_ATTRIBUTE = "P";
 
 const ATTRIBUTE_LEVELS = [
