@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Geometry, StringAttribute } from '../packages/contracts/src/index.js';
 import {
-  analyseMesh, booleanGeometry, boxGeometry, clipGeometry, createStringAttribute, GeometryBuilder, mergeGeometries, polyExtrude, readString, revolveGeometry, setAttribute, setGroup, transform3DMatrix, transformGeometry3D, tubeGeometry,
+  analyseMesh, booleanGeometry, boxGeometry, clipGeometry, createStringAttribute, GeometryBuilder, mergeGeometries, polyExtrude, readString, revolveGeometry, setAttribute, setGroup, sphereGeometry, transform3DMatrix, transformGeometry3D, tubeGeometry,
   type SolidOperation,
 } from '../packages/runtime/src/geometry/index.js';
 import { solidKernel } from '../src/nodes/geo/manifoldKernel.js';
@@ -81,6 +81,15 @@ describe('Boolean', () => {
     expect(await volume(cook('subtract', block, merge(hollow, box([0.5, 0.5, 0.5]))))).toBeCloseTo(64 - 7 - 0.125, 10);
     expect(await volume(cook('subtract', block, merge(hollow, box([1, 1, 1], [0.5, 0, 0]))))).toBeCloseTo(64 - 7 - 0.5, 10);
   });
+
+  // Testing each point of the cavity against the whole shell took over 10 s here.
+  it('cuts a finely divided hollow solid in good time, and refuses a cavity that pokes out', async () => {
+    const ball = (radius: number, x = 0) => sphereGeometry({ radius: [radius, radius, radius], center: [x, 0, 0], rows: 96, columns: 192 });
+    const [outer, inner] = [ball(1), ball(0.8)];
+    const whole = analyseMesh(outer).volume! - analyseMesh(inner).volume!;
+    expect(await volume(cook('subtract', merge(outer, flipped(inner)), box([4, 4, 2], [0, 0, 1])))).toBeCloseTo(whole / 2, 6);
+    await expect(cook('subtract', merge(outer, flipped(ball(0.8, 0.5))), b)).rejects.toThrow(/Input A has a cavity that no single part holds/);
+  }, 5000);
 
   it('triangulates concave faces', async () => {
     const arrow = prism([[0, 0], [2, 1], [4, 0], [2, 4]]);

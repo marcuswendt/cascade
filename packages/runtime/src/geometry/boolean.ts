@@ -5,6 +5,7 @@ import { faceAreaVector, positionReader } from "./faces.js";
 import { mergeGeometries } from "./merge.js";
 import { requireSolid, windingNumber, type MeshAnalysis } from "./meshCheck.js";
 import type { SolidKernel, SolidMesh, SolidOperation } from "./solidKernel.js";
+import { surfaceSearch, type SurfaceSearch } from "./surface.js";
 
 type Point2 = readonly [number, number];
 type Point3 = [number, number, number];
@@ -252,11 +253,18 @@ function shellOwners(geometry: Geometry, { parts, partOfPrimitive }: MeshAnalysi
   const position = positionReader(geometry);
   const at = (point: number): Point3 => [position(point, 0), position(point, 1), position(point, 2)];
   const { vertexPoints, offsets } = geometry.topology;
+  const searches: SurfaceSearch[] = [];
   return parts.map((part, index) => {
     if (!part.cavity) return index;
-    const points = new Set<number>();
+    const beside = new Map<number, Set<number>>();
     partOfPrimitive.forEach((of, primitive) => {
-      if (of === index) for (let v = offsets[primitive]!; v < offsets[primitive + 1]!; v += 1) points.add(vertexPoints[v]!);
+      if (of !== index) return;
+      let last = vertexPoints[offsets[primitive + 1]! - 1]!;
+      for (let v = offsets[primitive]!; v < offsets[primitive + 1]!; v += 1) {
+        const point = vertexPoints[v]!;
+        for (const [from, to] of [[last, point], [point, last]] as const) beside.set(from, (beside.get(from) ?? new Set()).add(to));
+        last = point;
+      }
     });
     const holder = parts
       .map((_, shell) => shell)
@@ -265,12 +273,44 @@ function shellOwners(geometry: Geometry, { parts, partOfPrimitive }: MeshAnalysi
       .sort((x, y) => parts[x]!.volume! - parts[y]!.volume!)
       .find((shell) => {
         const chosen = parts.map((_, i) => i === shell);
-        return [...points].every((point) => windingNumber(geometry, partOfPrimitive, chosen, at, at(point)) > 0.499);
+        const search = searches[shell] ??= surfaceSearch(geometry, Uint8Array.from(partOfPrimitive, (of) => (of === shell ? 1 : 0)));
+        return allInside(beside, at, search, (point) => windingNumber(geometry, partOfPrimitive, chosen, at, at(point)) > 0.499);
       });
     if (holder === undefined)
-      geometryError("not-solid", `${what} has a cavity that no single part holds, near (${at([...points][0]!).join(", ")}).`);
+      geometryError("not-solid", `${what} has a cavity that no single part holds, near (${at([...beside.keys()][0]!).join(", ")}).`);
     return holder;
   });
+}
+
+/**
+ * Whether every point is inside a shell. `inside` reads the whole shell, so it
+ * is asked once for all points joined by edges too short to reach the shell:
+ * nothing can cross it on the way from one to the next.
+ */
+function allInside(beside: ReadonlyMap<number, ReadonlySet<number>>, at: (point: number) => Point3, shell: SurfaceSearch, inside: (point: number) => boolean): boolean {
+  const length = (from: number, to: number): number => {
+    const [a, b] = [at(from), at(to)];
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  };
+  const clear = new Map<number, number>();
+  for (const [point, others] of beside) {
+    const longest = [...others].reduce((most, other) => Math.max(most, length(point, other)), 0);
+    clear.set(point, (shell.nearest(at(point), longest)?.distance ?? Infinity) * (1 - 1e-9));
+  }
+  const known = new Set<number>();
+  for (const start of beside.keys()) {
+    if (known.has(start)) continue;
+    if (!inside(start)) return false;
+    known.add(start);
+    const open = [start];
+    for (let point = open.pop(); point !== undefined; point = open.pop())
+      for (const other of beside.get(point)!)
+        if (!known.has(other) && length(point, other) < Math.max(clear.get(point)!, clear.get(other)!)) {
+          known.add(other);
+          open.push(other);
+        }
+  }
+  return true;
 }
 
 /** Every face as triangles, by vertex. */
