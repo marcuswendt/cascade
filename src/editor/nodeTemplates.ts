@@ -4,6 +4,7 @@ import { imageLibrary } from '@/nodes/image/library';
 import { coreLibrary } from '@/nodes/core/library';
 import { geoLibrary } from '@/nodes/geo/library';
 import { popLibrary } from '@/nodes/pop/library';
+import { sceneLibrary } from '@/nodes/scene/library';
 import { assertLibrary } from '@/nodes/assert/library';
 import type { Library, NodeTemplate } from '@/types/library.types';
 
@@ -35,6 +36,7 @@ export const nodeLibraries: Library[] = [
   coreLibrary,
   geoLibrary,
   popLibrary,
+  sceneLibrary,
   imageLibrary,
   assertLibrary
 ];

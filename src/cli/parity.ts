@@ -252,6 +252,7 @@ async function cookStudio(file: string, document: unknown, node: string | undefi
     import('../nodes/core/definitions.js'),
     import('../nodes/math/index.js'),
     import('../nodes/pop/index.js'),
+    import('../nodes/scene/index.js'),
     import('../nodes/geo/index.js'),
   ]);
   registerStandardNodes();
