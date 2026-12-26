@@ -13,7 +13,7 @@ import { createRuntime } from '../../../packages/runtime/src/runtime.js';
 import type { CascadeDocument, DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
-import { LoopCook, LoopMemberError, loopMembers } from '../loopBoxes.js';
+import { LoopCook, LoopMemberError, loopAbove, loopMembers } from '../loopBoxes.js';
 import type { Node } from '../Node.js';
 
 /** What Studio attached to a node: see `attachDefinition`. */
@@ -49,13 +49,42 @@ function standIn(moduleId: string, value: unknown): DefinitionNodeRegistration {
   };
 }
 
+/**
+ * A bypassed node as Studio shows it: an output takes the input of its own name
+ * and type, or nothing. Textures go by the runtime's own bypass, which only
+ * covers nodes that make one. It needs nothing the node needed to cook.
+ */
+function bypassed(node: Node, { registration }: AttachedDefinition): DefinitionNodeRegistration {
+  const dataPorts = <P extends { readonly kind: string }>(ports: Readonly<Record<string, P>> | undefined) =>
+    Object.fromEntries(Object.entries(ports ?? {}).filter(([, port]) => port.kind === 'data'));
+  const inputs = dataPorts(registration.definition.inputs) as Record<string, { type: string; variadic?: boolean }>;
+  const outputs = dataPorts(registration.definition.outputs) as Record<string, { type: string }>;
+  const passed = Object.keys(outputs).filter(name => inputs[name]?.type === outputs[name].type && !inputs[name].variadic);
+  return {
+    kind: 'definition-v1',
+    moduleId: `bypassed:${node.id}`,
+    definition: { apiVersion: 1, runsOn: 'portable', inputs, outputs } as unknown as NodeDefinition,
+    loadExecute: async () => context => {
+      const from = context.inputs as Record<string, unknown>;
+      const to = context.outputs as unknown as Record<string, { set(value: unknown): void }>;
+      for (const name of passed) if (from[name] !== undefined) to[name].set(from[name]);
+    },
+  };
+}
+
+/** Whether a bypassed box between `node` and `box` keeps it from cooking. */
+function isShutOff(node: Node, box: Node): boolean {
+  for (let above = loopAbove<Node>(node); above && above !== box; above = loopAbove<Node>(above)) if (above.bypass) return true;
+  return false;
+}
+
 export async function cookLoopBox(
   box: Node,
   graph: GraphHost<Node>,
   attachedTo: (node: Node) => AttachedDefinition | undefined,
 ): Promise<LoopCook<Node>> {
   const signal = box.cookSignal;
-  const members = loopMembers<Node>(box);
+  const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box));
   await Promise.all(members.map(member => member.moduleLoading));
   signal?.throwIfAborted();
 
@@ -66,8 +95,9 @@ export async function cookLoopBox(
 
   for (const node of inside.values()) {
     const attached = attachedTo(node);
-    const moduleId = moduleIdOf(node, attached);
-    const registration = attached?.registration ?? builtinNodeRegistration(moduleId);
+    const off = node.bypass && attached ? bypassed(node, attached) : undefined;
+    const moduleId = off?.moduleId ?? moduleIdOf(node, attached);
+    const registration = off ?? attached?.registration ?? builtinNodeRegistration(moduleId);
     if (!registration) throw new LoopMemberError(node, new Error(`${moduleId} cannot run inside a loop: it is not a definition-v1 node`));
     registrations.set(moduleId, registration);
 
@@ -78,6 +108,7 @@ export async function cookLoopBox(
       .map(([name, value]) => [name, { value }]));
     const inputs: Record<string, unknown> = {};
     node.inputs.forEach((port, index) => {
+      if (off && port.portType === 'trigger') return;
       const name = portName(node, 'input', index);
       if (!port.connections.length && port.value !== undefined && port.value !== null) inputs[name] = port.value;
       for (const { from } of port.connections) {
@@ -85,6 +116,7 @@ export async function cookLoopBox(
         const at = source?.outputs.findIndex(output => output.id === from.portId) ?? -1;
         if (!source || at < 0) continue;
         if (inside.has(source.id)) {
+          if (source.bypass && source.outputs[at].portType === 'trigger') continue;
           wires.push([[source.id, at, portName(source, 'output', at)], [node.id, index, name]]);
           continue;
         }
@@ -102,7 +134,7 @@ export async function cookLoopBox(
       id: node.id,
       module: moduleId,
       ...(node !== box && node.parent ? { parent: node.parent.id } : {}),
-      ...(node.bypass ? { bypass: true } : {}),
+      ...(off ? { bypass: true } : {}),
       inputs,
       props,
     });

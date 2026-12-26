@@ -253,4 +253,83 @@ describe('a Feedback box in Studio and in the runtime', () => {
     expect(outputs(graph)).toEqual(before);
     expect(unsettled(graph)).toEqual([]);
   });
+
+  /** Moves a grid along x each step, then along y with a node that can be bypassed. */
+  const twoMoves = (rest: object): [Entry[], Wire[]] => [[
+    { id: 'grid', module: 'cascade.geo.Grid' },
+    loop({ steps: 3 }),
+    within('previous', 'cascade.core.Previous'),
+    within('along', 'cascade.geo.Transform', { inputs: { translate: [1, 0, 0] } }),
+    within('up', 'cascade.geo.Transform', { inputs: { translate: [0, 1, 0] }, ...rest }),
+    within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+  ], [
+    wire('grid', 'geometry', 'loop', 'initial'),
+    wire('previous', 'value', 'along', 'geometry'),
+    wire('along', 'geometry', 'up', 'geometry'),
+    wire('up', 'geometry', 'out', 'input'),
+  ]];
+
+  it('passes through a bypassed node, and back', async () => {
+    const graph = await open(...twoMoves({}));
+    const moved = output(graph, 'loop', 'result');
+    graph.getNode('up')!.setBypass(true);
+    await cook(graph);
+    expect(unsettled(graph)).toEqual([]);
+    // The runtime cooks a bypassed node that makes no texture, so standing still says the same there.
+    const [nodes, wires] = twoMoves({ inputs: { translate: [0, 0, 0] } });
+    const expected = await headless(nodes, wires, outputs(graph));
+    expect(expected.loop.result).not.toEqual(moved);
+    expect(output(graph, 'loop', 'result')).toEqual(expected.loop.result);
+    expect(output(graph, 'up', 'geometry')).toEqual(output(graph, 'along', 'geometry'));
+    graph.getNode('up')!.setBypass(false);
+    await cook(graph);
+    expect(output(graph, 'loop', 'result')).toEqual(moved);
+  });
+
+  it('gives a bypassed node with nothing to pass on no value', async () => {
+    const [nodes, wires] = wiredFromOutside(3);
+    const graph = await open([
+      ...nodes, within('aside', 'cascade.core.Remap', { inputs: { ...remap, value: 1 }, bypass: true }),
+    ], wires);
+    expect(unsettled(graph)).toEqual([]);
+    expect(output(graph, 'aside', 'result')).toBeUndefined();
+  });
+
+  it('blames the node that cannot work without the value a bypass took away', async () => {
+    const [nodes, wires] = wiredFromOutside(3);
+    const graph = await open([
+      ...nodes,
+      within('aside', 'cascade.core.Remap', { inputs: { ...remap, value: 1 }, bypass: true }),
+      within('after', 'cascade.core.Remap', { inputs: remap }),
+    ], [...wires, wire('aside', 'result', 'after', 'value')]);
+    expect(graph.getNode('after')!.error?.message).toContain('result is not a valid float');
+    expect(graph.getNode('aside')!.error).toBeNull();
+  });
+
+  it('leaves out the contents of a bypassed inner box', async () => {
+    const graph = await open([
+      loop({ initial: 1, steps: 2 }),
+      within('previous', 'cascade.core.Previous'),
+      within('body', 'cascade.core.Remap', { inputs: remap }),
+      within('inner', 'cascade.core.Feedback', { inputs: { steps: 3 }, bypass: true }),
+      { id: 'innerPrevious', module: 'cascade.core.Previous', parent: 'inner' } as Entry,
+      { id: 'innerOut', module: 'cascade.core.Output', parent: 'inner', props: { outputIndex: 0 } } as Entry,
+      within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [
+      wire('previous', 'value', 'body', 'value'),
+      wire('body', 'result', 'inner', 'initial'),
+      wire('innerPrevious', 'value', 'innerOut', 'input'),
+      wire('body', 'result', 'out', 'input'),
+    ]);
+    const cooks = cooksOf(graph, 'loop');
+    await idle(graph);
+    expect(cooks.count).toBe(0);
+    expect(unsettled(graph)).toEqual([]);
+    expect(output(graph, 'loop', 'result')).toBe(7);
+    expect(output(graph, 'inner', 'result')).toBeUndefined();
+    graph.getNode('inner')!.setBypass(false);
+    await cook(graph);
+    expect(output(graph, 'inner', 'result')).toBe(7);
+    expect(output(graph, 'innerPrevious', 'value')).toBe(7);
+  });
 });
