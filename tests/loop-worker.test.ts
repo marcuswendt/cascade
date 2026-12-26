@@ -200,7 +200,7 @@ describe('the worker of a graph', () => {
     const port = graph.getNode('each')!.outputs[0];
     const set = port.setValue.bind(port);
     const seen: number[] = [];
-    port.setValue = (value: never) => { seen.push((value as Geometry).pointCount); return set(value); };
+    port.setValue = (value: Geometry) => { seen.push(value.pointCount); return set(value); };
     edit(graph, 'cells', 'rows', 5);
     const first = graph.execute().catch(() => {});
     while (runs() < 2) await new Promise(resolve => setTimeout(resolve, 0));

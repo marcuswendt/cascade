@@ -71,7 +71,7 @@ export type LoopResult =
 /** The worker is gone. The loop it ran cooks on the page. */
 class WorkerGone extends Error {}
 
-export class LoopThread {
+class LoopThread {
   private worker: LoopWorkerPort | undefined;
   /** Goes with the worker: neither is any use without the other. */
   private crossing = new Crossing();
