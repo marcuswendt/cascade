@@ -140,9 +140,10 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
   if (
     value.container !== undefined &&
     value.container !== "subnet" &&
-    value.container !== "feedback"
+    value.container !== "feedback" &&
+    value.container !== "foreach"
   )
-    add("invalid-container", "container must be subnet or feedback", "container");
+    add("invalid-container", "container must be subnet, feedback or foreach", "container");
   if (value.source !== undefined && value.source !== "live")
     add("invalid-source", "source must be \"live\" when present", "source");
   if (value.ioBound !== undefined && typeof value.ioBound !== "boolean")

@@ -114,9 +114,9 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
        * happened to leave behind — which reads as a simulation that is one step
        * wrong rather than as a scheduling bug.
        */
-      const insideFeedback = this.feedbackDescendants();
+      const insideLoop = this.loopDescendants();
       const ordered = topological(this.nodes, this.connections).filter(
-        (node) => initial.includes(node) && !insideFeedback.has(node.id),
+        (node) => initial.includes(node) && !insideLoop.has(node.id),
       );
       /** Nodes that cooked in this run, for `reuse: "strict"`. */
       const cooked = new Set<string>();

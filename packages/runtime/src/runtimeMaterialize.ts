@@ -477,7 +477,8 @@ export function validateHierarchy(
       );
     if (
       parent.definition.container !== "subnet" &&
-      parent.definition.container !== "feedback"
+      parent.definition.container !== "feedback" &&
+      parent.definition.container !== "foreach"
     )
       misuse(
         "runtime/parent-not-container",

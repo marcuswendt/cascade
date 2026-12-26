@@ -8,9 +8,61 @@ export function integerProp(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) ? value : 0;
 }
 
+/** The loop container kinds: their children run once per step or piece, not in the main order. */
+export type LoopKind = "feedback" | "foreach";
+
+export function isLoopContainer(node: RuntimeNode): boolean {
+  return node.definition.container === "feedback" || node.definition.container === "foreach";
+}
+
+/**
+ * The loop-ownership lookup. The nearest loop container above `node`, of
+ * `kind` when given (passing through loops of the other kind), or of any kind.
+ * Walks `parent` today; a loop block (part 3) becomes a second source here.
+ */
+export function nearestLoop(
+  node: RuntimeNode,
+  byId: ReadonlyMap<string, RuntimeNode>,
+  kind?: LoopKind,
+): RuntimeNode | undefined {
+  const seen = new Set<string>([node.id]);
+  let parentId = node.parent;
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) return undefined;
+    if (isLoopContainer(parent) && (kind === undefined || parent.definition.container === kind))
+      return parent;
+    parentId = parent.parent;
+  }
+  return undefined;
+}
+
+/** Every node's nearest loop of any kind, by node id. Nodes with no loop above them are absent. */
+function loopOwners(nodes: readonly RuntimeNode[]): Map<string, string> {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const owners = new Map<string, string>();
+  for (const node of nodes) {
+    const owner = nearestLoop(node, byId);
+    if (owner) owners.set(node.id, owner.id);
+  }
+  return owners;
+}
+
+/** The loop containers around `id` from nearest outward, of any kind. `id` itself is not included. */
+function loopChain(id: string, owners: ReadonlyMap<string, string>): string[] {
+  const chain: string[] = [];
+  let owner = owners.get(id);
+  while (owner && !chain.includes(owner)) {
+    chain.push(owner);
+    owner = owners.get(owner);
+  }
+  return chain;
+}
+
 /** A node `cookConcurrently` never overlaps with another; see there. */
 export function cooksAlone(node: RuntimeNode): boolean {
-  if (node.definition.container === "feedback") return true;
+  if (isLoopContainer(node)) return true;
   if (node.definition.capabilities?.includes("gpu")) return true;
   const ports = [
     ...Object.values(node.definition.inputs ?? {}),
@@ -168,24 +220,13 @@ export function dataDependencies(
    * the same loop orders the children only. Projecting it onto that shared
    * container would create a false container-to-itself cycle.
    */
-  const parents = new Map(nodes.map((node) => [node.id, node.parent]));
-  const feedbackContainers = new Set(
-    nodes
-      .filter((node) => node.definition.container === "feedback")
-      .map((node) => node.id),
-  );
-  if (feedbackContainers.size) {
-    const feedbackLineage = (id: string): readonly string[] => {
-      const lineage: string[] = [];
-      const seen = new Set<string>();
-      let current: string | undefined = id;
-      while (current && !seen.has(current)) {
-        seen.add(current);
-        if (feedbackContainers.has(current)) lineage.push(current);
-        current = parents.get(current);
-      }
-      return lineage;
-    };
+  const owners = loopOwners(nodes);
+  const loopContainers = new Set(nodes.filter(isLoopContainer).map((node) => node.id));
+  if (loopContainers.size) {
+    const feedbackLineage = (id: string): readonly string[] => [
+      ...(loopContainers.has(id) ? [id] : []),
+      ...loopChain(id, owners),
+    ];
     const add = (sourceId: string, targetId: string): void => {
       if (sourceId === targetId) return;
       const dependency = { sourceId, targetId };

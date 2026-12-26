@@ -11,9 +11,19 @@ import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
 import { isRemote } from "./runtimePreflight.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
-import { integerProp, readsBundleFields, topological } from "./runtimeTopology.js";
+import { integerProp, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
 import { bypassTextures, carriesTextures, texturesIn, type TextureCook } from "./textures.js";
+
+/**
+ * One loop's body: the nodes it cooks per pass, in dependency order, and the
+ * output whose value is that pass's result. A box's result is its Output 0.
+ */
+export interface LoopBody {
+  readonly ownerId: string;
+  readonly nodes: readonly RuntimeNode[];
+  readonly result?: { readonly nodeId: string; readonly outputName: string };
+}
 
 type Enqueue = (nodeId: string, inputName: string, payload: JsonValue | undefined, source: TriggerEvent["source"]) => void;
 
@@ -400,6 +410,56 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
    * inside behave like nodes rather than like a list: wiring one into another
    * changes the order they apply in.
    */
+  private orderCache?: { readonly runId: string; readonly order: readonly RuntimeNode[] };
+
+  /** The main topological order, computed once per run: every loop body in the run reads it. */
+  protected orderFor(runId: string): readonly RuntimeNode[] {
+    if (this.orderCache?.runId !== runId)
+      this.orderCache = { runId, order: topological(this.nodes, this.connections) };
+    return this.orderCache.order;
+  }
+
+  /** A loop container's body: the nodes whose nearest loop is it, in order, and its Output 0. */
+  protected loopBody(owner: RuntimeNode, runId: string): LoopBody {
+    const nodes = this.orderFor(runId).filter(
+      (child) => nearestLoop(child, this.byId)?.id === owner.id,
+    );
+    const sink = nodes.find(
+      (child) =>
+        child.parent === owner.id &&
+        child.moduleId === "cascade.core.Output" &&
+        integerProp(child.props.outputIndex) === 0,
+    );
+    return {
+      ownerId: owner.id,
+      nodes,
+      result: sink ? { nodeId: sink.id, outputName: "output" } : undefined,
+    };
+  }
+
+  /**
+   * One pass of a loop body: cooks its nodes in order and returns the result's
+   * value. The loop keeps what carries between passes; this only runs the pass.
+   */
+  protected async runPass(
+    body: LoopBody,
+    runId: string,
+    signal: MutableAbortSignal,
+    enqueue: (
+      nodeId: string,
+      inputName: string,
+      payload: JsonValue | undefined,
+      source: TriggerEvent["source"],
+    ) => void,
+  ): Promise<unknown> {
+    for (const child of body.nodes) {
+      if (signal.aborted) break;
+      await this.executeNode(child, runId, signal, {}, enqueue);
+    }
+    if (!body.result) return undefined;
+    return this.requireNode(body.result.nodeId).outputs.get(body.result.outputName);
+  }
+
   protected async runFeedback(
     node: RuntimeNode,
     runId: string,
@@ -420,21 +480,12 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         `${node.id}.steps is not a finite number`,
       );
 
-    const children = topological(this.nodes, this.connections).filter(
-      (child) => this.enclosingFeedback(child) === node.id,
-    );
-
     // The step's result comes from the Output boundary at index 0, the same
-    // convention a subnet uses. Resolved before the loop so that a container
+    // convention a subnet uses. Checked before the loop so that a container
     // with no Output fails immediately rather than after simulating everything
     // and finding nothing to return.
-    const sink = children.find(
-      (child) =>
-        child.parent === node.id &&
-        child.moduleId === "cascade.core.Output" &&
-        integerProp(child.props.outputIndex) === 0,
-    );
-    if (steps > 0 && !sink)
+    const body = this.loopBody(node, runId);
+    if (steps > 0 && !body.result)
       throw runtimeError(
         "runtime/feedback-no-output",
         `${node.id} has no cascade.core.Output inside it, so a step has no result to carry. Add one and wire the step's result into it.`,
@@ -459,12 +510,9 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       for (let step = 0; step < steps; step += 1) {
         if (signal.aborted) break;
         this.feedbackState.set(node.id, { value: carried, step, history });
-        for (const child of children) {
-          if (signal.aborted) break;
-          await this.executeNode(child, runId, signal, {}, enqueue);
-        }
+        const value = await this.runPass(body, runId, signal, enqueue);
         if (signal.aborted) break;
-        carried = sink!.outputs.get("output");
+        carried = value;
         if (keep > 0) {
           history.push(carried);
           // Trimmed inside the loop rather than after it, so the peak memory is

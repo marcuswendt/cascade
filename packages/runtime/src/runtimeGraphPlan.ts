@@ -10,6 +10,7 @@ import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
 import { isRemote } from "./runtimePreflight.js";
+import { isLoopContainer, nearestLoop } from "./runtimeTopology.js";
 import { textureAlive, texturesIn } from "./textures.js";
 import { noCachePlan } from "./runtimeTypes.js";
 import type { CachePlan, RuntimeNode } from "./runtimeTypes.js";
@@ -71,7 +72,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     if (!caches.length && !candidates.some((candidate) => candidate.stores)) return plan;
     const triggerPort = (node: RuntimeNode) =>
       [...Object.values(node.definition.inputs ?? {}), ...Object.values(node.definition.outputs ?? {})].some((port) => port.kind === "trigger");
-    const insideFeedback = this.feedbackDescendants();
+    const insideLoop = this.loopDescendants();
     const views = new Map<string, CacheNodeView>();
     const wires = (id: string, name: string, as: string) =>
       (this.dataConnectionsByInput.get(`${id}\0${name}`) ?? []).map((connection) => ({
@@ -99,7 +100,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         inputs,
         seed: nodeSeed(this.seed, node.id),
         sources,
-        stateful: node.definition.container === "feedback" || insideFeedback.has(node.id) || triggerPort(node),
+        stateful: isLoopContainer(node) || insideLoop.has(node.id) || triggerPort(node),
       });
     }
     const keys = caches.length ? await keyCaches(views, caches.map((node) => node.id), store) : new Map<string, CacheKeyInfo>();
@@ -221,7 +222,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
   }
   protected reusable(node: RuntimeNode): boolean {
     const last = node.lastCook;
-    if (!last || this.isRemote(node) || node.definition.container === "feedback") return false;
+    if (!last || this.isRemote(node) || isLoopContainer(node)) return false;
     if (Object.values(node.definition.inputs ?? {}).some((input) => input.kind === "trigger")) return false;
     if (Object.values(node.definition.outputs ?? {}).some((output) => output.kind === "trigger")) return false;
     // A lost device took the pixels: the maker has to cook again.
@@ -251,39 +252,16 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         if (child.parent === node.id && child.moduleId === "cascade.core.Output") inputs.push(child.outputs.get("output"));
     return { inputs, props: Object.keys(node.definition.props ?? {}).map((name) => node.props[name]) };
   }
-  protected feedbackDescendants(): Set<string> {
-    const containers = new Set(
-      this.nodes
-        .filter((node) => node.definition.container === "feedback")
-        .map((node) => node.id),
-    );
-    if (!containers.size) return new Set();
+  /** Every node under any loop container, of either kind: the main order leaves them out. */
+  protected loopDescendants(): Set<string> {
     const inside = new Set<string>();
-    for (const node of this.nodes) {
-      let parent = node.parent;
-      const seen = new Set<string>();
-      while (parent && !seen.has(parent)) {
-        seen.add(parent);
-        if (containers.has(parent)) {
-          inside.add(node.id);
-          break;
-        }
-        parent = this.byId.get(parent)?.parent;
-      }
-    }
+    for (const node of this.nodes)
+      if (nearestLoop(node, this.byId)) inside.add(node.id);
     return inside;
   }
 
   /** The nearest ancestor that is a feedback container, or undefined. */
   protected enclosingFeedback(node: RuntimeNode): string | undefined {
-    let parent = node.parent;
-    const seen = new Set<string>();
-    while (parent && !seen.has(parent)) {
-      seen.add(parent);
-      const candidate = this.byId.get(parent);
-      if (candidate?.definition.container === "feedback") return candidate.id;
-      parent = candidate?.parent;
-    }
-    return undefined;
+    return nearestLoop(node, this.byId, "feedback")?.id;
   }
 }

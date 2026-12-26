@@ -106,7 +106,7 @@ export const nodeDefinitionSchema = {
     {
       apiVersion: { const: 1 },
       runsOn: { enum: ["portable", "browser", "server"] },
-      container: { enum: ["subnet", "feedback"] },
+      container: { enum: ["subnet", "feedback", "foreach"] },
       capabilities: {
         type: "array",
         items: { type: "string" },

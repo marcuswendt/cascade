@@ -302,8 +302,14 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * `feedback` child's output is read N times and is a function of the graph
    * *and* the step. Anything that caches on a node's inputs has to know which
    * kind it is looking at.
+   *
+   * `foreach` is also an **evaluation construct**, but its steps are independent:
+   * the children run once per piece of the input, and a piece **cannot read
+   * another piece's result**. That promise is what lets pieces run on separate
+   * workers later. Only the piece's own values pass in (through the piece node),
+   * and the container merges the results in piece order.
    */
-  readonly container?: "subnet" | "feedback";
+  readonly container?: "subnet" | "feedback" | "foreach";
   readonly capabilities?: readonly CapabilityForEnvironment<E>[];
   /**
    * GPU limits this node cannot run without, by WebGPU name, for a node that
