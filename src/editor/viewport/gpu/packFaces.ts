@@ -1,7 +1,6 @@
 /**
  * A geometry's shaded faces as the arrays the graphics card draws from. No GPU
- * and no DOM here. Lines and dots will get a file of their own beside this one:
- * they carry their own positions, so nothing here has to make room for them.
+ * and no DOM here. Lines and dots are packed in `packLines.ts`.
  */
 import type { Color, Geometry } from '@cascade/contracts';
 import { DEFAULT_FILL, numericAttribute, surfaceFaces } from '@cascade/runtime/shade';
@@ -25,7 +24,7 @@ export interface FacePack {
   colours?: Float32Array;
 }
 
-const byte = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
+export const byte = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
 
 /** Undefined where nothing is shaded: the software renderer's own test decides. */
 export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FacePack | undefined {
@@ -93,11 +92,11 @@ export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FaceP
   };
 }
 
-/** Positions from the middle of their bounds. */
-function recentre(data: ArrayLike<number>, size: number, count: number) {
+/** Positions from the middle of their bounds. Two-wide ones lie at z = 0. */
+export function recentre(data: ArrayLike<number>, size: number, count: number) {
   const middle = [0, 0, 0];
   let square = 0;
-  for (let axis = 0; axis < 3; axis += 1) {
+  for (let axis = 0; axis < Math.min(size, 3); axis += 1) {
     let low = Infinity;
     let high = -Infinity;
     for (let at = axis; at < count * size; at += size) {
@@ -114,7 +113,7 @@ function recentre(data: ArrayLike<number>, size: number, count: number) {
   for (let point = 0; point < count; point += 1) {
     positions[point * 3] = data[point * size]! - x;
     positions[point * 3 + 1] = data[point * size + 1]! - y;
-    positions[point * 3 + 2] = data[point * size + 2]! - z;
+    positions[point * 3 + 2] = size > 2 ? data[point * size + 2]! - z : 0;
   }
   return { positions, origin: [x, y, z] as const, radius: Math.sqrt(square) / 2 };
 }

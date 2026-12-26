@@ -1,18 +1,21 @@
 import { createCanvas } from '@napi-rs/canvas';
 import type { Camera, Geometry } from '@cascade/contracts';
 import { createDawnGpuHost } from '../../src/cli/headlessGpu';
-import { createFaceRenderer } from '../../src/editor/viewport/gpu/faceRenderer';
 import { packFaces } from '../../src/editor/viewport/gpu/packFaces';
-import { defaultView, viewCameraFor, type ViewState } from '../../src/editor/viewport/viewCamera';
+import { packLines, type LineStyle } from '../../src/editor/viewport/gpu/packLines';
+import { createViewRenderer } from '../../src/editor/viewport/gpu/viewRenderer';
+import { gridGeometry } from '../../src/editor/viewport/grid';
+import { defaultView, viewCameraFor, worldPerPixel, type ViewState } from '../../src/editor/viewport/viewCamera';
 import { renderScene } from '../../packages/runtime/src/geometry/render';
 import { solidShader } from '../../packages/runtime/src/geometry/shade';
-import { cube, faces, mesh, random, sphere, type V } from './viewport-gpu-shapes';
+import { cube, faces, mesh, random, sphere, strokes, type V } from './viewport-gpu-shapes';
 
 // Executed in a child by tests/viewport-gpu-render.test.ts: a native crash must
 // fail one test, not kill the runner. Prints one JSON line; {"skip": reason} and
 // exit 0 when this machine has no Dawn or no adapter.
 //
 //   faces [folder]  every scene drawn both ways and compared; pictures to the folder
+//   lines [folder]  the same for lines, dots and the grid
 //   bench           a frame of a million faces, median ms
 const [, , mode = 'faces', folder] = process.argv;
 
@@ -28,7 +31,9 @@ try {
 const errors: string[] = [];
 device.addEventListener('uncapturederror', (event) => errors.push((event as GPUUncapturedErrorEvent).error.message));
 
-interface Scene { name: string; geometry: Geometry[]; view: Partial<ViewState>; size?: [number, number]; camera?: Partial<Camera> }
+interface Scene { name: string; geometry: Geometry[]; view: Partial<ViewState>; size?: [number, number]; camera?: Partial<Camera>;
+  /** Compared with software drawn this many times larger, too: see `finer`. */
+  fine?: number }
 
 /** One ring in the plane z = 0: a star, so every other corner is hollow. */
 function star(points: number): Geometry {
@@ -83,7 +88,24 @@ function moved(geometry: Geometry, by: V): Geometry {
   return mesh(from.map((value, i) => value + by[i % 3]!), vertexPoints as Int32Array, offsets as Int32Array);
 }
 
-const renderer = await createFaceRenderer(device, 'rgba8unorm');
+/** Lines fanned out from the middle, so that every slope is there. */
+const fan = (widths: readonly number[], count: number, alpha = 1) =>
+  strokes(Array.from({ length: count }, (_, i) => {
+    const turn = ((i + 0.3) / count) * Math.PI * 2;
+    return { points: [[Math.cos(turn) * 0.5, Math.sin(turn) * 0.5, 0], [Math.cos(turn) * 1.6, Math.sin(turn) * 1.6, 0.4]] as V[], colour: [0.9, 0.7, 0.3, alpha], width: widths[i % widths.length]! };
+  }));
+const scatter = (count: number, reach: number): V[] => {
+  const next = random(3);
+  return Array.from({ length: count }, () => [(next() - 0.5) * reach, (next() - 0.5) * reach, (next() - 0.5) * reach]);
+};
+
+const lineScenes: Scene[] = [
+  { name: 'thin lines', geometry: [fan([1], 40)], view: { distance: 7 } },
+  { name: 'thick lines', fine: 4, geometry: [fan([1.25, 1.5, 2, 3, 8, 14], 24)], view: { distance: 7 } },
+  { name: 'dots', fine: 4, geometry: [strokes([], scatter(400, 2.6))], view: { distance: 7 } },
+];
+
+const renderer = await createViewRenderer(device, 'rgba8unorm');
 const target = (width: number, height: number) =>
   device.createTexture({ size: [width, height], format: 'rgba8unorm', usage: 16 | 1 });
 
@@ -134,24 +156,59 @@ async function compare(name: string, software: Uint8ClampedArray, card: Uint8Arr
     });
     await writeFile(`${folder}/${name.replace(/ /g, '-')}.png`, canvas.toBuffer('image/png'));
   }
-  return { name, ...counts, percent: +((100 * counts.over2) / counts.covered).toFixed(4), largest: Math.round(largest) };
+  return { name, ...counts, percent: +((100 * (mode === 'lines' ? counts.over16 : counts.over2)) / counts.covered).toFixed(4), largest: Math.round(largest) };
 }
 
-if (mode === 'faces') {
+type Style = LineStyle & { strokeWidth: number };
+
+function drawn(geometry: Geometry[], camera: Camera, size: readonly [number, number], style: Style): Uint8ClampedArray {
+  const canvas = renderScene(geometry, {
+    camera, size, ...style, opacity: 1, surface: (w, h) => createCanvas(w, h) as never, shade: solidShader(),
+  }) as never as ReturnType<typeof createCanvas>;
+  return canvas.getContext('2d').getImageData(0, 0, size[0], size[1]).data as Uint8ClampedArray;
+}
+
+/**
+ * The software picture drawn `times` as large and averaged down. This canvas
+ * moves the corners of a shape to quarter pixels, which alone puts wide lines and
+ * dots more than 16 levels from their true cover; drawn larger, it matters less.
+ */
+function finer(geometry: Geometry[], camera: Camera, [width, height]: readonly [number, number], style: Style, times: number): Uint8ClampedArray {
+  const wide = geometry.map((one) => ({ ...one, primitive: { ...one.primitive, width: { ...one.primitive.width!, data: (one.primitive.width!.data as Float32Array).map((value) => value * times) } } }) as Geometry);
+  const large = drawn(wide, camera, [width * times, height * times], { ...style, strokeWidth: style.strokeWidth * times, pointRadius: style.pointRadius * times });
+  const out = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) {
+      const sum = [0, 0, 0, 0];
+      for (let i = 0; i < times * times; i += 1) {
+        const at = ((y * times + Math.floor(i / times)) * width * times + x * times + (i % times)) * 4;
+        for (let c = 0; c < 3; c += 1) sum[c]! += large[at + c]! * large[at + 3]!;
+        sum[3]! += large[at + 3]!;
+      }
+      const alpha = sum[3]!;
+      out.set([...sum.slice(0, 3).map((value) => (alpha ? value / alpha : 0)), alpha / times ** 2], (y * width + x) * 4);
+    }
+  return out;
+}
+
+if (mode !== 'bench') {
   const results = [];
-  for (const { name, geometry, view, size = [480, 360] as [number, number], camera: own } of scenes) {
+  const style = { stroke: [1, 1, 1, 1] as const, strokeWidth: 1, pointRadius: mode === 'lines' ? 1.5 : 1, drawPoints: mode === 'lines' };
+  for (const { name, geometry, view, size = [480, 360] as [number, number], camera: own, fine } of mode === 'lines' ? lineScenes : scenes) {
     const [width, height] = size;
     const camera = { ...viewCameraFor({ ...defaultView(false), yaw: 35, pitch: -25, ...view }, size), ...own };
-    const canvas = renderScene(geometry, {
-      camera, size, stroke: [1, 1, 1, 1], strokeWidth: 1, opacity: 1, pointRadius: 1, drawPoints: false,
-      surface: (w, h) => createCanvas(w, h) as never, shade: solidShader(),
-    }) as never as ReturnType<typeof createCanvas>;
-    const software = canvas.getContext('2d').getImageData(0, 0, width, height).data as Uint8ClampedArray;
-    const meshes = geometry.map((one) => renderer.upload(packFaces(one)!));
+    const software = drawn(geometry, camera, size, style);
+    const layers = geometry.map((one) => {
+      const faces = packFaces(one);
+      const lines = packLines(one, style);
+      return { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines) };
+    });
     const texture = target(width, height);
-    renderer.draw(camera, meshes, texture);
-    results.push(await compare(name, software, await pixels(texture), width, height));
-    meshes.forEach((one) => one.destroy());
+    renderer.draw(camera, layers, texture);
+    const card = await pixels(texture);
+    const direct = await compare(name, software, card, width, height);
+    results.push(fine ? { ...(await compare(`${name} fine`, finer(geometry, camera, size, style, fine), card, width, height)), name, direct: direct.percent } : direct);
+    layers.forEach(({ faces, lines }) => (faces?.destroy(), lines?.destroy()));
     texture.destroy();
   }
   console.log(JSON.stringify({ results, errors }));
@@ -159,7 +216,7 @@ if (mode === 'faces') {
   const started = performance.now();
   const pack = packFaces(sphere(1000, 501))!;
   const packed = performance.now();
-  const one = renderer.upload(pack);
+  const one = renderer.uploadFaces(pack);
   await device.queue.onSubmittedWorkDone();
   const uploaded = performance.now();
   const texture = target(750, 1332);
@@ -167,7 +224,7 @@ if (mode === 'faces') {
   for (let i = 0; i < 31; i += 1) {
     const from = performance.now();
     // The last ten draw it ten times over, to see that the time follows the faces.
-    renderer.draw(viewCameraFor({ ...defaultView(false), yaw: i * 3, pitch: -25, distance: 7 }, [750, 1332]), new Array(i < 21 ? 1 : 10).fill(one), texture);
+    renderer.draw(viewCameraFor({ ...defaultView(false), yaw: i * 3, pitch: -25, distance: 7 }, [750, 1332]), new Array(i < 21 ? 1 : 10).fill({ faces: one }), texture);
     // Read back, so that the time holds the drawing and not only the asking.
     await pixels(texture);
     times.push(performance.now() - from);

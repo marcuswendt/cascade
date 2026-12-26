@@ -1,0 +1,149 @@
+/**
+ * Studio's 3D view on the graphics card, matching the picture `render.ts` and
+ * `shade.ts` make. It takes a device and a texture to draw to, and knows
+ * nothing of the DOM. The picture is premultiplied, over nothing.
+ *
+ * Every layer's faces come first, averaged from two by two samples. Then each
+ * layer's lines and dots are drawn over them, hidden where a face is nearer.
+ */
+import type { Camera } from '@cascade/contracts';
+import { projectionMatrix, viewMatrix } from '@cascade/runtime/camera';
+import { AMBIENT, LIGHT, SUPERSAMPLE_LIMIT } from '@cascade/runtime/shade';
+import { createFacePass, type FaceMesh } from './drawFaces';
+import { createLinePass, type LineMesh } from './drawLines';
+import type { FacePack } from './packFaces';
+import type { LinePack } from './packLines';
+import { BUFFER, FRAGMENT, SCENE_BYTES, VERTEX } from './scene';
+
+/** One geometry of the scene. The grid is one like any other, and goes first. */
+export interface ViewLayer {
+  readonly faces?: FaceMesh;
+  readonly lines?: LineMesh;
+}
+
+export interface ViewRenderer {
+  uploadFaces(pack: FacePack): FaceMesh;
+  uploadLines(pack: LinePack): LineMesh;
+  /** Clears the target, then draws every layer and submits. */
+  draw(camera: Camera, layers: readonly ViewLayer[], target: GPUTexture): void;
+  destroy(): void;
+}
+
+// As in scene.ts: numbers, because Dawn has no such global.
+const TEXTURE = { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 } as const;
+
+const AVERAGE = /* wgsl */ `
+override SAMPLES: u32;
+@group(0) @binding(0) var source: texture_2d<f32>;
+@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1) * 4 - 1, f32(i >> 1) * 4 - 1, 0, 1);
+}
+@fragment fn fragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let corner = vec2u(at.xy) * SAMPLES;
+  var sum = vec4f(0);
+  for (var i = 0u; i < SAMPLES * SAMPLES; i++) {
+    sum += textureLoad(source, corner + vec2u(i % SAMPLES, i / SAMPLES), 0);
+  }
+  return sum / f32(SAMPLES * SAMPLES);
+}
+`;
+
+/** `format` is that of the textures it will draw to. */
+export async function createViewRenderer(device: GPUDevice, format: GPUTextureFormat): Promise<ViewRenderer> {
+  const sceneLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'uniform' } }] });
+  const module = device.createShaderModule({ code: AVERAGE });
+  const averaging = (samples: number) =>
+    device.createRenderPipelineAsync({
+      layout: 'auto',
+      vertex: { module },
+      fragment: { module, targets: [{ format }], constants: { SAMPLES: samples } },
+    });
+  const [faces, lines, one, four] = await Promise.all([
+    createFacePass(device, sceneLayout),
+    createLinePass(device, sceneLayout, format),
+    averaging(1),
+    averaging(2),
+  ]);
+  const sceneUniform = device.createBuffer({ size: SCENE_BYTES, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
+  const sceneBind = device.createBindGroup({ layout: sceneLayout, entries: [{ binding: 0, resource: { buffer: sceneUniform } }] });
+  let samples: Samples | undefined;
+
+  return {
+    uploadFaces: faces.upload,
+    uploadLines: lines.upload,
+
+    draw(camera, layers, target) {
+      const { width, height } = target;
+      if (!samples?.fits(width, height)) {
+        samples?.destroy();
+        samples = createSamples(device, width, height);
+      }
+      const surfaces = layers.flatMap((layer) => layer.faces ?? []);
+      const strokes = layers.flatMap((layer) => layer.lines ?? []);
+      const view = viewMatrix(camera);
+      const perspective = camera.projection !== 'orthographic';
+      const [near, far] = faces.place(surfaces, view);
+      lines.place(strokes, view);
+      const scene = new Float32Array(SCENE_BYTES / 4);
+      scene.set(projectionMatrix(camera));
+      scene.set(LIGHT, 16);
+      if (!perspective && near > far) {
+        // A little to spare at each end: software cuts nothing here.
+        const scale = 0.98 / (near - far);
+        scene.set([scale, 0.01 - far * scale], 20);
+      }
+      scene[22] = AMBIENT;
+      scene.set([width, height], 24);
+      const whole = new Uint32Array(scene.buffer);
+      whole[23] = perspective ? 1 : 0;
+      whole[26] = samples.each;
+      device.queue.writeBuffer(sceneUniform, 0, scene);
+
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: samples.colour.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+        depthStencilAttachment: { view: samples.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
+      });
+      pass.setBindGroup(0, sceneBind);
+      faces.draw(pass, surfaces);
+      pass.end();
+      const average = samples.each === 1 ? one : four;
+      const flat = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+      flat.setPipeline(average);
+      flat.setBindGroup(0, device.createBindGroup({ layout: average.getBindGroupLayout(0), entries: [{ binding: 0, resource: samples.colour.createView() }] }));
+      flat.draw(3);
+      flat.setBindGroup(0, sceneBind);
+      lines.draw(flat, strokes, samples.depth);
+      flat.end();
+      device.queue.submit([encoder.finish()]);
+    },
+
+    destroy() {
+      samples?.destroy();
+      samples = undefined;
+      sceneUniform.destroy();
+      faces.destroy();
+    },
+  };
+}
+
+type Samples = ReturnType<typeof createSamples>;
+
+/** What the faces are drawn to: two by two samples a pixel, or one where that is too many. */
+function createSamples(device: GPUDevice, width: number, height: number) {
+  const each = width * height > SUPERSAMPLE_LIMIT || Math.max(width, height) * 2 > device.limits.maxTextureDimension2D ? 1 : 2;
+  const texture = (format: GPUTextureFormat) =>
+    device.createTexture({ size: [width * each, height * each], format, usage: TEXTURE.RENDER_ATTACHMENT | TEXTURE.TEXTURE_BINDING });
+  const colour = texture('rgba8unorm');
+  const depth = texture('depth32float');
+  return {
+    each,
+    colour,
+    depth,
+    fits: (w: number, h: number) => w === width && h === height,
+    destroy() {
+      colour.destroy();
+      depth.destroy();
+    },
+  };
+}

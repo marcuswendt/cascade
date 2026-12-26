@@ -88,3 +88,26 @@ export function sphere(around: number, down: number, squares = false): Geometry 
     }
   return mesh(positions, vertices, offsets);
 }
+
+interface Stroke { points: readonly V[]; colour?: readonly number[]; width?: number; closed?: boolean }
+
+/** Paths with a colour and a width each, then points that belong to none. */
+export function strokes(paths: readonly Stroke[], loose: readonly V[] = []): Geometry {
+  const points = [...paths.flatMap((path) => path.points), ...loose];
+  const offsets = [0];
+  for (const path of paths) offsets.push(offsets[offsets.length - 1]! + path.points.length);
+  return createGeometry({
+    pointCount: points.length,
+    point: { P: { storage: 'f64', size: 3, data: Float64Array.from(points.flat()) } },
+    primitive: {
+      Cd: { storage: 'f32', size: 4, data: Float32Array.from(paths.flatMap((path) => path.colour ?? [1, 1, 1, 1])) },
+      width: { storage: 'f32', size: 1, data: Float32Array.from(paths, (path) => path.width ?? 1) },
+    } as never,
+    topology: {
+      vertexPoints: Int32Array.from({ length: offsets[paths.length]! }, (_, i) => i),
+      offsets: Int32Array.from(offsets),
+      kinds: new Uint8Array(paths.length).fill(PRIMITIVE_KINDS.indexOf('poly')),
+      closed: Uint8Array.from(paths, (path) => (path.closed ? 1 : 0)),
+    },
+  });
+}

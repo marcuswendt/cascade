@@ -23,7 +23,7 @@ export const DEFAULT_FILL: Color = [0.72, 0.72, 0.74, 1];
 const SAMPLES = 2;
 export const SUPERSAMPLE_LIMIT = 4_200_000;
 /** How far behind a surface, as a share of its distance, a line still shows. */
-const BIAS = 0.002;
+export const BIAS = 0.002;
 export const NEAR_W = 1e-4;
 export const LIGHT = [0.36, 0.54, 0.76] as const;
 export const AMBIENT = 0.28;

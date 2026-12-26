@@ -193,7 +193,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 140,400 for loops in Studio split into plan, run and publish, and run in a worker.
 // 26 Dec 2026: 140,900 for a loop worker that can be stopped, shows a chosen pass and reuses unchanged pieces.
 // 26 Dec 2026: 141,200 for the graphics-card renderer of shaded faces.
-const SOURCE_LINES_CEILING = 141_200;
+// 26 Dec 2026: 141,650 for the graphics-card renderer's lines, dots and grid.
+const SOURCE_LINES_CEILING = 141_650;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

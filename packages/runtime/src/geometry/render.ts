@@ -224,7 +224,7 @@ export function claimedPoints({ pointCount, primitiveCount, topology }: Geometry
 }
 
 /** A whole geometry as one piece. */
-function plainLayer(geometry: Geometry): Layer {
+export function plainLayer(geometry: Geometry): Layer {
   const position = geometry.point[POSITION_ATTRIBUTE];
   if (!position || position.storage === "string")
     return { solids: [], pieces: () => {}, dots: () => {} };

@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest';
 // than 2 of 255 levels apart, all on edges that pass almost through a sample.
 const PERCENT = 0.1;
 
-interface Compared { name: string; covered: number; over2: number; percent: number; largest: number }
+// Lines and dots: at most this many more than 16 levels apart. Wide ones and dots
+// are held to software drawn four times larger and averaged, because the canvas
+// here moves corners to quarter pixels (see `finer` in the child).
+const LINE_PERCENT = 1;
+
+interface Compared { name: string; covered: number; over2: number; over16: number; percent: number; largest: number }
 interface Report { skip?: string; results: Compared[]; errors: string[] }
 
 async function child(mode: string, context: { skip(note: string): never }): Promise<Report> {
@@ -37,6 +42,16 @@ describe('the graphics-card view under Dawn', () => {
     for (const { name, covered, over2, percent } of results) {
       expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(10_000);
       expect(percent, `${name}: ${over2} of ${covered} pixels are more than 2 levels out`).toBeLessThanOrEqual(PERCENT);
+    }
+  }, 130_000);
+
+  it('draws lines, dots and the grid as the software renderer does', async (context) => {
+    const { results, errors } = await child('lines', context);
+    expect(errors).toEqual([]);
+    expect(results).toHaveLength(3);
+    for (const { name, covered, over16, percent } of results) {
+      expect(covered, `${name} is hardly in the picture`).toBeGreaterThan(1_000);
+      expect(percent, `${name}: ${over16} of ${covered} pixels are more than 16 levels out`).toBeLessThanOrEqual(LINE_PERCENT);
     }
   }, 130_000);
 });
