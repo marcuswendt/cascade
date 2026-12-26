@@ -10,7 +10,7 @@ import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
 import { isRemote } from "./runtimePreflight.js";
-import { isLoopContainer, nearestLoop } from "./runtimeTopology.js";
+import { isLoopContainer, nearestBox, nearestLoop } from "./runtimeTopology.js";
 import { textureAlive, texturesIn } from "./textures.js";
 import { noCachePlan } from "./runtimeTypes.js";
 import type { CachePlan, RuntimeNode } from "./runtimeTypes.js";
@@ -261,8 +261,8 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     return inside;
   }
 
-  /** The nearest ancestor that is a feedback container, or undefined. */
+  /** The nearest Feedback box around the node, or undefined. */
   protected enclosingFeedback(node: RuntimeNode): string | undefined {
-    return nearestLoop(node, this.loops, "feedback")?.id;
+    return nearestBox(node, this.loops, "feedback")?.id;
   }
 }

@@ -37,8 +37,10 @@ export function loopKind(node: RuntimeNode): LoopKind | undefined {
  */
 export interface LoopLayout {
   readonly byId: ReadonlyMap<string, RuntimeNode>;
-  /** The innermost block holding the node, else its parent. */
+  /** The innermost of the block holding the node and its parent. */
   readonly owner: ReadonlyMap<string, string>;
+  /** Each Loop's own Loop End. */
+  readonly ends: ReadonlyMap<string, string>;
 }
 
 /** Builds the ownership layout. Throws on a block that cannot run: see the messages. */
@@ -71,25 +73,58 @@ export function loopLayout(
     if (node.moduleId === LOOP_START_MODULE && !ends.has(node.id))
       misuse("runtime/loop-no-end", `Loop ${node.id} has no Loop End wired to it, so its block never finishes.`);
 
+  const link = (map: Map<string, string[]>, from: string, to: string) => {
+    const list = map.get(from);
+    if (list) list.push(to);
+    else map.set(from, [to]);
+  };
   const successors = new Map<string, string[]>();
-  for (const connection of connections) {
-    if (connection.kind !== "data") continue;
-    const list = successors.get(connection.source.nodeId) ?? [];
-    list.push(connection.target.nodeId);
-    successors.set(connection.source.nodeId, list);
+  const children = new Map<string, string[]>();
+  for (const connection of connections)
+    if (connection.kind === "data") link(successors, connection.source.nodeId, connection.target.nodeId);
+  for (const node of nodes) {
+    if (!node.parent) continue;
+    link(children, node.parent, node.id);
+    if (node.moduleId === "cascade.core.Output") link(successors, node.id, node.parent);
   }
-  // Forward from each Loop, stopping at its own End. A nested block's End is passed through, so its body joins this one.
+  const reaches = (from: string, to: string): boolean => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === to) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      stack.push(...(successors.get(id) ?? []));
+    }
+    return false;
+  };
+  // Forward from each Loop, stopping at its own End. A box or subnet the body reaches joins it whole. A nested
+  // block's End is passed through, and its Loop joins too when it is fed from outside, as long as the nested
+  // block's result comes back to this End.
   const bodies = new Map<string, Set<string>>(); // Loop End id -> body, not counting the End
   for (const [start, end] of ends) {
-    const body = new Set<string>([start]);
+    if (byId.get(start)!.parent !== byId.get(end)!.parent)
+      misuse("runtime/loop-split", `Loop ${start} and its Loop End ${end} are not in the same box or subnet. Put both in one.`);
+    const around = new Set<string>();
+    for (let id = byId.get(start)!.parent; id && !around.has(id); id = byId.get(id)?.parent) around.add(id);
+    const body = new Set<string>();
     const stack = [start];
     while (stack.length) {
-      for (const id of successors.get(stack.pop()!) ?? []) {
-        if (id === end || body.has(id)) continue;
-        body.add(id);
-        stack.push(id);
-      }
+      const id = stack.pop()!;
+      if (id === end || body.has(id) || around.has(id)) continue;
+      body.add(id);
+      stack.push(...(successors.get(id) ?? []), ...(children.get(id) ?? []));
+      const node = byId.get(id);
+      if (node?.parent) stack.push(node.parent);
+      const nested = starts.get(id);
+      if (nested !== undefined && !body.has(nested) && reaches(id, end)) stack.push(nested);
+      if (node?.moduleId === "cascade.core.Output" && node.parent && around.has(node.parent))
+        misuse("runtime/loop-leaves", `A wire leaves block ${end} into the Output ${id} without going through its Loop End. Wire ${end} into ${id} instead.`);
     }
+    for (const id of successors.get(end) ?? [])
+      if (body.has(id))
+        misuse("runtime/loop-leaves", `${id} reads both the inside of block ${end} and its result. Take everything outside the block from its Loop End.`);
     bodies.set(end, body);
   }
   for (const [end, body] of bodies) {
@@ -120,16 +155,17 @@ export function loopLayout(
         if (!outer.has(id))
           misuse("runtime/loop-overlap", `Blocks ${holding[index]} and ${holding[index + 1]} overlap without one inside the other, so ${node.id} cannot belong to either.`);
     }
-    const direct = holding[0] ?? node.parent;
+    // A box inside the block is nearer its own children than the block is.
+    const parentInside = node.parent !== undefined && holding.length > 0 && bodies.get(holding[0])!.has(node.parent);
+    const direct = parentInside ? node.parent : (holding[0] ?? node.parent);
     if (direct) owner.set(node.id, direct);
   }
-  return { byId, owner };
+  return { byId, owner, ends };
 }
 
 /**
  * The loop-ownership lookup. The nearest loop container above `node`, of
  * `kind` when given (passing through loops of the other kind), or of any kind.
- * Walks `parent` today; a loop block (part 3) becomes a second source here.
  */
 export function nearestLoop(
   node: RuntimeNode,
@@ -147,6 +183,26 @@ export function nearestLoop(
     ownerId = layout.owner.get(ownerId);
   }
   return undefined;
+}
+
+/** The nearest box of `kind` around `node`, which is what Piece and Previous read. Blocks are passed over: a block has its Loop Piece. */
+export function nearestBox(node: RuntimeNode, layout: LoopLayout, kind: LoopKind): RuntimeNode | undefined {
+  const seen = new Set<string>();
+  for (let id = node.parent; id && !seen.has(id); id = layout.byId.get(id)?.parent) {
+    seen.add(id);
+    const box = layout.byId.get(id);
+    if (box?.definition.container === kind) return box;
+  }
+  return undefined;
+}
+
+/** The Loop End whose piece a Loop Piece reads: that of the Loop wired into it, however deep it sits. Wired through another node, the nearest block. */
+export function loopPieceEnd(node: RuntimeNode, sourceId: string | undefined, layout: LoopLayout): RuntimeNode | undefined {
+  const own = sourceId === undefined ? undefined : layout.ends.get(sourceId);
+  if (own !== undefined) return layout.byId.get(own);
+  let owner = nearestLoop(node, layout);
+  while (owner && owner.moduleId !== LOOP_END_MODULE) owner = nearestLoop(owner, layout);
+  return owner;
 }
 
 /** Every node's nearest loop of any kind, by node id. Nodes with no loop above them are absent. */

@@ -11,7 +11,7 @@ import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
 import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
-import { integerProp, loopKind, LOOP_END_MODULE, LOOP_PIECE_MODULE, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
+import { integerProp, loopKind, loopPieceEnd, LOOP_END_MODULE, LOOP_PIECE_MODULE, nearestBox, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
 import { bypassTextures, carriesTextures, texturesIn, type TextureCook } from "./textures.js";
 
@@ -162,11 +162,14 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     }
     /**
      * `cascade.geo.Piece` reads the piece its For Each box is cooking, the same
-     * way `Previous` reads the step. Outside a box it falls through to its own
-     * execute, which passes its geometry input through as piece 0 of 1.
+     * way `Previous` reads the step, and `cascade.geo.LoopPiece` reads its own
+     * Loop's. Outside a loop each falls through to its own execute, which
+     * passes its geometry input through as piece 0 of 1.
      */
     if (node.moduleId === PIECE_MODULE || node.moduleId === LOOP_PIECE_MODULE) {
-      const owner = nearestLoop(node, this.loops, node.moduleId === PIECE_MODULE ? "foreach" : undefined);
+      const owner = node.moduleId === PIECE_MODULE
+        ? nearestBox(node, this.loops, "foreach")
+        : loopPieceEnd(node, this.dataConnectionsByInput.get(`${node.id}\0loop`)?.[0]?.source.nodeId, this.loops);
       const kind = owner ? loopKind(owner) : undefined;
       // A block in Feedback mode gives the last pass; in Pieces mode, the piece.
       const pass = owner && kind === "feedback" ? this.feedbackState.get(owner.id) : undefined;
@@ -644,7 +647,9 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     if (steps > 0 && !body.result)
       throw runtimeError(
         block ? "runtime/loop-no-result" : "runtime/feedback-no-output",
-        `${node.id} has no cascade.core.Output inside it, so a step has no result to carry. Add one and wire the step's result into it.`,
+        block
+          ? `${node.id} has nothing wired into its geometry input, so a step has no result to carry. Wire the body's result into it.`
+          : `${node.id} has no cascade.core.Output inside it, so a step has no result to carry. Add one and wire the step's result into it.`,
       );
 
     /**
