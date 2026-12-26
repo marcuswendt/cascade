@@ -319,4 +319,157 @@ describe('a For Each box in Studio and in the runtime', () => {
       }
     });
   });
+
+  describe('loops inside loops, as blocks and boxes, in both modes', () => {
+    let log: string[] = [];
+    let failing = false;
+    type Port = [id: string, name: string, at?: number];
+    interface Shape { inside?: string; nodes: Entry[]; wires: Wire[]; feed: Port; piece: Port; index: Port; sink: Port; result: Port }
+    const link = ([from, output, at = 0]: Port, [to, input, slot = 0]: Port): Wire => [[from, at, output], [to, slot, input]];
+    const put = (parent: string | undefined, id: string, module: string, rest = {}) => ({ id, module, ...(parent ? { parent } : {}), ...rest });
+
+    beforeAll(() => {
+      module('cascade.eachtest.Log', { inputs: { geometry: any, a: any, b: any }, outputs: { result: { kind: 'data', type: 'any' } } },
+        ({ inputs, outputs }) => {
+          log.push(`${inputs.a},${inputs.b}`);
+          if (failing && inputs.a === 1 && inputs.b === 1) throw new Error('no ones');
+          outputs.result.set(inputs.geometry);
+        });
+      module('cascade.eachtest.Triple', { inputs: { geometry: any }, outputs: { geometry: { kind: 'data', type: 'geometry' } } },
+        ({ outputs }) => { outputs.geometry.set(triangles(['x', 'y', 'z'])); });
+      registerDefinitionNodes([...testModules.values()]);
+    });
+
+    /** One loop, as a block or a box, in either mode, with one shape for wiring. */
+    function loopOf(kind: string, mode: string, id: string, passes: number, parent?: string): Shape {
+      const feedback = mode === 'feedback';
+      if (kind === 'block') return {
+        inside: parent,
+        nodes: [
+          put(parent, `${id}L`, 'cascade.geo.Loop'),
+          put(parent, `${id}P`, 'cascade.geo.LoopPiece'),
+          put(parent, `${id}E`, 'cascade.geo.LoopEnd', { props: { mode, pieces: 'primitive' }, inputs: { passes } }),
+        ],
+        wires: [link([`${id}L`, 'loop'], [`${id}P`, 'loop']), link([`${id}L`, 'loop'], [`${id}E`, 'loop', 1])],
+        feed: [`${id}L`, 'geometry'], piece: [`${id}P`, 'geometry'], index: [`${id}P`, 'index', 1], sink: [`${id}E`, 'geometry'], result: [`${id}E`, 'geometry'],
+      };
+      return {
+        inside: id,
+        nodes: [
+          feedback ? put(parent, id, 'cascade.core.Feedback', { inputs: { steps: passes } })
+            : put(parent, id, 'cascade.geo.ForEach', { props: { pieces: 'primitive' } }),
+          put(id, `${id}P`, feedback ? 'cascade.core.Previous' : 'cascade.geo.Piece'),
+          put(id, `${id}O`, 'cascade.core.Output', { props: { outputIndex: 0 } }),
+        ],
+        wires: [],
+        feed: [id, feedback ? 'initial' : 'geometry'], piece: [`${id}P`, feedback ? 'value' : 'geometry'], index: [`${id}P`, feedback ? 'step' : 'index', 1],
+        sink: [`${id}O`, 'input'], result: [id, feedback ? 'result' : 'geometry'],
+      };
+    }
+
+    /** Two turns of an outer loop, each running three of an inner one whose body reads both indexes. */
+    const nested = (outer: Shape, inner: Shape, feedFrom: string): [Entry[], Wire[]] => [[
+      { id: 'given', module: 'cascade.eachtest.Given' },
+      ...outer.nodes,
+      put(feedFrom === 'outer' ? outer.inside : undefined, 'triple', 'cascade.eachtest.Triple'),
+      ...inner.nodes,
+      put(inner.inside, 'log', 'cascade.eachtest.Log'),
+      // Reads the outer piece again, after the inner loop has finished.
+      put(outer.inside, 'after', 'cascade.eachtest.Body'),
+    ], [
+      ...outer.wires,
+      ...inner.wires,
+      link(['given', 'geometry'], outer.feed),
+      ...(feedFrom === 'outer' ? [link(outer.piece, ['triple', 'geometry'])] : []),
+      link(['triple', 'geometry'], inner.feed),
+      link(inner.piece, ['log', 'geometry']),
+      link(outer.index, ['log', 'a', 1]),
+      link(inner.index, ['log', 'b', 2]),
+      link(['log', 'result'], inner.sink),
+      link(inner.result, ['after', 'piece']),
+      link(outer.index, ['after', 'index', 1]),
+      link(['after', 'result'], outer.sink),
+    ]];
+    const turns = ['0,0', '0,1', '0,2', '1,0', '1,1', '1,2'];
+
+    /** Studio runs each turn once, stays settled, and ends on the runtime's values. */
+    async function same(doc: [Entry[], Wire[]], expected = turns): Promise<ReturnType<typeof outputs>> {
+      log = [];
+      const graph = await open(...doc);
+      await idle(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(log).toEqual(expected);
+      const studio = outputs(graph);
+      log = [];
+      expect(studio).toEqual(await headless(...doc, studio));
+      expect(log).toEqual(expected);
+      // An edit deep inside runs the whole of it once more.
+      log = [];
+      graph.getNode('log')!.markDirty();
+      await cook(graph);
+      await idle(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(log).toEqual(expected);
+      expect(outputs(graph)).toEqual(studio);
+      return studio;
+    }
+
+    const kinds = [['block', 'pieces'], ['block', 'feedback'], ['box', 'pieces'], ['box', 'feedback']];
+    const pairs = kinds.flatMap(outer => kinds.flatMap(inner => ['outer', 'outside'].map(feed => [...inner, ...outer, feed])));
+    it.each(pairs)('%s (%s) in a %s (%s), fed from %s', async (innerKind, innerMode, outerKind, outerMode, feed) => {
+      given = triangles(['a', 'b']);
+      const outer = loopOf(outerKind, outerMode, 'outer', 2);
+      const inner = loopOf(innerKind, innerMode, 'inner', 3, outer.inside);
+      const studio = await same(nested(outer, inner, feed));
+      // The inner loop gives three triangles; an outer Pieces loop merges two of those.
+      expect((studio[outer.result[0]][outer.result[1]] as Geometry).pointCount).toBe(outerMode === 'pieces' ? 18 : 9);
+    });
+
+    it.each(kinds.flatMap(outer => kinds.map(inner => [...inner, ...outer])))('a failure in a %s (%s) in a %s (%s) shows on its node and clears', async (innerKind, innerMode, outerKind, outerMode) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      given = triangles(['a', 'b']);
+      const outer = loopOf(outerKind, outerMode, 'outer', 2);
+      const inner = loopOf(innerKind, innerMode, 'inner', 3, outer.inside);
+      failing = true;
+      try {
+        const graph = await open(...nested(outer, inner, 'outer'));
+        log = [];
+        await idle(graph);
+        expect(log).toEqual([]);
+        expect(graph.getNode('log')!.error?.message).toMatch(/no ones$/);
+        // The inner loop only leads to it; the outer one, which cooked, says it too.
+        expect(graph.nodes.filter(node => node.cookState === 'error').map(node => node.id).sort()).toEqual(['log', inner.result[0], outer.result[0]].sort());
+        expect(graph.nodes.filter(node => node.error).map(node => node.id).sort()).toEqual(['log', outer.result[0]].sort());
+        failing = false;
+        graph.getNode('log')!.markDirty();
+        await cook(graph);
+        expect(unsettled(graph)).toEqual([]);
+      } finally { failing = false; }
+    });
+
+    it('a Loop Piece in a box inside its block reads its own Loop, not the box', async () => {
+      given = triangles(['a', 'b']);
+      const [nodes, wires] = nested(loopOf('block', 'pieces', 'outer', 1), loopOf('box', 'feedback', 'inner', 3), 'outer');
+      await same([[...nodes, put('inner', 'own', 'cascade.geo.LoopPiece')], [
+        ...wires.filter(([, to]) => to[0] !== 'log' || to[2] !== 'a'),
+        link(['outerL', 'loop'], ['own', 'loop']),
+        link(['own', 'index', 1], ['log', 'a', 1]),
+      ]]);
+    });
+
+    it('a block in a box in a block', async () => {
+      given = triangles(['a', 'b']);
+      const outer = loopOf('block', 'pieces', 'outer', 1);
+      const middle = loopOf('box', 'feedback', 'middle', 2);
+      const inner = loopOf('block', 'feedback', 'inner', 3, 'middle');
+      const [nodes, wires] = nested(middle, inner, 'outer');
+      await same([[...nodes, ...outer.nodes], [
+        ...wires.filter(([, to]) => to[0] !== middle.feed[0] || to[2] !== middle.feed[1]),
+        ...outer.wires,
+        link(['given', 'geometry'], outer.feed),
+        link(outer.piece, middle.feed),
+        link(middle.result, outer.sink),
+      ]], [...turns, ...turns]);
+    });
+  });
 });
