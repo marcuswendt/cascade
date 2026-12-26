@@ -69,6 +69,8 @@ export abstract class RuntimeGraphBase {
   protected readonly diagnostics: Diagnostic[] = [];
   protected active?: ActiveRun;
   protected cachePlan: CachePlan = noCachePlan();
+  /** The nodes this run may cook. Only these have their executors loaded, so a loop body keeps to them. */
+  protected runReachable: ReadonlySet<string> = new Set();
   /** The GPU runs this run fuses; empty unless the host opted in. */
   protected fusion: GpuRunPlan = NO_GPU_RUNS;
   /** Writes the automatic cache entries of the run in progress, as its nodes complete. */

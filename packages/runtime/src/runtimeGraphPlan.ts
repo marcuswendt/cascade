@@ -153,12 +153,13 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     const mode = String(node.props.mode ?? "auto");
     const status = (value: Record<string, unknown>) =>
       outputValue(value, { type: "any" }, `${node.id}.cache`, this.values);
-    const off = plan.off.get(node.id);
-    if (off !== undefined) {
+    const info = plan.info.get(node.id);
+    // Only the main order is planned: a cache in a loop body has no key, and its value changes every pass.
+    const off = plan.off.get(node.id) ?? (info ? undefined : "it is inside a loop, which runs it once per pass");
+    if (off !== undefined || !info) {
       pending.set("cache", status({ state: "off", cached: false, mode, reason: off }));
       return;
     }
-    const info = plan.info.get(node.id)!;
     if (texturesIn(pending.get("value")).length) {
       pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: "a GPU texture is never written to disk; cache the image made from it" }));
       return;

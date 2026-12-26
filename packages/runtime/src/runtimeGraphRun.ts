@@ -79,6 +79,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
           }
         : this.runSelection(target);
       const { reachable, initial } = selection;
+      this.runReachable = new Set(reachable.map((node) => node.id));
       this.assertPreflight(reachable);
       if (!signal.aborted)
         await Promise.all(

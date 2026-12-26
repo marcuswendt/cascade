@@ -525,3 +525,56 @@ test("targeting a node inside a Feedback runs the Feedback it belongs to", async
   assert.equal(graph.getOutput("loop", "result"), 5);
 });
 
+test("a dangling child of a Feedback is not loaded when the target is the loop", async () => {
+  // Trap 5: the loop ran every child, but only the target's closure had its
+  // executor loaded. A child that feeds nothing would fail with executor-missing.
+  let strayLoads = 0;
+  registrations.set("project.Stray", {
+    kind: "definition-v1",
+    moduleId: "project.Stray",
+    definition: {
+      apiVersion: 1,
+      runsOn: "portable",
+      outputs: { value: { kind: "data", type: "float" } },
+    },
+    loadExecute: async () => {
+      strayLoads += 1;
+      return ({ outputs }) => outputs.value.set(99);
+    },
+  });
+  const document5 = counterGraph({ steps: 5, initial: 0 });
+  document5.nodes.push({ id: "stray", module: "project.Stray", parent: "loop" });
+  const runtime = createRuntime({ host: host() });
+  const graph = await runtime.load(document5);
+  const run = await graph.run({ target: { kind: "node", nodeId: "loop" } });
+  assert.deepEqual(run.diagnostics, []);
+  assert.equal(run.status, "completed");
+  assert.equal(graph.getOutput("loop", "result"), 5);
+  assert.equal(strayLoads, 0);
+});
+
+test("a Cache node inside a Feedback reports its cache as off rather than failing", async () => {
+  // Trap 7: planCaches sees only the main order, so a cache inside a loop has
+  // no plan entry, and finishing it read `info.key` from undefined.
+  const runtime = createRuntime({ host: host() });
+  const graph = await runtime.load(
+    document(
+      [
+        { id: "loop", module: "cascade.core.Feedback", inputs: { initial: 0, steps: 3 } },
+        { id: "prev", module: "cascade.core.Previous", parent: "loop" },
+        { id: "body", module: "project.Add", parent: "loop", inputs: { by: 1 } },
+        { id: "cache", module: "cascade.core.Cache", parent: "loop" },
+        { id: "out", module: "cascade.core.Output", parent: "loop", props: { outputIndex: 0 } },
+      ],
+      [
+        [["prev", 0, "value"], ["body", 0, "value"]],
+        [["body", 0, "value"], ["cache", 0, "value"]],
+        [["cache", 0, "value"], ["out", 0, "input"]],
+      ],
+    ),
+  );
+  const run = await graph.run();
+  assert.deepEqual(run.diagnostics, []);
+  assert.equal(graph.getOutput("loop", "result"), 3);
+  assert.equal(graph.getOutput("cache", "cache").state, "off");
+});

@@ -419,10 +419,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     return this.orderCache.order;
   }
 
-  /** A loop container's body: the nodes whose nearest loop is it, in order, and its Output 0. */
+  /** A loop container's body: the nodes this run reaches whose nearest loop is it, in order, and its Output 0. */
   protected loopBody(owner: RuntimeNode, runId: string): LoopBody {
     const nodes = this.orderFor(runId).filter(
-      (child) => nearestLoop(child, this.byId)?.id === owner.id,
+      (child) => this.runReachable.has(child.id) && nearestLoop(child, this.byId)?.id === owner.id,
     );
     const sink = nodes.find(
       (child) =>
