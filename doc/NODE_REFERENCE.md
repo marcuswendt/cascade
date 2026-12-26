@@ -25,7 +25,7 @@ Search from the CLI: `cascade help node --category <c>` or
 - **export**: `cascade.geo.SvgExport`, `cascade.image.ExportBatch`, `cascade.video.Encode`, `cascade.video.Gif`
 - **generate**: `cascade.geo.Box`, `cascade.geo.Circle`, `cascade.geo.CopyToPoints`, `cascade.geo.FromRects`, `cascade.geo.Grid`, `cascade.geo.Rectangle`, `cascade.geo.Render`, `cascade.geo.Sphere`, `cascade.geo.Torus`, `cascade.geo.Tube`, `cascade.image.Checkers`, `cascade.image.Color`, `cascade.image.Noise`, `cascade.image.Ramp`, `cascade.pop.FieldForce`, `cascade.pop.NoiseForce`, `cascade.pop.Separate`, `cascade.pop.Simulate`, `cascade.pop.Solver`, `cascade.pop.Source`, `cascade.pop.Trail`, `cascade.scene.Light`
 - **layout**: `cascade.image.ContactSheet`, `cascade.image.Frame`, `cascade.scene.Scene`
-- **load**: `cascade.audio.Source`, `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
+- **load**: `cascade.audio.Source`, `cascade.geo.ModelFile`, `cascade.image.CairnAsset`, `cascade.image.Folder`, `cascade.image.Image`
 - **mask**: `cascade.image.Feather`, `cascade.image.Mask`, `cascade.image.MergeChannels`, `cascade.image.SplitChannels`
 - **type**: `cascade.anim.TextAnimate`, `cascade.image.Text`
 - **video**: `cascade.audio.Mux`, `cascade.video.Concat`, `cascade.video.Crossfade`, `cascade.video.Frame`, `cascade.video.Frames`, `cascade.video.Loop`, `cascade.video.PerFrame`, `cascade.video.Retime`, `cascade.video.Source`, `cascade.video.Trim`
@@ -1372,6 +1372,26 @@ Runs on `portable`. Category `adjust`. Tags: reflect, symmetry, flip, seam, 3d, 
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
+
+### `cascade.geo.ModelFile`
+
+Model File — A 3D model from the project as solid geometry: STL, OBJ or GLB, with its normals, texture places, colours and part names.
+
+Runs on `portable`. Category `load`. Tags: import, open, stl, obj, glb, gltf, mesh, 3d print, scan, 3d, geometry.
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `file` | `string` | `""` |  | A project-relative path. The file's contents decide the format. |
+| `weldDistance` | `float` | `0` |  | Points at most this far apart become one. Zero joins exact duplicates; raise it a little when a model that should be closed is not. |
+| `zUp` | `bool` | `false` |  | Turn a model made with Z up, as most for 3D printing are, to Cascade's Y up. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Closed polygons over shared points, facing outwards. Holes in the file stay; Mesh Check finds them and FillHoles closes them. |
 
 ### `cascade.geo.Mountain`
 
@@ -3451,7 +3471,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Geometry.** `cascade.geo.Rectangle` (A closed four-point polygon, counter-clockwise from bottom-left.), `cascade.geo.Circle` (A closed circle, as one cubic Bezier chain or as a polygon of divisions segments.), `cascade.geo.Transform` (Scale, rotate and translate geometry about a pivot, in 2D or 3D.), `cascade.geo.Merge` (Concatenate geometries, taking the union of their attributes.), `cascade.geo.CopyToPoints` (Instance one geometry onto every point of another.), `cascade.geo.SvgExport` (Write geometry as an SVG document, one group element per group.), `cascade.geo.Render` (Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.), `cascade.geo.FromRects` (Convert rects into geometry, one closed polygon each, keeping the tag.)
 
-**Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.)
+**Solids.** `cascade.geo.Box` (A closed solid box of shared-point quads.), `cascade.geo.Sphere` (A closed solid sphere or ellipsoid of rows and columns.), `cascade.geo.Tube` (A cylinder, or a cone when one radius is zero. A closed solid while End Caps is on.), `cascade.geo.Torus` (A closed solid ring.), `cascade.geo.Grid` (A flat open sheet of quads. Not a solid.), `cascade.geo.Normal` (Compute the N attribute from the faces.), `cascade.geo.MeshCheck` (Report whether geometry is a closed solid, and where it is not.), `cascade.geo.Boolean` (Join, intersect or cut closed solids. Input B may hold many cutters, overlapping or not.), `cascade.geo.ModelFile` (A 3D model from the project as solid geometry: STL, OBJ or GLB, with its normals, texture places, colours and part names.)
 
 **Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.), `cascade.geo.Fuse` (Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.), `cascade.geo.Clean` (Remove points nothing uses, and corners and polygons that have no length or area.), `cascade.geo.FillHoles` (Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.), `cascade.geo.Connectivity` (Number each connected piece of polygons, so that a later node can select or delete one piece at a time.), `cascade.geo.Measure` (Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.)
 
