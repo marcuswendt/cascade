@@ -13,6 +13,7 @@ import { type Diagnostic, type NodeExecute } from "@cascade/contracts";
 import { CascadeRuntimeError } from "./error.js";
 import { immutableMap, misuse, snapshot } from "./runtimeValues.js";
 import { PropAnimator } from "./params/index.js";
+import { PieceMemory } from "./pieceMemory.js";
 import { DEFAULT_FPS, MIN_FRAME } from "./expressions/time.js";
 import { NO_GPU_RUNS, type GpuRunPlan } from "./gpuRuns.js";
 import { DEFAULT_GRAPH_SEED } from "./seed.js";
@@ -82,6 +83,10 @@ export abstract class RuntimeGraphBase {
   protected deferCacheWrites = false;
   protected skipHitCones = false;
   protected onLoopPass: RunOptions["onLoopPass"];
+  protected showsPiece: RunOptions["showsPiece"];
+  /** Counts changes to inputs, props and the clock, so a running loop sees that one happened. */
+  protected edits = 0;
+  protected readonly memory: PieceMemory;
   protected cacheDrains: Promise<void>[] = [];
   protected activeRun?: Promise<RunResult>;
   protected disposal?: Promise<void>;
@@ -119,6 +124,7 @@ export abstract class RuntimeGraphBase {
     protected readonly execution: ExecutionOptions = SERIAL_EXECUTION,
   ) {
     this.values = execution.values;
+    this.memory = execution.pieces ?? new PieceMemory();
     this.byId = new Map(nodes.map((node) => [node.id, node]));
     this.loops = loopLayout(nodes, connections);
     this.textures = undefined;

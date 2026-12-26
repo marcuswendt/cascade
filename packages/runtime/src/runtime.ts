@@ -4,6 +4,7 @@ import { inputValue, misuse, runtimeError, runtimeValue, snapshot } from "./runt
 import { builtinNodeRegistrations } from "./builtins/index.js";
 import { MIN_FRAME } from "./expressions/time.js";
 import { graphSeed } from "./seed.js";
+import { PieceMemory } from "./pieceMemory.js";
 import type {
   CascadeDocument,
   CascadePreset,
@@ -95,6 +96,7 @@ export function createRuntime(options: CreateRuntimeOptions): CascadeRuntime {
       ...(options.nodeScope ? { nodeScope: options.nodeScope } : {}),
       ...(options.gpuRuns ? { gpuRuns: options.gpuRuns } : {}),
       ...(options.textures ? { textures: options.textures } : {}),
+      pieces: options.pieces ?? new PieceMemory(),
     },
   );
 }
@@ -293,6 +295,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         "runtime/invalid-input",
         `${nodeId}.${inputName} is not a data input`,
       );
+    this.edits += 1;
     node.inputs[inputName] = inputValue(
       value,
       definition,
@@ -325,6 +328,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
       false,
       `${nodeId}.${propName}`,
     );
+    this.edits += 1;
     node.props[propName] = resolved;
     this.rebind(node, propName, resolved);
   }
@@ -369,6 +373,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
         ]);
       }
     }
+    this.edits += 1;
     for (const [node, name, value] of inputDrafts) node.inputs[name] = value;
     for (const [node, name, value] of propDrafts) {
       node.props[name] = value;
@@ -384,12 +389,14 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
    */
   setFrame(frame: number): void {
     if (!Number.isFinite(frame)) return;
+    this.edits += 1;
     this.frame = Math.max(MIN_FRAME, frame);
     this.animator.setFrame(this.frame);
     this.animator.resolveAll();
   }
   setFps(fps: number): void {
     if (!Number.isFinite(fps)) return;
+    this.edits += 1;
     this.fps = Math.max(1, fps);
     this.animator.setFps(this.fps);
     this.animator.resolveAll();
@@ -411,6 +418,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
     this.deferCacheWrites = options.deferCacheWrites === true;
     this.skipHitCones = options.skipHitCones === true;
     this.onLoopPass = options.onLoopPass;
+    this.showsPiece = options.showsPiece;
     if (options.fps !== undefined) this.setFps(options.fps);
     if (options.frame !== undefined) this.setFrame(options.frame);
     // Every bound parameter, resolved before any node executes — so a node
@@ -431,6 +439,7 @@ class Graph extends RuntimeGraphRun implements LoadedCascadeGraph {
     options: Readonly<{ signal?: CascadeAbortSignal; runId?: string }> = {},
   ): Promise<RunResult> {
     this.onLoopPass = undefined;
+    this.showsPiece = undefined;
     const node = this.requireNode(nodeId);
     if (node.definition.inputs?.[inputName]?.kind !== "trigger")
       return Promise.reject(

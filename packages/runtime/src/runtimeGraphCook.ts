@@ -10,8 +10,9 @@ import { nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
 import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
+import { loopSignature, type LoopRecord } from "./pieceMemory.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
-import { integerProp, loopKind, loopPieceEnd, LOOP_END_MODULE, LOOP_PIECE_MODULE, nearestBox, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
+import { insideLoop, integerProp, loopKind, loopPieceEnd, LOOP_END_MODULE, LOOP_PIECE_MODULE, nearestBox, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
 import { bypassTextures, carriesTextures, texturesIn, type TextureCook } from "./textures.js";
 
@@ -563,7 +564,9 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
    * A For Each box's pass over its pieces. For each item its body cooks once,
    * with the item readable through the piece node, and the results come back by
    * index. The body is built once; nothing carries from one piece to the next,
-   * so every body node's outputs are cleared before its piece.
+   * so the outputs of every node inside, nested loops' too, are cleared before a
+   * piece. A piece the memory has the result of does not cook (`pieceMemory.ts`),
+   * but the last one always does: the nodes inside are left holding its values.
    *
    * A cancelled run returns the results so far; the box must not commit them.
    */
@@ -598,19 +601,30 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     const kept = this.pieceResults.get(owner.id) ?? [];
     this.pieceResults.set(owner.id, kept);
     const giveTurn = this.turnGiver();
+    const inside = this.orderFor(runId).filter((child) => this.runReachable.has(child.id) && insideLoop(child, owner, this.loops));
+    const { memory } = this;
+    const edits = this.edits;
+    let record = this.openRecord(owner, inside, body, items.length);
     try {
       for (let index = 0; index < items.length; index += 1) {
         await giveTurn();
         if (signal.aborted) break;
-        for (const child of body.nodes) child.outputs.clear();
-        this.pieceState.set(owner.id, { value: items[index], index, count: items.length });
-        const value = await this.runPass(body, runId, signal, enqueue, { kind: "piece", index });
-        if (signal.aborted) break;
+        // An edit since the signature was taken: the rest cook as the graph is now.
+        if (this.edits !== edits) record = undefined;
+        const known = record && memory.find(record, index, items[index]);
+        let value = known?.result;
+        if (!known || index === items.length - 1 || this.showsPiece?.(owner.id, index, items.length)) {
+          for (const child of inside) child.outputs.clear();
+          this.pieceState.set(owner.id, { value: items[index], index, count: items.length });
+          value = await this.runPass(body, runId, signal, enqueue, { kind: "piece", index });
+          if (signal.aborted) break;
+        }
         if (value === undefined)
           throw runtimeError(
             "runtime/foreach-no-result",
             `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result.${block ? "" : " Is the piece's result wired into the Output?"}`,
           );
+        if (record && !known && this.edits === edits) memory.keep(record, index, items[index], value);
         results.push(value);
         kept.push(value);
         this.passDone({ loopId: owner.id, kind: "piece", index, count: items.length });
@@ -618,7 +632,21 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     } finally {
       this.pieceState.delete(owner.id);
     }
+    if (record && !signal.aborted) memory.trim(record, items.length);
     return results;
+  }
+
+  /** What the memory has for this loop, or nothing when each piece must cook. */
+  private openRecord(owner: RuntimeNode, inside: readonly RuntimeNode[], body: LoopBody, count: number): LoopRecord | undefined {
+    // A host that watches the passes reads every piece's outputs, unless it says which piece it shows.
+    if (this.textures || (this.onLoopPass && !this.showsPiece)) return undefined;
+    return this.memory.open(owner.id, loopSignature(owner, inside, body.result, count, {
+      loops: this.loops,
+      connections: this.connections,
+      common: [this.seed, this.values, this.host.graphFile],
+      output: (nodeId, name) => this.requireNode(nodeId).outputs.get(name),
+      input: (nodeId, name) => this.dataInputValue(this.requireNode(nodeId), name),
+    }));
   }
 
   protected async runFeedback(

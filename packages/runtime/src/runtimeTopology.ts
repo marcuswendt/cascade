@@ -77,6 +77,13 @@ export function loopPieceEnd(node: RuntimeNode, sourceId: string | undefined, la
   return owner;
 }
 
+/** Whether `node` runs in `loop`'s passes, however many loops deep. */
+export function insideLoop(node: RuntimeNode, loop: RuntimeNode, layout: LoopLayout): boolean {
+  let owner = nearestLoop(node, layout);
+  while (owner && owner !== loop) owner = nearestLoop(owner, layout);
+  return owner === loop;
+}
+
 /** Every node's nearest loop of any kind, by node id. Nodes with no loop above them are absent. */
 function loopOwners(layout: LoopLayout, nodes: readonly RuntimeNode[]): Map<string, string> {
   const owners = new Map<string, string>();

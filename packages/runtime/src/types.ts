@@ -1,5 +1,6 @@
 import type { GpuRuns } from "./gpuRuns.js";
 import type { RuntimeTextureStore } from "./textures.js";
+import type { PieceMemory } from "./pieceMemory.js";
 import type {
   AssetCapability,
   AssetRef,
@@ -221,6 +222,13 @@ export interface RunOptions {
    * texture read here must be rooted in the host's store to outlive the pass.
    */
   readonly onLoopPass?: (pass: LoopPass) => void;
+  /**
+   * Whether the host shows this piece, for a host with `onLoopPass`. An
+   * unchanged piece is not cooked again, so the nodes inside hold a pass's
+   * outputs only for the pieces this says yes to, and the last. Without it, a
+   * host that watches passes has every piece cooked.
+   */
+  readonly showsPiece?: (loopId: string, index: number, count: number) => boolean;
 }
 export interface RunResult {
   readonly runId: string;
@@ -390,6 +398,12 @@ export interface CreateRuntimeOptions {
    * store and frees every texture it made when it is disposed.
    */
   readonly textures?: RuntimeTextureStore;
+  /**
+   * What loops over pieces remember between cooks, when it must outlive this
+   * runtime. One per document: loops are told apart by node id. Unset, the
+   * runtime has its own.
+   */
+  readonly pieces?: PieceMemory;
 }
 export interface CascadeRuntime {
   registerNode(registration: NodeRegistration): void;
