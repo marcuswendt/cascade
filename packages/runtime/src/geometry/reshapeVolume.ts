@@ -1,0 +1,170 @@
+import { createGeometry, type Geometry, type Volume, type VolumeVector } from "@cascade/contracts";
+
+import { geometryError } from "./attributes.js";
+import { closeGrid, openGrid, redistance, type DistanceGrid } from "./distanceGrid.js";
+
+export type ReshapeOperation = "dilate" | "erode" | "close" | "open" | "shell";
+export type ShellSide = "inside" | "centered" | "outside";
+
+export interface ReshapeVolumeOptions {
+  readonly operation?: ReshapeOperation;
+  /** How far the surface moves, in world units. Shell does not use it. */
+  readonly distance?: number;
+  /** Shell only: the wall's thickness, in world units. */
+  readonly thickness?: number;
+  /** Shell only: where the wall lies, seen from the surface. */
+  readonly side?: ShellSide;
+  /** Only volumes of this name. Empty means every volume. */
+  readonly name?: string;
+}
+
+export interface SmoothVolumeOptions {
+  /** Bumps and dents smaller than about this go, in world units. */
+  readonly radius?: number;
+  /** Only volumes of this name. Empty means every volume. */
+  readonly name?: string;
+}
+
+/** Below this many voxels a wall can fall between samples and come out with holes. */
+const THINNEST_WALL = 1.5;
+
+/**
+ * Distance volumes with their solids grown, shrunk, closed, opened or hollowed
+ * out. The grids grow when the solids need room, and the results are true
+ * distances again. A solid that vanishes leaves a volume with nothing inside.
+ */
+export function reshapeVolume(
+  geometry: Geometry,
+  { operation = "dilate", distance = 0.1, thickness = 0.1, side = "inside", name = "" }: ReshapeVolumeOptions = {},
+): Geometry {
+  if (operation === "shell") {
+    if (!(thickness > 0) || !Number.isFinite(thickness))
+      geometryError("thickness", "the wall's thickness must be a finite number above 0");
+  } else if (!(distance >= 0) || !Number.isFinite(distance))
+    geometryError("distance", "the distance must be a finite number of 0 or more; Grow and Shrink are separate operations");
+  return replaceDistances(geometry, name, "VolumeReshape", (volume) => {
+    const { voxelSize } = volume;
+    if (operation === "shell") {
+      if (thickness < THINNEST_WALL * voxelSize * (1 - 1e-6))
+        geometryError("thickness", `a wall of ${thickness} is thinner than ${THINNEST_WALL} voxels of "${volume.name}" and would have holes; make it at least ${Number((THINNEST_WALL * voxelSize).toPrecision(3))}, or use smaller voxels`);
+      return shell(volume, thickness / voxelSize, side);
+    }
+    return distance === 0 ? volume : offset(volume, operation, distance / voxelSize);
+  });
+}
+
+/**
+ * Distance volumes with their surfaces smoothed by a Gaussian blur half
+ * `radius` wide, so the result does not depend on the voxel size. The blur is
+ * applied once more to what it took away, which gives curved shapes nearly all
+ * of their size back.
+ */
+export function smoothVolume(geometry: Geometry, { radius = 0.1, name = "" }: SmoothVolumeOptions = {}): Geometry {
+  if (!(radius >= 0) || !Number.isFinite(radius))
+    geometryError("radius", "the radius must be a finite number of 0 or more");
+  return replaceDistances(geometry, name, "VolumeSmooth", (volume) => {
+    if (radius === 0) return volume;
+    const width = radius / 2 / volume.voxelSize;
+    const grid = openGrid(volume, Math.ceil(3 * width) + 2);
+    if (!grid) return volume;
+    redistance(grid);
+    const { data, size } = grid;
+    const sharp = data.slice();
+    blur(data, size, width);
+    for (let at = 0; at < data.length; at += 1) sharp[at]! -= data[at]!;
+    blur(sharp, size, width);
+    for (let at = 0; at < data.length; at += 1) data[at]! += sharp[at]!;
+    redistance(grid);
+    return closeGrid(volume, grid);
+  });
+}
+
+/** The geometry with its chosen volumes replaced. Everything else is shared with the input. */
+function replaceDistances(geometry: Geometry, name: string, node: string, change: (volume: Volume) => Volume): Geometry {
+  const { volumes } = geometry;
+  if (!volumes?.length) return geometry;
+  const chosen = volumes.filter((volume) => !name || volume.name === name);
+  if (chosen.length === 0)
+    geometryError("volume-name", `no volume is named "${name}"; there is ${[...new Set(volumes.map((volume) => `"${volume.name}"`))].join(", ")}`);
+  const fog = chosen.find((volume) => volume.class !== "distance");
+  if (fog)
+    geometryError("volume-class", `${node} works on distance volumes, and "${fog.name}" is a density volume. Make a distance volume with MeshToVolume's Output, or choose another volume by Name`);
+  const changed = volumes.map((volume) => (chosen.includes(volume) ? change(volume) : volume));
+  return changed.every((volume, index) => volume === volumes[index]) ? geometry : createGeometry({ ...geometry, volumes: changed });
+}
+
+function shift({ data }: DistanceGrid, by: number): void {
+  for (let at = 0; at < data.length; at += 1) data[at]! += by;
+}
+
+/** Distances outside are right after growing, and inside after shrinking, so each step measures the other side only. */
+function offset(volume: Volume, operation: Exclude<ReshapeOperation, "shell">, by: number): Volume {
+  const outwards = operation === "dilate" || operation === "close";
+  const grid = openGrid(volume, outwards ? Math.ceil(by) + 3 : 2);
+  if (!grid) return volume;
+  const grow = (): void => {
+    redistance(grid, 1);
+    shift(grid, -by);
+    redistance(grid, -1, -1);
+  };
+  /** False when nothing is left, and then there is nothing to grow back. */
+  const shrink = (): boolean => {
+    redistance(grid, -1);
+    shift(grid, by);
+    return redistance(grid, 1, 1);
+  };
+  if (operation === "dilate") grow();
+  else if (operation === "erode") shrink();
+  else if (operation === "close") {
+    grow();
+    shrink();
+  } else if (shrink()) grow();
+  return closeGrid(volume, grid);
+}
+
+function shell(volume: Volume, thickness: number, side: ShellSide): Volume {
+  const middle = side === "inside" ? -thickness / 2 : side === "outside" ? thickness / 2 : 0;
+  const grid = openGrid(volume, Math.ceil(middle + thickness / 2) + 3);
+  if (!grid) return volume;
+  redistance(grid);
+  const { data } = grid;
+  for (let at = 0; at < data.length; at += 1) data[at] = Math.abs(data[at]! - middle) - thickness / 2;
+  redistance(grid, 0, -1);
+  return closeGrid(volume, grid);
+}
+
+/**
+ * A Gaussian blur of any width, in samples, at the same cost: three running
+ * averages along each axis, whose end samples count in part so that the width
+ * need not be whole. Past its edges the grid repeats its last sample.
+ */
+function blur(data: Float32Array, size: VolumeVector, width: number): void {
+  // Three averages of this variance add up to the Gaussian's.
+  const variance = (width * width) / 3;
+  const whole = Math.floor((Math.sqrt(1 + 12 * variance) - 1) / 2);
+  const part = ((2 * whole + 1) * (variance - (whole * (whole + 1)) / 3)) / (2 * ((whole + 1) ** 2 - variance));
+  const total = 2 * whole + 1 + 2 * part;
+  const [nx, ny, nz] = size;
+  for (let axis = 0; axis < 3; axis += 1) {
+    const n = size[axis]!, last = n - 1;
+    const step = axis === 0 ? 1 : axis === 1 ? nx : nx * ny;
+    let from = new Float64Array(n), to = new Float64Array(n);
+    const lines = (nx * ny * nz) / n;
+    for (let line = 0; line < lines; line += 1) {
+      const start = axis === 0 ? line * nx : axis === 1 ? (line % nx) + Math.floor(line / nx) * nx * ny : line;
+      for (let i = 0, at = start; i < n; i += 1, at += step) from[i] = data[at]!;
+      for (let pass = 0; pass < 3; pass += 1) {
+        let sum = 0;
+        for (let i = -whole; i <= whole; i += 1) sum += from[i < 0 ? 0 : i > last ? last : i]!;
+        for (let i = 0; i < n; i += 1) {
+          const before = i - whole - 1, after = i + whole + 1;
+          const next = from[after > last ? last : after]!;
+          to[i] = (sum + part * (from[before < 0 ? 0 : before]! + next)) / total;
+          sum += next - from[before + 1 < 0 ? 0 : before + 1]!;
+        }
+        [from, to] = [to, from];
+      }
+      for (let i = 0, at = start; i < n; i += 1, at += step) data[at] = from[i]!;
+    }
+  }
+}

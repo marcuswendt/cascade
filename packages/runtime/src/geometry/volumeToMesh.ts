@@ -97,7 +97,7 @@ function withoutFlatParts(mesh: Geometry): Geometry {
 }
 
 /** The samples that are inside, with one layer of outside around them, or null when none is. */
-function insideBox({ size: [nx, ny, nz], data, class: kind }: Volume, level: number): { min: [number, number, number]; max: [number, number, number] } | null {
+export function insideBox({ size: [nx, ny, nz], data, class: kind }: Pick<Volume, "size" | "data" | "class">, level: number): { min: [number, number, number]; max: [number, number, number] } | null {
   const below = kind === "distance";
   const min: [number, number, number] = [nx, ny, nz];
   const max: [number, number, number] = [-1, -1, -1];
