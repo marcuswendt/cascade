@@ -789,7 +789,10 @@ export class Node {
       const targetPort = targetNode?.getInputPortById(connection.to.portId);
       if (!targetPort) continue;
       targetPort.value = value;
-      targetPort.onChange?.(value);
+      // Inside a loop box both ends are published together. A subnet's port
+      // would answer by marking its contents, and so the box, stale again.
+      const owner = targetPort.onChange && loopOwner<Node>(this);
+      if (!owner || owner !== loopOwner<Node>(targetNode!)) targetPort.onChange?.(value);
     }
   }
 

@@ -2,7 +2,7 @@
  * A Feedback box gives the same values in Studio as in the runtime: one
  * document, cooked by both. How the box is scheduled is `loop-boxes.test.ts`.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Graph } from '@/nodes/Graph';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
@@ -16,40 +16,92 @@ const loop = (inputs: object, props = {}) => ({ id: 'loop', module: 'cascade.cor
 const within = (id: string, module: string, rest = {}) => ({ id, module, parent: 'loop', ...rest });
 const remap = { inMin: 0, inMax: 1, outMin: 1, outMax: 3 };
 
-/** Cooks one document in both hosts and returns each node's outputs from each. */
-async function both(nodes: { id: string; module: string }[], connections: Wire[]) {
-  const document = { version: '0.2', nodes, connections };
+type Entry = { id: string; module: string };
+type Outputs = Record<string, Record<string, unknown>>;
+
+/** Opens a document as the app does and cooks it. */
+async function open(nodes: Entry[], connections: Wire[]): Promise<Graph> {
   // Studio reads the saved form, where inputs are a list.
-  const saved = { ...document, nodes: nodes.map(node => ({
+  const saved = { version: '0.2', connections, nodes: nodes.map(node => ({
     source: 'stdlib', position: [0, 0], ...node,
     inputs: Object.entries((node as { inputs?: object }).inputs ?? {}).map(([name, defaultValue]) => ({ name, defaultValue })),
   })) };
-  const studio = Graph.fromJSON(structuredClone(saved) as never) as Graph;
+  const graph = Graph.fromJSON(structuredClone(saved) as never) as Graph;
   // As the app loads a graph: wires bind once the ports exist.
-  studio.restoreConnections();
-  studio.markConnectionsSettled();
-  await studio.execute();
-  await studio.scheduler.flush();
-  expect(studio.nodes.filter(node => node.error || node.cookState !== 'clean').map(node => `${node.id} ${node.cookState}: ${node.error?.message}`)).toEqual([]);
-
-  const runtime = createRuntime({ host: createNodeRuntimeHost({ modules: { resolve: async () => null } }) });
-  const headless = await runtime.load(structuredClone(document) as never);
-  const run = await headless.run();
-  expect(run.diagnostics).toEqual([]);
-  const read = (output: (id: string, name: string) => unknown) => Object.fromEntries(nodes.map(({ id }) => [
-    id, Object.fromEntries(studio.getNode(id)!.outputs.map(port => [port.name, output(id, port.name)])),
-  ]));
-  const result = {
-    studio: read((id, name) => studio.getNode(id)!.outputs.find(port => port.name === name)!.value),
-    runtime: read((id, name) => headless.getOutput(id, name)),
-    graph: studio,
-  };
-  await runtime.dispose();
-  return result;
+  graph.restoreConnections();
+  graph.markConnectionsSettled();
+  await cook(graph);
+  return graph;
 }
 
+async function cook(graph: Graph): Promise<void> {
+  await graph.execute();
+  await graph.scheduler.flush();
+}
+
+const unsettled = (graph: Graph) => graph.nodes
+  .filter(node => node.error || node.cookState !== 'clean' || node.isDirty)
+  .map(node => `${node.id} ${node.cookState}: ${node.error?.message}`);
+
+const output = (graph: Graph, id: string, name: string) => graph.getNode(id)!.outputs.find(port => port.name === name)!.value;
+
+const outputs = (graph: Graph): Outputs => Object.fromEntries(graph.nodes.map(node => [
+  node.id, Object.fromEntries(node.outputs.map((port, index) => [node.type === 'Subnet' ? `output_${index}` : port.name, port.value])),
+]));
+
+/** The same document in the runtime, read at the ports Studio has. */
+async function headless(nodes: Entry[], connections: Wire[], ports: Outputs): Promise<Outputs> {
+  const runtime = createRuntime({ host: createNodeRuntimeHost({ modules: { resolve: async () => null } }) });
+  const graph = await runtime.load(structuredClone({ version: '0.2', nodes, connections }) as never);
+  const run = await graph.run();
+  expect(run.diagnostics).toEqual([]);
+  const values = Object.fromEntries(Object.entries(ports).map(([id, names]) => [
+    id, Object.fromEntries(Object.keys(names).map(name => [name, graph.getOutput(id, name)])),
+  ]));
+  await runtime.dispose();
+  return values;
+}
+
+/** Cooks one document in both hosts and returns each node's outputs from each. */
+async function both(nodes: Entry[], connections: Wire[]) {
+  const graph = await open(nodes, connections);
+  expect(unsettled(graph)).toEqual([]);
+  const studio = outputs(graph);
+  return { studio, runtime: await headless(nodes, connections, studio), graph };
+}
+
+/** Types a value into an unwired input, as the Inspector does. */
+function edit(graph: Graph, id: string, name: string, value: unknown): void {
+  const node = graph.getNode(id)!;
+  node.inputs.find(port => port.name === name)!.value = value;
+  node.markDirty();
+}
+
+/** Counts how often a node cooks from here on. */
+function cooksOf(graph: Graph, id: string): { count: number } {
+  const node = graph.getNode(id)! as unknown as { nodeFunction: (...args: unknown[]) => unknown };
+  const run = node.nodeFunction;
+  const counter = { count: 0 };
+  node.nodeFunction = (...args) => { counter.count += 1; return run(...args); };
+  return counter;
+}
+
+/** Long enough for a box that marks itself stale to be caught cooking again. */
+const idle = async (graph: Graph) => {
+  for (let turn = 0; turn < 5; turn++) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await graph.scheduler.flush();
+  }
+};
+
 describe('a Feedback box in Studio and in the runtime', () => {
-  beforeAll(async () => { await initializeNodeLibraries(); });
+  beforeAll(async () => {
+    // Subnets look for pictures among their outputs, and node has neither class.
+    vi.stubGlobal('HTMLCanvasElement', class {});
+    vi.stubGlobal('HTMLImageElement', class {});
+    await initializeNodeLibraries();
+  });
+  afterAll(() => { vi.unstubAllGlobals(); });
 
   it('carries a number through its steps', async () => {
     const result = await both([
@@ -60,8 +112,7 @@ describe('a Feedback box in Studio and in the runtime', () => {
     ], [wire('previous', 'value', 'body', 'value'), wire('body', 'result', 'out', 'input')]);
     expect(result.runtime.loop.result).not.toBe(1);
     expect(result.studio).toEqual(result.runtime);
-    expect(result.graph.nodes.every(node => node.cookState === 'clean' && !node.isDirty)).toBe(true);
-  });
+      });
 
   it('carries geometry through its steps', async () => {
     const result = await both([
@@ -77,5 +128,129 @@ describe('a Feedback box in Studio and in the runtime', () => {
     ]);
     expect(result.runtime.loop.result).not.toEqual(result.runtime.grid.geometry);
     expect(result.studio).toEqual(result.runtime);
+  });
+
+  /** previous -> body -> out, with the body's outMax wired from outside. */
+  const wiredFromOutside = (outMax: number): [Entry[], Wire[]] => [[
+    { id: 'source', module: 'cascade.core.Remap', inputs: { ...remap, value: 1, outMax } } as Entry,
+    loop({ initial: 1, steps: 3 }),
+    within('previous', 'cascade.core.Previous'),
+    within('body', 'cascade.core.Remap', { inputs: { inMin: 0, inMax: 1, outMin: 1 } }),
+    within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+  ], [
+    wire('previous', 'value', 'body', 'value'),
+    wire('source', 'result', 'body', 'outMax', 4),
+    wire('body', 'result', 'out', 'input'),
+  ]];
+
+  it('reads a wire from outside into a member, and follows it when it changes', async () => {
+    const result = await both(...wiredFromOutside(3));
+    expect(result.studio).toEqual(result.runtime);
+
+    const cooks = cooksOf(result.graph, 'loop');
+    edit(result.graph, 'source', 'outMax', 5);
+    await cook(result.graph);
+    expect(unsettled(result.graph)).toEqual([]);
+    const [nodes, wires] = wiredFromOutside(5);
+    const expected = await headless(nodes, wires, result.studio);
+    expect(expected.loop.result).not.toEqual(result.runtime.loop.result);
+    expect(outputs(result.graph)).toEqual(expected);
+    expect(cooks.count).toBe(1);
+  });
+
+  it('cooks the box once for an edit to a node inside it', async () => {
+    const [nodes, wires] = wiredFromOutside(3);
+    const graph = await open(nodes, wires);
+    const cooks = cooksOf(graph, 'loop');
+    edit(graph, 'body', 'outMin', 2);
+    await cook(graph);
+    await idle(graph);
+    expect(cooks.count).toBe(1);
+    expect(unsettled(graph)).toEqual([]);
+    const edited = nodes.map(node => node.id === 'body' ? { ...node, inputs: { inMin: 0, inMax: 1, outMin: 2 } } : node);
+    expect(outputs(graph)).toEqual(await headless(edited, wires, outputs(graph)));
+  });
+
+  it('runs a Feedback inside a Feedback', async () => {
+    const result = await both([
+      loop({ initial: 1, steps: 2 }, { history: 2 }),
+      within('previous', 'cascade.core.Previous'),
+      within('inner', 'cascade.core.Feedback', { inputs: { steps: 3 }, props: { history: 3 } }),
+      { id: 'innerPrevious', module: 'cascade.core.Previous', parent: 'inner' } as Entry,
+      { id: 'innerBody', module: 'cascade.core.Remap', parent: 'inner', inputs: remap } as Entry,
+      { id: 'innerOut', module: 'cascade.core.Output', parent: 'inner', props: { outputIndex: 0 } } as Entry,
+      within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [
+      wire('previous', 'value', 'inner', 'initial'),
+      wire('innerPrevious', 'value', 'innerBody', 'value'),
+      wire('innerBody', 'result', 'innerOut', 'input'),
+      wire('inner', 'result', 'out', 'input'),
+    ]);
+    expect(result.runtime.loop.result).toBe(127);
+    expect(result.studio).toEqual(result.runtime);
+  });
+
+  it('runs a subnet inside a Feedback, without its publish starting another cook', async () => {
+    const graph = await open([
+      loop({ initial: 1, steps: 3 }),
+      within('previous', 'cascade.core.Previous'),
+      within('net', 'cascade.core.Subnet'),
+      { id: 'netIn', module: 'cascade.core.Input', parent: 'net', props: { inputIndex: 0, inputName: 'amount' } } as Entry,
+      { id: 'netBody', module: 'cascade.core.Remap', parent: 'net', inputs: remap } as Entry,
+      { id: 'netOut', module: 'cascade.core.Output', parent: 'net', props: { outputIndex: 0, outputName: 'scaled' } } as Entry,
+      within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [
+      wire('previous', 'value', 'net', 'amount'),
+      wire('netIn', 'output', 'netBody', 'value'),
+      wire('netBody', 'result', 'netOut', 'input'),
+      wire('net', 'scaled', 'out', 'input'),
+    ]);
+    expect(unsettled(graph)).toEqual([]);
+    expect(output(graph, 'loop', 'result')).toBe(15);
+    expect(output(graph, 'net', 'scaled')).toBe(15);
+    expect(output(graph, 'netIn', 'output')).toBe(7);
+
+    const cooks = cooksOf(graph, 'loop');
+    await idle(graph);
+    expect(cooks.count).toBe(0);
+    let edits = 0;
+    graph.scheduler.onEdit(() => { edits += 1; });
+    edit(graph, 'netBody', 'outMax', 4);
+    await cook(graph);
+    await idle(graph);
+    expect(edits).toBe(1);
+    expect(cooks.count).toBe(1);
+    expect(output(graph, 'loop', 'result')).toBe(40);
+    expect(unsettled(graph)).toEqual([]);
+  });
+
+  it('clears its contents at zero steps', async () => {
+    const [nodes, wires] = wiredFromOutside(3);
+    const graph = await open(nodes, wires);
+    expect(output(graph, 'body', 'result')).toBeDefined();
+    const cooks = cooksOf(graph, 'loop');
+    edit(graph, 'loop', 'steps', 0);
+    await cook(graph);
+    await idle(graph);
+    expect(output(graph, 'loop', 'result')).toBe(1);
+    expect(output(graph, 'body', 'result')).toBeUndefined();
+    expect(cooks.count).toBe(1);
+    expect(unsettled(graph)).toEqual([]);
+  });
+
+  it('settles its contents while bypassed, and cooks them again after', async () => {
+    const [nodes, wires] = wiredFromOutside(3);
+    const graph = await open(nodes, wires);
+    const before = outputs(graph);
+    const cooks = cooksOf(graph, 'loop');
+    graph.getNode('loop')!.setBypass(true);
+    await cook(graph);
+    await idle(graph);
+    expect(cooks.count).toBe(1);
+    expect(unsettled(graph)).toEqual([]);
+    graph.getNode('loop')!.setBypass(false);
+    await cook(graph);
+    expect(outputs(graph)).toEqual(before);
+    expect(unsettled(graph)).toEqual([]);
   });
 });
