@@ -31,6 +31,7 @@ import { bundleSchemasCompatible, unknownFieldMessage } from '../../packages/con
 import { pickLink } from '../../packages/contracts/src/link.js';
 import { parseBundleFieldPath, remoteBundlePath } from '../../packages/runtime/src/expressions/bundlePaths.js';
 import { CookScheduler } from './CookScheduler.js';
+import { loopMembers, loopOwner, orderedNeighbours } from './loopBoxes.js';
 
 // Current file format version
 export const GRAPH_FORMAT_VERSION = '0.2';
@@ -363,6 +364,7 @@ export class Graph implements GraphHost<Node> {
     if (element.parent === parent) return true;
 
     const previous = element.parent;
+    const leftLoop = loopOwner(element);
     if (previous) {
       const removeChild = (previous as any).removeChild;
       if (typeof removeChild === 'function') removeChild.call(previous, element);
@@ -382,6 +384,12 @@ export class Graph implements GraphHost<Node> {
     }
     if (!this.restoringHierarchy) this.pruneInvalidGroupMemberships();
     this.invalidateTopologicalOrder();
+    // Which loop box runs it changed, so both boxes hold something else now.
+    const joinedLoop = loopOwner(element);
+    if (leftLoop !== joinedLoop) {
+      leftLoop?.markDirty();
+      element.markDirty();
+    }
     return true;
   }
 
@@ -392,6 +400,7 @@ export class Graph implements GraphHost<Node> {
     const element = this._elementMap.get(id);
     if (!element) return;
 
+    const loop = loopOwner(element);
     const removed: Node[] = [];
     const visited = new Set<Node>();
     const collect = (candidate: Node): void => {
@@ -438,6 +447,7 @@ export class Graph implements GraphHost<Node> {
 
     this.invalidateTopologicalOrder();
     for (const candidate of removed) candidate.onDestroy?.();
+    loop?.markDirty();
     this.textures?.collect();
   }
 
@@ -985,21 +995,10 @@ export class Graph implements GraphHost<Node> {
       if (visited.has(n.id)) return false;
       visited.add(n.id);
       
-      if (this.cookingNodes.has(n)) {
-        return true;
-      }
-      
-      // Check all upstream computations
-      for (const input of n.inputs) {
-        for (const conn of input.connections) {
-          const upstreamNode = this.getNode(conn.from.nodeId);
-          if (upstreamNode && checkUpstream(upstreamNode)) {
-            return true;
-          }
-        }
-      }
-      
-      return false;
+      // A loop box cooks its contents, so soloing one of them solos the box.
+      return this.cookingNodes.has(n)
+        || loopMembers(n).some(member => this.cookingNodes.has(member))
+        || orderedNeighbours(this, n, 'upstream').some(checkUpstream);
     };
     
     return checkUpstream(node);

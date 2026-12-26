@@ -1,5 +1,6 @@
 import type { GraphHost, NodeCookScheduler } from './graphHost.js';
 import type { Node } from './Node.js';
+import { loopMembers, loopOwner, orderedNeighbours } from './loopBoxes.js';
 
 export type CookPhase = 'idle' | 'scheduled' | 'cooking';
 
@@ -148,12 +149,20 @@ export class CookScheduler implements NodeCookScheduler<Node> {
     if (this.timeChanges === 0) for (const listener of this.editListeners) listener();
     // The node the invalidation starts at always cooks; the ones it reaches
     // downstream may be cut off if their inputs come back unchanged.
-    if (origin === 'self') node.markSelfDirty();
+    if (origin === 'self') {
+      node.markSelfDirty();
+      // An edit inside a loop box is an edit to the box, which cooks it.
+      loopOwner(node)?.markSelfDirty();
+    }
     const visited = new Set<string>();
     const visit = (candidate: Node): void => {
       if (visited.has(candidate.id)) return;
       visited.add(candidate.id);
       if (candidate.cookState !== 'stale') candidate.invalidateCook();
+      // A loop box and its contents cook as one, so they go stale as one.
+      const owner = loopOwner(candidate);
+      if (owner) visit(owner);
+      else for (const member of loopMembers(candidate)) visit(member);
       for (const output of candidate.outputs) {
         for (const connection of output.connections) {
           const downstream = this.graph.getNode(connection.to.nodeId);
@@ -189,7 +198,7 @@ export class CookScheduler implements NodeCookScheduler<Node> {
       return;
     }
     if (this.timer) clearTimeout(this.timer);
-    const total = this.graph.nodes.filter(node => node.cookState === 'stale' || node.cookState === 'queued').length;
+    const total = this.graph.nodes.filter(node => (node.cookState === 'stale' || node.cookState === 'queued') && !loopOwner(node)).length;
     this.setStatus({ phase: 'scheduled', total, completed: 0, currentNode: null, pass: 0, superseded: 0, startedAt: null, elapsed: 0 });
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -264,7 +273,9 @@ export class CookScheduler implements NodeCookScheduler<Node> {
       this.invalidatedDuringRun = false;
       const stale = this.graph.nodes.filter(node =>
         (node.cookState === 'stale' || node.cookState === 'queued') &&
-        (!restrictTo || restrictTo.has(node.id))
+        (!restrictTo || restrictTo.has(node.id)) &&
+        // The box around it cooks it, and settles it.
+        !loopOwner(node)
       );
       restrictTo = null;
 
@@ -313,7 +324,7 @@ export class CookScheduler implements NodeCookScheduler<Node> {
          * waits with it instead of each node discovering the same missing
          * input for itself.
          */
-        if (notReady.has(node.id)) {
+        if (notReady.has(node.id) || loopMembers(node).some(member => notReady.has(member.id))) {
           node.setCookState('stale');
           blocked.add(node.id);
           this.setStatus({
@@ -324,10 +335,9 @@ export class CookScheduler implements NodeCookScheduler<Node> {
           });
           continue;
         }
-        const upstreamBlocked = node.inputs.some(input => input.connections.some(connection =>
-          staleIds.has(connection.from.nodeId) &&
-          (blocked.has(connection.from.nodeId) || this.graph.getNode(connection.from.nodeId)?.cookState === 'error')
-        ));
+        const upstreamBlocked = orderedNeighbours(this.graph, node, 'upstream').some(source =>
+          staleIds.has(source.id) && (blocked.has(source.id) || source.cookState === 'error')
+        );
         if (upstreamBlocked) {
           node.setCookState('stale');
           blocked.add(node.id);
@@ -518,11 +528,12 @@ export class CookScheduler implements NodeCookScheduler<Node> {
       const node = this.graph.getNode(id);
       if (!node) return;
       needed.add(id);
-      for (const input of node.inputs) {
-        for (const connection of input.connections) visit(connection.from.nodeId);
-      }
+      for (const source of orderedNeighbours(this.graph, node, 'upstream')) visit(source.id);
     };
-    for (const id of this.watched.keys()) visit(id);
+    for (const id of this.watched.keys()) {
+      const node = this.graph.getNode(id);
+      visit(node ? (loopOwner(node) ?? node).id : id);
+    }
     if (needed.size === 0) return;
     const first = ordered.filter(node => needed.has(node.id));
     if (first.length === 0 || first.length === ordered.length) return;
@@ -535,14 +546,10 @@ export class CookScheduler implements NodeCookScheduler<Node> {
     const visit = (node: Node): void => {
       if (result.has(node.id)) return;
       result.add(node.id);
-      for (const output of node.outputs) {
-        for (const connection of output.connections) {
-          const downstream = this.graph.getNode(connection.to.nodeId);
-          if (downstream) visit(downstream);
-        }
-      }
+      for (const member of loopMembers(node)) result.add(member.id);
+      for (const downstream of orderedNeighbours(this.graph, node, 'downstream')) visit(downstream);
     };
-    visit(entryNode);
+    visit(loopOwner(entryNode) ?? entryNode);
     return result;
   }
 

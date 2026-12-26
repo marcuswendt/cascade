@@ -1,5 +1,6 @@
 import type { GraphHost } from '../nodes/graphHost.js';
 import type { Node } from '../nodes/Node.js';
+import { loopAbove, loopMembers, loopOwner, orderedEnds, orderedNeighbours } from '../nodes/loopBoxes.js';
 
 export interface ValidationError {
   type: 'cycle' | 'invalid_connection' | 'orphaned_node' | 'invalid_entry_point';
@@ -15,7 +16,10 @@ export interface ValidationResult {
 }
 
 /**
- * Graph validator for detecting cycles, invalid connections, and other graph problems
+ * Graph validator for detecting cycles, invalid connections, and other graph problems.
+ *
+ * A loop box cooks its contents, so a wire into or out of one orders the box,
+ * not the node inside it; see `orderedEnds`.
  */
 export class GraphValidator {
   /**
@@ -49,11 +53,7 @@ export class GraphValidator {
       const node = graph.getNode(nodeId);
       if (node) {
         // Check all downstream nodes (outputs -> inputs)
-        for (const output of node.outputs) {
-          for (const conn of output.connections) {
-            dfs(conn.to.nodeId);
-          }
-        }
+        for (const next of orderedNeighbours(graph, node, 'downstream')) dfs(next.id);
       }
 
       recStack.delete(nodeId);
@@ -85,6 +85,12 @@ export class GraphValidator {
       return true;
     }
 
+    const from = graph.getNode(fromNodeId);
+    const to = graph.getNode(toNodeId);
+    if (!from || !to) return false;
+    const [source, target] = orderedEnds(from, to);
+    if (source === target) return true;
+
     // Check if there's already a path from toNode to fromNode
     // If so, adding this connection would create a cycle
     const visited = new Set<string>();
@@ -97,17 +103,10 @@ export class GraphValidator {
       const node = graph.getNode(startId);
       if (!node) return false;
 
-      for (const output of node.outputs) {
-        for (const conn of output.connections) {
-          if (hasPath(conn.to.nodeId, targetId)) {
-            return true;
-          }
-        }
-      }
-      return false;
+      return orderedNeighbours(graph, node, 'downstream').some(next => hasPath(next.id, targetId));
     };
 
-    return hasPath(toNodeId, fromNodeId);
+    return hasPath(target.id, source.id);
   }
 
   /**
@@ -138,11 +137,9 @@ export class GraphValidator {
       const node = graph.getNode(nodeId);
       if (node) {
         // Visit all upstream nodes first
-        for (const input of node.inputs) {
-          for (const conn of input.connections) {
-            visit(conn.from.nodeId);
-          }
-        }
+        for (const source of orderedNeighbours(graph, node, 'upstream')) visit(source.id);
+        // A loop box's contents sort inside it, after what the box waits for.
+        for (const member of loopMembers(node)) if (loopAbove(member) === node) visit(member.id);
       }
 
       tempMark.delete(nodeId);
@@ -153,8 +150,9 @@ export class GraphValidator {
     // Visit all nodes (filter elements by type)
     const nodes = graph.nodes;
     for (const node of nodes) {
-      if (!visited.has(node.id)) {
-        visit(node.id);
+      const unit = loopOwner(node) ?? node;
+      if (!visited.has(unit.id)) {
+        visit(unit.id);
       }
     }
 

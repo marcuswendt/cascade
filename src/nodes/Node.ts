@@ -15,6 +15,7 @@ import type { Channel, Interpolation, Keyframe, SerializedChannel } from '@casca
 import { resolvePropBinding } from '@cascade/runtime/params';
 import { asError } from '../utils/thrownError.js';
 import { sameBundleField, sameOutputValue } from './outputEquality.js';
+import { LoopCook, LoopMemberError, loopAbove, loopMembers, loopOwner } from './loopBoxes.js';
 import { valueFingerprint } from './inputFingerprint.js';
 import { bundleFieldReferences } from '../../packages/runtime/src/expressions/bundlePaths.js';
 
@@ -468,6 +469,13 @@ export class Node {
           : `${source}@${upstream.outputVersion(connection.from.portId)}`);
       }
     }
+    // A loop box cooks its contents, so what they read is what it reads.
+    for (const member of loopMembers<Node>(this)) {
+      if (loopAbove<Node>(member) !== this) continue;
+      const key = member.inputVersionKey();
+      if (key === null) return null;
+      parts.push(`${member.id}(${key})`);
+    }
     return parts.join('|');
   }
 
@@ -488,6 +496,39 @@ export class Node {
   /** @internal Mark clean without cooking; see `canSkipCook`. */
   skipCook(): void {
     this.setCookState('clean');
+    for (const member of loopMembers<Node>(this)) member.settleInLoop();
+  }
+
+  /** Publish what a loop box's contents ended on, and mark them cooked. */
+  private publishMembers(cooked: unknown): void {
+    const members = loopMembers<Node>(this);
+    for (const member of members) {
+      const values = cooked instanceof LoopCook ? cooked.members.get(member) : undefined;
+      for (const output of member.outputs) {
+        if (values && output.name in values) member.commitOutputValue(output, values[output.name]);
+        else member.bumpOutputVersion(output.id);
+      }
+    }
+    // After every value is in place: a member's key is its producers' versions.
+    for (const member of members) member.settleInLoop();
+  }
+
+  /**
+   * The state of a node inside a loop box after the box cooked. All of them
+   * follow the box: a poll that found one clean but never executed, or failed
+   * without the inputs it failed on, would ask for it again forever.
+   */
+  private settleInLoop(failure?: { readonly error: Error | null }): void {
+    const key = this.calculateInputHash();
+    this.selfDirty = false;
+    this.cutoffKey = null;
+    this.error = failure?.error ?? null;
+    this.failedInputHash = failure ? key : null;
+    if (!failure) {
+      this.hasExecuted = true;
+      this.lastInputHash = key;
+    }
+    this.setCookState(failure ? 'error' : 'clean');
   }
 
   // Execution state
@@ -2156,11 +2197,15 @@ export class Node {
   }
 
   async execute(): Promise<void> {
+    // The loop box around it runs it, once per step or piece.
+    if (loopOwner<Node>(this)) return;
+
     // Check if this node has any execution logic
     const hasExecution = !!this.nodeFunction || this.onCook !== Node.prototype.onCook;
 
     if (!hasExecution) {
       this.hasExecuted = true;
+      this.publishMembers(null);
       this.setCookState('clean');
       return;
     }
@@ -2190,11 +2235,14 @@ export class Node {
     this.cookAborts.add(abort);
     this.setCookState('cooking');
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let cooked: unknown;
 
     try {
       // Single entry point: onCook() handles both code-based and class-based nodes
-      await Promise.race([
-        Promise.resolve(this.onCook()),
+      const cook = Promise.resolve<unknown>(this.onCook());
+      // Infinity is no limit; handed to setTimeout it would fire at once.
+      cooked = this.executionTimeout === Infinity ? await cook : await Promise.race([
+        cook,
         new Promise<never>((_, reject) => {
           timeoutId = setTimeout(
             () => reject(new Error(`Node execution timeout after ${this.executionTimeout}ms`)),
@@ -2213,6 +2261,7 @@ export class Node {
         for (const output of this.outputs) {
           if (!staging.has(output)) this.bumpOutputVersion(output.id);
         }
+        this.publishMembers(cooked);
         this.cutoffKey = this.inputVersionKey();
         this.selfDirty = false;
         this.error = null;
@@ -2246,6 +2295,9 @@ export class Node {
         // from the Viewer's poll asking the same question again.
         this.failedInputHash = this.calculateInputHash();
         this.setCookState('error');
+        for (const member of loopMembers<Node>(this)) {
+          member.settleInLoop({ error: err instanceof LoopMemberError && err.member === member ? err.reason : null });
+        }
       } else {
         this.setCookState('stale');
       }
@@ -2282,6 +2334,7 @@ export class Node {
       }
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
+      if (cooked instanceof LoopCook) cooked.dispose();
       // By identity, not `pop()`: two cooks can finish in either order, and
       // popping would let the first to finish discard the other's map.
       const index = this.stagingStack.indexOf(staging);
