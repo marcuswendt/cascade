@@ -324,6 +324,101 @@ export const measureDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+/**
+ * `cascade.geo.ForEach`: a box whose contents run once per piece of its input.
+ * `cascade.geo.Piece` inside it gives the piece, and the Output at index 0 takes
+ * the piece's result. The input is split once and the results are merged once.
+ *
+ * Pieces are independent: none can read another's result, and nothing carries
+ * over. For state that carries from one pass to the next, use
+ * `cascade.core.Feedback`.
+ *
+ * ## How the input splits
+ *
+ * - Pieces are numbered by first appearance, over primitives first and then
+ *   points no primitive uses. Results merge in that order, so when pieces
+ *   interleave in the input, elements come back in a different order.
+ * - A point two pieces share is copied into both and comes back twice. Fuse
+ *   joins the copies again.
+ * - `connected`: curves count too, and each loose point is a piece of its own.
+ * - `primitive`: loose points belong to no piece and are left out.
+ * - `attribute`: read from primitives, or from points when no primitive
+ *   attribute has the name, even if the geometry has no primitives.
+ *   - By a primitive attribute, loose points have no value and are left out.
+ *   - By a point attribute, a primitive goes with its first point's value and a
+ *     loose point with its own. Primitives without corners form one piece.
+ *   - A name neither level has is an error, except on empty geometry.
+ *
+ * ## Results
+ *
+ * An empty or null result drops the piece. With no pieces, or none left, the
+ * output is empty but keeps the input's attributes, groups and detail.
+ *
+ * ## Random numbers repeat
+ *
+ * A node inside has one seed, whatever the piece: a Seed setting is the same
+ * every time, and the seed the runtime gives a node comes from the node's id. So
+ * a Scatter repeats its pattern in every piece; wire Piece's `index` into its
+ * `seed` to change that. Mountain reads one noise by position, so its pieces
+ * match only where they overlap; drive its `offset` from `index` to part them.
+ */
+export const forEachDefinition = {
+  apiVersion: 1,
+  label: "For Each",
+  description: "Run the nodes inside once per piece of a geometry, then merge the results in piece order. Inside, Piece gives the piece and Output takes its result; an empty result drops the piece. Pieces cannot read each other. Seeds are the same for every piece: wire Piece's index into a seed to vary them.",
+  category: "adjust",
+  tags: ["loop", "iterate", "piece", "island", "container", "3d", "geometry"],
+  icon: "Repeat",
+  runsOn: "portable",
+  container: "foreach",
+  inputs: { geometry: { kind: "data", type: "geometry", description: "Split once, into pieces numbered by first appearance: primitives first, then loose points (points no primitive uses)." } },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The results in piece order, which can reorder elements. A point two pieces share comes back twice; Fuse joins them. With no pieces left, empty with the input's attributes." } },
+  props: {
+    pieces: {
+      type: "string",
+      default: "connected",
+      label: "Pieces",
+      control: "select",
+      options: [{ value: "connected", label: "Connected Parts" }, { value: "attribute", label: "Attribute Values" }, { value: "primitive", label: "Each Primitive" }],
+      description: "What one piece is. Each loose point is its own connected part; Each Primitive leaves loose points out.",
+    },
+    attributeName: { type: "string", default: "", label: "Attribute", description: "For Attribute Values: elements with the same value are one piece. Primitives are read first, and loose points are then left out. Otherwise points: a primitive goes with its first point's value." },
+    by: {
+      type: "string",
+      default: "point",
+      label: "Connected By",
+      control: "select",
+      options: [{ value: "point", label: "Shared Points" }, { value: "edge", label: "Shared Edges" }],
+      description: "For Connected Parts: primitives are one piece when they share a point, or only when they share an edge.",
+    },
+  },
+} as const satisfies NodeDefinition;
+
+/**
+ * `cascade.geo.Piece`: the piece the nearest For Each box around it is running.
+ *
+ * Inside a box the runtime supplies all three outputs, the way it does for
+ * `cascade.core.Previous` in a Feedback, and the input is not read. Outside one,
+ * the input passes through as piece 0 of 1, so a node dragged out still shows
+ * something.
+ */
+export const pieceDefinition = {
+  apiVersion: 1,
+  label: "Piece",
+  description: "The piece the For Each box around it is running, with its index and how many there are.",
+  category: "adjust",
+  tags: ["for each", "loop", "index", "count", "3d", "geometry"],
+  icon: "Repeat",
+  runsOn: "portable",
+  inputs: { geometry: { kind: "data", type: "geometry", description: "Used only outside a For Each box: passed through as piece 0 of 1." } },
+  outputs: {
+    geometry: { kind: "data", type: "geometry", description: "The piece, with the attributes, groups and detail of the whole." },
+    index: { kind: "data", type: "int", description: "Piece number, from 0. Wire it into a seed so that each piece gets its own random numbers." },
+    count: { kind: "data", type: "int", description: "How many pieces there are." },
+  },
+  props: {},
+} as const satisfies NodeDefinition;
+
 export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Group", groupDefinition],
   ["cascade.geo.Delete", deleteDefinition],
@@ -336,4 +431,6 @@ export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.FillHoles", fillHolesDefinition],
   ["cascade.geo.Connectivity", connectivityDefinition],
   ["cascade.geo.Measure", measureDefinition],
+  ["cascade.geo.ForEach", forEachDefinition],
+  ["cascade.geo.Piece", pieceDefinition],
 ] as const);

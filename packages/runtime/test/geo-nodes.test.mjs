@@ -129,6 +129,8 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.FillHoles",
       "cascade.geo.Connectivity",
       "cascade.geo.Measure",
+      "cascade.geo.ForEach",
+      "cascade.geo.Piece",
       "cascade.geo.PolyExtrude",
       "cascade.geo.Revolve",
       "cascade.geo.Mirror",

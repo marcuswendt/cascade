@@ -1,4 +1,4 @@
-import type { AttributeLevel, NodeExecutionContext } from "@cascade/contracts";
+import type { AttributeLevel, Geometry, NodeExecutionContext } from "@cascade/contracts";
 import { emptyGeometry, POSITION_ATTRIBUTE } from "@cascade/contracts";
 
 import { fillAttribute, noiseSource, type AttributeOperation, type ElementSource } from "../../geometry/attributeFill.js";
@@ -14,6 +14,7 @@ import { elementExpression } from "../../geometry/elementExpression.js";
 import { guessGroupLevel, matchAttributeNames, matchGroupPattern } from "../../geometry/groupPattern.js";
 import type { GroupLevel } from "../../geometry/groups.js";
 import { measureGeometry } from "../../geometry/measure.js";
+import { mergePieces, splitPieces, type PieceKind } from "../../geometry/pieces.js";
 import { promoteAttribute, type AttributeReduction } from "../../geometry/promote.js";
 import { resampleGeometry } from "../../geometry/resample.js";
 import type {
@@ -24,9 +25,11 @@ import type {
   connectivityDefinition,
   deleteDefinition,
   fillHolesDefinition,
+  forEachDefinition,
   fuseDefinition,
   groupDefinition,
   measureDefinition,
+  pieceDefinition,
   resampleDefinition,
 } from "./controlDefinitions.js";
 
@@ -152,4 +155,29 @@ export function executeMeasure({ inputs, props, outputs }: NodeExecutionContext<
     perimeter: props.perimeter,
     volume: props.volume,
   }));
+}
+
+export async function executeForEach({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof forEachDefinition>): Promise<void> {
+  if (!each) geometryError("foreach-unsupported", "this host cannot run a For Each box: it gives the node no way to run its contents");
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  const pieces = splitPieces(geometry, { kind: props.pieces as PieceKind, attribute: props.attributeName, by: props.by as ConnectivityBy });
+  const results = await each(pieces);
+  // A cancelled run resolves with fewer results: merging them would pass for a whole one.
+  if (signal.aborted) return;
+  const kept: Geometry[] = [];
+  results.forEach((result, piece) => {
+    if (result === null) return;
+    if ((result as Partial<Geometry> | undefined)?.kind !== "geometry")
+      geometryError("foreach-result", `${nodeId} piece ${piece} gave ${Array.isArray(result) ? "an array" : `a value of type ${typeof result}`}, not geometry. Wire geometry into the box's Output`);
+    const { pointCount, primitiveCount } = result as Geometry;
+    if (pointCount || primitiveCount) kept.push(result as Geometry);
+  });
+  outputs.geometry.set(mergePieces(kept, geometry));
+}
+
+/** Runs only outside a For Each box: inside one, the runtime sets the outputs. */
+export function executePiece({ inputs, outputs }: NodeExecutionContext<typeof pieceDefinition>): void {
+  outputs.geometry.set(inputs.geometry ?? emptyGeometry(3));
+  outputs.index.set(0);
+  outputs.count.set(1);
 }

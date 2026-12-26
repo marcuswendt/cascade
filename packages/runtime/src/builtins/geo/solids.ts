@@ -44,6 +44,8 @@ export const controlNodeRegistrations = Object.freeze([
   lazy("FillHoles", controlDefinitions.fillHolesDefinition, async () => (await controls()).executeFillHoles),
   lazy("Connectivity", controlDefinitions.connectivityDefinition, async () => (await controls()).executeConnectivity),
   lazy("Measure", controlDefinitions.measureDefinition, async () => (await controls()).executeMeasure),
+  lazy("ForEach", controlDefinitions.forEachDefinition, async () => (await controls()).executeForEach),
+  lazy("Piece", controlDefinitions.pieceDefinition, async () => (await controls()).executePiece),
 ] as DefinitionNodeRegistration[]);
 
 /** The nodes that give a geometry a new shape. */
