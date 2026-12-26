@@ -14,6 +14,8 @@ const card = vi.hoisted(() => ({
   error: null as { message: string } | null,
   lose: (_: { message: string }) => {},
   scopes: 0,
+  /** Ends each redraw being timed. */
+  frames: [] as (() => void)[],
   limit: 1e9,
   capabilities: {} as { gpu?: unknown },
 }));
@@ -52,6 +54,7 @@ vi.mock('@/editor/viewport/gpu/viewRenderer', () => {
 
 function device() {
   return {
+    queue: { onSubmittedWorkDone: () => new Promise<void>((resolve) => void card.frames.push(resolve)) },
     limits: { maxStorageBufferBindingSize: card.limit, maxBufferSize: card.limit },
     lost: new Promise((resolve) => (card.lose = resolve)),
     pushErrorScope: () => void (card.scopes += 1),
@@ -104,7 +107,7 @@ describe('the 3D view on the graphics card', () => {
 
   beforeEach(() => {
     card.live.clear();
-    Object.assign(card, { uploads: [], draws: 0, error: null, scopes: 0, limit: 1e9 });
+    Object.assign(card, { frames: [], uploads: [], draws: 0, error: null, scopes: 0, limit: 1e9 });
     card.capabilities.gpu = { ensure: async () => {}, device: device() };
     vi.stubGlobal('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } });
     history.replaceState(null, '', '?gpuView=1');
@@ -209,6 +212,27 @@ describe('the 3D view on the graphics card', () => {
     expect(card.live.size).toBe(1);
     view.draw(scene);
     expect(card.live.size).toBe(3);
+  });
+
+  it('lowers its limit when three redraws running are slow, and asks for another', async () => {
+    const view = await open();
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const scene = { camera: camera(), layers: [packedGeometry({ shapes: [sheet()] })], style: style(), faces: 400_000_000, version: 1 };
+    const redraws = async (...times: number[]) => {
+      for (const ms of times) {
+        view.draw(scene);
+        now += ms;
+        card.frames.splice(0).forEach((end) => end());
+        await settle();
+      }
+    };
+    await redraws(5000, 400, 90, 400, 90, 400);
+    expect(view.faceLimit()).toBe(Infinity);
+    await redraws(320, 400);
+    expect(view.faceLimit()).toBe(100_000_000);
+    expect(redraw).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
   });
 
   it('gives software copies whose places are over the limit', async () => {

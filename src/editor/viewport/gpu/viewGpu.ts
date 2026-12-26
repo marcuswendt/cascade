@@ -23,6 +23,8 @@ interface ViewScene {
   readonly style: LineStyle;
   /** Packed copies are drawn as the dots of their points. */
   readonly dots?: boolean;
+  /** Faces in a redraw that could be fewer, its copies being drawn another way. Such redraws are timed. */
+  readonly faces?: number;
   /** Advances with every cook: a node may have changed a geometry in place. */
   readonly version: number;
 }
@@ -30,20 +32,36 @@ interface ViewScene {
 export interface ViewGpu {
   /** False where the scene is software's to draw; nothing of it is then kept on the card. */
   draw(scene: ViewScene): boolean;
+  /** Faces this card redraws in good time, once it has been seen not to; the view is then asked to redraw. */
+  faceLimit(): number;
   destroy(): void;
 }
 
+/** All that is kept on the card at once. Past it software draws, before the card runs out and is given up. */
+const MOST_BYTES = 2 * 2 ** 30;
+/** Three redraws running over `SLOW` milliseconds lower the limit to what takes `GOOD`. */
+const SLOW = 150;
+const GOOD = 80;
+/** Never lowered past this, whatever else the card is busy with. */
+const LEAST_FACES = 10_000_000;
+let faceLimit = Infinity;
+
 interface Kept extends ViewLayer {
+  readonly bytes: number;
   readonly version: number;
   readonly style: string;
   readonly dots: boolean;
 }
 
 interface KeptShape extends ShapeMesh {
+  readonly bytes: number;
   readonly version: number;
   readonly style: string;
   readonly facts: ShapeFacts;
 }
+
+const bytesOf = (...packs: (object | undefined)[]): number =>
+  packs.reduce<number>((sum, pack) => sum + Object.values(pack ?? {}).reduce<number>((all, part) => all + (ArrayBuffer.isView(part) ? part.byteLength : 0), 0), 0);
 
 /** Whether software would shade any of it. */
 function shaded(geometry: Geometry): boolean {
@@ -99,6 +117,29 @@ function viewOf(
   const tooLarge = new WeakSet<Geometry>();
   const limit = Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize);
   let gone = false;
+  let timed: number[] = [];
+  let timedFaces = 0;
+  let lastDone = 0;
+
+  function time(faces: number, uploaded: boolean): void {
+    if (faces !== timedFaces || uploaded) timed = [];
+    timedFaces = faces;
+    // The first redraw after an upload holds the upload too.
+    if (faces <= LEAST_FACES || uploaded) return;
+    const from = performance.now();
+    const times = timed;
+    device.queue.onSubmittedWorkDone().then(() => {
+      // One that waited for the redraw before it started when that was done.
+      const done = performance.now();
+      times.push(done - Math.max(from, lastDone));
+      lastDone = done;
+      const fastest = Math.min(...times.slice(-3));
+      if (gone || times !== timed || times.length < 3 || fastest <= SLOW) return;
+      timed = [];
+      faceLimit = Math.min(faceLimit, Math.max(LEAST_FACES, Math.floor((faces * GOOD) / fastest)));
+      redraw();
+    }, () => {});
+  }
 
   function drop(geometry: Geometry): void {
     const layer = kept.get(geometry);
@@ -133,7 +174,7 @@ function viewOf(
     !pack || Object.values(pack).every((part) => !ArrayBuffer.isView(part) || part.byteLength <= limit);
 
   return {
-    draw({ camera, grid, layers, style, dots = false, version }) {
+    draw({ camera, grid, layers, style, dots = false, faces: count = 0, version }) {
       if (failed || layers.some((geometry) => tooLarge.has(geometry)) || !layers.some(shaded)) {
         dropAll();
         return false;
@@ -151,6 +192,9 @@ function viewOf(
       dropShapes((shape, mesh, solid) => used[solid]!.has(shape) && mesh.version === version && mesh.style === styled);
 
       // Packed before anything is uploaded: what is wrong with a geometry is thrown here, and is no fault of the card.
+      let bytes = 0;
+      for (const layer of kept.values()) bytes += layer.bytes;
+      for (const held of shapes) for (const shape of held.values()) bytes += shape.bytes;
       const fresh = [];
       const freshShapes = shapes.map(() => new Map<Geometry, ShapePack>());
       for (const geometry of new Set(shown)) {
@@ -162,6 +206,7 @@ function viewOf(
           if (known) return known.facts;
           const pack = packShape(shape, solid === 1, style);
           freshShapes[solid]!.set(shape, pack);
+          bytes += bytesOf(pack.faces, pack.lines);
           return pack.facts;
         });
         const copies = facts && packCopies(geometry, facts, style);
@@ -171,6 +216,12 @@ function viewOf(
         const shapePacks = geometry.packed?.shapes.flatMap((shape) => freshShapes[solid]!.get(shape) ?? []) ?? [];
         // The card counts the segments of all copies of a shape in 32 bits.
         const countable = !copies || copies.groups.every(({ shape, count }) => facts[shape]!.segments * count < 2 ** 32);
+        // Lines packed again for another style count twice here, which is little.
+        bytes += bytesOf(faces, lines, copies);
+        if (bytes > MOST_BYTES) {
+          dropAll();
+          return false;
+        }
         if (!countable || ![faces, lines, copies, ...shapePacks.flatMap((pack) => [pack.faces, pack.lines])].every(fits)) {
           tooLarge.add(geometry);
           dropAll();
@@ -184,7 +235,7 @@ function viewOf(
       try {
         freshShapes.forEach((packs, solid) => {
           for (const [shape, { faces, lines, facts }] of packs)
-            shapes[solid]!.set(shape, { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines), facts, version, style: styled });
+            shapes[solid]!.set(shape, { faces: faces && renderer.uploadFaces(faces), lines: lines && renderer.uploadLines(lines), facts, bytes: bytesOf(faces, lines), version, style: styled });
         });
         for (const { geometry, faces, lines, copies, solid } of fresh) {
           const before = kept.get(geometry);
@@ -193,6 +244,7 @@ function viewOf(
             faces: before ? before.faces : faces && renderer.uploadFaces(faces),
             lines: lines && renderer.uploadLines(lines),
             copies: copies && renderer.uploadCopies(copies, geometry.packed!.shapes.map((shape) => shapes[solid]!.get(shape)!)),
+            bytes: bytesOf(faces, lines, copies) + (before?.bytes ?? 0),
             version,
             style: styled,
             dots: asDots(geometry),
@@ -203,6 +255,7 @@ function viewOf(
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         renderer.draw(camera, shown.map((geometry) => kept.get(geometry)!), context.getCurrentTexture());
+        time(count, fresh.length > 0);
         return true;
       } catch (error) {
         fail(error);
@@ -213,6 +266,8 @@ function viewOf(
         for (let scope = 0; scope < 2; scope += 1) device.popErrorScope().then((error) => error && fail(error.message), () => {});
       }
     },
+
+    faceLimit: () => faceLimit,
 
     destroy() {
       gone = true;

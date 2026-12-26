@@ -104,9 +104,26 @@
    * path truncates at 100,000 items without saying so, and `particle-type`
    * already emits about 2,500 polylines with a dense piece well past the cap.
    * A viewport that quietly draws less is worse than a slow one, so the count
-   * that was dropped is reported in the corner.
+   * that was dropped is reported in the corner. The graphics card takes far more.
    */
   const ITEM_CAP = 100_000;
+  const CARD_ITEM_CAP = 10_000_000;
+
+  /** The scene's geometries up to `cap` items, the one that passes it included. */
+  function within(cap: number): { drawn: Geometry[]; dropped: number; copiesDropped: number } {
+    const drawn: Geometry[] = [];
+    let [dropped, copiesDropped, budget] = [0, 0, cap];
+    for (const geometry of scene.geometry) {
+      if (budget <= 0) {
+        dropped += drawable(geometry);
+        copiesDropped += packedCount(geometry);
+        continue;
+      }
+      drawn.push(geometry);
+      budget -= geometry.primitiveCount;
+    }
+    return { drawn, dropped, copiesDropped };
+  }
 
   let currentKey: string | null = null;
 
@@ -194,9 +211,11 @@
   const spatial = (geometry: Geometry) => (geometry.point.P?.size ?? 0) > 2;
 
   /** How the card draws the scene's copies. Counting a million of them on every redraw would slow an orbit. */
-  let cardPlan: { scene: Scene; version: number; plan: CopyPlan } | undefined;
+  let cardPlan: { scene: Scene; version: number; limit: number; plan: CopyPlan } | undefined;
   function planForCard(drawn: readonly Geometry[]): CopyPlan {
-    if (cardPlan?.scene !== scene || cardPlan.version !== version) cardPlan = { scene, version, plan: planCopies(drawn, CARD) };
+    const limit = Math.min(CARD.faces, card!.faceLimit());
+    if (cardPlan?.scene !== scene || cardPlan.version !== version || cardPlan.limit !== limit)
+      cardPlan = { scene, version, limit, plan: planCopies(drawn, { ...CARD, faces: limit }) };
     return cardPlan.plan;
   }
 
@@ -261,19 +280,7 @@
 
     let items = 0;
     for (const geometry of scene.geometry) items += drawable(geometry);
-    const drawn: Geometry[] = [];
-    let dropped = 0;
-    let copiesDropped = 0;
-    let budget = ITEM_CAP;
-    for (const geometry of scene.geometry) {
-      if (budget <= 0) {
-        dropped += drawable(geometry);
-        copiesDropped += packedCount(geometry);
-        continue;
-      }
-      drawn.push(geometry);
-      budget -= geometry.primitiveCount;
-    }
+    let { drawn, dropped, copiesDropped } = within(card ? CARD_ITEM_CAP : ITEM_CAP);
 
     if (!shadeAsked && drawn.some((geometry) => geometry.packed || spatial(geometry))) askForShade();
     const solid = drawn.some((geometry) => spatial(geometry) || geometry.packed?.shapes.some(spatial));
@@ -305,7 +312,12 @@
     try {
       // Asked for every scene: one it does not draw lets go of the last.
       let plan = card && planForCard(drawn);
-      onCard = !!card?.draw({ camera, grid: ground[0], layers: plan!.geometries, dots: plan!.mode === 'dots', style, version });
+      if (card && plan) {
+        const { mode, geometries, faces, boxFaces, ordinary } = plan;
+        const fewer = mode === 'dots' || faces === ordinary ? 0 : mode === 'boxes' ? boxFaces : faces;
+        onCard = card.draw({ camera, grid: ground[0], layers: geometries, dots: mode === 'dots', faces: fewer, style, version });
+        if (!onCard) ({ drawn, dropped, copiesDropped } = within(ITEM_CAP));
+      }
       if (!plan || !onCard) plan = planCopies(drawn);
       waiting = solid && cardAsked === 'pending' && plan.ordinary > FACE_BUDGET;
       const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);

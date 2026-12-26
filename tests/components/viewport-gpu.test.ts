@@ -12,6 +12,7 @@ const seen = vi.hoisted(() => ({
   card: [] as { grid?: Geometry; layers: readonly Geometry[]; dots?: boolean }[],
   destroyed: 0,
   answer: true,
+  limit: Infinity,
   redraw: () => {},
   /** Hands the view its card, or none. */
   arrive: (_: boolean) => {},
@@ -25,7 +26,7 @@ vi.mock('@/editor/viewport/gpu/viewGpu', () => ({
     new Promise((resolve) => {
       seen.redraw = redraw;
       seen.arrive = (works) =>
-        resolve(works ? { draw: (scene: (typeof seen.card)[0]) => (seen.card.push(scene), seen.answer), destroy: () => (seen.destroyed += 1) } : undefined);
+        resolve(works ? { draw: (scene: (typeof seen.card)[0]) => (seen.card.push(scene), seen.answer), faceLimit: () => seen.limit, destroy: () => (seen.destroyed += 1) } : undefined);
     }),
 }));
 
@@ -64,7 +65,7 @@ const arrived = async (works: boolean) => {
 
 describe('the 3D view and the graphics card', () => {
   beforeEach(() => {
-    Object.assign(seen, { software: [], card: [], destroyed: 0, answer: true, arrive: () => {} });
+    Object.assign(seen, { limit: Infinity, software: [], card: [], destroyed: 0, answer: true, arrive: () => {} });
   });
 
   it('draws in software until the card is ready, then on the card alone', async () => {
@@ -133,10 +134,29 @@ describe('the 3D view and the graphics card', () => {
     await frame();
     expect(hud()).toContain('shown as boxes');
     seen.answer = true;
+    seen.limit = 1_000_000;
+    seen.redraw();
+    await frame();
+    expect(hud()).toContain('shown as boxes');
+    seen.limit = Infinity;
     await view.rerender({ value: many(1_000_001), version: 1 } as never);
     await waitFor(() => expect(hud()).toContain('shown as dots'), { timeout: 8000 });
     expect(seen.card[seen.card.length - 1]!.dots).toBe(true);
   }, 20_000);
+
+  it('gives the card what is over the software item limit, and leaves it out again in software', async () => {
+    const last = solid();
+    const view = show({ kind: 'scene', geometry: [solid(100_001), last], lights: [], camera: null });
+    const hud = () => view.container.querySelector('.hud')!.textContent!;
+    await waitFor(() => expect(hud()).toContain('2 not drawn'));
+    await arrived(true);
+    expect(seen.card[seen.card.length - 1]!.layers).toContain(last);
+    expect(hud()).not.toContain('not drawn');
+    seen.answer = false;
+    seen.redraw();
+    await frame();
+    expect(hud()).toContain('2 not drawn');
+  });
 
   it('shows the grid and says so while a scene too large for software waits, then draws it either way', async () => {
     const large = solid(1_500_001);
