@@ -1,0 +1,215 @@
+/**
+ * A loop gives the same values from the worker as on the page. The worker here
+ * is its real server behind a message channel, so values are cloned as they are
+ * between threads, but on this thread. A real browser worker is not tested here.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Graph } from '@/nodes/Graph';
+import { loopChoices, loopViews } from '@/nodes/loopShown';
+import { serveLoops, type LoopServerPort } from '@/nodes/definition/loopServe';
+import { loopWorkers, type LoopWorkerPort } from '@/nodes/definition/loopThread';
+import type { Geometry } from '../packages/contracts/src/index.js';
+import { sameValue } from '../packages/runtime/src/pieceMemory.js';
+import { cook, edit, loop, open, output, outputs, unsettled, useStudioLibraries, wire, within, type Entry, type Wire } from './studioLoopGraphs.js';
+
+useStudioLibraries();
+
+const started: { port: LoopWorkerPort; runs: number; ended: boolean }[] = [];
+const runs = () => started.reduce((sum, worker) => sum + worker.runs, 0);
+
+function channelWorker(serve = serveLoops): LoopWorkerPort {
+  const { port1, port2 } = new MessageChannel();
+  serve(port2 as unknown as LoopServerPort);
+  const port = port1 as unknown as LoopWorkerPort;
+  const worker = { port, runs: 0, ended: false };
+  const post = port1.postMessage.bind(port1);
+  port.postMessage = message => { if ('run' in message) worker.runs += 1; post(message); };
+  port.terminate = () => { worker.ended = true; port1.close(); };
+  started.push(worker);
+  return port;
+}
+
+const { start } = loopWorkers;
+beforeEach(() => { Object.assign(loopWorkers, { on: true, failed: false, start: () => channelWorker() }); });
+afterEach(() => {
+  for (const { port, ended } of started.splice(0)) if (!ended) port.terminate();
+  Object.assign(loopWorkers, { on: false, failed: false, start });
+  vi.restoreAllMocks();
+});
+
+const at = (parent: string, id: string, module: string, rest = {}): Entry => ({ id, module: `cascade.geo.${module}`, parent, ...rest });
+const out = (parent: string): Entry => ({ id: `${parent}-out`, module: 'cascade.core.Output', parent, props: { outputIndex: 0 } });
+const top = (id: string, module: string, rest = {}): Entry => ({ id, module: `cascade.geo.${module}`, ...rest });
+const g = (from: string, to: string, input = 'geometry', index = 0) => wire(from, 'geometry', to, input, index);
+const primitives = { props: { pieces: 'primitive' } };
+const moved = { inputs: { translate: [1, 0, 0] } };
+const packed = { props: { pack: true } };
+const outside = [top('cells', 'Grid', { inputs: { rows: 3, columns: 4 } }), top('box', 'Box'), top('cutter', 'Box', { inputs: { size: [0.5, 3, 0.5] } })];
+
+type Case = [Entry[], Wire[], ((graph: Graph) => void)?];
+
+/** For Each cell of a grid, `body`, whose last node is `last`. */
+const each = (last: string, body: Entry[], wires: Wire[]): Case => [
+  [...outside, top('each', 'ForEach', primitives), at('each', 'piece', 'Piece'), ...body, out('each')],
+  [g('cells', 'each'), ...wires, g(last, 'each-out', 'input')],
+];
+const plain = each('move', [at('each', 'move', 'Transform', moved)], [g('piece', 'move')]);
+const boolean = each('cut', [at('each', 'move', 'Transform', { inputs: { translate: [0.2, 0, 0] } }), at('each', 'cut', 'Boolean', { props: { operation: 'subtract' } })],
+  [g('box', 'move'), g('move', 'cut', 'a'), g('cutter', 'cut', 'b', 1)]);
+const shared = each('both', [at('each', 'one', 'CopyToPoints', packed), at('each', 'two', 'CopyToPoints', packed), at('each', 'both', 'Merge')],
+  [g('box', 'one', 'source'), g('piece', 'one', 'target', 1), g('box', 'two', 'source'), g('piece', 'two', 'target', 1), g('one', 'both', 'inputs'), g('two', 'both', 'inputs')]);
+
+const cases: Record<string, Case> = {
+  'a For Each box': plain,
+  'a Loop End in Pieces': [
+    [...outside, top('start', 'Loop'), top('piece', 'LoopPiece'), top('move', 'Transform', moved), top('each', 'LoopEnd', { props: { mode: 'pieces', pieces: 'primitive' } })],
+    [g('cells', 'start'), wire('start', 'loop', 'piece', 'loop'), wire('start', 'loop', 'each', 'loop', 1), g('piece', 'move'), g('move', 'each')],
+  ],
+  'a loop in a loop': each('inner', [at('each', 'inner', 'ForEach', primitives), at('inner', 'part', 'Piece'), at('inner', 'lift', 'Transform', moved), out('inner')],
+    [g('piece', 'inner'), g('part', 'lift'), g('lift', 'inner-out', 'input')]),
+  'Boolean': boolean,
+  'packed copies': each('copy', [at('each', 'copy', 'CopyToPoints', packed)], [g('box', 'copy', 'source'), g('piece', 'copy', 'target', 1)]),
+  'a volume': each('mesh', [at('each', 'volume', 'MeshToVolume', { inputs: { divisions: 12 } }), at('each', 'mesh', 'VolumeToMesh')], [g('box', 'volume'), g('volume', 'mesh')]),
+  'a bypassed node': [plain[0], plain[1], graph => { graph.getNode('move')!.bypass = true; }],
+  'an outside value two nodes share': shared,
+};
+
+async function cooked([nodes, wires, change]: Case, inWorker: boolean): Promise<Graph> {
+  loopWorkers.on = inWorker;
+  const graph = await open(nodes, wires);
+  if (change) {
+    change(graph);
+    for (const node of graph.nodes) node.markDirty();
+    await cook(graph);
+  }
+  return graph;
+}
+
+const result = (graph: Graph) => output(graph, 'each', 'geometry') as Geometry;
+const passesOf = (graph: Graph) => graph.nodes.flatMap(node => {
+  const view = loopViews.get(node);
+  return view ? [[node.id, ...[view.passes, view.last].map(passes => [...passes].map(([shown, info]) => [shown.id, info]))]] : [];
+});
+
+describe('a loop on the page and in the worker', () => {
+  it.each(Object.keys(cases))('gives the same values: %s', async name => {
+    // One graph, so that both routes are given the same objects: shapes are the same only as themselves.
+    const graph = await cooked(cases[name], false);
+    const [here, passes] = [outputs(graph), passesOf(graph)];
+    expect([unsettled(graph), runs(), passes.length]).toEqual([[], 0, 1]);
+    loopWorkers.on = true;
+    graph.getNode('each')!.markDirty();
+    await cook(graph);
+    expect([unsettled(graph), runs()]).toEqual([[], 1]);
+    const there = outputs(graph);
+    expect(there.each.geometry).not.toBe(here.each.geometry);
+    for (const id of Object.keys(here)) expect(sameValue(here[id], there[id]), id).toBe(true);
+    expect(passesOf(graph)).toEqual(passes);
+  });
+
+  it('keeps an outside shape one object, also in the next cook', async () => {
+    const graph = await cooked(shared, true);
+    const box = output(graph, 'box', 'geometry');
+    for (const id of ["one", "two", "both", "each"]) { const v = output(graph, id, "geometry") as any; console.log("PROBE", id, JSON.stringify([Object.keys(v).join(), v.pointCount, v.primitiveCount, v.packed && Object.keys(v.packed).join()])); }
+    const shapes = () => (result(graph) as unknown as { packed: { shapes: object[] } }).packed.shapes;
+    expect([shapes().length, shapes()[0] === box]).toEqual([1, true]);
+    edit(graph, 'cells', 'rows', 4);
+    await cook(graph);
+    expect([started.length, runs()]).toEqual([1, 2]);
+    expect([shapes().length, shapes()[0] === box]).toEqual([1, true]);
+  });
+
+  it('shows a failure on the node that failed, in the same words', async () => {
+    // A flat grid is not a closed solid.
+    const broken: Case = [boolean[0].map(node => node.id === 'cutter' ? top('cutter', 'Grid') : node), boolean[1]];
+    const failures = (graph: Graph) => graph.nodes.map(node => [node.id, node.error?.message]);
+    const page = await cooked(broken, false);
+    const worker = await cooked(broken, true);
+    expect(runs()).toBeGreaterThan(0);
+    expect(worker.getNode('cut')!.error?.message).toBeTruthy();
+    expect(failures(worker)).toEqual(failures(page));
+  });
+});
+
+describe('a loop that cannot go', () => {
+  it('stays on the page for a Feedback and for a chosen pass', async () => {
+    const feedback = await open([loop({ initial: 1, steps: 3 }), within('previous', 'cascade.core.Previous'), out('loop')], [wire('previous', 'value', 'loop-out', 'input')]);
+    const graph = await cooked(plain, false);
+    loopWorkers.on = true;
+    loopChoices.set(graph.getNode('each')!, 1);
+    edit(graph, 'cells', 'rows', 4);
+    await cook(graph);
+    expect([unsettled(feedback), unsettled(graph), runs()]).toEqual([[], [], 0]);
+  });
+
+  it('cooks on the page when a value cannot cross, and the next loop still goes', async () => {
+    const graph = await cooked(plain, true);
+    const cells = graph.getNode('cells')!.outputs[0];
+    const given = cells.value as Geometry;
+    const memory = new Float64Array(new SharedArrayBuffer(given.point.P.data.byteLength));
+    memory.set(given.point.P.data as Float64Array);
+    cells.setValue({ ...given, point: { ...given.point, P: { ...given.point.P, data: memory } } } as never);
+    graph.getNode('each')!.markDirty();
+    await cook(graph);
+    expect([unsettled(graph), runs()]).toEqual([[], 1]);
+    edit(graph, 'cells', 'rows', 5);
+    await cook(graph);
+    expect([unsettled(graph), runs()]).toEqual([[], 2]);
+  });
+
+  it.each([
+    ['does not start', (): LoopWorkerPort => { throw new Error('no worker'); }],
+    ['dies', () => {
+      const port = channelWorker(() => {});
+      const post = port.postMessage;
+      port.postMessage = message => { post(message); setTimeout(() => port.onerror?.({ message: 'out of memory' }), 0); };
+      return port;
+    }],
+  ])('cooks on the page, now and later, when the worker %s', async (_, make) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tried = vi.fn(make);
+    loopWorkers.start = tried;
+    const graph = await cooked(plain, true);
+    const first = result(graph).pointCount;
+    edit(graph, 'cells', 'rows', 5);
+    await cook(graph);
+    expect(unsettled(graph)).toEqual([]);
+    expect(result(graph).pointCount).toBeGreaterThan(first);
+    expect(tried).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes('[loops]')).length).toBe(1);
+  });
+});
+
+describe('the worker of a graph', () => {
+  it('is one for all its loops, and ends with the graph', async () => {
+    const [nodes, wires] = plain;
+    const again = (id: string) => outside.some(node => node.id === id) ? id : `${id}2`;
+    const graph = await cooked([
+      [...nodes, ...nodes.slice(outside.length).map(node => ({ ...node, id: again(node.id), ...(node.parent ? { parent: again(node.parent) } : {}) }))],
+      [...wires, ...wires.map(([[a, i, p], [b, j, q]]): Wire => [[again(a), i, p], [again(b), j, q]])],
+    ], true);
+    expect([unsettled(graph), started.length, runs()]).toEqual([[], 1, 2]);
+    expect(sameValue(result(graph), output(graph, 'each2', 'geometry'))).toBe(true);
+    graph.closeTextures();
+    expect(started[0].ended).toBe(true);
+  });
+
+  it('publishes nothing of a cook that was superseded', async () => {
+    const graph = await cooked(plain, true);
+    const port = graph.getNode('each')!.outputs[0];
+    const set = port.setValue.bind(port);
+    const seen: number[] = [];
+    port.setValue = (value: never) => { seen.push((value as Geometry).pointCount); return set(value); };
+    edit(graph, 'cells', 'rows', 5);
+    const first = graph.execute().catch(() => {});
+    while (runs() < 2) await new Promise(resolve => setTimeout(resolve, 0));
+    edit(graph, 'cells', 'rows', 7);
+    await first;
+    await cook(graph);
+    expect(unsettled(graph)).toEqual([]);
+    const page = await cooked([plain[0].map(node => node.id === 'cells' ? top('cells', 'Grid', { inputs: { rows: 7, columns: 4 } }) : node), plain[1]], false);
+    expect(sameValue(result(graph), result(page))).toBe(true);
+    expect([...new Set(seen)]).toEqual([result(page).pointCount]);
+  });
+});
