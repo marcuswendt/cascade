@@ -449,6 +449,8 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   }
   /** A bypassed node's outputs: textures by `bypassTextures`, any other from the input of the same name and type. */
   private bypassOutputs(node: RuntimeNode, inputs: Readonly<Record<string, unknown>>): Map<string, unknown> {
+    // The body did not run, so a Loop End passes on what its Loop was given.
+    if (node.moduleId === LOOP_END_MODULE) return new Map(inputs.loop === undefined ? [] : [["geometry", inputs.loop]]);
     const pending = new Map<string, unknown>();
     for (const [name, handle] of bypassTextures(node.definition, inputs)) if (handle) pending.set(name, handle);
     for (const [name, output] of Object.entries(node.definition.outputs ?? {})) {

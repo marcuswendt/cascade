@@ -790,9 +790,10 @@ export class Node {
       if (!targetPort) continue;
       targetPort.value = value;
       // Inside a loop box both ends are published together. A subnet's port
-      // would answer by marking its contents, and so the box, stale again.
+      // would answer by marking its contents, and so the box, stale again. So
+      // would a Loop End, which its own block's values go into.
       const owner = targetPort.onChange && loopOwner<Node>(this);
-      if (!owner || owner !== loopOwner<Node>(targetNode!)) targetPort.onChange?.(value);
+      if (!owner || (owner !== targetNode && owner !== loopOwner<Node>(targetNode!))) targetPort.onChange?.(value);
     }
   }
 
@@ -2306,7 +2307,7 @@ export class Node {
         // The one that failed says so, and the boxes it sits in lead to it. The rest are not at fault.
         const failed = err instanceof LoopMemberError ? err.member : null;
         const trail = new Set<string>();
-        for (let at = failed && this.graph.getNode(failed.id); at; at = at.parent) trail.add(at.id);
+        for (let at = failed && this.graph.getNode(failed.id); at; at = this.loopBlocks?.end.get(at) ?? at.parent) trail.add(at.id);
         for (const member of loopMembers<Node>(this)) {
           member.settleInLoop(trail.has(member.id) ? { error: member === failed ? (err as LoopMemberError).reason : null } : undefined);
         }

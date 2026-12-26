@@ -9,6 +9,7 @@ import type {
 } from '../../../packages/runtime/src/types.js';
 import type { DataType, ParamOptions } from '../../types/node.types.js';
 import { packagePathToType, registerNodeClasses, registerNodeMetadata, type NodeClass, type NodeFunction } from '../../utils/nodeTypeUtils.js';
+import { LOOP_END_MODULE } from '../../../packages/runtime/src/loopLayout.js';
 import type { GraphHost } from '../graphHost.js';
 import type { AttachedDefinition } from './loopRunner.js';
 import { Node } from '../Node.js';
@@ -101,6 +102,13 @@ function passThrough(node: Node, definition: NodeDefinition, textures?: Readonly
   }
 }
 
+/** What a Loop End passes on when bypassed: the geometry its Loop was given. Its body did not run, so the wire from it is old. */
+function blockInput(end: Node, graph: GraphHost<Node> | undefined): unknown {
+  const port = end.inputs.find(({ name }) => name === 'loop');
+  const start = end.loopBlocks?.bodies.has(end) ? graph?.getNode(port?.connections[0]?.from.nodeId ?? '') : null;
+  return (start ? start.inputs.find(({ name }) => name === 'geometry') : port)?.value;
+}
+
 /**
  * Build a node's ports, parameters and triggers from a definition literal, and
  * return the cook that runs its `execute` with a real NodeExecutionContext.
@@ -130,7 +138,8 @@ export function attachDefinition(
     node.declaredContainer = container;
   }
   attached.set(node, { registration, capabilities });
-  const loops = container === 'feedback' || container === 'foreach';
+  const endsBlock = registration.moduleId === LOOP_END_MODULE;
+  const loops = container === 'feedback' || container === 'foreach' || endsBlock;
   // Each node inside has its own limit; the box takes as long as they do.
   if (loops) node.executionTimeout = Infinity;
 
@@ -203,7 +212,8 @@ export function attachDefinition(
     if (wiresTextures && textures === null) return; // a closed graph: nobody reads this cook
     if (node.bypass) {
       pendingTriggers.clear();
-      passThrough(node, definition, makesTextures ? textures?.bypass(node, definition) : undefined);
+      if (endsBlock) node.outputs.find(port => port.name === 'geometry')?.setValue(blockInput(node, graph));
+      else passThrough(node, definition, makesTextures ? textures?.bypass(node, definition) : undefined);
       return;
     }
     // Runtime trigger branches are dormant until an event reaches them. Studio

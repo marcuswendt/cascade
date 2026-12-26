@@ -574,3 +574,30 @@ test("passes can be wired from outside the block, and from an outer block's piec
     [0, 1, 2],
   );
 });
+
+test("a bypassed Loop End passes on the Loop's geometry in either mode, and its body does not run", async () => {
+  for (const mode of ["pieces", "feedback"]) {
+    given = triangles(2);
+    let ran = 0;
+    body = (piece) => { ran += 1; return piece; };
+    const { graph, run } = await runGraph(
+      [
+        { id: "given", module: "project.Given" },
+        { id: "loop", module: "cascade.geo.Loop" },
+        { id: "piece", module: "cascade.geo.LoopPiece" },
+        { id: "body", module: "project.Body" },
+        { id: "end", module: "cascade.geo.LoopEnd", props: { mode }, inputs: { passes: 3 }, bypass: true },
+      ],
+      [
+        wire("given", "geometry", "loop", "geometry"),
+        wire("loop", "loop", "piece", "loop"),
+        [["loop", 0, "loop"], ["end", 1, "loop"]],
+        wire("piece", "geometry", "body", "geometry"),
+        wire("body", "result", "end", "geometry"),
+      ],
+    );
+    assert.equal(run.status, "completed");
+    assert.equal(ran, 0);
+    assert.deepEqual(graph.getOutput("end", "geometry"), given);
+  }
+});

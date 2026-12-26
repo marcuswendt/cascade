@@ -1,5 +1,5 @@
 /**
- * Cooks a loop box in Studio by handing it to the runtime.
+ * Cooks a loop box, or a block by its Loop End, in Studio by handing it to the runtime.
  *
  * Each cook makes a small document (the box, its contents, and a stand-in for
  * every outside output they read), runs it and gives the values back for
@@ -10,6 +10,7 @@ import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
+import { LOOP_END_MODULE, LOOP_PIECE_MODULE, LOOP_START_MODULE } from '../../../packages/runtime/src/loopLayout.js';
 import { bundleFieldReferences } from '../../../packages/runtime/src/expressions/bundlePaths.js';
 import { hasTexturePorts } from '../../../packages/runtime/src/textures.js';
 import type { CascadeDocument, DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
@@ -23,6 +24,9 @@ export interface AttachedDefinition {
   readonly registration: DefinitionNodeRegistration;
   readonly capabilities: RuntimeCapabilities;
 }
+
+/** The runtime pairs a block by these, so they keep their ids when bypassed. Only the Loop End has a bypass there. */
+const BLOCK_MODULES = [LOOP_START_MODULE, LOOP_PIECE_MODULE, LOOP_END_MODULE];
 
 type Wire = [[string, number, string], [string, number, string]];
 
@@ -80,9 +84,11 @@ function hostedHere(registration: DefinitionNodeRegistration): DefinitionNodeReg
   return { ...registration, definition: { ...registration.definition, runsOn: 'portable' } as NodeDefinition };
 }
 
-/** Whether a bypassed box between `node` and `box` keeps it from cooking. */
-function isShutOff(node: Node, box: Node): boolean {
-  for (let above = loopAbove<Node>(node); above && above !== box; above = loopAbove<Node>(above)) if (above.bypass) return true;
+/** Whether a bypassed box between `node` and `box` keeps it from cooking. A bypassed Loop End still takes its value from its Loop. */
+function isShutOff(node: Node, box: Node, attached: AttachedDefinition | undefined): boolean {
+  let above = loopAbove<Node>(node);
+  if (above && above !== box && attached?.registration.moduleId === LOOP_START_MODULE) above = loopAbove<Node>(above);
+  for (; above && above !== box; above = loopAbove<Node>(above)) if (above.bypass) return true;
   return false;
 }
 
@@ -129,7 +135,7 @@ export async function cookLoopBox(
   signal: AbortSignal | null,
   texturesOf: (graph: GraphHost<Node>) => Promise<GraphHost<Node>['textures']>,
 ): Promise<LoopCook<Node>> {
-  const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box));
+  const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box, attachedTo(member)));
   await Promise.all(members.map(member => member.moduleLoading));
   signal?.throwIfAborted();
 
@@ -140,7 +146,9 @@ export async function cookLoopBox(
 
   for (const node of inside.values()) {
     const attached = attachedTo(node);
-    const off = node.bypass && attached ? bypassed(node, attached) : undefined;
+    const ofBlock = attached && BLOCK_MODULES.includes(attached.registration.moduleId);
+    const off = node.bypass && attached && !ofBlock ? bypassed(node, attached) : undefined;
+    const passes = node.bypass && attached?.registration.moduleId === LOOP_END_MODULE;
     const moduleId = off?.moduleId ?? moduleIdOf(node, attached);
     const registration = off ?? (attached ? hostedHere(attached.registration) : builtinNodeRegistration(moduleId));
     if (!registration) throw new LoopMemberError(node, new Error(`${moduleId} cannot run inside a loop: it did not load, or is not a definition-v1 node`));
@@ -160,6 +168,7 @@ export async function cookLoopBox(
     node.inputs.forEach((port, index) => {
       if (off && port.portType === 'trigger') return;
       const name = portName(node, 'input', index);
+      if (passes && name !== 'loop') return;
       if (!port.connections.length && port.value !== undefined && port.value !== null) inputs[name] = port.value;
       for (const { from } of port.connections) {
         const source = graph.getNode(from.nodeId);
@@ -183,8 +192,8 @@ export async function cookLoopBox(
     nodes.push({
       id: node.id,
       module: moduleId,
-      ...(node !== box && node.parent ? { parent: node.parent.id } : {}),
-      ...(off ? { bypass: true } : {}),
+      ...(node.parent && inside.has(node.parent.id) ? { parent: node.parent.id } : {}),
+      ...(off || passes ? { bypass: true } : {}),
       inputs,
       props,
     });

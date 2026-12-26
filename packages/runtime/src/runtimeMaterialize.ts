@@ -1,3 +1,4 @@
+import { LOOP_END_MODULE } from "./loopLayout.js";
 import {
   bundleSchemasCompatible,
   canConnectTypes,
@@ -152,8 +153,8 @@ export function materialize(
     strayParams: strayParams(authored, registration),
     unknownProps: unknownProps(authored, registration),
     outputs: new Map(),
-    bypassed: authored.bypass === true &&
-      Object.values(registration.definition.outputs ?? {}).some((port) => port.kind === "data" && port.type === "texture"),
+    bypassed: authored.bypass === true && (registration.moduleId === LOOP_END_MODULE ||
+      Object.values(registration.definition.outputs ?? {}).some((port) => port.kind === "data" && port.type === "texture")),
   };
 }
 

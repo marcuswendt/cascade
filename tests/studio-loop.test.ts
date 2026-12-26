@@ -517,6 +517,146 @@ describe('a loop box in Studio and in the runtime', () => {
       expect(unsettled(graph)).toEqual([]);
       expect(xs(output(graph, 'each', 'geometry'))).toHaveLength(10);
     });
+
+    describe('a loop block wired on the canvas', () => {
+      /** Given -> Loop -> Loop Piece -> move -> body -> Loop End; `rest` adds to a node by id. */
+      const block = (props: object = {}, passes = 1, rest: Record<string, object> = {}): [Entry[], Wire[]] => [[
+        { id: 'given', module: 'cascade.eachtest.Given' },
+        { id: 'start', module: 'cascade.geo.Loop' },
+        { id: 'piece', module: 'cascade.geo.LoopPiece' },
+        { id: 'move', module: 'cascade.geo.Transform', ...move },
+        { id: 'body', module: 'cascade.eachtest.Body' },
+        { id: 'end', module: 'cascade.geo.LoopEnd', props, inputs: { passes } },
+        { id: 'after', module: 'cascade.geo.Transform', inputs: { translate: [0, 5, 0] } },
+      ].map(node => ({ ...node, ...rest[node.id] })) as Entry[], [
+        wire('given', 'geometry', 'start', 'geometry'),
+        wire('start', 'loop', 'piece', 'loop'),
+        wire('start', 'loop', 'end', 'loop', 1),
+        wire('piece', 'geometry', 'move', 'geometry'),
+        wire('move', 'geometry', 'body', 'piece'),
+        [['piece', 1, 'index'], ['body', 1, 'index']],
+        wire('body', 'result', 'end', 'geometry'),
+        wire('end', 'geometry', 'after', 'geometry'),
+      ]];
+
+      it.each([
+        ['Pieces', { mode: 'pieces', pieces: 'primitive' }, 1, 3, 2, [1, 2, 1, 11, 12, 11, 21, 22, 21]],
+        ['Feedback', { mode: 'feedback' }, 4, 4, 3, [4, 5, 4, 14, 15, 14, 24, 25, 24, 1004]],
+      ])('gives what the runtime gives: %s', async (_, props, passes, runs, last, points) => {
+        const graph = await open(...block(props, passes));
+        expect(unsettled(graph)).toEqual([]);
+        const cooks = cooksOf(graph, 'end');
+        await idle(graph);
+        expect(cooks.count).toBe(0);
+        expect(calls).toBe(runs);
+        const studio = outputs(graph);
+        expect(studio).toEqual(await headless(...block(props, passes), studio));
+        expect(xs(studio.end.geometry)).toEqual(points);
+        // The body shows its last piece or pass.
+        expect([studio.piece.index, studio.piece.count]).toEqual([last, runs]);
+        expect(studio.body.result).toEqual(studio.move.geometry);
+      });
+
+      it('cooks the block again for an edit inside it and for a value from outside', async () => {
+        const [nodes, wires] = block({ mode: 'feedback' }, 2);
+        nodes.push({ id: 'shift', module: 'cascade.eachtest.Shift' });
+        let shift = [2, 0, 0];
+        module('cascade.eachtest.Shift', { outputs: { value: { kind: 'data', type: 'vec3' } } }, ({ outputs }) => outputs.value.set(shift));
+        registerDefinitionNodes([testModules.get('cascade.eachtest.Shift')!]);
+        const translate = (await open(nodes, [])).getNode('move')!.inputs.findIndex(port => port.name === 'translate');
+        wires.push(wire('shift', 'value', 'move', 'translate', translate));
+
+        const graph = await open(nodes, wires);
+        expect(unsettled(graph)).toEqual([]);
+        expect(xs(output(graph, 'after', 'geometry'))[0]).toBe(4);
+        shift = [3, 0, 0];
+        graph.getNode('shift')!.markDirty();
+        await cook(graph);
+        expect(xs(output(graph, 'after', 'geometry'))[0]).toBe(6);
+
+        const cooks = cooksOf(graph, 'end');
+        edit(graph, 'end', 'passes', 3);
+        await cook(graph);
+        expect(xs(output(graph, 'after', 'geometry'))[0]).toBe(9);
+        work = () => triangles(['only']);
+        graph.getNode('body')!.markDirty();
+        await cook(graph);
+        await idle(graph);
+        expect(cooks.count).toBe(2);
+        expect(xs(output(graph, 'after', 'geometry'))).toEqual([0, 1, 0]);
+        expect(unsettled(graph)).toEqual([]);
+      });
+
+      it('shows a failure on the body node, and recovers', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        work = (piece, index) => { if (index === 2) throw new Error('no twos'); return piece; };
+        const graph = await open(...block({ mode: 'pieces', pieces: 'primitive' }));
+        const cooks = cooksOf(graph, 'end');
+        await idle(graph);
+        expect(cooks.count).toBe(0);
+        expect(graph.getNode('body')!.error?.message).toBe('failed on piece 2: no twos');
+        expect(graph.getNode('end')!.error?.message).toBe('body: failed on piece 2: no twos');
+        expect([graph.getNode('piece')!.error, graph.getNode('move')!.error]).toEqual([null, null]);
+        work = piece => piece;
+        graph.getNode('body')!.markDirty();
+        await cook(graph);
+        expect(unsettled(graph)).toEqual([]);
+        expect(xs(output(graph, 'end', 'geometry'))).toHaveLength(9);
+      });
+
+      it.each(['start', 'piece'])('runs the same with %s bypassed, as in the runtime', async id => {
+        const props = { mode: 'pieces', pieces: 'primitive' };
+        const doc = block(props, 1, { [id]: { bypass: true } });
+        const graph = await open(...doc);
+        expect(graph.getNode(id)!.bypass).toBe(true);
+        expect(unsettled(graph)).toEqual([]);
+        const studio = outputs(graph);
+        expect(studio).toEqual(await headless(...doc, studio));
+        expect(xs(studio.end.geometry)).toEqual([1, 2, 1, 11, 12, 11, 21, 22, 21]);
+      });
+
+      it('passes the Loop\'s geometry on with the Loop End bypassed, as in the runtime, and back', async () => {
+        const doc = block({ mode: 'feedback' }, 2);
+        const graph = await open(...doc);
+        const looped = output(graph, 'end', 'geometry');
+        graph.getNode('end')!.setBypass(true);
+        await cook(graph);
+        expect(unsettled(graph)).toEqual([]);
+        expect(output(graph, 'end', 'geometry')).toEqual(given);
+        const off = await headless(...block({ mode: 'feedback' }, 2, { end: { bypass: true } }), { end: { geometry: 0 }, after: { geometry: 0 } });
+        expect(off.end.geometry).toEqual(given);
+        expect(output(graph, 'after', 'geometry')).toEqual(off.after.geometry);
+        graph.getNode('end')!.setBypass(false);
+        await cook(graph);
+        expect(output(graph, 'end', 'geometry')).toEqual(looped);
+      });
+
+      it('runs a block inside a block, and passes through the inner one when it is bypassed', async () => {
+        const nested = (bypass: boolean): [Entry[], Wire[]] => {
+          const [nodes, wires] = block({ mode: 'pieces', pieces: 'primitive' });
+          return [[...nodes,
+            { id: 'innerStart', module: 'cascade.geo.Loop' },
+            { id: 'innerPiece', module: 'cascade.geo.LoopPiece' },
+            { id: 'innerMove', module: 'cascade.geo.Transform', ...move },
+            { id: 'innerEnd', module: 'cascade.geo.LoopEnd', props: { mode: 'feedback' }, inputs: { passes: 3 }, ...(bypass ? { bypass } : {}) } as Entry,
+          ], [...wires.filter(([, to]) => to[0] !== 'end' || to[2] !== 'geometry'),
+            wire('body', 'result', 'innerStart', 'geometry'),
+            wire('innerStart', 'loop', 'innerPiece', 'loop'),
+            wire('innerStart', 'loop', 'innerEnd', 'loop', 1),
+            wire('innerPiece', 'geometry', 'innerMove', 'geometry'),
+            wire('innerMove', 'geometry', 'innerEnd', 'geometry'),
+            wire('innerEnd', 'geometry', 'end', 'geometry'),
+          ]];
+        };
+        for (const bypass of [false, true]) {
+          const graph = await open(...nested(bypass));
+          expect(unsettled(graph)).toEqual([]);
+          const studio = outputs(graph);
+          expect(studio).toEqual(await headless(...nested(bypass), studio));
+          expect(xs(studio.end.geometry)[0]).toBe(bypass ? 1 : 4);
+        }
+      });
+    });
   });
 
   describe('failing and stopping', () => {
