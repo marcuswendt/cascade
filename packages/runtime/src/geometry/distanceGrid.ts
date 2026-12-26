@@ -130,13 +130,15 @@ export function redistance({ size, data }: DistanceGrid, side: -1 | 0 | 1 = 0, d
     normals: new Float32Array(near.samples.length * 3),
   };
   plantSeeds(work, near, doubtful);
-  let missed: boolean;
-  do {
+  // Until all are reached, or no more can be: those keep the value they had.
+  let missed = Infinity;
+  for (let before = Infinity; missed > 0; before = missed) {
     for (let direction = 0; direction < 8; direction += 1) sweepFeet(work, direction, side);
-    missed = false;
-    for (let index = 0; index < data.length && !missed; index += 1)
-      missed = work.distance[index] === Infinity && !(side !== 0 && data[index]! < 0 !== side < 0);
-  } while (missed);
+    missed = 0;
+    for (let index = 0; index < data.length; index += 1)
+      if (work.distance[index] === Infinity && !(side !== 0 && data[index]! < 0 !== side < 0)) missed += 1;
+    if (missed >= before) break;
+  }
   slideFeet(work, side);
   const { distance } = work;
   for (let index = 0; index < data.length; index += 1)

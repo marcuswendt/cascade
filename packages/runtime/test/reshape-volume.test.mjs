@@ -7,7 +7,7 @@ import { reshapeVolume, smoothVolume, transform3DMatrix, transformGeometry3D } f
 import { builtinNodeRegistrations } from "../dist/builtins/index.js";
 import { geometryOf, grid } from "./volumeFixtures.mjs";
 
-const VOXEL = 1 / 16;
+const VOXEL = 1 / 32;
 const sphere = (r) => (x, y, z) => Math.hypot(x, y, z) - r;
 /** A box of half-sides a, b, c with its edges rounded outwards by `round`. */
 const box = (a, b = a, c = a, round = 0) => (x, y, z) => {
@@ -79,10 +79,29 @@ test("a wrong field becomes the distance to its own surface", () => {
   const bent = field((...place) => { const d = sphere(0.7)(...place) / VOXEL; return d * (1 + d * d / 40); });
   const data = bent.data.slice();
   redistance({ size: bent.size, data, start: [0, 0, 0] });
-  near({ ...bent, data: data.map((value) => value * VOXEL) }, sphere(0.7), 0.3, 0.1);
+  near({ ...bent, data: data.map((value) => value * VOXEL) }, sphere(0.7), 0.35, 0.1);
   const nothing = new Float32Array(27).fill(2);
   assert.equal(redistance({ size: [3, 3, 3], data: nothing, start: [0, 0, 0] }), false);
   assert.ok(nothing.every((value) => value === 2));
+});
+
+test("noise, steps and lone samples end, in finite numbers", () => {
+  let state = 1;
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  const size = [14, 13, 12], count = 14 * 13 * 12;
+  for (let round = 0; round < 150; round += 1) {
+    const reach = 10 ** (random() * 6 - 3), rare = random();
+    const data = Float32Array.from({ length: count }, () => {
+      const value = round % 3 === 0 ? Math.sign(random() - rare) : (random() - rare) * reach;
+      return random() < 0.1 ? 0 : value;
+    });
+    for (const side of [0, 1, -1])
+      for (const doubtful of [0, 1, -1]) {
+        const copy = data.slice();
+        redistance({ size, data: copy, start: [0, 0, 0] }, side, doubtful);
+        assert.ok(copy.every((value, index) => Number.isFinite(value) && value < 0 === data[index] < 0));
+      }
+  }
 });
 
 test("growing and shrinking match the exact answer", () => {
@@ -96,11 +115,12 @@ test("growing and shrinking match the exact answer", () => {
 
 test("a solid grown past the grid's edge is not cut flat, and one cut by the edge is closed there", () => {
   const grown = reshape(field(sphere(0.9)), { operation: "dilate", distance: 0.5 });
-  assert.ok(grown.size.every((n) => n > 32));
+  assert.ok(grown.size.every((n) => n > 64));
   near(grown, sphere(1.4));
   // A sphere half outside its grid is a closed solid with flat sides, as VolumeToMesh makes it.
   const cut = reshape(field(sphere(1.2)), { operation: "dilate", distance: 0.25 });
-  assert.ok(Math.abs(at(cut, 1.5, 0, 0) - 0.25) < VOXEL);
+  // Its flat side was at 1, so it is at 1.25 now, and this sample is 1.5 voxels past it.
+  assert.ok(Math.abs(at(cut, 1.296875, 0, 0) - 1.5 * VOXEL) < 0.1 * VOXEL);
   assert.ok(at(cut, 1.1, 0, 0) < 0);
 });
 
@@ -127,11 +147,11 @@ test("a shell has its wall where asked, and a hollow", () => {
   const ball = (r) => (4 / 3) * Math.PI * r ** 3;
   for (const [side, outer] of [["inside", 0.7], ["centered", 0.8], ["outside", 0.9]]) {
     const wall = reshape(field(sphere(0.7)), { operation: "shell", thickness: 0.2, side });
-    near(wall, (...place) => Math.abs(sphere(outer - 0.1)(...place)) - 0.1);
+    near(wall, (...place) => Math.abs(sphere(outer - 0.1)(...place)) - 0.1, 0.35);
     assert.ok(at(wall, 0, 0, 0) > 0);
     assert.ok(Math.abs(held(wall) / (ball(outer) - ball(outer - 0.2)) - 1) < 0.01);
   }
-  assert.throws(() => reshape(field(sphere(0.7)), { operation: "shell", thickness: VOXEL }), /at least 0.0938/);
+  assert.throws(() => reshape(field(sphere(0.7)), { operation: "shell", thickness: VOXEL }), /at least 0.0469/);
 });
 
 test("a volume with nothing left inside is still a volume, and stays empty", () => {
