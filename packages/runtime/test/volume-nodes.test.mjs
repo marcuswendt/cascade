@@ -40,7 +40,7 @@ const SKIPS = ["geo.Render"];
 
 /** Takes a volume and hands on something else. */
 const CONVERTS = {
-  // Closed solids of triangles. It needs the solid kernel, so tests/definition-node-studio.test.ts runs it.
+  // Closed solids of triangles. It needs the solid kernel, so tests/volume-nodes-studio.test.ts runs it.
   "geo.VolumeToMesh": "polygons",
 };
 
