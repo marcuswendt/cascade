@@ -150,14 +150,6 @@ export const volumeCombineDefinition = {
   },
 } as const satisfies NodeDefinition;
 
-export const volumeNodeDefinitions = Object.freeze([
-  ["cascade.geo.MeshToVolume", meshToVolumeDefinition],
-  ["cascade.geo.VolumeToMesh", volumeToMeshDefinition],
-  ["cascade.geo.VolumeReshape", volumeReshapeDefinition],
-  ["cascade.geo.VolumeSmooth", volumeSmoothDefinition],
-  ["cascade.geo.VolumeCombine", volumeCombineDefinition],
-] as const);
-
 export const convertVolumeDefinition = {
   apiVersion: 1,
   label: "Convert Volume",
@@ -222,3 +214,13 @@ export const pointsToVolumeDefinition = {
     name: { type: "string", default: "", label: "Name", description: "Name of the volume. Empty names it distance or density." },
   },
 } as const satisfies NodeDefinition;
+
+export const volumeNodeDefinitions = Object.freeze([
+  ["cascade.geo.MeshToVolume", meshToVolumeDefinition],
+  ["cascade.geo.VolumeToMesh", volumeToMeshDefinition],
+  ["cascade.geo.VolumeReshape", volumeReshapeDefinition],
+  ["cascade.geo.VolumeSmooth", volumeSmoothDefinition],
+  ["cascade.geo.VolumeCombine", volumeCombineDefinition],
+  ["cascade.geo.ConvertVolume", convertVolumeDefinition],
+  ["cascade.geo.PointsToVolume", pointsToVolumeDefinition],
+] as const);

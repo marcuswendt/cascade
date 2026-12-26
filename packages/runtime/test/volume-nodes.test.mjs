@@ -58,6 +58,7 @@ const REFUSES = [
   "geo.Connectivity", "geo.Measure", "geo.PolyExtrude", "geo.Revolve", "geo.Mirror",
   "geo.Clip", "geo.Sweep", "geo.Subdivide", "geo.Scatter", "geo.Mountain", "geo.Bend",
   "geo.Twist", "geo.Taper", "geo.Ray", "geo.Reduce", "geo.Remesh", "geo.MeshToVolume",
+  "geo.PointsToVolume",
   "pop.Simulate", "pop.Source", "pop.Solver", "pop.NoiseForce", "pop.Separate",
   "pop.FieldForce", "pop.Trail",
 ];

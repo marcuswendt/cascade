@@ -21,6 +21,7 @@ export interface GridBox {
 
 /** Outside samples kept around a solid, as MeshToVolume leaves by default. */
 export const MARGIN = 3;
+
 /** Density beside a surface: 1 inside, 0 outside, 0.5 on it, falling evenly over `falloff`. */
 export function densityAt(distance: number, falloff: number): number {
   return Math.min(1, Math.max(0, 0.5 - distance / falloff));

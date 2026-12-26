@@ -41,12 +41,13 @@ import Boxes from '@lucide/svelte/icons/boxes';
 import Cuboid from '@lucide/svelte/icons/cuboid';
 import Maximize2 from '@lucide/svelte/icons/maximize-2';
 import Waves from '@lucide/svelte/icons/waves';
+import Droplets from '@lucide/svelte/icons/droplets';
 
 export const nodeIcons: Record<string, unknown> = {
   CloudSun, Telescope, Rainbow, Mountain, Crop, Contrast, Scan, Spline, Dot, Grid2x2, Tag,
   Aperture, Gauge, Wind, Combine, Group, FileOutput, Sparkles, Binary, Radar,
   ArrowRightLeft, Bell, Database, File, Heart, RotateCcw, CircleQuestionMark,
-  Merge, Eraser, CircleDashed, ArrowUpFromDot, Rotate3d, FlipHorizontal2, Slice, Boxes, Cuboid, Maximize2, Waves,
+  Merge, Eraser, CircleDashed, ArrowUpFromDot, Rotate3d, FlipHorizontal2, Slice, Boxes, Cuboid, Maximize2, Waves, Droplets,
   Restart: RotateCcw,
   Question: CircleQuestionMark,
   CircleHelp: CircleQuestionMark,

@@ -112,7 +112,8 @@ test("neither the order of the points nor repeats change a sample", () => {
 
 test("a melted cloud is a closed solid that holds the plain one", () => {
   const [plain, melted] = [0, 0.15].map((blend) => pointsToVolume(points(cloud), { radius: 0.1, blend, divisions: 40 }));
-  assert.ok(only(plain).data.every((value, at) => Math.abs(value) > only(plain).voxelSize || only(melted).data[at] <= value + 1e-6));
+  // Inside stays inside. How deep is measured, not exact, in both, so it is not compared.
+  assert.ok(only(plain).data.every((value, at) => value > only(plain).voxelSize || only(melted).data[at] <= Math.max(0, value) + 1e-6));
   assert.ok(solid(melted).volume > solid(plain).volume);
   assert.ok(analyseMesh(volumeToMesh(melted)).solid);
 });
