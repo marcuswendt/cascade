@@ -10,20 +10,22 @@ import type { CanvasNodeModules } from '../host';
  * Auto-connect selected nodes/annotations to a newly created node.
  * For variadic inputs: connects all selected sources.
  * For regular inputs: connects sources in order to available inputs.
+ * A refused wire is skipped; the first refusal comes back.
  */
-export function autoConnectSelectedNodes(graph: Graph, sourceNodes: Node[], targetNode: Node): void {
+export function autoConnectSelectedNodes(graph: Graph, sourceNodes: Node[], targetNode: Node): Error | null {
   // Prefer the port named 'output', otherwise the first output
   const sourceOutputs = sourceNodes
     .map(node => node.outputs.find(p => p.name === 'output') || node.outputs[0])
     .filter(Boolean);
-  if (sourceOutputs.length === 0) return;
+  if (sourceOutputs.length === 0) return null;
+  let refused: Error | null = null;
 
   const connect = (output: any, input: any) => {
     if (!input || !output) return;
     try {
       graph.connect(output, input);
-    } catch {
-      // Skip failed connections (type mismatch, etc.)
+    } catch (err) {
+      refused ??= err as Error;
     }
   };
 
@@ -37,6 +39,7 @@ export function autoConnectSelectedNodes(graph: Graph, sourceNodes: Node[], targ
     const availableInputs = targetNode.inputs.filter(p => p.connections.length === 0 && !p.options?.hidden);
     sourceOutputs.forEach((output, index) => connect(output, availableInputs[index]));
   }
+  return refused;
 }
 
 const BELOW_GAP = 90;

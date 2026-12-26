@@ -153,7 +153,7 @@ describe('a For Each box in Studio and in the runtime', () => {
       graph.connect(graph.getNode(from)!.outputs.find(port => port.name === 'geometry')!, input);
       return input.connections.map(({ from: source }) => source.nodeId);
     };
-    const refusal = (id: string) => `Invalid connection: ${id}.geometry is inside each, which runs once per piece, so nothing outside can read it directly. Wire it to out.input and read each.geometry`;
+    const refusal = (id: string) => `${id}.geometry is inside each, which runs once per piece, so nothing outside can read it directly. Wire it to out.input and read each.geometry`;
     expect(() => connect('piece', 'after')).toThrow(refusal('piece'));
     expect(() => connect('deep', 'after')).toThrow(refusal('deep'));
     expect(() => connect('piece', 'each')).toThrow(refusal('piece'));

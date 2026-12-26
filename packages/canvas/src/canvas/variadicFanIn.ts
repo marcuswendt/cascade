@@ -39,19 +39,20 @@ export function collectFanInSources(
 
 /**
  * Wire each source into the variadic port after `startPort`, syncing the
- * target's variadic ports so enough exist. A failed connection is logged and
- * skipped, the index does not advance.
+ * target's variadic ports so enough exist. A refused wire is skipped,
+ * the index does not advance, and the first refusal comes back.
  */
 export function connectFanInSources(
   graph: Graph,
   target: any,
   startPort: { name: string },
   sources: FanInSource[],
-): void {
-  if (sources.length === 0) return;
+): Error | null {
+  if (sources.length === 0) return null;
   // "image_0" -> base "image", next index 1
   const match = startPort.name.match(/^(.+)_(\d+)$/);
-  if (!match || !target.syncVariadicPorts) return;
+  if (!match || !target.syncVariadicPorts) return null;
+  let refused: Error | null = null;
   const baseName = match[1];
   let index = parseInt(match[2], 10) + 1;
 
@@ -69,7 +70,8 @@ export function connectFanInSources(
       graph.connect(output, nextPort);
       index++;
     } catch (err) {
-      console.warn('Failed to connect additional element:', err);
+      refused ??= err as Error;
     }
   }
+  return refused;
 }

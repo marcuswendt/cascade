@@ -186,7 +186,7 @@ export class GraphValidator {
     if (!fromNode || !toNode) {
       return {
         type: 'invalid_connection',
-        message: `Invalid connection: node not found`,
+        message: `Node not found`,
         nodeIds: [fromNodeId, toNodeId]
       };
     }
@@ -197,7 +197,7 @@ export class GraphValidator {
     if (!fromPort || !toPort) {
       return {
         type: 'invalid_connection',
-        message: `Invalid connection: port not found`,
+        message: `Port not found`,
         nodeIds: [fromNodeId, toNodeId]
       };
     }

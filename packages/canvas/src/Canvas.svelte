@@ -17,6 +17,7 @@
   import DefaultNodeUI from './NodeUI.svelte';
   import ConnectionsLayer from './canvas/ConnectionsLayer.svelte';
   import CanvasGrid from './canvas/CanvasGrid.svelte';
+  import RefusalNote from './canvas/RefusalNote.svelte';
   import { isFileDrag } from './dragKind';
   import NodeContextMenu from './NodeContextMenu.svelte';
   import { countLabel, type NodeContextMenuItem } from './nodeContextMenu';
@@ -84,6 +85,7 @@
     if (cookFrame !== null) cancelAnimationFrame(cookFrame);
     if (selectionFrame !== null) cancelAnimationFrame(selectionFrame);
     if (dragFrame !== null) cancelAnimationFrame(dragFrame);
+    clearTimeout(refusalTimer);
     portGeometry.destroy();
   });
 
@@ -108,6 +110,19 @@
     recordSnapshotImmediate(graph, selectedNode?.id || null, selectedAnnotation);
   }
   let canvas: HTMLDivElement;
+
+  /** The last refused wire, shown beside the pointer (or in the middle, by a new node) until it is read. */
+  let refusal: { text: string; at: { x: number; y: number; width: number; height: number } } | null = null;
+  let refusalTimer: ReturnType<typeof setTimeout> | undefined;
+  function showRefusal(err: unknown, pointer?: MouseEvent) {
+    if (!err || !canvas) return;
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const at = pointer ? { x: pointer.clientX - left, y: pointer.clientY - top } : { x: width / 2, y: height / 2 };
+    const text = err instanceof Error ? err.message : String(err);
+    refusal = { text, at: { ...at, width, height } };
+    clearTimeout(refusalTimer);
+    refusalTimer = setTimeout(() => (refusal = null), 3000 + 40 * text.length);
+  }
   // Use transform prop if provided, otherwise use internal state
   let internalTransform = transform ? { ...transform } : { x: 0, y: 0, zoom: 1 };
 
@@ -1009,11 +1024,11 @@
                     : [];
 
                   connectDroppedWire(graph, toElement, fromPort, toPort, addChildToNetwork);
-                  connectFanInSources(graph, toElement, toPort, fanIn);
+                  showRefusal(connectFanInSources(graph, toElement, toPort, fanIn), e);
 
                   studioGraph.refresh({ connections: true });
                 } catch (err) {
-                  console.error('Failed to connect:', err);
+                  showRefusal(err, e);
                 }
               }
             }
@@ -2158,7 +2173,7 @@
     const allSelectedSources: Node[] = [...previouslySelectedNodes, ...previouslySelectedAnnotations];
 
     if (allSelectedSources.length > 0) {
-      autoConnectSelectedNodes(graph, allSelectedSources, newNode);
+      showRefusal(autoConnectSelectedNodes(graph, allSelectedSources, newNode));
     }
 
     studioGraph.refresh({ nodes: true, connections: true });
@@ -2691,10 +2706,10 @@
             // Make the primary connection. A refused one still ends the gesture below.
             try {
               graph.connect(fromPort, port);
-              connectFanInSources(graph, node, port, fanIn);
+              showRefusal(connectFanInSources(graph, node, port, fanIn), e);
               studioGraph.refresh({ connections: true });
             } catch (err) {
-              console.error('Failed to connect:', err);
+              showRefusal(err, e);
             }
           }
         }
@@ -3176,6 +3191,10 @@
   {/if}
   
   <CanvasGrid />
+
+  {#if refusal}
+    <RefusalNote text={refusal.text} at={refusal.at} />
+  {/if}
 
   {#if host.renderers.behind}
     <div class="behind" style="transform: translate({internalTransform.x}px, {internalTransform.y}px) scale({internalTransform.zoom})">

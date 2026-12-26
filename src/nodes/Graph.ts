@@ -785,7 +785,7 @@ export class Graph implements GraphHost<Node> {
     // Validate connection first
     const validation = this.validateConnection(fromPort, toPort);
     if (!validation.valid) {
-      throw new Error(`Invalid connection: ${validation.error}`);
+      throw new Error(validation.error);
     }
 
     // For non-variadic input ports, remove existing connections first (replacement behavior)
