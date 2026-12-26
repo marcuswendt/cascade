@@ -43,7 +43,7 @@ describe('the 3D view and packed copies', () => {
     const view = show(packedGeometry());
     await waitFor(() => expect(drawnCopies().length).toBeGreaterThan(0));
     for (const call of renderer.calls) if (!call.copies) expect(call.layers.some((layer) => layer.packed)).toBe(false);
-    expect(drawnCopies().at(-1)!.layers[0]!.packed!.shape.length).toBe(3);
+    expect(drawnCopies()[drawnCopies().length - 1]!.layers[0]!.packed!.shape.length).toBe(3);
     expect(hud(view)).toContain('3 packed copies of 1 shape');
     expect(hud(view)).not.toContain('not drawn');
     expect(hud(view)).not.toContain('primitives');
@@ -61,8 +61,8 @@ describe('the 3D view and packed copies', () => {
     const view = show(many(20_000));
     await waitFor(() => expect(hud(view)).toContain('shown as boxes: 2 million faces is too many to draw here'));
     renderer.calls.length = 0;
-    await view.rerender({ value: many(1_100_000) } as never);
-    await waitFor(() => expect(hud(view)).toContain('shown as dots: even as boxes, 1.1 million faces is too many'), { timeout: 8000 });
+    await view.rerender({ value: many(300_000) } as never);
+    await waitFor(() => expect(hud(view)).toContain('shown as dots: even as boxes, 300,000 faces is too many'), { timeout: 8000 });
     expect(drawnCopies()).toEqual([]);
   }, 20_000);
 

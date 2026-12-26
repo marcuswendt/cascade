@@ -9,9 +9,16 @@ import { createGeometry, PRIMITIVE_KINDS, type Geometry } from '@cascade/contrac
 
 /**
  * The most faces one redraw draws, ordinary geometry included: the largest
- * round number that stayed around 300 ms in Studio on an Apple silicon Mac.
+ * round number that stayed around 300 ms in Studio on an Apple silicon Mac
+ * (1.5 million 320 ms, 2 million 390 ms, in a 750 by 1332 pixel view).
  */
-export const FACE_BUDGET = 1_000_000;
+export const FACE_BUDGET = 1_500_000;
+
+/**
+ * The most copies drawn as boxes. Placing a copy costs more than its six faces:
+ * 100,000 boxes redrew in 380 ms, 300,000 in over a second.
+ */
+export const MAX_BOXES = 100_000;
 
 export type CopyMode = 'whole' | 'boxes' | 'dots';
 
@@ -110,6 +117,7 @@ export function planCopies(geometries: readonly Geometry[], budget = FACE_BUDGET
   let copied = 0;
   let asBoxes = 0;
   let primitives = false;
+  let count = 0;
   for (const geometry of geometries) {
     const packed = geometry.packed;
     ordinary += geometry.primitiveCount - (geometry.volumes?.length ?? 0) - (packed?.shape.length ?? 0);
@@ -117,6 +125,7 @@ export function planCopies(geometries: readonly Geometry[], budget = FACE_BUDGET
     const each = packed.shapes.map(cost);
     const eachBox = packed.shapes.map((shape) => cost(boxOf(shape)));
     primitives ||= packed.shapes.some((shape) => shape.primitiveCount > 0);
+    count += packed.shape.length;
     for (const index of packed.shape) {
       copied += each[index]!;
       asBoxes += eachBox[index]!;
@@ -125,7 +134,7 @@ export function planCopies(geometries: readonly Geometry[], budget = FACE_BUDGET
   const faces = ordinary + copied;
   const boxFaces = ordinary + asBoxes;
   // Without copies there is nothing to stand in for.
-  const mode = copied === 0 || faces <= budget ? 'whole' : boxFaces <= budget ? 'boxes' : 'dots';
+  const mode = copied === 0 || faces <= budget ? 'whole' : boxFaces <= budget && count <= MAX_BOXES ? 'boxes' : 'dots';
   return {
     mode,
     geometries: mode === 'boxes' ? geometries.map(withBoxes) : geometries,

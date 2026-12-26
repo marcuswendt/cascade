@@ -13,10 +13,7 @@ function strip(faces: number): Geometry {
       Cd: { storage: 'f32', size: 4, data: Float32Array.from({ length: faces * 4 }, (_, index) => (index < 4 ? 0.5 : 1)) },
     },
     topology: {
-      vertexPoints: Int32Array.from({ length: faces }, (_, f) => [f * 2, f * 2 + 2, f * 2 + 3, f * 2 + 1]).reduce(
-        (all, quad, f) => (all.set(quad, f * 4), all),
-        new Int32Array(faces * 4),
-      ),
+      vertexPoints: Int32Array.from({ length: faces * 4 }, (_, index) => (index >> 2) * 2 + [0, 2, 3, 1][index & 3]!),
       offsets: Int32Array.from({ length: faces + 1 }, (_, index) => index * 4),
       kinds: new Uint8Array(faces).fill(PRIMITIVE_KINDS.indexOf('poly')),
       closed: new Uint8Array(faces).fill(1),
@@ -89,6 +86,11 @@ describe('choosing how copies are drawn', () => {
     const plan = planCopies([copies(sphere, 200)], 1000);
     expect(plan.mode).toBe('dots');
     expect(copyNote(plan)).toBe(', shown as dots: even as boxes, 1,200 faces is too many to draw here');
+  });
+
+  it('shows dots past 100,000 copies, however cheap their boxes', () => {
+    expect(planCopies([copies(sphere, 100_000)], 700_000).mode).toBe('boxes');
+    expect(planCopies([copies(sphere, 100_001)], 700_000).mode).toBe('dots');
   });
 
   it('says millions in words, and points for copies of bare points', () => {
