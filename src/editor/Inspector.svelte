@@ -525,7 +525,7 @@
   function handleAnnotationContentChange(value: string) {
     if (annotation && graph) {
       const ann = graph.getAnnotation(annotation.id);
-      if (ann && ann.type === 'text') {
+      if (ann && ann.type === 'Text') {
         (ann as any).content = value;
         // Trigger reactivity
         graph.annotations = [...graph.annotations];
@@ -591,7 +591,7 @@
     const value = parseFloat((e.target as HTMLInputElement).value);
     if (!isNaN(value) && annotation && graph) {
       const ann = graph.getAnnotation(annotation.id);
-      if (ann && ann.type === 'line') {
+      if (ann && ann.type === 'Line') {
         if (!(ann as any).endPosition) {
           (ann as any).endPosition = { ...ann.position };
         }
@@ -610,7 +610,7 @@
     const value = parseFloat((e.target as HTMLInputElement).value);
     if (!isNaN(value) && annotation && graph) {
       const ann = graph.getAnnotation(annotation.id);
-      if (ann && ann.type === 'line') {
+      if (ann && ann.type === 'Line') {
         if (!(ann as any).endPosition) {
           (ann as any).endPosition = { ...ann.position };
         }
@@ -694,7 +694,7 @@
   }
 </script>
 
-{#if annotation && annotation.type === 'text'}
+{#if annotation && annotation.type === 'Text'}
   <div class="inspector" class:left={position === 'left'} class:no-animation={skipAnimation} class:embedded>
     <div class="content">
       <!-- Content -->
@@ -1025,7 +1025,7 @@
       </div>
     </div>
   </div>
-{:else if annotation && (annotation.type === 'line' || annotation.type === 'polyline')}
+{:else if annotation && (annotation.type === 'Line' || annotation.type === 'Polyline')}
   <div class="inspector" class:left={position === 'left'} class:no-animation={skipAnimation} class:embedded>
     <div class="content">
       <!-- Position -->
@@ -1056,7 +1056,7 @@
           </div>
         </div>
       </div>
-      {#if annotation.type === 'line'}
+      {#if annotation.type === 'Line'}
       <div class="section">
         <div class="section-header">
           <span class="section-title">End Position</span>
