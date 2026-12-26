@@ -1,5 +1,5 @@
 /**
- * A Feedback box gives the same values in Studio as in the runtime: one
+ * A loop box gives the same values in Studio as in the runtime: one
  * document, cooked by both. How the box is scheduled is `loop-boxes.test.ts`.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,8 @@ import { Graph } from '@/nodes/Graph';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { moduleNodeFunction } from '@/nodes/definition/projectDefinition';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
-import { createRuntime } from '../packages/runtime/src/index.js';
+import { GeometryBuilder, createRuntime, readAttribute } from '../packages/runtime/src/index.js';
+import type { Geometry } from '../packages/contracts/src/index.js';
 import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 
@@ -52,9 +53,12 @@ const outputs = (graph: Graph): Outputs => Object.fromEntries(graph.nodes.map(no
   node.id, Object.fromEntries(node.outputs.map((port, index) => [node.type === 'Subnet' ? `output_${index}` : port.name, port.value])),
 ]));
 
+/** Modules only these tests have, for both hosts. */
+const testModules = new Map<string, DefinitionNodeRegistration>();
+
 /** The same document in the runtime, read at the ports Studio has. */
 async function headless(nodes: Entry[], connections: Wire[], ports: Outputs): Promise<Outputs> {
-  const runtime = createRuntime({ host: createNodeRuntimeHost({ modules: { resolve: async () => null } }) });
+  const runtime = createRuntime({ host: createNodeRuntimeHost({ modules: { resolve: async id => testModules.get(id) ?? null } }) });
   const graph = await runtime.load(structuredClone({ version: '0.2', nodes, connections }) as never);
   const run = await graph.run();
   expect(run.diagnostics).toEqual([]);
@@ -100,7 +104,7 @@ const idle = async (graph: Graph) => {
   }
 };
 
-describe('a Feedback box in Studio and in the runtime', () => {
+describe('a loop box in Studio and in the runtime', () => {
   beforeAll(async () => {
     // Subnets look for pictures among their outputs, and node has neither class.
     vi.stubGlobal('HTMLCanvasElement', class {});
@@ -337,6 +341,154 @@ describe('a Feedback box in Studio and in the runtime', () => {
     await cook(graph);
     expect(output(graph, 'inner', 'result')).toBe(7);
     expect(output(graph, 'innerPrevious', 'value')).toBe(7);
+  });
+
+  describe('a For Each box', () => {
+    /** Triangles ten apart, named, then points no face uses. */
+    function triangles(names: string[], loose = 0): Geometry {
+      const builder = new GeometryBuilder({ positionSize: 3 });
+      names.forEach((_, face) => {
+        for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) builder.addPoint(face * 10 + x, y, 0);
+        builder.addPrimitive([face * 3, face * 3 + 1, face * 3 + 2], { closed: true });
+      });
+      for (let point = 0; point < loose; point += 1) builder.addPoint(1000 + point, 0, 0);
+      builder.setStringAttribute('primitive', 'name', names);
+      builder.setDetail('source', 'test');
+      return builder.build();
+    }
+    const xs = (geometry: unknown) => Array.from({ length: (geometry as Geometry).pointCount },
+      (_, point) => (readAttribute((geometry as Geometry).point.P, point) as number[])[0]);
+
+    let given: Geometry;
+    /** What a piece becomes; its number of calls is how many pieces ran. */
+    let work: (piece: unknown, index: number) => unknown;
+    let calls = 0;
+    const any = { kind: 'data', type: 'any', default: null };
+    const module = (moduleId: string, definition: object, execute: (context: any) => void) => testModules.set(moduleId, {
+      kind: 'definition-v1', moduleId, definition: { apiVersion: 1, runsOn: 'portable', ...definition }, loadExecute: async () => execute,
+    } as unknown as DefinitionNodeRegistration);
+    beforeAll(() => {
+      module('cascade.eachtest.Given', { outputs: { geometry: { kind: 'data', type: 'geometry' } } }, ({ outputs }) => outputs.geometry.set(given));
+      module('cascade.eachtest.Body', { inputs: { piece: any, index: any }, outputs: { result: { kind: 'data', type: 'any' } } },
+        ({ inputs, outputs }) => { calls += 1; outputs.result.set(work(inputs.piece, inputs.index)); });
+      registerDefinitionNodes([...testModules.values()]);
+    });
+    beforeEach(() => { given = triangles(['b', 'a', 'b'], 1); work = piece => piece; calls = 0; });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const inside = (parent: string, id: string, module: string, rest = {}) => ({ id, module, parent, ...rest });
+    const move = { inputs: { translate: [1, 0, 0] } };
+    const each = (props = {}): [Entry[], Wire[]] => [[
+      { id: 'given', module: 'cascade.eachtest.Given' },
+      { id: 'each', module: 'cascade.geo.ForEach', props } as Entry,
+      inside('each', 'piece', 'cascade.geo.Piece'),
+      inside('each', 'body', 'cascade.eachtest.Body'),
+      inside('each', 'out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [
+      wire('given', 'geometry', 'each', 'geometry'),
+      wire('piece', 'geometry', 'body', 'piece'),
+      [['piece', 1, 'index'], ['body', 1, 'index']],
+      wire('body', 'result', 'out', 'input'),
+    ]];
+
+    it.each([
+      ['connected parts', { pieces: 'connected' }, 4, [0, 1, 0, 10, 11, 10, 20, 21, 20, 1000]],
+      ['primitives', { pieces: 'primitive' }, 3, [0, 1, 0, 10, 11, 10, 20, 21, 20]],
+      ['attribute values', { pieces: 'attribute', attributeName: 'name' }, 2, [0, 1, 0, 20, 21, 20, 10, 11, 10]],
+    ])('runs once per piece: %s', async (_, props, pieces, points) => {
+      const graph = await open(...each(props));
+      expect(unsettled(graph)).toEqual([]);
+      expect(calls).toBe(pieces);
+      const studio = outputs(graph);
+      expect(studio).toEqual(await headless(...each(props), studio));
+      expect(xs(studio.each.geometry)).toEqual(points);
+      // The contents show the last piece.
+      expect([studio.piece.index, studio.piece.count]).toEqual([pieces - 1, pieces]);
+    });
+
+    it('drops a piece with no result', async () => {
+      work = (piece, index) => index === 1 ? null : piece;
+      const result = await both(...each());
+      expect(result.studio).toEqual(result.runtime);
+      expect(xs(result.studio.each.geometry)).toEqual([0, 1, 0, 20, 21, 20, 1000]);
+    });
+
+    it('gives empty geometry and clears its contents when no piece comes in', async () => {
+      const graph = await open(...each());
+      expect(output(graph, 'body', 'result')).toBeDefined();
+      given = triangles([]);
+      calls = 0;
+      graph.getNode('given')!.markDirty();
+      await cook(graph);
+      await idle(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(calls).toBe(0);
+      const studio = outputs(graph);
+      expect(studio).toEqual(await headless(...each(), studio));
+      expect(studio.each.geometry).toMatchObject({ pointCount: 0, detail: given.detail });
+      expect([studio.body.result, studio.piece.index]).toEqual([undefined, undefined]);
+    });
+
+    it('runs inside a Feedback', async () => {
+      const result = await both([
+        { id: 'given', module: 'cascade.eachtest.Given' },
+        loop({ steps: 3 }),
+        within('previous', 'cascade.core.Previous'),
+        within('each', 'cascade.geo.ForEach'),
+        inside('each', 'piece', 'cascade.geo.Piece'),
+        inside('each', 'move', 'cascade.geo.Transform', move),
+        inside('each', 'eachOut', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+        within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+      ], [
+        wire('given', 'geometry', 'loop', 'initial'),
+        wire('previous', 'value', 'each', 'geometry'),
+        wire('piece', 'geometry', 'move', 'geometry'),
+        wire('move', 'geometry', 'eachOut', 'input'),
+        wire('each', 'geometry', 'out', 'input'),
+      ]);
+      expect(result.studio).toEqual(result.runtime);
+      expect(xs(result.studio.loop.result)).toEqual([3, 4, 3, 13, 14, 13, 23, 24, 23, 1003]);
+    });
+
+    it('runs a Feedback inside it, from each piece\'s own start', async () => {
+      const result = await both([
+        { id: 'given', module: 'cascade.eachtest.Given' },
+        { id: 'each', module: 'cascade.geo.ForEach' },
+        inside('each', 'piece', 'cascade.geo.Piece'),
+        inside('each', 'loop', 'cascade.core.Feedback'),
+        within('previous', 'cascade.core.Previous'),
+        within('move', 'cascade.geo.Transform', move),
+        within('loopOut', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+        inside('each', 'out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+      ], [
+        wire('given', 'geometry', 'each', 'geometry'),
+        wire('piece', 'geometry', 'loop', 'initial'),
+        // Piece 0 takes no steps, piece 1 takes one, and so on.
+        [['piece', 1, 'index'], ['loop', 1, 'steps']],
+        wire('previous', 'value', 'move', 'geometry'),
+        wire('move', 'geometry', 'loopOut', 'input'),
+        wire('loop', 'result', 'out', 'input'),
+      ]);
+      expect(result.studio).toEqual(result.runtime);
+      expect(xs(result.studio.each.geometry)).toEqual([0, 1, 0, 11, 12, 11, 22, 23, 22, 1003]);
+    });
+
+    it('shows a failure on the node that failed, with its piece, and recovers', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      work = (piece, index) => { if (index === 2) throw new Error('no twos'); return piece; };
+      const graph = await open(...each());
+      const cooks = cooksOf(graph, 'each');
+      await idle(graph);
+      expect(cooks.count).toBe(0);
+      expect(graph.getNode('body')!.error?.message).toBe('failed on piece 2: no twos');
+      expect(graph.getNode('each')!.error?.message).toBe('body: failed on piece 2: no twos');
+      expect(graph.getNode('piece')!.error).toBeNull();
+      work = piece => piece;
+      graph.getNode('body')!.markDirty();
+      await cook(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(xs(output(graph, 'each', 'geometry'))).toHaveLength(10);
+    });
   });
 
   describe('failing and stopping', () => {
