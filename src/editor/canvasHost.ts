@@ -25,7 +25,7 @@ import { bumpNodeMotion, nodeMotion } from './stores/nodeMotion';
 import { ensureNodePreviewSetting, nodePreviews } from './stores/nodePreview';
 import { propUpdateCounters } from './stores/propUpdateStore';
 import { runsOnByModule, iconByModule, shapeByModule, moduleName } from './stores/executionLocus';
-import { recordSnapshotImmediate } from './stores/historyStore';
+import { recordSnapshotRevocable } from './stores/historyStore';
 import { setSelectedNodeIds } from './stores/selectionStore';
 import { ownsKeyboard } from './panelScope';
 import { readCascadeClipboard, writeCascadeClipboard } from './clipboard';
@@ -61,7 +61,7 @@ declare module '@cascade/canvas/types' {
 export const studioCanvasHost: CanvasHost = {
   createGraph: () => new Graph(),
   createController: (getGraph) => new StudioGraphController(getGraph),
-  recordHistory: recordSnapshotImmediate,
+  recordHistory: recordSnapshotRevocable,
   nodeAdded: addStartingNodes,
   setSelectedNodeIds,
   isSuspended: () => get(studioMode) === 'editor',

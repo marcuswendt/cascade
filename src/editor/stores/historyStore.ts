@@ -110,6 +110,21 @@ export function recordSnapshotImmediate(
 }
 
 /**
+ * Record immediately, and return a way to take that step back. A press on a node
+ * records before it knows whether it will drag; if it never moves, the caller calls
+ * the returned function, so the click leaves no undo step and keeps the redo stack.
+ */
+export function recordSnapshotRevocable(
+  graph: Graph,
+  selectedNodeId: string | null,
+  selectedAnnotationId: string | null
+): () => void {
+  const before = get(historyState);
+  recordSnapshotImmediate(graph, selectedNodeId, selectedAnnotationId);
+  return () => historyState.set(before);
+}
+
+/**
  * Pop and return the most recent snapshot for undo
  * Returns null if no history available
  */

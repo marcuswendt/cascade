@@ -135,8 +135,8 @@ export interface CanvasHost {
   createGraph(): Graph;
   /** The host's mutation surface over the current document. */
   createController(getGraph: () => Graph): CanvasController;
-  /** Record an undo step for the document as it is now. */
-  recordHistory(graph: Graph, selectedNodeId: string | null, selectedAnnotation: string | null): void;
+  /** Record an undo step for the document as it is now. May return a way to take that step back, for a press that turns out to be a click. */
+  recordHistory(graph: Graph, selectedNodeId: string | null, selectedAnnotation: string | null): (() => void) | void;
   /** Add what a node just put on the canvas starts with. Same undo step, before the selection is wired in. */
   nodeAdded?(graph: Graph, node: Node, type: string): void;
   /** Publish the canvas selection to the rest of the app. */

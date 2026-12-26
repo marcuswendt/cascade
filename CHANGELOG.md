@@ -14,6 +14,7 @@ Notable changes to Cascade. Newest first.
 - Studio draws a quiet area behind the nodes of an open loop, nested loops inside it, once the loop is wired correctly. `@cascade/canvas` takes a `behind` renderer for this.
 - Studio says why it refused a wire (out of a For Each, or one that would make a cycle) beside where it was dropped, for a few seconds. It was only in the browser console.
 - Studio shows a wire that joins mismatched types as a quiet line on the node itself, a faint tint in muted text, not the red of an error. Cook Info still says the same.
+- Pressing a node no longer leaves an undo step when it does not move, so Undo after adding a For Each and stepping into it removes the box and returns to where it was, and a click keeps the redo stack.
 - CLI and MCP: adding a For Each also adds its Piece and Output, wired, a Feedback its Previous and Output, and adding a Loop also adds its Loop Piece and Loop End. Studio adds the same nodes, in one undo step. Wires and moves go straight into For Each and Feedback instead of inventing `input_N` ports, and a wire out of a For Each is refused with the way to do it, in Studio too. Studio keeps a For Each's contents nested on load and save. Exported editors run both loops.
 - `run({ onLoopPass })` calls the host after each pass of a loop, while the nodes inside still hold that piece's or step's outputs. It cannot change or fail the run.
 - When a node inside a For Each or Feedback fails, the run's `runtime/execution-failed` diagnostic carries that node's id as `path`, so a host can mark the node.

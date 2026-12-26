@@ -107,7 +107,7 @@
   // Helper to record history using Canvas's graph reference directly
   // This ensures we capture the correct graph state
   function recordHistory() {
-    recordSnapshotImmediate(graph, selectedNode?.id || null, selectedAnnotation);
+    return recordSnapshotImmediate(graph, selectedNode?.id || null, selectedAnnotation);
   }
   let canvas: HTMLDivElement;
 
@@ -494,6 +494,8 @@
   
   // Node dragging state
   let draggingNode: { nodeId: string; offset: { x: number; y: number } } | null = null;
+  // The undo step a node press took, taken back by the mouse-up if the press never dragged
+  let undoPress: (() => void) | null = null;
   let groupDrag: GroupDrag | null = null;
   let dragMoved = false;
   let dropTargets = new Set<string>();
@@ -974,6 +976,10 @@
   }
   
   function handleMouseUp(e: MouseEvent) {
+    // A node press that did not drag leaves no undo step (dragMoved is set once the pointer really moves)
+    const undoIfClick = undoPress;
+    undoPress = null;
+    if (undoIfClick && !dragMoved) undoIfClick();
     if (e.button === 1) {
       isPanning = false;
       e.preventDefault();
@@ -1291,8 +1297,9 @@
     const node = graph.getNode(nodeId);
     if (!node) return;
 
-    // Record history before starting drag
-    recordHistory();
+    // Record history before starting drag; a press that never moves takes it back on mouse-up
+    const undo = recordHistory();
+    undoPress = typeof undo === 'function' ? undo : null;
 
     const rect = canvas.getBoundingClientRect();
 
