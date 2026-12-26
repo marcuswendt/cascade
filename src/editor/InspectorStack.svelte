@@ -35,6 +35,7 @@
   export let position: 'right' | 'left' = 'right';
   export let skipAnimation: boolean = false;
   export let onRecordHistory: (() => void) | undefined = undefined;
+  export let onAnnotationEdited: (() => void) | undefined = undefined;
   export let onAction: ((action: string, nodeId: string) => void) | undefined = undefined;
 
   $: overThreshold = nodes.length > COLLAPSE_THRESHOLD;
@@ -73,6 +74,7 @@
     {skipAnimation}
     {onRecordHistory}
     {onAction}
+    {onAnnotationEdited}
   />
 {:else}
   <div class="stack">

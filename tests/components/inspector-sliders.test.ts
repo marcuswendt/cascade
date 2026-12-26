@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import Inspector from '@/editor/Inspector.svelte';
@@ -63,5 +63,24 @@ describe('Inspector parameter sliders', () => {
     const view = render(Inspector, { props: { node } });
     expect(await view.findByText('Auto-update')).toBeTruthy();
     expect(view.getAllByRole('button', { name: /Edit color stop/ }).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the colour picker open while a colour changes', async () => {
+    const graph = new Graph();
+    const node = new Node('tint', 'project.tint', graph);
+    graph.addElement(node);
+    node.props.ink = { value: '#ffffff', type: 'color' } as never;
+
+    const view = render(Inspector, { props: { node } });
+    await fireEvent.click(await view.findByRole('button', { name: 'Choose color' }));
+    const hex = view.container.querySelector<HTMLInputElement>('.hex-input')!;
+    const seen = [JSON.stringify(node.props.ink.value)];
+    for (const colour of ['#00ff88', '#0000ff']) {
+      await fireEvent.input(hex, { target: { value: colour } });
+      expect(view.container.querySelector('.hex-input')).toBe(hex);
+      expect(hex.value.toLowerCase()).toBe(colour);
+      seen.push(JSON.stringify(node.props.ink.value));
+    }
+    expect(new Set(seen).size).toBe(3);
   });
 });

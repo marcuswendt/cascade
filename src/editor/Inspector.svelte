@@ -490,6 +490,15 @@
     });
   }
   
+  /** Told of each edit to a note, so the canvas and viewer draw it again. */
+  export let onAnnotationEdited: (() => void) | undefined = undefined;
+
+  function annotationEdited(): void {
+    // Edited in place, so Svelte has to be told; without it the colour picker went back to the old colour.
+    annotation = annotation;
+    onAnnotationEdited?.();
+  }
+
   // Annotation styling handlers
   function handleAnnotationStyleChange(styleKey: string, value: any) {
     if (annotation && graph) {
@@ -502,8 +511,7 @@
       const ann = graph.getAnnotation(annotation.id);
       if (ann) {
         ann.style = newStyle;
-        // Trigger reactivity by reassigning annotations array
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
       }
     }
   }
@@ -516,8 +524,7 @@
           ann.size = { width: 540, height: 60 };
         }
         ann.size[sizeKey] = value;
-        // Trigger reactivity
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
       }
     }
   }
@@ -527,8 +534,7 @@
       const ann = graph.getAnnotation(annotation.id);
       if (ann && ann.type === 'Text') {
         (ann as any).content = value;
-        // Trigger reactivity
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
         // Update the annotation reference
         (annotation as any).content = value;
       }
@@ -571,7 +577,7 @@
       const ann = graph.getAnnotation(annotation.id);
       if (ann) {
         ann.position.x = value;
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
       }
     }
   }
@@ -582,7 +588,7 @@
       const ann = graph.getAnnotation(annotation.id);
       if (ann) {
         ann.position.y = value;
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
       }
     }
   }
@@ -596,7 +602,7 @@
           (ann as any).endPosition = { ...ann.position };
         }
         (ann as any).endPosition.x = value;
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
         if ((annotation as any).endPosition) {
           (annotation as any).endPosition.x = value;
         } else {
@@ -615,7 +621,7 @@
           (ann as any).endPosition = { ...ann.position };
         }
         (ann as any).endPosition.y = value;
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
         if ((annotation as any).endPosition) {
           (annotation as any).endPosition.y = value;
         } else {
@@ -645,7 +651,7 @@
       const ann = graph.getAnnotation(annotation.id);
       if (ann) {
         ann.position = { x: value[0], y: value[1] };
-        graph.annotations = [...graph.annotations];
+        annotationEdited();
       }
     }
   }
@@ -957,7 +963,7 @@
         <div class="section-header">
           <span class="section-title">Text Color</span>
         </div>
-        {#key `text-color-${annotation.id}-${annotation.style?.color || '#ffffff'}`}
+        {#key `text-color-${annotation.id}`}
           <svelte:component this={ColorPicker}
             prop={{
               value: annotation.style?.color || '#ffffff',
@@ -1012,7 +1018,7 @@
         <div class="section-header">
           <span class="section-title">Background Color</span>
         </div>
-        {#key `bg-color-${annotation.id}-${annotation.style?.backgroundColor || '#000000'}`}
+        {#key `bg-color-${annotation.id}`}
           <svelte:component this={ColorPicker}
             prop={{
               value: annotation.style?.backgroundColor || '#000000',
@@ -1192,7 +1198,8 @@
                 </ExpressionInput>
               {/key}
             {:else if controlType === 'color'}
-              {#key `${key}-${JSON.stringify(prop.value)}-${prop.expression}`}
+              <!-- Not keyed on the colour: a rebuild would close the picker in the middle of a drag. -->
+              {#key `${key}-${prop.expression}`}
                 <ExpressionInput {prop} propKey={key} {node} onValueChange={(value) => handlePropChange([key, prop], value)}>
                   <svelte:component this={ColorPicker}
                     {prop}
