@@ -171,7 +171,6 @@ test("every geo node registers once, under one namespace", () => {
       // The host hands over the solid kernel as `assets.solids`.
       ["cascade.geo.Boolean", ["assets"]],
       ["cascade.geo.ModelFile", ["assets"]],
-      ["cascade.geo.VolumeToMesh", ["assets"]],
     ],
   );
 });

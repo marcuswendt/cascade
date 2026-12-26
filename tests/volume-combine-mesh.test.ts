@@ -1,19 +1,18 @@
-/** Combined volumes mesh into closed solids, with the kernel Studio and the CLI use. */
+/** Combined volumes mesh into closed solids. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Graph } from '@/nodes/Graph';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { analyseMesh, boxGeometry, combineVolumes, meshToVolume, requireSolid, sphereGeometry, volumeToMesh } from '../packages/runtime/src/geometry/index.js';
-import { solidKernel } from '../src/nodes/geo/manifoldKernel.js';
 
 describe('combined volumes as meshes', () => {
   const box = meshToVolume(boxGeometry({ size: [1.6, 1.2, 1.2] }), { divisions: 64 });
   const ball = meshToVolume(sphereGeometry({ radius: [0.6, 0.6, 0.6], center: [0.55, 0.6, 0.35], rows: 65, columns: 128 }), { divisions: 48 });
 
   for (const operation of ['union', 'intersect', 'subtract'] as const)
-    it(`${operation}: one closed solid, hard and soft`, async () => {
+    it(`${operation}: one closed solid, hard and soft`, () => {
       const sizes: number[] = [];
       for (const blend of [0, 0.3]) {
-        const { volume, parts, winding } = requireSolid(await volumeToMesh(solidKernel, combineVolumes(box, ball, { operation, blend })), 'The result');
+        const { volume, parts, winding } = requireSolid(volumeToMesh(combineVolumes(box, ball, { operation, blend })), 'The result');
         expect(winding).toBe('outward');
         expect(parts.length).toBe(1);
         sizes.push(volume!);

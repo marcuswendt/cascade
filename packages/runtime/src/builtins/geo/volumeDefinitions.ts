@@ -15,7 +15,7 @@ export const meshToVolumeDefinition = {
   runsOn: "portable",
   inputs: {
     geometry: { kind: "data", type: "geometry", description: "One or more closed solids. An open mesh is refused; Mesh Check shows where it is open." },
-    divisions: { kind: "data", type: "int", default: 64, min: 1, step: 1, description: "Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory. VolumeToMesh may run out of memory past about 384 samples a side." },
+    divisions: { kind: "data", type: "int", default: 64, min: 1, step: 1, description: "Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory." },
     voxelSize: { kind: "data", type: "float", default: 0.1, min: 0, description: "Side of one voxel when Size By is Voxel Size, above zero. Smaller keeps finer detail." },
     padding: { kind: "data", type: "int", default: 3, min: 1, step: 1, description: "Empty voxels around the solid. Leave more room than VolumeToMesh's Isovalue grows it by, or the result is cut flat." },
   },
@@ -44,12 +44,11 @@ export const meshToVolumeDefinition = {
 export const volumeToMeshDefinition = {
   apiVersion: 1,
   label: "Volume to Mesh",
-  description: "Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.",
+  description: "Turn volumes into closed solids of triangles. Works up to the largest volume, 512 samples a side; memory and time follow the area of the surface.",
   category: "adjust",
   tags: ["convert vdb", "vdb", "sdf", "isosurface", "marching cubes", "polygons", "offset", "round", "solid", "mesh", "3d", "geometry"],
   icon: "Cuboid",
   runsOn: "portable",
-  capabilities: ["assets"],
   inputs: {
     geometry: { kind: "data", type: "geometry", description: "Volumes to turn into meshes. Everything else passes through." },
     isovalue: { kind: "data", type: "float", default: 0, description: "For distance volumes: where to put the surface. 0 is the original; above 0 grows the solid and rounds its outer corners, below 0 shrinks it. In world units." },

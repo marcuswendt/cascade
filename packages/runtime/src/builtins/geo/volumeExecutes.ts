@@ -3,7 +3,7 @@ import { emptyGeometry, type NodeExecutionContext, type VolumeClass } from "@cas
 import { combineVolumes } from "../../geometry/combineVolumes.js";
 import { meshToVolume } from "../../geometry/meshToVolume.js";
 import { reshapeVolume, smoothVolume, type ReshapeOperation, type ShellSide } from "../../geometry/reshapeVolume.js";
-import type { SolidKernel, SolidOperation } from "../../geometry/solidKernel.js";
+import type { SolidOperation } from "../../geometry/solidKernel.js";
 import { volumeToMesh } from "../../geometry/volumeToMesh.js";
 import type { meshToVolumeDefinition, volumeCombineDefinition, volumeReshapeDefinition, volumeSmoothDefinition, volumeToMeshDefinition } from "./volumeDefinitions.js";
 
@@ -19,10 +19,8 @@ export function executeMeshToVolume({ inputs, props, outputs }: NodeExecutionCon
   }));
 }
 
-export async function executeVolumeToMesh({ inputs, props, capabilities, outputs }: NodeExecutionContext<typeof volumeToMeshDefinition>): Promise<void> {
-  const { solids } = capabilities.assets as typeof capabilities.assets & { readonly solids?: SolidKernel };
-  if (!solids) throw new Error("geometry/solid-kernel: this host has no solid kernel, so VolumeToMesh cannot run here.");
-  outputs.geometry.set(await volumeToMesh(solids, inputs.geometry ?? emptyGeometry(3), {
+export function executeVolumeToMesh({ inputs, props, outputs }: NodeExecutionContext<typeof volumeToMeshDefinition>): void {
+  outputs.geometry.set(volumeToMesh(inputs.geometry ?? emptyGeometry(3), {
     isovalue: inputs.isovalue,
     fogIsovalue: inputs.fogIsovalue,
     name: props.name,

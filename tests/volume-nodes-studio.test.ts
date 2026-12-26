@@ -1,4 +1,4 @@
-/** MeshToVolume and VolumeToMesh in Studio's own runtime, with the kernel Studio hands over. */
+/** MeshToVolume and VolumeToMesh in Studio's own runtime. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Graph } from '@/nodes/Graph';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';

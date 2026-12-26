@@ -11,7 +11,7 @@ import { builtinNodeRegistration } from '../../packages/runtime/src/builtins/ind
 import { moduleId } from './projectRuntime.js';
 
 /** Built-in nodes that call `assets.solids`. */
-const SOLID_KERNEL_NODES = new Set(['cascade.geo.Boolean', 'cascade.geo.VolumeToMesh']);
+const SOLID_KERNEL_NODES = new Set(['cascade.geo.Boolean']);
 export const SOLID_KERNEL_FILES = ['manifold.js', 'manifold.wasm'] as const;
 
 export interface SolidExport {
