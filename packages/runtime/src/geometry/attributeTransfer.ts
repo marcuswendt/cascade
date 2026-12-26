@@ -1,6 +1,6 @@
 import { attributeArray, isStringAttribute, levelCount, type AnyAttribute, type Geometry } from "@cascade/contracts";
 
-import { createStringAttribute, geometryError, hasAttribute, readString, withAttributeSet } from "./attributes.js";
+import { attributeDefault, createStringAttribute, geometryError, hasAttribute, readString, withAttributeSet } from "./attributes.js";
 import { positionReader } from "./faces.js";
 import { matchAttributeNames, matchGroupPattern, primitiveCentre } from "./groupPattern.js";
 import { groupIndices, type GroupLevel } from "./groups.js";
@@ -91,7 +91,7 @@ export function transferAttributes(target: Geometry, source: Geometry, options: 
       const amount = whole ? Math.round(mix[element]!) : mix[element]!;
       for (let component = 0; component < size; component += 1) {
         const index = element * size + component;
-        const old = before ? before.data[index]! : 0;
+        const old = before ? before.data[index]! : attributeDefault(name);
         if (amount === 0) {
           data[index] = old;
           continue;

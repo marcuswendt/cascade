@@ -14,7 +14,7 @@ import {
   type Mat4,
 } from "@cascade/contracts";
 
-import { geometryError, positionAttribute } from "./attributes.js";
+import { defaultArray, geometryError, positionAttribute } from "./attributes.js";
 import { widerStorage } from "./merge.js";
 import { holdsSolidShape } from "./packed.js";
 import { transformGeometry } from "./transform.js";
@@ -236,7 +236,7 @@ interface Column {
   readonly name: string;
   readonly width: number;
   open(count: number): void;
-  /** One element of `from`, `length` times over. Without `from` they stay zero or empty. */
+  /** One element of `from`, `length` times over. Without `from` they stay at the default or empty. */
   repeat(from: AnyAttribute | undefined, element: number, start: number, length: number): void;
   write(from: AnyAttribute, start: number): void;
   close(): AnyAttribute;
@@ -270,7 +270,7 @@ function numericColumn(name: string, size: number, storage: AttributeStorage): C
     name,
     width: size * BYTES[storage],
     open: (count) => {
-      data = attributeArray(storage, count * size);
+      data = defaultArray(name, storage, count * size);
     },
     repeat: (from, element, start, length) => {
       if (!from) return;

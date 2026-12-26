@@ -7,6 +7,7 @@ import {
   POSITION_ATTRIBUTE,
   type AnyAttribute,
   type Attribute,
+  type AttributeArray,
   type AttributeLevel,
   type AttributeSet,
   type AttributeStorage,
@@ -123,6 +124,20 @@ export function positionAttribute(geometry: Geometry): Attribute {
 
 export function getPosition(geometry: Geometry, index: number): number[] {
   return readElement(positionAttribute(geometry), index);
+}
+
+/**
+ * What an element holds of an attribute nobody gave it, as Houdini fills an
+ * attribute's own default. Zero, but for `rough`: zero there is a mirror, and
+ * plain geometry merged with a shiny one must stay matte.
+ */
+export const attributeDefault = (name: string): number => (name === "rough" ? 1 : 0);
+
+/** An array for the attribute `name`, holding its default. */
+export function defaultArray(name: string, storage: AttributeStorage, length: number): AttributeArray {
+  const data = attributeArray(storage, length);
+  const value = attributeDefault(name);
+  return value === 0 ? data : data.fill(value);
 }
 
 /** A zeroed numeric attribute for `count` elements. */

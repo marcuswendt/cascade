@@ -17,6 +17,7 @@ import {
   readString,
   setAttribute,
   setDetail,
+  attributeDefault,
 } from "./attributes.js";
 import { positionReader } from "./faces.js";
 import { matchGroupPattern, primitiveCentre } from "./groupPattern.js";
@@ -93,7 +94,7 @@ export function fillAttribute(geometry: Geometry, options: AttributeFillOptions,
       geometryError("attribute-value", `${path}: element ${element} gives ${value.length} numbers for a size of ${size}`);
     for (let component = 0; component < size; component += 1) {
       const index = element * size + component;
-      const old = before ? before.data[index]! : 0;
+      const old = before ? before.data[index]! : attributeDefault(name);
       if (!inside) {
         data[index] = old;
         continue;

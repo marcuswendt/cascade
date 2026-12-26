@@ -1,5 +1,4 @@
 import {
-  attributeArray,
   createGeometry,
   emptyGeometry,
   isStringAttribute,
@@ -15,7 +14,7 @@ import {
   type Groups,
 } from "@cascade/contracts";
 
-import { createStringAttribute, geometryError, readString } from "./attributes.js";
+import { createStringAttribute, defaultArray, geometryError, readString } from "./attributes.js";
 import { mergePacked } from "./carried.js";
 
 /**
@@ -24,7 +23,8 @@ import { mergePacked } from "./carried.js";
  * It is the operation that proves the format composes, so the attribute rule is
  * the interesting part: the result carries the *union* of the attribute names on
  * its inputs, and an attribute present on one side and absent on the other is
- * zero-filled over the range that lacked it rather than dropped. That is the
+ * filled with its default (zero, but 1 for `rough`: `attributeDefault`) over the
+ * range that lacked it rather than dropped. That is the
  * whole argument for a generic attribute table. The two live bugs in
  * `cloud-plots` are both an operation dropping an attribute it had never heard
  * of, and an operation that copies the whole set cannot make that mistake.
@@ -170,7 +170,7 @@ function mergeNumericAttribute(
     size = Math.max(size, attribute.size);
     storage = storage === undefined ? attribute.storage : widerStorage(storage, attribute.storage);
   }
-  const data = attributeArray(storage ?? "f64", size * total);
+  const data = defaultArray(name, storage ?? "f64", size * total);
   let base = 0;
   for (const input of inputs) {
     const count = levelCount(input, level);

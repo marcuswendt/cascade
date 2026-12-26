@@ -21,6 +21,7 @@ import {
   removeDetail,
   setAttribute,
   setDetail,
+  defaultArray,
 } from "./attributes.js";
 
 /**
@@ -270,7 +271,7 @@ export interface CopyAttributeOptions {
  * the honest v1: nearest-point copying needs a spatial hash and is a different
  * operation with a different failure mode.
  *
- * When the target has more elements than the source, the surplus is zero-filled
+ * When the target has more elements than the source, the surplus gets the default
  * rather than wrapped or clamped, because both of those invent values that look
  * like data.
  */
@@ -292,7 +293,7 @@ export function copyAttribute(
     return setAttribute(target, level, options.as ?? name, createStringAttribute(values));
   }
   const size = attribute.size;
-  const data = attributeArray(attribute.storage, size * count);
+  const data = defaultArray(options.as ?? name, attribute.storage, size * count);
   for (let index = 0; index < available; index += 1)
     for (let component = 0; component < size; component += 1)
       data[index * size + component] = attribute.data[index * size + component];
