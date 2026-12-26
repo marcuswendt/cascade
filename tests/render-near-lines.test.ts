@@ -22,7 +22,7 @@ function runs(points: readonly V[], closed = false, { over = {}, solid = false }
   const context = canvas.getContext('2d');
   const { moveTo, lineTo } = context;
   context.moveTo = (x: number, y: number) => { found.push([[x, y]]); moveTo.call(context, x, y); };
-  context.lineTo = (x: number, y: number) => { found.at(-1)!.push([x, y]); lineTo.call(context, x, y); };
+  context.lineTo = (x: number, y: number) => { found[found.length - 1]!.push([x, y]); lineTo.call(context, x, y); };
   renderScene([...(solid ? [cube([0, 0, 0], 0.5)] : []), strokes([{ points, width: 2, closed }])], {
     camera: { ...camera, ...over }, size: [200, 200], stroke: [1, 1, 1, 1], strokeWidth: 2, opacity: 1, pointRadius: 2, drawPoints: false,
     surface: () => canvas as never, ...(solid && { shade: solidShader() }),
@@ -46,7 +46,7 @@ describe('lines that pass the camera', () => {
     const back = runs([[1, -0.5, 9], [1, -0.5, 0]]);
     expect(back).toHaveLength(1);
     near(back[0]![0]!, there![1]!);
-    near(back[0]!.at(-1)!, there![0]!);
+    near(back[0]![back[0]!.length - 1]!, there![0]!);
   });
 
   it('cuts just in front of the camera when that is in the picture', () => {
@@ -93,7 +93,7 @@ describe('lines that pass the camera', () => {
     expect(found).toHaveLength(1);
     onEdge(found[0]![0]!);
     // The cube's front face is at z = 0.5, its side at x = -0.5.
-    const [x] = found[0]!.at(-1)!;
+    const [x] = found[0]![found[0]!.length - 1]!;
     expect(x).toBeGreaterThan(0);
     expect(x).toBeLessThan(100);
   });
