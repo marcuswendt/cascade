@@ -6,28 +6,16 @@
  * `shownValue`. `definition/loopView.ts` makes the choice and fills this.
  */
 import { loopAbove, loopOwner } from './loopBoxes.js';
+import { loopViewStore, type LoopPassInfo, type LoopView as StoredView } from './loopViewStore.js';
 import type { Node } from './Node.js';
 
-export interface LoopPassInfo { readonly kind: 'piece' | 'step'; readonly index: number; readonly count: number }
-
-/** What the cook of an outermost loop left to look at. */
-export interface LoopView {
-  /** The pass shown of each loop in it, itself included. One that ran no pass is absent. */
-  passes: ReadonlyMap<Node, LoopPassInfo>;
-  /** The same for the last pass of everything. */
-  last: ReadonlyMap<Node, LoopPassInfo>;
-  /** Null while every loop shows its last pass, which the ports hold. */
-  values: ReadonlyMap<Node, Readonly<Record<string, unknown>>> | null;
-  /** The choices `values` was made with. */
-  applied: ReadonlyMap<Node, number>;
-  /** The choice shows once the loop next cooks: running it only to look is not safe. */
-  waits: boolean;
-}
+export type { LoopPassInfo };
+export type LoopView = StoredView<Node>;
 
 /** By loop: the pass chosen, from 0. Absent follows the last. */
 export const loopChoices = new WeakMap<Node, number>();
 /** By outermost loop. */
-export const loopViews = new WeakMap<Node, LoopView>();
+export const loopViews = loopViewStore as WeakMap<Node, LoopView>;
 
 /** What to show for a port: its value in the chosen pass of the loops around it. */
 export function shownValue(node: Node, port: { readonly id: string; readonly name: string; readonly value?: unknown }): unknown {

@@ -16,7 +16,7 @@ import { resolvePropBinding } from '@cascade/runtime/params';
 import { asError } from '../utils/thrownError.js';
 import { sameBundleField, sameOutputValue } from './outputEquality.js';
 import { LoopCook, LoopMemberError, loopAbove, loopMembers, loopOwner, throwLoopFault } from './loopBoxes.js';
-import { loopViews } from './loopShown.js';
+import { loopViewStore } from './loopViewStore.js';
 import { valueFingerprint } from './inputFingerprint.js';
 import { bundleFieldReferences } from '../../packages/runtime/src/expressions/bundlePaths.js';
 
@@ -513,7 +513,7 @@ export class Node {
     // After every value is in place: a member's key is its producers' versions.
     for (const member of members) member.settleInLoop();
     if (cooked instanceof LoopCook) cooked.published();
-    else loopViews.delete(this);
+    else loopViewStore.delete(this);
   }
 
   /**

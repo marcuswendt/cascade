@@ -11,7 +11,7 @@
 import { LOOP_END_MODULE, LOOP_START_MODULE, readLoops } from '../../packages/runtime/src/loopLayout.js';
 import type { Connection } from '../types/node.types.js';
 import type { LoopBlocks, NodeLookup } from './graphHost.js';
-import type { LoopView } from './loopShown.js';
+import type { LoopView } from './loopViewStore.js';
 
 /** What this file needs of a node. Structural, so Node can import it without a cycle. */
 interface BoxNode<N> {
@@ -188,7 +188,7 @@ export class LoopCook<N = unknown> {
     /** Runs once the values are on the nodes, or were dropped. */
     readonly dispose: () => void = () => {},
     /** Runs once the values are on the nodes: what a person looks at changes with them. */
-    readonly published: (counts?: LoopView['last']) => void = () => {},
+    readonly published: (counts?: LoopView<N>['last']) => void = () => {},
   ) {}
 }
 

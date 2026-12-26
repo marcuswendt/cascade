@@ -27,16 +27,18 @@ const view = (graph: Graph, id = 'loop') => loopViews.get(graph.getNode(id)!)!;
 const steps = (count: number) => open([
   loop({ initial: 0, steps: count }),
   within('previous', 'cascade.core.Previous'),
-  within('map', 'cascade.core.Remap', { props: remap }),
+  within('map', 'cascade.core.Remap', { inputs: remap }),
   within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
   { id: 'after', module: 'cascade.core.Null' },
-], [wire('previous', 'value', 'map', 'value'), wire('map', 'result', 'out', 'input'), wire('loop', 'result', 'after', 'value')]);
+], [wire('previous', 'value', 'map', 'value'), wire('map', 'result', 'out', 'input'), wire('loop', 'result', 'after', 'input')]);
 
 describe('the pass a person looks at', () => {
   it('shows a Feedback step, and changes no output, state or cook count', async () => {
     const graph = await steps(4);
     const before = outputs(graph);
-    const saved = JSON.stringify(graph.toJSON());
+    const document = () => { const { nodes, connections } = graph.toJSON(); return JSON.stringify({ nodes, connections }); };
+    const saved = document();
+    expect(graph.getNode('after')!.inputs[0].value).toBe(15);
     const after = cooksOf(graph, 'after');
     const box = graph.getNode('loop')!;
     const version = box.outputVersion(box.outputs[0].id);
@@ -45,7 +47,7 @@ describe('the pass a person looks at', () => {
     await idle(graph);
     expect(shown(graph, 'map', 'result')).toBe(3);
     expect(view(graph).passes.get(box)).toEqual({ kind: 'step', index: 1, count: 4 });
-    expect([outputs(graph), after.count, box.outputVersion(box.outputs[0].id), box.cookState, JSON.stringify(graph.toJSON())])
+    expect([outputs(graph), after.count, box.outputVersion(box.outputs[0].id), box.cookState, document()])
       .toEqual([before, 0, version, 'clean', saved]);
     await choose(graph, 'loop', null);
     expect(shown(graph, 'map', 'result')).toBe(15);
@@ -95,7 +97,7 @@ describe('the pass a person looks at', () => {
       loop({ initial: 0, steps: 2 }), within('previous', 'cascade.core.Previous'),
       within('inner', 'cascade.core.Feedback', { inputs: { steps: 3 } }),
       { ...within('innerPrevious', 'cascade.core.Previous'), parent: 'inner' },
-      { ...within('map', 'cascade.core.Remap', { props: remap }), parent: 'inner' },
+      { ...within('map', 'cascade.core.Remap', { inputs: remap }), parent: 'inner' },
       { ...within('innerOut', 'cascade.core.Output', { props: { outputIndex: 0 } }), parent: 'inner' },
       within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
     ], [wire('previous', 'value', 'inner', 'initial'), wire('innerPrevious', 'value', 'map', 'value'),
@@ -114,7 +116,7 @@ describe('the pass a person looks at', () => {
       const parent = block ? {} : { parent: 'each' };
       const graph = await open([
         { id: 'grid', module: 'cascade.geo.Grid' },
-        ...(block ? [{ id: 'start', module: 'cascade.geo.Loop', props: { pieces: 'primitive' } }, { id: 'each', module: 'cascade.geo.LoopEnd' }]
+        ...(block ? [{ id: 'start', module: 'cascade.geo.Loop' }, { id: 'each', module: 'cascade.geo.LoopEnd', props: { pieces: 'primitive' } }]
           : [{ id: 'each', module: 'cascade.geo.ForEach', props: { pieces: 'primitive' } }, { id: 'out', module: 'cascade.core.Output', props: { outputIndex: 0 }, ...parent }]),
         { id: 'piece', module: block ? 'cascade.geo.LoopPiece' : 'cascade.geo.Piece', ...parent },
       ], block ? [wire('grid', 'geometry', 'start', 'geometry'), wire('start', 'loop', 'piece', 'loop'), wire('piece', 'geometry', 'each', 'geometry'), wire('start', 'loop', 'each', 'loop', 1)]

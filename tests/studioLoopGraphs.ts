@@ -14,7 +14,7 @@ export const loop = (inputs: object, props = {}) => ({ id: 'loop', module: 'casc
 export const within = (id: string, module: string, rest = {}) => ({ id, module, parent: 'loop', ...rest });
 export const remap = { inMin: 0, inMax: 1, outMin: 1, outMax: 3 };
 
-export type Entry = { id: string; module: string };
+export type Entry = { id: string; module: string; parent?: string; props?: object; inputs?: object };
 export type Outputs = Record<string, Record<string, unknown>>;
 
 /** Opens a document as the app does and cooks it. */
