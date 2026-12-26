@@ -515,6 +515,21 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   }
 
   /**
+   * What a loop awaits before each pass. A synchronous body only awaits
+   * microtasks, which never let a timer or a Ctrl-C in, so once
+   * `YIELD_EVERY_MS` has gone by this gives the event loop a turn.
+   */
+  private turnGiver(): () => Promise<void> | undefined {
+    let since = this.host.now();
+    return () => {
+      if (this.host.now() - since < YIELD_EVERY_MS) return undefined;
+      return new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
+        since = this.host.now();
+      });
+    };
+  }
+
+  /**
    * A For Each box's pass over its pieces. For each item its body cooks once,
    * with the item readable through the piece node, and the results come back by
    * index. The body is built once; nothing carries from one piece to the next,
@@ -547,16 +562,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         `${owner.id}'s Output ${body.result.nodeId} has nothing wired into it, so a piece has no result. Wire the piece's result into it.`,
       );
     const results: unknown[] = [];
-    let yieldedAt = this.host.now();
+    const giveTurn = this.turnGiver();
     try {
       for (let index = 0; index < items.length; index += 1) {
-        // A synchronous body only awaits microtasks, which never let a timer or
-        // a Ctrl-C in. So every few tens of milliseconds the loop gives the
-        // event loop a turn.
-        if (this.host.now() - yieldedAt >= YIELD_EVERY_MS) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          yieldedAt = this.host.now();
-        }
+        await giveTurn();
         if (signal.aborted) break;
         for (const child of body.nodes) child.outputs.clear();
         this.pieceState.set(owner.id, { value: items[index], index, count: items.length });
@@ -621,8 +630,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     // simulation is where it starts, and a graph that throws at the beginning
     // of the timeline is unusable.
     let carried = initial;
+    const giveTurn = this.turnGiver();
     try {
       for (let step = 0; step < steps; step += 1) {
+        await giveTurn();
         if (signal.aborted) break;
         this.feedbackState.set(node.id, { value: carried, step, history });
         const value = await this.runPass(body, runId, signal, enqueue, { kind: "step", index: step });

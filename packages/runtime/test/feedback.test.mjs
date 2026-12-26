@@ -84,6 +84,24 @@ project(
   },
 );
 
+/** Holds the thread for about a millisecond, like a small synchronous solver step. */
+let busyCalls = 0;
+project(
+  "project.BusyAdd",
+  {
+    apiVersion: 1,
+    runsOn: "portable",
+    inputs: { value: { kind: "data", type: "float", default: 0 } },
+    outputs: { value: { kind: "data", type: "float" } },
+  },
+  ({ inputs, outputs }) => {
+    busyCalls += 1;
+    const until = performance.now() + 1;
+    while (performance.now() < until);
+    outputs.value.set((inputs.value ?? 0) + 1);
+  },
+);
+
 let throwAfter = Infinity;
 let throwCalls = 0;
 project(
@@ -421,6 +439,22 @@ test("cancelling feedback does not publish partial result or history", async () 
   assert.equal(graph.getOutput("loop", "result"), 4);
   assert.deepEqual(graph.getOutput("loop", "history"), [1, 2, 3, 4]);
   abortController = undefined;
+});
+
+test("a timer's cancel lands during a long loop of synchronous nodes", async () => {
+  // A thousand steps at about a millisecond each. A timer cancels at 30 ms; if
+  // the loop never yielded, the timer would wait for the whole run.
+  busyCalls = 0;
+  const graph = await createRuntime({ host: host() }).load(counterGraph({ steps: 1000, body: "project.BusyAdd" }));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("test cancellation"), 30);
+  try {
+    const result = await graph.run({ signal: controller.signal });
+    assert.equal(result.status, "cancelled");
+    assert.ok(busyCalls < 1000, `expected the cancel to stop the loop early, ran ${busyCalls} steps`);
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 test("feedback clears transient carried state when a child throws", async () => {

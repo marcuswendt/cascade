@@ -28,6 +28,7 @@ Notable changes to Cascade. Newest first.
 
 - Opening and saving a graph in Studio keeps the contents of a `cascade.core.Feedback` node inside it. They were moved to the top level on load and saved there, which broke the loop. Studio can now step into the node to show them; it still does not run the loop.
 - Three faults with a `cascade.core.Feedback` loop: cooking a node inside it now runs the loop instead of doing nothing, a node inside it that feeds nothing no longer fails the run when the loop is the target, and a Cache node inside it passes its value through and reports `off` instead of failing.
+- A cancel or a timer now lands during a long `cascade.core.Feedback` loop of synchronous nodes. It waited for every step before.
 - Copy and paste in Studio keeps a node's colour. It was dropped on copy.
 
 ## 0.27.0 — 2026-12-25
