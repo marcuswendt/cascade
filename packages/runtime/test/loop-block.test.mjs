@@ -513,3 +513,38 @@ test("a block's result that is not geometry fails, naming the End and the piece"
   const { run } = await runGraph(...simpleBlock("pieces"));
   assert.match(run.diagnostics[0].message, /aE piece 1 gave a value of type number, not geometry. Wire geometry into its geometry input/);
 });
+
+test("Feedback mode gives the same result as a Feedback box on the same graph, with an outside wire into the body", async () => {
+  const cook = async (kind, passes) => {
+    given = triangles(2);
+    const loop = loopOf(kind, "feedback", "a", passes);
+    const { graph, run } = await runGraph(
+      [
+        { id: "given", module: "project.Given" },
+        ...loop.nodes,
+        // Fed from outside: a moved copy, joined on every pass, so the result grows and depends on the order.
+        { id: "outside", module: "cascade.geo.Transform", inputs: { translate: [0, 50, 0] } },
+        { id: "move", module: "cascade.geo.Transform", parent: loop.inside, inputs: { translate: [0, 0, 1], rotate: [0, 0, 30] } },
+        { id: "join", module: "cascade.geo.Merge", parent: loop.inside },
+      ],
+      [
+        ...loop.wires,
+        wire("given", "geometry", ...loop.feed),
+        wire("given", "geometry", "outside", "geometry"),
+        wire(...loop.piece, "move", "geometry"),
+        wire("move", "geometry", "join", "input_0"),
+        wire("outside", "geometry", "join", "input_1"),
+        wire("join", "geometry", ...loop.sink),
+      ],
+    );
+    assert.deepEqual(run.diagnostics, [], `${kind} ${passes}`);
+    return graph.getOutput(...loop.result);
+  };
+  for (const passes of [0, 1, 4]) {
+    const box = await cook("box", passes);
+    const block = await cook("block", passes);
+    assert.equal(block.pointCount, 6 + 6 * passes);
+    assert.deepEqual([...block.point.P.data], [...box.point.P.data]);
+    assert.deepEqual(block, box);
+  }
+});

@@ -426,7 +426,7 @@ export const pieceDefinition = {
 export const loopDefinition = {
   apiVersion: 1,
   label: "Loop",
-  description: "Starts a block: the nodes from here to its Loop End run once per piece of the geometry, or in passes. Wire its loop output into the Loop End's loop input.",
+  description: "Starts a block: the nodes from here to its Loop End run once per piece of the geometry, or in passes. Wire its loop output into the Loop End's loop input. Nodes after the block take their wires from the Loop End, never from inside.",
   category: "adjust",
   tags: ["loop", "block", "iterate", "for each", "3d", "geometry"],
   icon: "Repeat",
@@ -444,7 +444,7 @@ export const loopDefinition = {
 export const loopPieceDefinition = {
   apiVersion: 1,
   label: "Loop Piece",
-  description: "The piece the block around it is running, with its index and count. In Feedback mode: the last pass's result, its pass number and the pass count.",
+  description: "The piece its own Loop is running, with its index and count, also when read inside a loop nested in the block. In Feedback mode: the last pass's result, the pass number and the pass count. The first pass gets the Loop's geometry.",
   category: "adjust",
   tags: ["loop", "block", "piece", "index", "count", "3d", "geometry"],
   icon: "Repeat",
@@ -461,12 +461,13 @@ export const loopPieceDefinition = {
 /**
  * `cascade.geo.LoopEnd`: ends a block. Pieces mode splits the Loop's geometry
  * and merges the results; Feedback mode runs the block `passes` times in order.
- * The piece settings do nothing in Feedback mode.
+ * The piece settings do nothing in Feedback mode. It has no `history` output,
+ * unlike `cascade.core.Feedback`: a graph that needs earlier passes uses the box.
  */
 export const loopEndDefinition = {
   apiVersion: 1,
   label: "Loop End",
-  description: "Ends a block. Pieces: runs the body once per piece of the Loop's geometry and merges the results. Feedback: runs the body the set number of passes, each from the last. Piece settings apply only to Pieces.",
+  description: "Ends a block. Pieces: runs the body once per piece of the Loop's geometry and merges the results. Feedback: runs the body the set number of passes, each from the last, and keeps only the final result; for a history of passes use a Feedback box. Piece settings apply only to Pieces.",
   category: "adjust",
   tags: ["loop", "block", "end", "feedback", "for each", "3d", "geometry"],
   icon: "Repeat",
@@ -485,7 +486,7 @@ export const loopEndDefinition = {
       options: [{ value: "pieces", label: "Pieces" }, { value: "feedback", label: "Feedback" }],
       description: "Pieces: one run per piece. Feedback: passes in order; the piece settings are not used.",
     },
-    passes: { type: "int", default: 1, label: "Passes", min: 0, description: "Feedback mode: how many passes to run." },
+    passes: { type: "int", default: 1, label: "Passes", min: 0, description: "Feedback mode: how many passes to run. 0 gives the Loop's geometry unchanged." },
     pieces: {
       type: "string",
       default: "connected",
