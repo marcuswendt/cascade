@@ -2295,6 +2295,8 @@ export class Graph implements GraphHost<Node> {
       const target = Array.isArray(connection?.[1]) ? connection[1][0] : undefined;
       if (typeof target === "string") targets.add(target);
     }
+    // A loop block looks half-wired until its last wire binds.
+    if (targets.size) for (const node of this.loopBlocks?.faults.keys() ?? []) targets.add(node.id);
     return targets;
   }
 

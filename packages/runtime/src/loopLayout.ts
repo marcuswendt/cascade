@@ -22,6 +22,8 @@ export interface LoopFault {
   readonly nodeId: string;
   readonly code: string;
   readonly message: string;
+  /** The other Loop End the message is about, which cannot run either. */
+  readonly also?: string;
 }
 
 /** The open-canvas loop nodes. A block is a Loop, the Loop Pieces wired from it, and the Loop End wired back to it. */
@@ -54,7 +56,7 @@ export function readLoops<N extends LoopNode>(
   connections: readonly LoopWire[],
 ): LoopLayout<N> & { readonly faults: readonly LoopFault[] } {
   const faults: LoopFault[] = [];
-  const fault = (nodeId: string, code: string, message: string): void => { faults.push({ nodeId, code, message }); };
+  const fault = (nodeId: string, code: string, message: string, also?: string): void => { faults.push({ nodeId, code, message, also }); };
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const starts = new Map<string, string>(); // Loop End id -> its Loop id
   for (const node of nodes) {
@@ -77,7 +79,7 @@ export function readLoops<N extends LoopNode>(
   for (const [end, start] of starts) {
     if (ends.has(start)) {
       doubled.add(start);
-      fault(end, "runtime/loop-two-ends", `Loop ${start} has two Loop Ends, ${ends.get(start)} and ${end}. A block has one.`);
+      fault(end, "runtime/loop-two-ends", `Loop ${start} has two Loop Ends, ${ends.get(start)} and ${end}. A block has one.`, ends.get(start));
     } else ends.set(start, end);
   }
   for (const node of nodes)
@@ -183,7 +185,7 @@ export function readLoops<N extends LoopNode>(
       const shared = [...a].find((id) => b.has(id));
       if (shared === undefined || [...a].every((id) => b.has(id)) || [...b].every((id) => a.has(id))) continue;
       drop.add(first).add(second);
-      fault(second, "runtime/loop-overlap", `Blocks ${first} and ${second} overlap without one inside the other, so ${shared} cannot belong to either.`);
+      fault(second, "runtime/loop-overlap", `Blocks ${first} and ${second} overlap without one inside the other, so ${shared} cannot belong to either.`, first);
     }
   for (const end of drop) bodies.delete(end);
   // A Loop Piece reads the Loop End found here, so only blocks that run are in it.

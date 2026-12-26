@@ -57,9 +57,9 @@ export function readBlocks<N extends BoxNode<N>>(
     body.push(node);
   }
   const told = new Map<N, string>();
-  for (const { nodeId, message } of faults) {
-    const node = byId.get(nodeId)!.node;
-    if (!told.has(node)) told.set(node, message);
+  for (const { nodeId, message, also } of faults) for (const id of [nodeId, also]) {
+    const node = id && byId.get(id)?.node;
+    if (node && !told.has(node)) told.set(node, message);
   }
   return { end, bodies, faults: told };
 }
@@ -189,5 +189,15 @@ export class LoopMemberError extends Error {
   constructor(readonly member: { readonly id: string }, readonly reason: Error) {
     super(`${member.id}: ${reason.message}`);
     this.name = 'LoopMemberError';
+  }
+}
+
+/** Stops the cook of a node whose block cannot run, or of a loop with such a block inside it. */
+export function throwLoopFault<N extends BoxNode<N>>(node: N): void {
+  const faults = node.loopBlocks?.faults;
+  if (!faults?.size) return;
+  for (const at of [node, ...loopMembers(node)]) {
+    const message = faults.get(at);
+    if (message) throw at === node ? new Error(message) : new LoopMemberError(at, new Error(message));
   }
 }

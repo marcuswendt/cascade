@@ -338,7 +338,8 @@ export class CookScheduler implements NodeCookScheduler<Node> {
         const upstreamBlocked = orderedNeighbours(this.graph, node, 'upstream').some(source =>
           staleIds.has(source.id) && (blocked.has(source.id) || source.cookState === 'error')
         );
-        if (upstreamBlocked) {
+        // A faulty loop block cooks nothing, so it says so without waiting.
+        if (upstreamBlocked && !node.loopBlocks?.faults.has(node)) {
           node.setCookState('stale');
           blocked.add(node.id);
           this.setStatus({

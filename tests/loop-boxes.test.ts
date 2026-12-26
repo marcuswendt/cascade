@@ -318,8 +318,13 @@ describe('loop blocks wired on the canvas', () => {
     graph.removeElement('finish');
     expect([start, piece, body].map(node => loopOwner(node))).toEqual([null, null, null]);
     expect(graph.loopBlocks!.faults.get(start)).toMatch(/no Loop End/);
+    // The Loop says it has no end, and what it feeds waits for it.
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     await graph.scheduler.flush();
-    expect([...cooks].sort()).toEqual(['after', 'middle', 'piece', 'start']);
+    logged.mockRestore();
+    expect(cooks).toEqual(['after']);
+    expect(start.error?.message).toMatch(/no Loop End/);
+    expect([piece, body].map(node => [node.cookState, node.error])).toEqual([['stale', null], ['stale', null]]);
   });
 
   it('refuses a cycle through the block and one inside it, but not a new last node', () => {

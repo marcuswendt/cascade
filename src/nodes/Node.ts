@@ -15,7 +15,7 @@ import type { Channel, Interpolation, Keyframe, SerializedChannel } from '@casca
 import { resolvePropBinding } from '@cascade/runtime/params';
 import { asError } from '../utils/thrownError.js';
 import { sameBundleField, sameOutputValue } from './outputEquality.js';
-import { LoopCook, LoopMemberError, loopAbove, loopMembers, loopOwner } from './loopBoxes.js';
+import { LoopCook, LoopMemberError, loopAbove, loopMembers, loopOwner, throwLoopFault } from './loopBoxes.js';
 import { valueFingerprint } from './inputFingerprint.js';
 import { bundleFieldReferences } from '../../packages/runtime/src/expressions/bundlePaths.js';
 
@@ -2247,6 +2247,7 @@ export class Node {
     let cooked: unknown;
 
     try {
+      throwLoopFault<Node>(this);
       // Single entry point: onCook() handles both code-based and class-based nodes
       const cook = Promise.resolve<unknown>(this.onCook());
       // Infinity is no limit; handed to setTimeout it would fire at once.
