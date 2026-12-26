@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- Studio's 3D view names a selected volume, with its size, and says that volumes are not drawn yet; it looked empty.
 - `cascade.geo.PointsToVolume` turns points or particles into one solid or cloud: a sphere at every point, sized by Radius and `pscale`, melted together as far as Blend reaches. `cascade.geo.ConvertVolume` turns distances into density and density into distances, and the nodes that work on distances now name it when they refuse a density volume.
 - `cascade.geo.VolumeCombine` joins, intersects or subtracts the solids in distance volumes, with a hard edge or a soft join of any width. The two sides may have different voxel sizes and directions.
 - `cascade.geo.VolumeReshape` grows, shrinks or hollows out the solids in distance volumes, fills narrow gaps and removes thin parts; the grid grows by itself when a solid needs room. `cascade.geo.VolumeSmooth` softens bumps and hard joins by a radius in world units and keeps the overall size.

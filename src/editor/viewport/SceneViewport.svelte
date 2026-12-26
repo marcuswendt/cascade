@@ -56,6 +56,7 @@
     zoomLens,
   } from './viewCamera';
   import { loadView, saveView, viewKey } from './viewMemory';
+  import { volumeLabels } from '@/utils/geometryView';
 
   /** The value on the selected port: a scene, or a geometry to be promoted. */
   export let value: unknown = null;
@@ -75,6 +76,11 @@
   let theme: ViewportTheme = viewportTheme(null);
   let statusLine = '';
   let itemNote = '';
+
+  /** Volumes are not drawn yet, so the view names them instead of looking empty. */
+  $: volumeCount = scene.geometry.reduce((sum, geometry) => sum + (geometry.volumes?.length ?? 0), 0);
+  $: volumeNames = scene.geometry.flatMap(volumeLabels).join(', ');
+  $: onlyVolumes = volumeCount > 0 && scene.geometry.every((geometry) => geometry.primitiveCount === (geometry.volumes?.length ?? 0) && geometry.pointCount === 0);
 
   /**
    * The cap, and it is said out loud rather than silently obeyed.
@@ -184,7 +190,7 @@
     context.clearRect(0, 0, canvas.width, canvas.height);
 
     let items = 0;
-    for (const geometry of scene.geometry) items += geometry.primitiveCount;
+    for (const geometry of scene.geometry) items += geometry.primitiveCount - (geometry.volumes?.length ?? 0);
     const drawn: Geometry[] = [];
     let dropped = 0;
     let budget = ITEM_CAP;
@@ -442,8 +448,15 @@
   ></canvas>
   <div class="hud">
     <span>{statusLine}</span>
-    <span class="items">{itemNote}</span>
+    {#if !onlyVolumes}<span class="items">{itemNote}</span>{/if}
+    {#if volumeCount > 0 && !onlyVolumes}<span class="items">volume {volumeNames}, not drawn yet</span>{/if}
   </div>
+  {#if onlyVolumes}
+    <div class="undrawn">
+      <strong>{volumeNames}</strong>
+      <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
+    </div>
+  {/if}
   {#if locked}
     <div class="locked">camera locked — unwire the Camera to navigate</div>
   {/if}
@@ -481,6 +494,24 @@
   }
   .items {
     opacity: 0.75;
+  }
+  .undrawn {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 24px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    pointer-events: none;
+  }
+  .undrawn strong {
+    font-weight: 500;
+    color: var(--text-secondary);
   }
   .locked {
     position: absolute;
