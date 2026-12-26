@@ -57,16 +57,29 @@ export function isGpuHost(value: unknown): value is GpuHost {
   );
 }
 
+const now = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
+
+/** Hosts whose device did not come up: not asked again before `until`. */
+const absent = new WeakMap<GpuHost, { until: number; wait: number }>();
+
 /**
  * The device for a node that can do without one (`optionalCapabilities`), or
- * nothing when the host has no gpu host or no device comes up.
+ * nothing when the host has no gpu host or no device comes up. A host that
+ * failed is left alone for a second, doubling to a minute: an animation asks at
+ * every frame, and a browser logs each refusal.
  */
 export async function optionalGpu(installed: unknown, nodeId: string): Promise<GpuCapability | undefined> {
   if (!isGpuHost(installed)) return undefined;
+  const failed = absent.get(installed);
+  if (failed && now() < failed.until) return undefined;
   try {
     await installed.ensure();
-    return installed.forNode(nodeId);
+    const gpu = installed.forNode(nodeId);
+    absent.delete(installed);
+    return gpu;
   } catch {
+    const wait = Math.min((failed?.wait ?? 500) * 2, 60_000);
+    absent.set(installed, { until: now() + wait, wait });
     return undefined;
   }
 }

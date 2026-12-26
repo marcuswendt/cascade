@@ -6,14 +6,14 @@
  */
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { validateNodeDefinition, type NodeDefinition, type NodeExecutionContext } from '@cascade/contracts';
 import { Graph } from '@/nodes/Graph';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { extractNodeDefinition } from '../packages/runtime/src/definition/extract.js';
-import { createGpuHost, type GpuHost } from '../packages/runtime/src/gpu.js';
+import { createGpuHost, optionalGpu, type GpuHost } from '../packages/runtime/src/gpu.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 import { createRuntime } from '../packages/runtime/src/runtime.js';
 import type { DefinitionNodeRegistration, RuntimeCacheStore, RuntimeCacheWrite } from '../packages/runtime/src/types.js';
@@ -160,5 +160,25 @@ describe('optionalCapabilities in a definition', () => {
   it('is read from source without running it', () => {
     const source = "export const definition = { apiVersion: 1, runsOn: 'portable', optionalCapabilities: ['gpu'] } as const;";
     expect(extractNodeDefinition(source, 'node.ts', ts)).toMatchObject({ ok: true, definition: { optionalCapabilities: ['gpu'] } });
+  });
+});
+
+describe('a gpu host with no device', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is left alone for a while, longer each time it fails', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let asked = 0;
+    const host = createGpuHost({ acquire: async () => {
+      asked += 1;
+      throw new Error('no adapter');
+    } });
+    const ask = async (at: number) => {
+      now = at;
+      await optionalGpu(host, 'n');
+      return asked;
+    };
+    expect([await ask(0), await ask(999), await ask(1000), await ask(2999), await ask(3000)]).toEqual([1, 1, 2, 2, 3]);
   });
 });
