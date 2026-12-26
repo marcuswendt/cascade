@@ -53,6 +53,7 @@
  * allocate.
  */
 
+import { checkPacked, packedFromJson, packedToJson, type PackedCopiesJsonOf, type PackedCopiesOf } from "./packed.js";
 import { checkVolume, volumeFromJson, volumeToJson, type Volume, type VolumeJson } from "./volume.js";
 
 /** Position attribute name, by convention rather than by privilege. */
@@ -145,8 +146,9 @@ export const PRIMITIVE_KINDS = ["poly", "bezier", "mesh", "packed", "volume"] as
  * faces. Its slot stays because `Topology.kinds` stores a kind by its index, in
  * saved and cached geometry too, so removing it would renumber `packed`.
  *
- * `packed` is declared and unused, so that adding it later is a new case in a
- * switch rather than a change to the document format.
+ * `packed` is one placed copy of a shared shape. It has one vertex, whose point
+ * is where the copy stands, and is never closed; the k-th packed primitive owns
+ * entry k of `Geometry.packed` (see `packed.ts`).
  *
  * `volume` is a dense grid of samples. It has no vertices and is never closed;
  * the k-th volume primitive owns `Geometry.volumes[k]` (see `volume.ts`).
@@ -194,6 +196,10 @@ export interface Topology {
  */
 export type Groups = Readonly<Record<string, Uint8Array>>;
 
+/** The packed copies of a geometry; the shapes are geometries themselves. */
+export type PackedCopies = PackedCopiesOf<Geometry>;
+export type PackedCopiesJson = PackedCopiesJsonOf<GeometryJson>;
+
 export interface Geometry {
   readonly kind: "geometry";
   readonly pointCount: number;
@@ -209,6 +215,8 @@ export interface Geometry {
   readonly primitiveGroups: Groups;
   /** One per `volume` primitive, in primitive order. Absent when there are none. */
   readonly volumes?: readonly Volume[];
+  /** What the `packed` primitives stand for. Absent when there are none. */
+  readonly packed?: PackedCopies;
 }
 
 /** The plain-array attribute forms used by `GeometryJson`. */
@@ -255,6 +263,8 @@ export interface GeometryJson {
   readonly primitiveGroups?: Readonly<Record<string, readonly number[]>>;
   /** Omitted when there are no volumes. */
   readonly volumes?: readonly VolumeJson[];
+  /** Omitted when there are no packed copies. */
+  readonly packed?: PackedCopiesJson;
 }
 
 /**
@@ -447,6 +457,7 @@ export interface GeometryParts {
   readonly pointGroups?: Groups;
   readonly primitiveGroups?: Groups;
   readonly volumes?: readonly Volume[];
+  readonly packed?: PackedCopies;
 }
 
 /**
@@ -517,6 +528,7 @@ export function createGeometry(parts: GeometryParts): Geometry {
       );
   }
   const volumes = checkVolumes(topology, parts.volumes ?? []);
+  const packed = checkPackedPrimitives(topology, parts.packed);
 
   const point = parts.point;
   const position = point[POSITION_ATTRIBUTE];
@@ -548,7 +560,7 @@ export function createGeometry(parts: GeometryParts): Geometry {
     }
   }
 
-  return freezeGeometry({
+  const geometry = freezeGeometry({
     kind: "geometry",
     pointCount,
     vertexCount,
@@ -561,7 +573,10 @@ export function createGeometry(parts: GeometryParts): Geometry {
     pointGroups,
     primitiveGroups,
     ...(volumes.length > 0 ? { volumes } : {}),
+    ...(packed ? { packed } : {}),
   });
+  checked.add(geometry);
+  return geometry;
 }
 
 /** Every volume primitive owns one grid, so a dropped grid fails here. */
@@ -581,6 +596,34 @@ function checkVolumes(topology: Topology, volumes: readonly Volume[]): readonly 
     fail("volume-count", `${count} volume primitives need ${count} volumes, and there are ${volumes.length}`);
   for (const volume of volumes) checkVolume(volume);
   return volumes;
+}
+
+/** Geometries this module built, so that a shared shape is not checked again. */
+const checked = new WeakSet<Geometry>();
+
+/** Every packed primitive owns one entry, so a dropped or stale entry fails here. */
+function checkPackedPrimitives(topology: Topology, packed: PackedCopies | undefined): PackedCopies | undefined {
+  const kind = PRIMITIVE_KINDS.indexOf("packed");
+  let count = 0;
+  for (let index = 0; index < topology.kinds.length; index += 1) {
+    if (topology.kinds[index] !== kind) continue;
+    count += 1;
+    if (topology.offsets[index + 1]! - topology.offsets[index]! !== 1)
+      fail("packed-vertices", `primitive ${index} is a packed copy and must have one vertex`);
+    if (topology.closed[index] !== 0)
+      fail("packed-closed", `primitive ${index} is a packed copy and cannot be closed`);
+  }
+  if (packed === undefined) {
+    if (count > 0) fail("packed-count", `${count} packed primitives need packed data, and there is none`);
+    return undefined;
+  }
+  checkPacked(packed, count, (shape) => {
+    if (checked.has(shape)) return;
+    createGeometry(shape);
+    Object.freeze(shape);
+    checked.add(shape);
+  });
+  return count > 0 ? packed : undefined;
 }
 
 /**
@@ -684,6 +727,7 @@ export function geometryToJson(geometry: Geometry): GeometryJson {
     pointGroups?: Readonly<Record<string, readonly number[]>>;
     primitiveGroups?: Readonly<Record<string, readonly number[]>>;
     volumes?: readonly VolumeJson[];
+    packed?: PackedCopiesJson;
   } = { kind: "geometry", pointCount: geometry.pointCount };
   const point = toJsonAttributeSet(geometry.point);
   if (point) json.point = point;
@@ -718,6 +762,7 @@ export function geometryToJson(geometry: Geometry): GeometryJson {
   const primitiveGroups = groupsToJson(geometry.primitiveGroups);
   if (primitiveGroups) json.primitiveGroups = primitiveGroups;
   if (geometry.volumes) json.volumes = geometry.volumes.map(volumeToJson);
+  if (geometry.packed) json.packed = packedToJson(geometry.packed, geometryToJson);
   return json;
 }
 
@@ -859,6 +904,7 @@ export function geometryFromJson(value: GeometryJson): Geometry {
       "primitiveGroups",
     ),
     ...(value.volumes === undefined ? {} : { volumes: value.volumes.map(volumeFromJson) }),
+    ...(value.packed === undefined ? {} : { packed: packedFromJson(value.packed, geometryFromJson) }),
   });
 }
 
