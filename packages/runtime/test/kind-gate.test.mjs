@@ -58,12 +58,13 @@ test("a new node refuses both kinds, in a scene as well as bare", async () => {
   assert.equal(execute({ inputs }), inputs);
 });
 
-test("Render takes a scene holding a volume, and not one holding packed copies", async () => {
+test("Render takes a scene holding volumes and packed copies", async () => {
   const [gated] = gateKinds([fake("cascade.geo.Render", { scene: { kind: "data", type: "scene" } })]);
   const execute = await gated.loadExecute("server");
   const inputs = { scene: sceneOf(volumeGeometry()) };
   assert.equal(execute({ inputs }), inputs);
-  assert.throws(() => execute({ inputs: { scene: sceneOf(volumeGeometry(), packed()) } }), /packed copies/);
+  const both = { scene: sceneOf(volumeGeometry(), packed()) };
+  assert.equal(execute({ inputs: both }), both);
 });
 
 test("a node can carry a kind on one input and refuse it on another", async () => {

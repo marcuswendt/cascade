@@ -308,13 +308,15 @@ function drawLayer(
     const { source, vertexPoints } = piece;
     const { offsets, closed } = source.topology;
     const count = source.pointCount;
-    let projected: Float64Array;
-    if (!piece.copy && own) projected = own;
-    else {
+    // Projected only once something is to be stroked: a surface needs none.
+    let projected: Float64Array | undefined;
+    const projectAll = (): Float64Array => {
+      if (!piece.copy && own) return own;
       if (piece.copy && posed.length < count * 3) posed = new Float64Array(count * 3);
-      projected = piece.copy ? posed : (own = new Float64Array(count * 3));
-      for (let point = 0; point < count; point += 1) project(piece, point, projected, point * 3);
-    }
+      const out = piece.copy ? posed : (own = new Float64Array(count * 3));
+      for (let point = 0; point < count; point += 1) project(piece, point, out, point * 3);
+      return out;
+    };
     const faces = piece.solid ? solid?.faces(source) : undefined;
 
     for (let primitive = piece.from; primitive < piece.to; primitive += 1) {
@@ -322,6 +324,7 @@ function drawLayer(
       const to = offsets[primitive + 1]!;
       if (to - from < 2 || faces?.[primitive]) continue;
 
+      projected ??= projectAll();
       const colour = piece.colour(primitive);
       context.strokeStyle = css((colour as Color | undefined) ?? options.stroke);
       context.lineWidth = piece.width(primitive) ?? options.strokeWidth;

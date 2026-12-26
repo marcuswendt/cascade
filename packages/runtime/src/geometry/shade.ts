@@ -113,7 +113,7 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
     const depth = new Float64Array(columns * rows).fill(Infinity);
     const paint = new Uint32Array(columns * rows);
     const colours: number[][] = [[0, 0, 0, 0]];
-    const colourIndex = new Map<string, number>();
+    const colourIndex = new Map<number | string, number>();
 
     const corner = ({ data, size }: Piece, point: number): Corner => {
       const x = data[point * size]!;
@@ -207,7 +207,8 @@ export function solidShader(fill: Color = DEFAULT_FILL): SolidShader {
         const base = piece.colour(primitive) ?? (fill as unknown as readonly number[]);
         const rgba = [0, 1, 2].map((i) => Math.round(Math.min(1, Math.max(0, base[i]! * light)) * 255));
         rgba.push(base[3] ?? 1);
-        const key = rgba.join();
+        // A number where it can be, being far quicker to make than a string.
+        const key = rgba[3] === 1 ? rgba[0]! * 65536 + rgba[1]! * 256 + rgba[2]! : rgba.join();
         let colour = colourIndex.get(key);
         if (colour === undefined) {
           colour = colours.push(rgba) - 1;

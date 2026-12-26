@@ -38,6 +38,9 @@ const CARRIES = {
 };
 
 /** Carriers that still refuse packed copies on these inputs. */
+/** Draws them: tests/packed-render.test.ts holds the pictures to those of Unpack. */
+const DRAWS = ["geo.Render"];
+
 const REFUSES_ON = { "geo.CopyToPoints": ["target"] };
 
 /** Takes packed copies and hands on ordinary geometry, every corner where the copy had it. */
@@ -72,7 +75,7 @@ const close = (actual, wanted) => {
 };
 
 test("every node that could be handed packed copies has been decided", () => {
-  const decided = [...Object.keys(CARRIES), ...Object.keys(CONVERTS), ...REFUSES, ...UNGATED];
+  const decided = [...Object.keys(CARRIES), ...Object.keys(CONVERTS), ...DRAWS, ...REFUSES, ...UNGATED];
   const found = takers.map(shortName);
   assert.deepEqual(found.filter((name) => !decided.includes(name)), [], "new nodes: see the comment at the top of this test");
   assert.deepEqual(decided.filter((name) => !found.includes(name)), [], "names no node has any more");
