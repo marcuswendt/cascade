@@ -37,9 +37,11 @@
   import type { Geometry, Scene } from '@cascade/contracts';
   import { asScene } from '@cascade/contracts';
   import { type SolidShader, renderScene } from '@cascade/runtime/render';
+  import type { packedLayer } from '@cascade/runtime/shade';
   import { sceneBounds, sceneDimensionality } from '@cascade/runtime/scene';
 
   import { gridGeometry, gridPlaneFor } from './grid';
+  import { copyNote, planCopies } from './packedDraw';
   import { type ViewportTheme, viewportTheme } from './theme';
   import {
     type StandardView,
@@ -80,14 +82,14 @@
   /** Volumes are not drawn yet, so the view names them instead of looking empty. */
   $: volumeCount = scene.geometry.reduce((sum, geometry) => sum + (geometry.volumes?.length ?? 0), 0);
   $: volumeNames = scene.geometry.flatMap(volumeLabels).join(', ');
-  /** Nor are packed copies: each has a dot where it stands, and the view says what the dots are. */
   $: packedNames = packedLabel(scene.geometry);
-  /** Places of copies in geometries left out over the cap, so without a dot. */
-  let unmarked = 0;
-  $: dots = unmarked > 0 ? `${unmarked.toLocaleString()} have no dot, over the drawing limit` : 'a dot marks each place';
-  $: onlyUndrawn = (volumeCount > 0 || packedNames !== '') && scene.geometry.every((geometry) => drawable(geometry) === 0 && geometry.pointCount <= packedCount(geometry));
+  /** How the copies are shown, and what is left out; set by each draw. */
+  let packedNote = '';
+  /** Why the renderer could not draw the last value. */
+  let failure = '';
+  $: onlyUndrawn = volumeCount > 0 && packedNames === '' && scene.geometry.every((geometry) => drawable(geometry) === 0 && geometry.pointCount === 0);
 
-  /** The primitives the view can draw: neither a volume nor a packed copy. */
+  /** The primitives the view counts: neither a volume nor a packed copy. */
   function drawable(geometry: Geometry): number {
     return geometry.primitiveCount - (geometry.volumes?.length ?? 0) - packedCount(geometry);
   }
@@ -159,15 +161,22 @@
    */
   $: locked = scene.camera !== null;
 
-  /** Loaded at the first draw of a 3D geometry; until it arrives, faces are outlines. */
-  let shade: SolidShader | undefined;
+  /**
+   * Loaded at the first draw of a 3D geometry or a packed copy. Until it arrives,
+   * faces are outlines and copies are left out, so no dots flash before them.
+   */
+  let drawing: { shade: SolidShader; copies: typeof packedLayer } | undefined;
   let shadeAsked = false;
   function askForShade(): void {
     shadeAsked = true;
-    void import('@cascade/runtime/shade').then(({ solidShader }) => {
-      shade = solidShader();
-      queueDraw();
-    });
+    void import('@cascade/runtime/shade').then(
+      (module) => {
+        drawing = { shade: module.solidShader(), copies: module.packedLayer };
+        queueDraw();
+      },
+      // Asked again at the next draw.
+      () => (shadeAsked = false),
+    );
   }
 
   let frame = 0;
@@ -203,26 +212,25 @@
     for (const geometry of scene.geometry) items += drawable(geometry);
     const drawn: Geometry[] = [];
     let dropped = 0;
-    let placesDropped = 0;
+    let copiesDropped = 0;
     let budget = ITEM_CAP;
     for (const geometry of scene.geometry) {
       if (budget <= 0) {
         dropped += drawable(geometry);
-        placesDropped += packedCount(geometry);
+        copiesDropped += packedCount(geometry);
         continue;
       }
       drawn.push(geometry);
       budget -= geometry.primitiveCount;
     }
-    unmarked = placesDropped;
 
-    if (!shadeAsked && drawn.some((geometry) => (geometry.point.P?.size ?? 0) > 2)) askForShade();
+    if (!shadeAsked && drawn.some((geometry) => geometry.packed || (geometry.point.P?.size ?? 0) > 2)) askForShade();
 
     const perPixel = worldPerPixel(view, pixelSize);
     // Re-read per draw rather than on mount: a theme switch changes the tokens
     // under a mounted viewport, and nothing tells this component about it.
     theme = viewportTheme(host);
-    const layers = showGrid
+    const grid = showGrid
       ? [
           gridGeometry(view, perPixel, {
             line: theme.grid,
@@ -231,24 +239,40 @@
             axisY: [0.35, 0.8, 0.4, 0.75],
             axisZ: [0.35, 0.5, 0.9, 0.75],
           }),
-          ...drawn,
         ]
-      : drawn;
+      : [];
 
     // The existing canvas as the surface. `renderScene` only ever asks the
     // factory for one, so handing back the same element is the whole
     // integration — no second renderer, no second projection.
-    renderScene(layers, {
-      camera,
-      size: pixelSize,
-      stroke: theme.stroke,
-      strokeWidth: 1,
-      opacity: 1,
-      pointRadius: 1.5,
-      drawPoints: true,
-      surface: (() => canvas as unknown as never) as never,
-      shade,
-    });
+    const paint = (layers: Geometry[], copies?: typeof packedLayer) =>
+      renderScene(layers, {
+        camera,
+        size: pixelSize,
+        stroke: theme.stroke,
+        strokeWidth: 1,
+        opacity: 1,
+        pointRadius: 1.5,
+        drawPoints: true,
+        surface: (() => canvas as unknown as never) as never,
+        shade: drawing?.shade,
+        copies,
+      });
+
+    try {
+      const plan = planCopies(drawn);
+      const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);
+      paint([...grid, ...shown], plan.mode === 'dots' ? undefined : drawing?.copies);
+      packedNote =
+        copyNote(plan) +
+        (copiesDropped > 0 ? `; ${copiesDropped.toLocaleString('en')} of them not drawn, over the drawing limit` : '');
+      failure = '';
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+      packedNote = '';
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      paint(grid);
+    }
 
     drawGnomon(context, camera);
 
@@ -259,7 +283,9 @@
     itemNote =
       dropped > 0
         ? `${(items - dropped).toLocaleString()} of ${items.toLocaleString()} primitives — ${dropped.toLocaleString()} not drawn`
-        : `${items.toLocaleString()} primitives`;
+        : items === 0 && drawn.some((geometry) => geometry.packed)
+          ? ''
+          : `${items.toLocaleString()} primitives`;
   }
 
   function formatSpacing(perPixel: number): string {
@@ -462,21 +488,20 @@
   <div class="hud">
     <span>{statusLine}</span>
     {#if !onlyUndrawn}
-      <span class="items">{itemNote}</span>
+      {#if itemNote}<span class="items">{itemNote}</span>{/if}
       {#if volumeCount > 0}<span class="items">volume {volumeNames}, not drawn yet</span>{/if}
-      {#if packedNames}<span class="items">{packedNames}, not drawn yet; {dots}</span>{/if}
+      {#if packedNames}<span class="items">{packedNames}{packedNote}</span>{/if}
     {/if}
   </div>
-  {#if onlyUndrawn}
-    <div class="undrawn" class:below={packedNames !== ''}>
-      {#if volumeCount > 0}
-        <strong>{volumeNames}</strong>
-        <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
-      {/if}
-      {#if packedNames}
-        <strong>{packedNames}</strong>
-        <span>Packed copies are not drawn yet; {dots}.</span>
-      {/if}
+  {#if failure}
+    <div class="message" role="alert">
+      <strong>The 3D view cannot draw this</strong>
+      <span>{failure}</span>
+    </div>
+  {:else if onlyUndrawn}
+    <div class="message undrawn">
+      <strong>{volumeNames}</strong>
+      <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
     </div>
   {/if}
   {#if locked}
@@ -505,7 +530,9 @@
     position: absolute;
     left: 8px;
     top: 8px;
+    max-width: calc(100% - 16px);
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     font-size: 11px;
     color: var(--text-tertiary);
@@ -517,7 +544,7 @@
   .items {
     opacity: 0.75;
   }
-  .undrawn {
+  .message {
     position: absolute;
     inset: 0;
     display: flex;
@@ -531,12 +558,7 @@
     color: var(--text-tertiary);
     pointer-events: none;
   }
-  /* Fitting puts the dots round the middle, a single copy exactly there. */
-  .undrawn.below {
-    justify-content: flex-end;
-    padding-bottom: 72px;
-  }
-  .undrawn strong {
+  .message strong {
     font-weight: 500;
     color: var(--text-secondary);
   }

@@ -221,6 +221,6 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
     bounds,
     points: loose,
     paths,
-    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}${volumes.length ? ` · volume ${volumes.join(', ')}` : ''}${packed ? ` · ${packed}, not drawn yet` : ''}`,
+    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}${volumes.length ? ` · volume ${volumes.join(', ')}` : ''}${packed ? ` · ${packed}, a dot marks each place` : ''}`,
   };
 }

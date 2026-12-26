@@ -15,8 +15,8 @@ describe('Studio and geometry holding packed copies', () => {
     const view = coreGeometryView(packedGeometry({ line: true }))!;
     expect(view.points).toEqual([[0, 0], [1, 0], [2, 0]]);
     expect(view.paths).toEqual([[[5, 5], [6, 6]]]);
-    expect(view.summary).toBe(`5 points · 4 primitives · ${LABEL}, not drawn yet`);
-    expect(geometryPresentation(packedGeometry(), 'geometry').countLabel).toContain(`${LABEL}, not drawn yet`);
+    expect(view.summary).toBe(`5 points · 4 primitives · ${LABEL}, a dot marks each place`);
+    expect(geometryPresentation(packedGeometry(), 'geometry').countLabel).toContain(`${LABEL}, a dot marks each place`);
     expect(geometryFacts(packedGeometry())).toContain(LABEL);
   });
 
