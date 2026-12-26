@@ -272,7 +272,14 @@ test("the four nodes cook through their registrations with default values", asyn
   near(volume(await cook("Revolve", outline([1, 0, 0, 1, 1, 0], { closed: false }).build(), { divisions: 12 })), 3);
   near(volume(await cook("Mirror", boxGeometry({ center: [0.5, 0, 0] }))), 2);
   near(volume(await cook("Clip", boxGeometry(), { fill: true })), 0.5);
-  for (const name of ["PolyExtrude", "Revolve", "Mirror", "Clip"])
+  const top = async (name, given) => analyseMesh(await cook(name, bar(), given)).bounds.max;
+  near((await top("Bend", { angle: 180, region: "set", length: 2 }))[1], 2 / Math.PI + 0.5);
+  closeTo(await top("Twist", { angle: 0 }), [0.5, 2, 0.5]);
+  assert.ok((await top("Twist"))[0] > 0.6);
+  near(analyseMesh(await cook("Taper", bar(), { across: "up", scale: 3 })).bounds.max[0], 1.5);
+  near((await cook("Ray", dots([0, 5, 0]), { surface: boxGeometry(), directionFrom: "vector" })).point.P.data[1], 0.5);
+  near((await cook("Ray", dots([0, 5, 0]), { surface: boxGeometry(), method: "nearest", limitDistance: true })).point.P.data[1], 5);
+  for (const name of ["PolyExtrude", "Revolve", "Mirror", "Clip", "Bend", "Twist", "Taper", "Ray"])
     assert.equal((await cook(name, undefined)).pointCount, 0, `${name} takes an unconnected input`);
 });
 
