@@ -84,6 +84,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       await this.cookInto(wires, ...cook);
     } finally {
       // Only now, with the outputs committed (or the cook failed or cancelled), may an old texture be recycled.
+      this.pieceResults.delete(cook[0].id);
       wires.cook?.end();
     }
   }
@@ -563,6 +564,8 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         `${owner.id}'s Output ${body.result.nodeId} has nothing wired into it, so a piece has no result. Wire the piece's result into it.`,
       );
     const results: unknown[] = [];
+    const kept = this.pieceResults.get(owner.id) ?? [];
+    this.pieceResults.set(owner.id, kept);
     const giveTurn = this.turnGiver();
     try {
       for (let index = 0; index < items.length; index += 1) {
@@ -578,6 +581,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
             `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result. Is the piece's result wired into the Output?`,
           );
         results.push(value);
+        kept.push(value);
       }
     } finally {
       this.pieceState.delete(owner.id);

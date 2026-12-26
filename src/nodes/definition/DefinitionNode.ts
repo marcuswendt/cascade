@@ -211,7 +211,7 @@ export function attachDefinition(
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
     if (loops && graph) {
       const signal = node.cookSignal;
-      return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member), signal);
+      return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member), signal, texturesOf);
     }
     for (const name of definition.capabilities ?? []) {
       if (!capabilities[name]) {

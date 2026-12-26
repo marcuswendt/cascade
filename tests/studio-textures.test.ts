@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Graph } from '@/nodes/Graph';
 import type { Node } from '@/nodes/Node';
+import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import type { NodeDefinition, TextureHandle } from '@cascade/contracts';
 import { createGpuHost } from '../packages/runtime/src/gpu';
@@ -45,7 +46,7 @@ function register(name: string, definition: Omit<NodeDefinition, 'apiVersion' | 
 
 const capabilities = ['gpu'] as const;
 registerDefinitionNodes([
-  register('Maker', { capabilities, outputs: { color: texture }, props: { size: float(8), skip: float(0) } }, (context) => {
+  register('Maker', { capabilities, outputs: { color: texture }, props: { size: { type: 'float', default: 8 }, skip: { type: 'float', default: 0 } } }, (context) => {
     if (!context.props.skip) context.outputs.color.set(outputTexture(context, 'color', { width: context.props.size, height: 4 }));
   }),
   register('Middle', {
@@ -233,6 +234,55 @@ describe('texture wires in Studio', () => {
     expect(middle.cookState).toBe('clean');
     expect(textureAlive(out(middle, 'color').value as TextureHandle)).toBe(true);
     error.mockRestore();
+  });
+});
+
+describe('textures made inside a loop box in Studio', () => {
+  beforeAll(async () => { await initializeNodeLibraries(); });
+
+  async function boxed(kind: string, output: string) {
+    const graph = new Graph();
+    const box = graph.addNode(kind, { x: 0, y: 0 });
+    const maker = add(graph, 'Maker');
+    const end = graph.addNode('cascade.core.Output', { x: 0, y: 0 });
+    for (const node of [maker, end]) graph.reparentElement(node, box);
+    const last = add(graph, 'Last');
+    wire(graph, maker, 'color', end, 'input');
+    wire(graph, box, output, last, 'source');
+    await settle(graph);
+    return { graph, box, maker, last };
+  }
+
+  it('stay valid after the run, recycle over many cooks, and go with the graph', async () => {
+    const { graph, box, maker, last } = await boxed('cascade.core.Feedback', 'result');
+    const check = () => {
+      expect([box.error, maker.error, last.error]).toEqual([null, null, null]);
+      const handle = out(box, 'result').value as TextureHandle;
+      expect(textureAlive(handle)).toBe(true);
+      expect(out(maker, 'color').value).toBe(handle);
+      expect(out(last, 'width').value).toBe(maker.evalParm('size'));
+    };
+    check();
+    const made = gpu.made.length;
+    for (let turn = 0; turn < 5; turn++) {
+      maker.markDirty();
+      await settle(graph);
+      check();
+    }
+    expect(gpu.made.length).toBeLessThanOrEqual(made + 1);
+    maker.updateProp('size', 16);
+    await settle(graph);
+    check();
+
+    const devices = gpu.devices;
+    gpu.lose();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle(graph);
+    expect(gpu.devices).toBe(devices + 1);
+    check();
+    graph.closeTextures();
+    await settle(graph);
+    expect(live()).toBe(0);
   });
 });
 

@@ -11,6 +11,7 @@ import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
 import { bundleFieldReferences } from '../../../packages/runtime/src/expressions/bundlePaths.js';
+import { hasTexturePorts } from '../../../packages/runtime/src/textures.js';
 import type { CascadeDocument, DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
@@ -126,6 +127,7 @@ export async function cookLoopBox(
   attachedTo: (node: Node) => AttachedDefinition | undefined,
   /** Taken when the cook began: one superseded since then must not start. */
   signal: AbortSignal | null,
+  texturesOf: (graph: GraphHost<Node>) => Promise<GraphHost<Node>['textures']>,
 ): Promise<LoopCook<Node>> {
   const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box));
   await Promise.all(members.map(member => member.moduleLoading));
@@ -189,7 +191,12 @@ export async function cookLoopBox(
   }
 
   const host = createBrowserRuntimeHost({ modules: { resolve: async id => registrations.get(id) ?? null } });
+  const wiresTextures = [...registrations.values()].some(({ definition }) => hasTexturePorts(definition));
+  const textures = wiresTextures ? await texturesOf(graph) : undefined;
+  if (textures === null) throw new Error('the graph was closed');
+  signal?.throwIfAborted();
   const runtime = createRuntime({
+    ...(textures ? { textures: textures.forRun(box, inside) } : {}),
     host: {
       ...host,
       nodeCapabilities: ({ id }) => {

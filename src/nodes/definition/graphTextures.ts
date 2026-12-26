@@ -13,6 +13,7 @@ import {
   texturesIn,
   TextureStore,
 } from '../../../packages/runtime/src/textures.js';
+import type { RuntimeTextureStore } from '../../../packages/runtime/src/textures.js';
 import type { GraphHost, GraphTextureCook, GraphTextureStore } from '../graphHost.js';
 import type { Node } from '../Node.js';
 
@@ -96,6 +97,20 @@ export class GraphTextures implements GraphTextureStore<Node> {
         if (node.cookSignal === signal) for (const set of unset.values()) set(undefined);
       },
       end: () => cook.end(settled),
+    };
+  }
+
+  /** This store for a run of a loop box, whose textures then outlive the run. `inside` finds the node a run's id stands for. */
+  forRun(box: Node, inside: ReadonlyMap<string, Node>): RuntimeTextureStore {
+    return {
+      begin: (id, label, gpu, inputs) => {
+        const cook = this.store.begin(inside.get(id) ?? box, label, gpu, inputs);
+        this.watch(gpu.device);
+        // The box is what cooks, so it is what a lost device has to start again.
+        this.cookedOn.set(box, gpu.device);
+        return cook;
+      },
+      addRoots: (roots) => this.store.addRoots(roots),
     };
   }
 

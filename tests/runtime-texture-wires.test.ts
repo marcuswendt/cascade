@@ -167,4 +167,44 @@ describe('texture wires in the runtime', () => {
     store.collect();
     expect(gpu.destroyed()).toBe(made[3]);
   });
+
+  it('keeps every piece\'s texture until a For Each has published them', async () => {
+    const { device, destroyed } = fakeGpu();
+    const box = {
+      apiVersion: 1, runsOn: 'portable', capabilities: ['gpu'], container: 'foreach',
+      outputs: { all: { kind: 'data', type: 'any' }, color: texture },
+    } as unknown as NodeDefinition;
+    const make = async (context: any) => context.outputs.color.set(context.capabilities.gpu.outputTexture('color', { width: 8, height: 4 }));
+    const runtime = createRuntime({
+      host: createNodeRuntimeHost({
+        gpu: createGpuHost({ acquire: async () => ({ device, info: {}, limits: {} }) as never }),
+        modules: { resolve: async () => null },
+      }),
+      nodes: [
+        { kind: 'definition-v1', moduleId: 'project.Maker', definition: maker, loadExecute: async () => make },
+        { kind: 'definition-v1', moduleId: 'project.Box', definition: box, loadExecute: async () => async (context: any) => {
+          context.outputs.all.set(await context.each([0, 1, 2]));
+          // The merge makes one of its own, which must not take a piece's.
+          await make(context);
+        } },
+      ] as never,
+    });
+    const graph = await runtime.load({
+      version: '0.2',
+      nodes: [
+        { id: 'box', module: 'project.Box' },
+        { id: 'made', module: 'project.Maker', parent: 'box' },
+        { id: 'out', module: 'cascade.core.Output', parent: 'box', props: { outputIndex: 0 } },
+      ],
+      connections: [[['made', 0, 'color'], ['out', 0, 'input']]],
+    } as never);
+    for (let run = 0; run < 2; run++) {
+      expect((await graph.run()).diagnostics).toEqual([]);
+      const all = graph.getOutput('box', 'all') as TextureHandle[];
+      expect(all.map(textureAlive)).toEqual([true, true, true]);
+      expect(new Set([...all, graph.getOutput('box', 'color') as TextureHandle].map((handle) => handle.texture)).size).toBe(4);
+    }
+    await graph.dispose();
+    expect(destroyed()).toBe(device.createTexture.mock.calls.length);
+  });
 });

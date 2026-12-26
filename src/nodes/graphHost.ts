@@ -9,6 +9,7 @@ import type { AssetManager } from '../engine/AssetManager.js';
 import type { PackageManager } from '../engine/PackageManager.js';
 import type { Connection } from '../types/node.types.js';
 import type { GpuCapability, NodeDefinition } from '@cascade/contracts';
+import type { RuntimeTextureStore } from '../../packages/runtime/src/textures.js';
 
 /** What the graph's texture store (definition/graphTextures.ts) gives one cook. */
 export interface GraphTextureCook {
@@ -28,6 +29,7 @@ export interface GraphTextureStore<N> {
     inputs: Readonly<Record<string, unknown>>,
     outputs: Record<string, { set?: (value: unknown) => void }>,
   ): GraphTextureCook;
+  forRun(box: N, inside: ReadonlyMap<string, N>): RuntimeTextureStore;
   bypass(node: N, definition: NodeDefinition): ReadonlyMap<string, unknown>;
   collect(): void;
   dispose(): void;

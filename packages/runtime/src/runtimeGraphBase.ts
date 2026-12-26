@@ -443,8 +443,10 @@ export abstract class RuntimeGraphBase {
     string,
     { readonly value: unknown; readonly index: number; readonly count: number }
   >();
+  /** The piece results a For Each box has so far, keyed by box id. Kept until it has published, so none is recycled first. */
+  protected readonly pieceResults = new Map<string, unknown[]>();
 
-  /** Every value a node can still read: outputs, typed inputs, and what a running feedback loop carries. */
+  /** Every value a node can still read: outputs, typed inputs, and what a running loop carries. */
   private *textureRoots(): Iterable<unknown> {
     for (const node of this.nodes) {
       yield* this.wiredTextures(node);
@@ -456,6 +458,7 @@ export abstract class RuntimeGraphBase {
       // Item by item: `texturesIn` remembers a container, and this array still grows.
       yield* state.history;
     }
+    for (const results of this.pieceResults.values()) yield* results;
   }
   /** The outputs of `node` that may hold a texture. */
   protected *wiredTextures(node: RuntimeNode): Iterable<unknown> {
