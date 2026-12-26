@@ -133,7 +133,7 @@ describe('the player with a card', () => {
     let running = 0;
     let slow = 12;
     card.draw = async () => {
-      const mark = String(cooked.at(-1));
+      const mark = String(cooked[cooked.length - 1]);
       expect(++running).toBe(1);
       // Each picture is quicker than the one before, so one let loose would overtake.
       await new Promise((done) => setTimeout(done, (slow = Math.max(1, slow - 2))));
@@ -149,7 +149,7 @@ describe('the player with a card', () => {
       player.subscribe((event) => {
         if (event.type !== 'frame') return;
         frames.push(event.frame);
-        expect(shown()).toBe(String(cooked.at(-1)));
+        expect(shown()).toBe(String(cooked[cooked.length - 1]));
       });
       player.play();
       await vi.waitFor(() => expect(frames.length).toBeGreaterThan(5));
