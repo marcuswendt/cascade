@@ -466,6 +466,7 @@ trusted-host session; an untrusted remote bind does not expose them.
 - [Agent guide](AGENTS.md)
 - [Project authoring](doc/PROJECT_AUTHORING.md)
 - [Node reference](doc/NODE_REFERENCE.md) — every built-in node and its declared ports, generated from the definitions
+- [Loops](doc/LOOPS.md): run nodes once per piece, or in passes, with an example graph
 - [Design source of truth](DESIGN.md)
 - [Architecture](ARCHITECTURE.md)
 - [Browser player](doc/WEB_PLAYER.md)

@@ -6,6 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Added
 
+- A guide to loops, `doc/LOOPS.md`, with an example graph that has one loop of each kind, `doc/examples/loops.cascade`.
 - Studio's Create menu lists Feedback and Previous. Undo and redo inside a subnet or loop box keep you in it, or in the nearest one still there; the canvas held on to the box of the graph that was replaced.
 - When the Viewer shows a node inside a loop, a strip under the picture chooses which piece or step to look at: "Piece 3 of 12", one per loop, outermost first. Drag, type or step; the last one follows the last. The Viewer, Cook Info and the port hover text follow it, and nothing downstream cooks. A loop with a node that is not safe to run just for a look (server, paid, project nodes) shows the choice the next time it runs.
 - `cascade.geo.ForEach` runs the nodes inside it once per piece of a geometry (connected parts, an attribute's values or each primitive) and merges the results in piece order; an empty result drops the piece. `cascade.geo.Piece` inside gives the piece, its index and the count. Boxes nest in each other and in Feedback. Studio runs them through the runtime, with the same results. A bypassed For Each passes its geometry on.
@@ -15,6 +16,7 @@ Notable changes to Cascade. Newest first.
 - Studio says why it refused a wire (out of a For Each, or one that would make a cycle) beside where it was dropped, for a few seconds. It was only in the browser console.
 - Studio shows a wire that joins mismatched types as a quiet line on the node itself, a faint tint in muted text, not the red of an error. Cook Info still says the same.
 - A text note's panel in Studio shows its content and colour rows again: the Inspector compared annotation types in lower case, but they are `Text`, `Line` and `Polyline`, so the panel stayed empty and editing a note's text or a line's length did nothing.
+- A note's new colour, text or size shows on the canvas at once, and the colour picker stays open while a colour changes, for notes and nodes. It used to go back to the old colour.
 - Pressing a node no longer leaves an undo step when it does not move, so Undo after adding a For Each and stepping into it removes the box and returns to where it was, and a click keeps the redo stack.
 - CLI and MCP: adding a For Each also adds its Piece and Output, wired, a Feedback its Previous and Output, and adding a Loop also adds its Loop Piece and Loop End. Studio adds the same nodes, in one undo step. Wires and moves go straight into For Each and Feedback instead of inventing `input_N` ports, and a wire out of a For Each is refused with the way to do it, in Studio too. Studio keeps a For Each's contents nested on load and save. Exported editors run both loops.
 - `run({ onLoopPass })` calls the host after each pass of a loop, while the nodes inside still hold that piece's or step's outputs. It cannot change or fail the run.

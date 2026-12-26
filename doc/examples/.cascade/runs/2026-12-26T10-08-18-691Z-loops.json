@@ -1,0 +1,1170 @@
+{
+  "format": 1,
+  "graph": "/Users/marcus/cairn/dev/cascade/.claude/worktrees/for-each/doc/examples/loops.cascade",
+  "startedAt": "2026-12-26T10:08:18.691Z",
+  "cascade": "0.27.0",
+  "seed": 0,
+  "runs": [
+    {
+      "runId": "run-0",
+      "frame": 1,
+      "nodes": [
+        {
+          "id": "sheet",
+          "module": "cascade.geo.Grid",
+          "ms": 1,
+          "stages": []
+        },
+        {
+          "id": "camera",
+          "module": "cascade.core.Camera",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "base",
+          "module": "cascade.geo.Grid",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "first_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 1,
+          "stages": []
+        },
+        {
+          "id": "tiles_done",
+          "module": "cascade.geo.LoopEnd",
+          "ms": 4,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_tile",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tile_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "raise_tile",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "tiles_picture",
+          "module": "cascade.geo.Render",
+          "ms": 105,
+          "stages": []
+        },
+        {
+          "id": "spire_done",
+          "module": "cascade.geo.LoopEnd",
+          "ms": 2,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "each_pass",
+          "module": "cascade.geo.Loop",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "last_pass",
+          "module": "cascade.geo.LoopPiece",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "step_height",
+          "module": "cascade.core.Remap",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "grow_step",
+          "module": "cascade.geo.PolyExtrude",
+          "ms": 0,
+          "stages": []
+        },
+        {
+          "id": "spire_picture",
+          "module": "cascade.geo.Render",
+          "ms": 34,
+          "stages": []
+        }
+      ],
+      "ms": 148,
+      "frameMs": 150,
+      "saveMs": 2
+    }
+  ]
+}

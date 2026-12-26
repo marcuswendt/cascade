@@ -1,0 +1,628 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Loops"
+  },
+  "annotations": [
+    {
+      "id": "pieces_note",
+      "type": "Group",
+      "position": [
+        620,
+        -48
+      ],
+      "content": "Pieces: each tile runs on its own. Its number sets its height.",
+      "size": {
+        "width": 428,
+        "height": 1526
+      },
+      "containedElements": [
+        "sheet",
+        "each_tile",
+        "tile",
+        "tile_height",
+        "raise_tile",
+        "tiles_done",
+        "tiles_picture"
+      ]
+    },
+    {
+      "id": "feedback_note",
+      "type": "Group",
+      "position": [
+        -24,
+        184
+      ],
+      "content": "Feedback: each pass starts from the last. The pass number sets the step.",
+      "size": {
+        "width": 496,
+        "height": 1758
+      },
+      "containedElements": [
+        "base",
+        "first_step",
+        "each_pass",
+        "last_pass",
+        "step_height",
+        "grow_step",
+        "spire_done",
+        "spire_picture"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sheet",
+      "module": "cascade.geo.Grid",
+      "source": "stdlib",
+      "position": [
+        853,
+        0
+      ],
+      "inputs": [
+        {
+          "name": "size",
+          "defaultValue": [
+            8,
+            8
+          ]
+        },
+        {
+          "name": "rows",
+          "defaultValue": 7
+        },
+        {
+          "name": "columns",
+          "defaultValue": 7
+        }
+      ]
+    },
+    {
+      "id": "each_tile",
+      "module": "cascade.geo.Loop",
+      "source": "stdlib",
+      "position": [
+        853,
+        232
+      ],
+      "inputs": []
+    },
+    {
+      "id": "tile",
+      "module": "cascade.geo.LoopPiece",
+      "source": "stdlib",
+      "position": [
+        644,
+        464
+      ],
+      "inputs": []
+    },
+    {
+      "id": "tile_height",
+      "module": "cascade.core.Remap",
+      "source": "stdlib",
+      "position": [
+        676,
+        696
+      ],
+      "inputs": [
+        {
+          "name": "value",
+          "defaultValue": 0
+        },
+        {
+          "name": "inMin",
+          "defaultValue": 0
+        },
+        {
+          "name": "inMax",
+          "defaultValue": 35
+        },
+        {
+          "name": "outMin",
+          "defaultValue": 0.2
+        },
+        {
+          "name": "outMax",
+          "defaultValue": 3
+        }
+      ]
+    },
+    {
+      "id": "raise_tile",
+      "module": "cascade.geo.PolyExtrude",
+      "source": "stdlib",
+      "position": [
+        644,
+        928
+      ],
+      "props": {
+        "divideInto": "individual"
+      },
+      "inputs": [
+        {
+          "name": "distance",
+          "defaultValue": 1
+        },
+        {
+          "name": "inset",
+          "defaultValue": 0.12
+        }
+      ]
+    },
+    {
+      "id": "tiles_done",
+      "module": "cascade.geo.LoopEnd",
+      "source": "stdlib",
+      "position": [
+        853,
+        1160
+      ],
+      "props": {
+        "mode": "pieces",
+        "pieces": "primitive"
+      },
+      "inputs": []
+    },
+    {
+      "id": "tiles_picture",
+      "module": "cascade.geo.Render",
+      "source": "stdlib",
+      "position": [
+        644,
+        1392
+      ],
+      "props": {
+        "size": [
+          960,
+          720
+        ],
+        "background": [
+          0.95,
+          0.94,
+          0.92,
+          1
+        ],
+        "fill": [
+          0.86,
+          0.45,
+          0.3,
+          1
+        ]
+      },
+      "inputs": []
+    },
+    {
+      "id": "camera",
+      "module": "cascade.core.Camera",
+      "source": "stdlib",
+      "position": [
+        430,
+        0
+      ],
+      "props": {
+        "lookAt": true,
+        "resolution": [
+          960,
+          720
+        ]
+      },
+      "inputs": [
+        {
+          "name": "translate",
+          "defaultValue": [
+            11,
+            10,
+            14
+          ]
+        },
+        {
+          "name": "lookat",
+          "defaultValue": [
+            0,
+            1.6,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "module": "cascade.geo.Grid",
+      "source": "stdlib",
+      "position": [
+        80,
+        232
+      ],
+      "inputs": [
+        {
+          "name": "size",
+          "defaultValue": [
+            6,
+            6
+          ]
+        },
+        {
+          "name": "rows",
+          "defaultValue": 2
+        },
+        {
+          "name": "columns",
+          "defaultValue": 2
+        }
+      ]
+    },
+    {
+      "id": "first_step",
+      "module": "cascade.geo.PolyExtrude",
+      "source": "stdlib",
+      "position": [
+        124,
+        464
+      ],
+      "props": {
+        "frontGroup": "top"
+      },
+      "inputs": [
+        {
+          "name": "distance",
+          "defaultValue": 0.4
+        },
+        {
+          "name": "inset",
+          "defaultValue": 0
+        }
+      ]
+    },
+    {
+      "id": "each_pass",
+      "module": "cascade.geo.Loop",
+      "source": "stdlib",
+      "position": [
+        124,
+        696
+      ],
+      "inputs": []
+    },
+    {
+      "id": "last_pass",
+      "module": "cascade.geo.LoopPiece",
+      "source": "stdlib",
+      "position": [
+        80,
+        928
+      ],
+      "inputs": []
+    },
+    {
+      "id": "step_height",
+      "module": "cascade.core.Remap",
+      "source": "stdlib",
+      "position": [
+        80,
+        1160
+      ],
+      "inputs": [
+        {
+          "name": "value",
+          "defaultValue": 0
+        },
+        {
+          "name": "inMin",
+          "defaultValue": 0
+        },
+        {
+          "name": "inMax",
+          "defaultValue": 9
+        },
+        {
+          "name": "outMin",
+          "defaultValue": 0.15
+        },
+        {
+          "name": "outMax",
+          "defaultValue": 1.1
+        }
+      ]
+    },
+    {
+      "id": "grow_step",
+      "module": "cascade.geo.PolyExtrude",
+      "source": "stdlib",
+      "position": [
+        0,
+        1392
+      ],
+      "props": {
+        "group": "top",
+        "frontGroup": "top"
+      },
+      "inputs": [
+        {
+          "name": "distance",
+          "defaultValue": 1
+        },
+        {
+          "name": "inset",
+          "defaultValue": 0.28
+        }
+      ]
+    },
+    {
+      "id": "spire_done",
+      "module": "cascade.geo.LoopEnd",
+      "source": "stdlib",
+      "position": [
+        124,
+        1624
+      ],
+      "props": {
+        "mode": "feedback"
+      },
+      "inputs": [
+        {
+          "name": "passes",
+          "defaultValue": 10
+        }
+      ]
+    },
+    {
+      "id": "spire_picture",
+      "module": "cascade.geo.Render",
+      "source": "stdlib",
+      "position": [
+        254,
+        1856
+      ],
+      "props": {
+        "size": [
+          960,
+          720
+        ],
+        "background": [
+          0.95,
+          0.94,
+          0.92,
+          1
+        ],
+        "fill": [
+          0.36,
+          0.52,
+          0.72,
+          1
+        ]
+      },
+      "inputs": []
+    }
+  ],
+  "connections": [
+    [
+      [
+        "sheet",
+        0,
+        "geometry"
+      ],
+      [
+        "each_tile",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "each_tile",
+        0,
+        "loop"
+      ],
+      [
+        "tile",
+        0,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "each_tile",
+        0,
+        "loop"
+      ],
+      [
+        "tiles_done",
+        0,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "tile",
+        0,
+        "geometry"
+      ],
+      [
+        "raise_tile",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "tile",
+        0,
+        "index"
+      ],
+      [
+        "tile_height",
+        0,
+        "value"
+      ]
+    ],
+    [
+      [
+        "tile_height",
+        0,
+        "result"
+      ],
+      [
+        "raise_tile",
+        0,
+        "distance"
+      ]
+    ],
+    [
+      [
+        "raise_tile",
+        0,
+        "geometry"
+      ],
+      [
+        "tiles_done",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "tiles_done",
+        0,
+        "geometry"
+      ],
+      [
+        "tiles_picture",
+        0,
+        "scene"
+      ]
+    ],
+    [
+      [
+        "camera",
+        0,
+        "camera"
+      ],
+      [
+        "tiles_picture",
+        0,
+        "camera"
+      ]
+    ],
+    [
+      [
+        "base",
+        0,
+        "geometry"
+      ],
+      [
+        "first_step",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "first_step",
+        0,
+        "geometry"
+      ],
+      [
+        "each_pass",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "each_pass",
+        0,
+        "loop"
+      ],
+      [
+        "last_pass",
+        0,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "each_pass",
+        0,
+        "loop"
+      ],
+      [
+        "spire_done",
+        0,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "last_pass",
+        0,
+        "geometry"
+      ],
+      [
+        "grow_step",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "last_pass",
+        0,
+        "index"
+      ],
+      [
+        "step_height",
+        0,
+        "value"
+      ]
+    ],
+    [
+      [
+        "step_height",
+        0,
+        "result"
+      ],
+      [
+        "grow_step",
+        0,
+        "distance"
+      ]
+    ],
+    [
+      [
+        "grow_step",
+        0,
+        "geometry"
+      ],
+      [
+        "spire_done",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "spire_done",
+        0,
+        "geometry"
+      ],
+      [
+        "spire_picture",
+        0,
+        "scene"
+      ]
+    ],
+    [
+      [
+        "camera",
+        0,
+        "camera"
+      ],
+      [
+        "spire_picture",
+        0,
+        "camera"
+      ]
+    ]
+  ]
+}
