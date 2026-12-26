@@ -93,7 +93,7 @@ describe('the 3D view on the graphics card', () => {
   beforeEach(() => {
     card.live.clear();
     Object.assign(card, { uploads: [], draws: 0, error: null, scopes: 0, limit: 1e9 });
-    card.capabilities.gpu = { ensure: async () => {}, get device() { return (this.made ??= device()); }, made: undefined as unknown };
+    card.capabilities.gpu = { ensure: async () => {}, device: device() };
     vi.stubGlobal('navigator', { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } });
     history.replaceState(null, '', '?gpuView=1');
     canvas = document.createElement('canvas');
@@ -160,6 +160,7 @@ describe('the 3D view on the graphics card', () => {
 
   it('gives software a scene with a geometry over the limit, and draws the next', async () => {
     card.limit = 1000;
+    card.capabilities.gpu = { ensure: async () => {}, device: device() };
     const view = await open();
     const [small, large] = [sheet(), sheet(200)];
     const draw = (...layers: Geometry[]) => view.draw({ camera: camera(), layers, style: style(), version: 1 });
