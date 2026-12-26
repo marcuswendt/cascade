@@ -6,6 +6,7 @@ import {
   positionAttribute,
   positionSize,
 } from "./attributes.js";
+import { volumeBounds } from "./volumes.js";
 
 /** Topology and measurement reads that the operations share. */
 
@@ -149,18 +150,28 @@ export interface Bounds {
   readonly max: readonly number[];
 }
 
-/** Axis-aligned bounds over every point, or undefined for an empty geometry. */
+/**
+ * Axis-aligned bounds over every point and volume, or undefined for an empty
+ * geometry. A volume makes them three-wide.
+ */
 export function geometryBounds(geometry: Geometry): Bounds | undefined {
-  if (geometry.pointCount === 0) return undefined;
+  const { volumes = [] } = geometry;
+  if (geometry.pointCount === 0 && volumes.length === 0) return undefined;
   const position = positionAttribute(geometry);
-  const size = positionSize(geometry);
+  const width = positionSize(geometry);
+  const size = volumes.length > 0 ? 3 : width;
   const min = new Array<number>(size).fill(Number.POSITIVE_INFINITY);
   const max = new Array<number>(size).fill(Number.NEGATIVE_INFINITY);
   for (let point = 0; point < geometry.pointCount; point += 1)
     for (let component = 0; component < size; component += 1) {
-      const value = position.data[point * size + component];
+      const value = component < width ? position.data[point * width + component] : 0;
       if (value < min[component]) min[component] = value;
       if (value > max[component]) max[component] = value;
+    }
+  for (const box of volumes.map(volumeBounds))
+    for (let component = 0; component < 3; component += 1) {
+      min[component] = Math.min(min[component]!, box.min[component]!);
+      max[component] = Math.max(max[component]!, box.max[component]!);
     }
   return { min, max };
 }

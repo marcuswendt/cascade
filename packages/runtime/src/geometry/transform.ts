@@ -1,4 +1,5 @@
 import {
+  createGeometry,
   POSITION_ATTRIBUTE,
   type Geometry,
   type Mat3,
@@ -12,6 +13,7 @@ import {
   positionAttribute,
   withAttributeSet,
 } from "./attributes.js";
+import { transformVolumes } from "./volumes.js";
 
 /**
  * Transform `P`. Matrices are column-major, as the `mat3` and `mat4` types are
@@ -27,6 +29,9 @@ import {
  * what 2D work wants on a 3-component `P`. A `mat4` moves all three, treating a
  * 2-component `P` as z = 0 and discarding the resulting z, because widening `P`
  * is a declaration and not a side effect of a transform.
+ *
+ * A volume moves by its origin and axes (see `transformVolumes`), and a matrix
+ * it cannot take is refused.
  */
 export function transformGeometry(
   geometry: Geometry,
@@ -36,7 +41,9 @@ export function transformGeometry(
     geometryError("matrix", "transform needs a mat3 or a mat4");
   if (!matrix.every(Number.isFinite))
     geometryError("matrix", "transform matrix values must be finite");
-  if (geometry.pointCount === 0) return geometry;
+  const { volumes } = geometry;
+  if (geometry.pointCount === 0 && !volumes) return geometry;
+  const carried = volumes ? createGeometry({ ...geometry, volumes: transformVolumes(volumes, matrix) }) : geometry;
   const position = positionAttribute(geometry);
   const size = position.size;
   const data = copyAttributeArray(position);
@@ -62,8 +69,8 @@ export function transformGeometry(
         data[base + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
     }
   }
-  return withAttributeSet(geometry, "point", {
-    ...attributeSet(geometry, "point"),
+  return withAttributeSet(carried, "point", {
+    ...attributeSet(carried, "point"),
     [POSITION_ATTRIBUTE]: { storage: position.storage, size, data },
   });
 }

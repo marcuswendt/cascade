@@ -21,6 +21,9 @@ import { transformDefinition } from "./definitions.js";
  * `float`. A graph that still sends those shapes, and sets nothing the 2D node
  * did not have, gets the 2D result to the last bit, on a 3-wide `P` too: z,
  * `N` and the winding are left alone.
+ *
+ * A volume is solid, so geometry holding one always takes the 3D path: a 2D
+ * scale of 2 would stretch its voxels.
  */
 export function executeTransform({ inputs, props, outputs }: NodeExecutionContext<typeof transformDefinition>): void {
   const { uniformScale, ...given } = inputs;
@@ -33,7 +36,7 @@ export function executeTransform({ inputs, props, outputs }: NodeExecutionContex
     const value: unknown = given[name];
     return Array.isArray(value) && value.length === 3 && value.some((part, axis) => part !== ports[name].default[axis]);
   });
-  if (!inThree && uniformScale === 1 && props.rotateOrder === "xyz") {
+  if (!geometry.volumes && !inThree && uniformScale === 1 && props.rotateOrder === "xyz") {
     const { translate, rotate, scale, pivot } = given;
     // A three-long value here is the default, so its x and y are all it says.
     return flat(geometry, {
@@ -53,7 +56,7 @@ export function executeTransform({ inputs, props, outputs }: NodeExecutionContex
   });
   // 2D geometry is widened only by a transform that leaves its plane.
   const staysFlat = rotate[0] === 0 && rotate[1] === 0 && matrix[14] === 0;
-  if (staysFlat && geometry.pointCount > 0 && positionAttribute(geometry).size === 2) {
+  if (!geometry.volumes && staysFlat && geometry.pointCount > 0 && positionAttribute(geometry).size === 2) {
     return flat(geometry, {
       translate: [translate[0], translate[1]],
       rotate: rotate[2],

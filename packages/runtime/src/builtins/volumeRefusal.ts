@@ -8,6 +8,7 @@ import type { DefinitionNodeRegistration } from "../types.js";
  * until someone decides that it carries volumes too.
  */
 const VOLUME_CARRIERS: ReadonlySet<string> = new Set([
+  "cascade.geo.Transform",
   "cascade.geo.Merge",
   "cascade.geo.Delete",
   "cascade.geo.Group",
