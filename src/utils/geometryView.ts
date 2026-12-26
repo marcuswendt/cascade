@@ -1,6 +1,8 @@
 export type GeometryPoint = [number, number];
 
 const BEZIER_KIND = 1;
+/** One vertex, on the point where the copy stands: a dot here, not a path. */
+const PACKED_KIND = 3;
 /** The last primitive kind: a grid with no vertices, so it draws no path here. */
 const VOLUME_KIND = 4;
 const MAX_PREVIEW_ITEMS = 100_000;
@@ -62,6 +64,19 @@ export function volumeLabels(value: unknown): string[] {
   return volumes.length > named.length ? [...named, `${volumes.length - named.length} more`] : named;
 }
 
+/** How many of a geometry's primitives are packed copies. */
+export function packedCount(value: unknown): number {
+  return numbers(record(record(value)?.packed)?.shape)?.length ?? 0;
+}
+
+/** `12 packed copies of 2 shapes` over all the geometries, or '' without any. */
+export function packedLabel(geometries: readonly unknown[]): string {
+  const copies = geometries.reduce<number>((sum, geometry) => sum + packedCount(geometry), 0);
+  if (copies === 0) return '';
+  const shapes = new Set(geometries.flatMap((geometry) => (record(record(geometry)?.packed)?.shapes ?? []) as unknown[])).size;
+  return `${copies.toLocaleString('en')} packed ${copies === 1 ? 'copy' : 'copies'} of ${shapes.toLocaleString('en')} ${shapes === 1 ? 'shape' : 'shapes'}`;
+}
+
 /** A bounded, DOM-free view of the core geometry contract for Studio previews. */
 export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView | null {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PREVIEW_ITEMS) return null;
@@ -119,15 +134,19 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
     offsets[offsets.length - 1] !== vertexPoints.length
   ) return null;
 
+  // A copy's point is left unmarked, so it shows as a loose point.
   const used = new Uint8Array(pointCount);
+  let owner = 0;
   for (let index = 0; index < vertexPoints.length; index += 1) {
     const point = vertexPoints[index];
     if (!Number.isSafeInteger(point) || point < 0 || point >= pointCount) return null;
-    used[point] = 1;
+    while (offsets[owner + 1]! <= index) owner += 1;
+    if (kinds[owner] !== PACKED_KIND) used[point] = 1;
   }
 
   const paths: GeometryPoint[][] = [];
-  const pathBudget = Math.max(1, Math.floor(limit / Math.max(primitiveCount, 1)));
+  const copies = packedCount(geometry);
+  const pathBudget = Math.max(1, Math.floor(limit / Math.max(primitiveCount - copies, 1)));
   for (let primitive = 0; primitive < primitiveCount && paths.length < limit; primitive += 1) {
     const start = offsets[primitive];
     const end = offsets[primitive + 1];
@@ -145,6 +164,7 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
       (isClosed !== 0 && isClosed !== 1)
     )
       return null;
+    if (kind === PACKED_KIND) continue;
     const length = end - start;
     const pointAtVertex = (index: number) => at(vertexPoints[start + index]!);
     let path: GeometryPoint[];
@@ -196,10 +216,11 @@ export function coreGeometryView(value: unknown, limit = 1200): CoreGeometryView
     }
   }
   const volumes = volumeLabels(geometry);
+  const packed = packedLabel([geometry]);
   return {
     bounds,
     points: loose,
     paths,
-    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}${volumes.length ? ` · volume ${volumes.join(', ')}` : ''}`,
+    summary: `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · ${primitiveCount} ${primitiveCount === 1 ? 'primitive' : 'primitives'}${volumes.length ? ` · volume ${volumes.join(', ')}` : ''}${packed ? ` · ${packed}, not drawn yet` : ''}`,
   };
 }

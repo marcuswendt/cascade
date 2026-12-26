@@ -22,6 +22,7 @@
  * SAMPLES, and every raster key also carries the cook that produced it. Either
  * one alone has already failed.
  */
+import { hashBytes } from '@/nodes/inputFingerprint';
 import { coerceImageRef } from '@/types/coreTypes';
 
 /** A geometry's `P` attribute, or any other flat numeric attribute. */
@@ -76,8 +77,9 @@ const sampleIds = new WeakMap<object, number>();
 let sampleArrays = 0;
 
 /**
- * A volume's samples are never written once it exists, so the array stands for
- * them. Hashing up to 134 million of them on every cook would not.
+ * A volume's samples and a packed shape are never written once they exist, so
+ * the object stands for its content. Hashing up to 134 million samples on every
+ * cook would be too slow.
  */
 function sampleId(data: object): number {
   let id = sampleIds.get(data);
@@ -87,7 +89,8 @@ function sampleId(data: object): number {
 
 /**
  * The fingerprint of a core `Geometry`: its counts, the samples of every point
- * attribute, and each volume's placement and sample array.
+ * attribute, each volume's placement and sample array, and the packed copies'
+ * shapes, indices and 3x3s (every byte: a copy may turn by very little).
  *
  * Counts alone are not enough and that is the point of the bug. `line-repel`
  * and `compose-frame` move points without adding or removing one, so a key made
@@ -106,6 +109,10 @@ function geometryFingerprint(value: any): string {
   parts.push(`t=${hashNumericArray(value.topology?.offsets)}`);
   for (const { name, class: meaning, size, origin, voxelSize, axes, data } of value.volumes ?? [])
     parts.push(`v=${[name, meaning, size, origin, voxelSize, axes, sampleId(data)].join(':')}`);
+  if (value.packed) {
+    const { shapes, shape, transforms } = value.packed;
+    parts.push(`p=${shapes.map(sampleId)}:${hashBytes(shape)}:${hashBytes(transforms)}`);
+  }
   return parts.join('|');
 }
 

@@ -56,7 +56,7 @@
     zoomLens,
   } from './viewCamera';
   import { loadView, saveView, viewKey } from './viewMemory';
-  import { volumeLabels } from '@/utils/geometryView';
+  import { packedCount, packedLabel, volumeLabels } from '@/utils/geometryView';
 
   /** The value on the selected port: a scene, or a geometry to be promoted. */
   export let value: unknown = null;
@@ -80,7 +80,17 @@
   /** Volumes are not drawn yet, so the view names them instead of looking empty. */
   $: volumeCount = scene.geometry.reduce((sum, geometry) => sum + (geometry.volumes?.length ?? 0), 0);
   $: volumeNames = scene.geometry.flatMap(volumeLabels).join(', ');
-  $: onlyVolumes = volumeCount > 0 && scene.geometry.every((geometry) => geometry.primitiveCount === (geometry.volumes?.length ?? 0) && geometry.pointCount === 0);
+  /** Nor are packed copies: each has a dot where it stands, and the view says what the dots are. */
+  $: packedNames = packedLabel(scene.geometry);
+  /** Places of copies in geometries left out over the cap, so without a dot. */
+  let unmarked = 0;
+  $: dots = unmarked > 0 ? `${unmarked.toLocaleString()} have no dot, over the drawing limit` : 'a dot marks each place';
+  $: onlyUndrawn = (volumeCount > 0 || packedNames !== '') && scene.geometry.every((geometry) => drawable(geometry) === 0 && geometry.pointCount <= packedCount(geometry));
+
+  /** The primitives the view can draw: neither a volume nor a packed copy. */
+  function drawable(geometry: Geometry): number {
+    return geometry.primitiveCount - (geometry.volumes?.length ?? 0) - packedCount(geometry);
+  }
 
   /**
    * The cap, and it is said out loud rather than silently obeyed.
@@ -190,18 +200,21 @@
     context.clearRect(0, 0, canvas.width, canvas.height);
 
     let items = 0;
-    for (const geometry of scene.geometry) items += geometry.primitiveCount - (geometry.volumes?.length ?? 0);
+    for (const geometry of scene.geometry) items += drawable(geometry);
     const drawn: Geometry[] = [];
     let dropped = 0;
+    let placesDropped = 0;
     let budget = ITEM_CAP;
     for (const geometry of scene.geometry) {
       if (budget <= 0) {
-        dropped += geometry.primitiveCount;
+        dropped += drawable(geometry);
+        placesDropped += packedCount(geometry);
         continue;
       }
       drawn.push(geometry);
       budget -= geometry.primitiveCount;
     }
+    unmarked = placesDropped;
 
     if (!shadeAsked && drawn.some((geometry) => (geometry.point.P?.size ?? 0) > 2)) askForShade();
 
@@ -448,13 +461,22 @@
   ></canvas>
   <div class="hud">
     <span>{statusLine}</span>
-    {#if !onlyVolumes}<span class="items">{itemNote}</span>{/if}
-    {#if volumeCount > 0 && !onlyVolumes}<span class="items">volume {volumeNames}, not drawn yet</span>{/if}
+    {#if !onlyUndrawn}
+      <span class="items">{itemNote}</span>
+      {#if volumeCount > 0}<span class="items">volume {volumeNames}, not drawn yet</span>{/if}
+      {#if packedNames}<span class="items">{packedNames}, not drawn yet; {dots}</span>{/if}
+    {/if}
   </div>
-  {#if onlyVolumes}
+  {#if onlyUndrawn}
     <div class="undrawn">
-      <strong>{volumeNames}</strong>
-      <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
+      {#if volumeCount > 0}
+        <strong>{volumeNames}</strong>
+        <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
+      {/if}
+      {#if packedNames}
+        <strong>{packedNames}</strong>
+        <span>Packed copies are not drawn yet; {dots}.</span>
+      {/if}
     </div>
   {/if}
   {#if locked}

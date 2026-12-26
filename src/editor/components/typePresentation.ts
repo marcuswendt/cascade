@@ -1,5 +1,5 @@
 import { coerceImageRef, isImageRef } from '@/types/coreTypes';
-import { coreGeometryView, volumeLabels } from '@/utils/geometryView';
+import { coreGeometryView, packedLabel, volumeLabels } from '@/utils/geometryView';
 import { studioImageUrl } from '@/nodes/definition/studioImages';
 
 export type PresentationMode = 'compact' | 'inspect' | 'view';
@@ -261,6 +261,8 @@ export function geometryFacts(value: unknown): string[] {
   if (counts.length > 0) facts.push(counts.join(' · '));
   const volumes = volumeLabels(data);
   if (volumes.length > 0) facts.push(`volumes: ${volumes.join(', ')}`);
+  const packed = packedLabel([data]);
+  if (packed) facts.push(packed);
 
   for (const [level, set] of [
     ['point', data.point],
