@@ -40,6 +40,7 @@ export * from "./promote.js";
 export * from "./rects.js";
 export * from "./resample.js";
 export * from "./revolve.js";
+export * from "./scatter.js";
 export * from "./solidKernel.js";
 export * from "./solids.js";
 export * from "./subdivide.js";

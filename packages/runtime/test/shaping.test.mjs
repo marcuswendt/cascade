@@ -13,6 +13,7 @@ import {
   primitivePoints,
   readAttribute,
   revolveGeometry,
+  scatterGeometry,
   setAttribute,
   setGroup,
   subdivideGeometry,
@@ -401,4 +402,45 @@ test("Subdivide smooths point attributes, interpolates vertex ones and carries g
   assert.deepEqual(groupIndices(result.pointGroups.low), [0, 1, 4]);
   assert.throws(() => subdivideGeometry(curve()), /resample curves first/);
   assert.throws(() => subdivideGeometry(boxGeometry(), { depth: 20 }), /million vertices/);
+});
+
+const nearestGap = (geometry) => {
+  const all = Array.from({ length: geometry.pointCount }, (_, point) => getPosition(geometry, point));
+  return Math.min(...all.flatMap((a, i) => all.slice(i + 1).map((b) => Math.hypot(...a.map((value, axis) => value - b[axis])))));
+};
+
+test("Scatter puts points on the surface with its normal, and more points keep the earlier ones", () => {
+  const few = scatterGeometry(boxGeometry(), { count: 50, seed: 3 });
+  const many = scatterGeometry(boxGeometry(), { count: 200, seed: 3 });
+  assert.deepEqual([few.pointCount, few.primitiveCount], [50, 0]);
+  assert.deepEqual(values(many, "point", "P").slice(0, 50), values(few, "point", "P"));
+  values(many, "point", "P").forEach((at, index) => {
+    const normal = readAttribute(many.point.N, index);
+    near(at.reduce((sum, value, axis) => sum + value * normal[axis], 0), 0.5);
+  });
+  assert.notDeepEqual(values(scatterGeometry(boxGeometry(), { count: 50, seed: 4 }), "point", "P"), values(few, "point", "P"));
+  const loose = scatterGeometry(boxGeometry(), { count: 200, seed: 3, even: false });
+  assert.ok(nearestGap(many) > 3 * nearestGap(loose));
+});
+
+test("Scatter stays inside a concave outline and counts by area", () => {
+  const ell = outline([0, 0, 0, 2, 0, 0, 2, 1, 0, 1, 1, 0, 1, 2, 0, 0, 2, 0]).build();
+  const result = scatterGeometry(ell, { density: 100 });
+  assert.equal(result.pointCount, 300);
+  assert.ok(values(result, "point", "P").every(([x, y]) => x <= 1 || y <= 1));
+});
+
+test("Scatter follows a density attribute and a group, and reads attributes where it lands", () => {
+  const sheet = setAttribute(square(3).build(), "point", "ramp", floats(1, 0, 1, 1, 0));
+  for (const even of [true, false]) {
+    const result = scatterGeometry(sheet, { count: 1000, densityAttribute: "ramp", even });
+    const across = values(result, "point", "P").map(([x]) => x);
+    values(result, "point", "ramp").forEach((value, index) => near(value, across[index]));
+    const mean = across.reduce((sum, x) => sum + x, 0) / 1000;
+    assert.ok(Math.abs(mean - 2 / 3) < 0.04, `mean ${mean}`);
+  }
+  const one = scatterGeometry(boxGeometry(), { count: 20, group: Uint8Array.of(1, 0, 0, 0, 0, 0) });
+  assert.equal(new Set(values(one, "point", "N").map(String)).size, 1);
+  assert.equal(scatterGeometry(outline([0, 0, 0, 1, 0, 0], { closed: false }).build(), { count: 9 }).pointCount, 0);
+  assert.throws(() => scatterGeometry(sheet, { densityAttribute: "none" }), /no point or primitive attribute/);
 });

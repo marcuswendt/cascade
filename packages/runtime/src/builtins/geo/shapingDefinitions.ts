@@ -203,11 +203,35 @@ export const subdivideDefinition = {
   },
 } as const satisfies NodeDefinition;
 
-export const shapingNodeDefinitions =Object.freeze([
+export const scatterDefinition = {
+  apiVersion: 1,
+  label: "Scatter",
+  description: "Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.",
+  category: "adjust",
+  tags: ["points", "distribute", "random", "blue noise", "surface", "3d", "geometry"],
+  icon: "Sparkles",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "The surface. Only closed polygons get points." },
+    count: { kind: "data", type: "int", default: 100, min: 0, step: 1, description: "How many points, when By is Count. More points leave the earlier ones in place." },
+    density: { kind: "data", type: "float", default: 10, min: 0, description: "Points per unit of area, when By is Density." },
+    seed: { kind: "data", type: "int", default: 0, step: 1, description: "Another number gives other places." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Points only, with the attributes of the place each landed on and N square to the surface." } },
+  props: {
+    by: { type: "string", default: "count", label: "By", control: "select", options: [{ value: "count", label: "Count" }, { value: "density", label: "Density" }], description: "A fixed number of points, or one that follows the area." },
+    even: { type: "bool", default: true, label: "Space Evenly", description: "Keep points apart. Off leaves the clumps and gaps of pure chance." },
+    densityAttribute: { type: "string", default: "", label: "Density Attribute", description: "A point or primitive number that makes places denser; zero gets no points." },
+    group: { type: "string", default: "", label: "Group", description: "Primitives to scatter on; empty is all. Takes any pattern the Group node's Base Group takes." },
+  },
+} as const satisfies NodeDefinition;
+
+export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
   ["cascade.geo.Mirror", mirrorDefinition],
   ["cascade.geo.Clip", clipDefinition],
   ["cascade.geo.Sweep", sweepDefinition],
   ["cascade.geo.Subdivide", subdivideDefinition],
+  ["cascade.geo.Scatter", scatterDefinition],
 ] as const);

@@ -6,9 +6,10 @@ import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
+import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
+import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -79,5 +80,16 @@ export function executeSubdivide({ inputs, props, outputs }: NodeExecutionContex
     depth: inputs.depth,
     creaseWeight: inputs.creaseWeight,
     creasePoints: props.creaseGroup.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.creaseGroup),
+  }));
+}
+
+export function executeScatter({ inputs, props, outputs }: NodeExecutionContext<typeof scatterDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(scatterGeometry(geometry, {
+    ...(props.by === "count" ? { count: inputs.count } : { density: inputs.density }),
+    densityAttribute: props.densityAttribute,
+    seed: inputs.seed,
+    even: props.even,
+    group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "primitive", props.group),
   }));
 }
