@@ -3771,7 +3771,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Utility.** `Random` (Generate a deterministic value from a seed), `Remap` (Map a number from one range into another), `Select` (Pick an item from an array by index), `Freeze` (Capture and lock a value)
 
-**Network.** `Subnet` (Network container for organizing nodes), `Input` (External input to a subnet), `Output` (Defines subnet output)
+**Network.** `Subnet` (Network container for organizing nodes), `Input` (External input to a subnet), `Output` (Defines subnet output), `cascade.core.Feedback` (Run the nodes inside once per step, each from the last), `cascade.core.Previous` (What the last step of a Feedback gave, and the step number)
 
 ### Geometry — `cascade.geo.*`
 

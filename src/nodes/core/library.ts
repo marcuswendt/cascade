@@ -34,7 +34,9 @@ export const coreLibrary: Library = {
       nodes: [
         { name: 'Subnet', icon: 'Folder', description: 'Network container for organizing nodes', type: 'Subnet' },
         { name: 'Input', icon: 'LogIn', description: 'External input to a subnet', type: 'Input' },
-        { name: 'Output', icon: 'LogOut', description: 'Defines subnet output', type: 'Output' }
+        { name: 'Output', icon: 'LogOut', description: 'Defines subnet output', type: 'Output' },
+        { name: 'Feedback', icon: 'Repeat', description: 'Run the nodes inside once per step, each from the last', type: 'cascade.core.Feedback' },
+        { name: 'Previous', icon: 'Rewind', description: 'What the last step of a Feedback gave, and the step number', type: 'cascade.core.Previous' }
       ]
     }
   ]

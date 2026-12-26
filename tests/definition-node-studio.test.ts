@@ -154,6 +154,12 @@ describe('definition-v1 nodes in Studio', () => {
     registerDefinitionNodes([interactionRegistration, identityRegistration, rangedVectorRegistration, selfAnimatingRegistration, controlsRegistration]);
   });
 
+  it('lists Feedback and Previous in the node picker', () => {
+    const core = nodeLibraries.find(library => library.id === 'core');
+    expect(core?.categories.flatMap(category => category.nodes).map(node => node.type))
+      .toEqual(expect.arrayContaining(['cascade.core.Feedback', 'cascade.core.Previous']));
+  });
+
   it('lists the runtime geometry library in the node picker', () => {
     const geometry = nodeLibraries.find(library => library.id === 'geo');
     expect(geometry?.categories.flatMap(category => category.nodes).map(node => node.type)).toEqual([

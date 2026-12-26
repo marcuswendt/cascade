@@ -203,6 +203,18 @@
   // Network navigation state
   // currentNetwork is the subnet we're "inside" of (null = root level)
   let currentNetwork: Node | null = null;
+  // Undo and redo put another graph in place: stay in the same network there,
+  // or in the nearest one around it that is still there.
+  $: currentNetwork = networkIn(graph, currentNetwork);
+
+  function networkIn(target: Graph | undefined, network: Node | null): Node | null {
+    if (!target) return network;
+    for (let at = network; at; at = at.parent) {
+      const now = target.getNode(at.id) as Node | null | undefined;
+      if (now?.isNetwork()) return now;
+    }
+    return null;
+  }
 
   // Computed: breadcrumb segments for navigation
   $: breadcrumbs = getBreadcrumbs(currentNetwork);

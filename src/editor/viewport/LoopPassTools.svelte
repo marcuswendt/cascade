@@ -44,6 +44,12 @@
   // ViewerPanel makes another of these for another graph.
   onMount(() => graph.scheduler.subscribe(() => read()));
 
+  /** An open loop goes by its Loop's name, not its Loop End's. */
+  function nameOf(loop: Node): string {
+    const from = loop.inputs.find(port => port.name === 'loop')?.connections[0]?.from.nodeId;
+    return (from && graph.getNode(from)?.id) || loop.id;
+  }
+
   const rowOf = (loop: Node) => rows.find(row => row.loop === loop);
 
   function choose(loop: Node, at: number): void {
@@ -75,13 +81,13 @@
   <div class="loop-passes" role="group" aria-label="What to look at in the loop">
     {#each rows as { loop, word, at, count } (loop)}
       <div class="pass">
-        {#if rows.length > 1}<span class="loop" title={loop.id}>{loop.id}</span>{/if}
+        {#if rows.length > 1}<span class="loop" title={nameOf(loop)}>{nameOf(loop)}</span>{/if}
         <span>{word}</span>
         <ScrubField atMin={at === 1} atMax={at === count} disabled={count < 2} onStep={(direction, event) => choose(loop, at + direction * (event.shiftKey ? 10 : 1))}>
           <input
             type="number" min="1" max={count} step="1" value={at} disabled={count < 2}
             style:width="{String(count).length + 5}ch"
-            aria-label={`${word} of ${loop.id} to look at, 1 to ${count}`}
+            aria-label={`${word} of ${nameOf(loop)} to look at, 1 to ${count}`}
             title="Drag, type or step. The last one follows the last."
             use:scrub={options(loop)}
             on:change={event => type(loop, event.currentTarget)}
