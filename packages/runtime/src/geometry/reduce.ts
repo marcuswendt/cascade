@@ -83,7 +83,9 @@ export function reduceGeometry(geometry: Geometry, options: ReduceOptions = {}):
     const away = (place: readonly number[]): number => (place[0]! - centre[0]!) ** 2 + (place[1]! - centre[1]!) ** 2 + (place[2]! - centre[2]!) ** 2;
     let place = meeting === a ? from : to;
     if (meeting < 0) {
-      const best = lowest(sum, pull, centre);
+      // Again from its own answer, which leaves nothing of the pull where the surface decides.
+      let best = lowest(sum, pull, centre);
+      for (let again = 0; best && again < 2; again += 1) best = lowest(sum, pull, best);
       place = best && away(best) <= length * length ? best : [centre, from, to].reduce((least, other) => (errorAt(other) < errorAt(least) ? other : least));
     }
     return { place, cost: Math.max(0, errorAt(place)) + pull * (away(place) + length * length) };

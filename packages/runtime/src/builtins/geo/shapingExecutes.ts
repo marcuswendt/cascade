@@ -8,11 +8,12 @@ import { mirrorGeometry } from "../../geometry/mirror.js";
 import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { rayGeometry, type RayOptions } from "../../geometry/ray.js";
+import { reduceGeometry } from "../../geometry/reduce.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, rayDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
+import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, rayDefinition, reduceDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition, taperDefinition, twistDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -165,5 +166,18 @@ export function executeRay({ inputs, props, outputs }: NodeExecutionContext<type
     hitGroup: props.hitGroup,
     group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.group),
     surfaceGroup: props.surfaceGroup.trim() === "" ? undefined : matchGroupPattern(surface, "primitive", props.surfaceGroup),
+  }));
+}
+
+const facesIn = (geometry: Geometry, group: string): Uint8Array | undefined => (group.trim() === "" ? undefined : matchGroupPattern(geometry, "primitive", group));
+
+export function executeReduce({ inputs, props, outputs }: NodeExecutionContext<typeof reduceDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(reduceGeometry(geometry, {
+    count: props.target === "count" ? inputs.count : undefined,
+    percent: inputs.percent,
+    holdBoundary: props.holdBoundary,
+    seams: props.holdSeams,
+    group: facesIn(geometry, props.group),
   }));
 }

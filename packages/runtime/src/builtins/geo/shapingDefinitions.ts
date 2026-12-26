@@ -404,6 +404,43 @@ export const rayDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+/** Shared by Reduce and Remesh. */
+const holdSeams = {
+  type: "bool",
+  default: true,
+  label: "Hold Seams",
+  description: "Keep the lines where a primitive group, a primitive attribute or a vertex attribute such as uv changes.",
+} as const;
+
+export const reduceDefinition = {
+  apiVersion: 1,
+  label: "Reduce",
+  description: "Lower the number of polygons while keeping the shape: flat areas go first, corners and edges last. A solid stays solid.",
+  category: "adjust",
+  tags: ["decimate", "simplify", "polyreduce", "low poly", "optimise", "mesh", "3d", "geometry"],
+  icon: "Gauge",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Polygons to reduce. Faces that touch without sharing points count as open there: Fuse first." },
+    percent: { kind: "data", type: "float", default: 50, min: 0, max: 100, description: "Share of the triangles to keep when Target is Percent." },
+    count: { kind: "data", type: "int", default: 1000, min: 0, description: "Triangles to keep when Target is Count." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "Triangles, no more than asked for unless fewer would break the surface. N is dropped; add a Normal node for a new one." } },
+  props: {
+    target: {
+      type: "string",
+      default: "percent",
+      label: "Target",
+      control: "select",
+      options: [{ value: "percent", label: "Percent" }, { value: "count", label: "Count" }],
+      description: "Both count triangles, so a square is two.",
+    },
+    holdBoundary: { type: "bool", default: false, label: "Hold Boundary", description: "Leave open edges exactly as they are, to fit a neighbouring piece. Off, they keep their shape with fewer points." },
+    holdSeams,
+    group: { type: "string", default: "", label: "Group", description: "Primitives to reduce; empty is all. The rest, and the points they use, stay." },
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -417,4 +454,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Twist", twistDefinition],
   ["cascade.geo.Taper", taperDefinition],
   ["cascade.geo.Ray", rayDefinition],
+  ["cascade.geo.Reduce", reduceDefinition],
 ] as const);
