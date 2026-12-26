@@ -125,3 +125,63 @@ test("ModelFile reads through the assets capability, and an empty path is an emp
   assert.deepEqual(read, ["models/box.stl"]);
   assertSolid(made, 1, 8);
 });
+
+/** A unit cube of quads; the last face is wound the wrong way and counts back from the end. */
+const objBox = `# a box
+mtllib ../../secret.mtl
+o Crate
+v 0 0 0 1 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 1
+v 1 0 1
+v 1 1 1
+v 0 1 1
+vt 0.25 0.75
+vn 0 0 -2
+usemtl Wood
+f 1/1/1 4/1/1 3/1/1 2/1/1
+f 5 6 7 8
+f 1 2 6 5
+g Side
+f 2 3 7 \\
+  6
+f 3 4 8 7
+f -8 -4 -1 -5
+`;
+
+test("OBJ keeps its polygons, normals, colours and names, and mends the winding", () => {
+  const box = importModel(text(objBox));
+  assertSolid(box, 1, 8);
+  assert.equal(box.primitiveCount, 6);
+  assert.deepEqual(readAttribute(box.primitive.name, 0), "Crate");
+  assert.deepEqual(readAttribute(box.primitive.name, 5), "Side");
+  assert.deepEqual(readAttribute(box.primitive.material, 5), "Wood");
+  assert.deepEqual(readAttribute(box.vertex.N, 0), [0, 0, -1]);
+  assert.deepEqual(readAttribute(box.vertex.N, 4), [0, 0, 1], "a face without normals gets its own");
+  assert.deepEqual(readAttribute(box.vertex.N, 20), [-1, 0, 0]);
+  assert.deepEqual(readAttribute(box.vertex.uv, 0), [0.25, 0.75]);
+  assert.deepEqual(readAttribute(box.vertex.Cd, 0), [1, 0, 0, 1]);
+  assert.deepEqual(readAttribute(box.vertex.Cd, 1), [1, 1, 1, 1]);
+});
+
+test("OBJ boxes that touch along an edge keep their own points", () => {
+  const plain = objBox.replace("v 0 0 0 1 0 0", "v 0 0 0").split("\n").filter((line) => /^(v|f|  6) /.test(line) || line === "  6").join("\n").replace("f 1/1/1 4/1/1 3/1/1 2/1/1", "f 1 4 3 2").replace("f -8 -4 -1 -5", "f 1 5 8 4");
+  const second = plain.replace(/^v (\d) (\d) (\d)$/gm, (_, x, y, z) => `v ${+x + 1} ${+y + 1} ${z}`).replace(/^f .*(\n  6)?$/gm, (line) => line.replace(/\d+/g, (value) => +value + 8));
+  assertSolid(importModel(text(plain + "\n" + second)), 2, 16);
+});
+
+test("A broken OBJ is refused with the line", () => {
+  for (const [body, message] of [
+    ["v 0 0 0\nv 1 0 0\nf 1 2 3", /Line 3 .* names 3, but there are 2/],
+    ["v 0 0 0\nf 0 1 1", /Line 2 .* names 0/],
+    ["v 0 0 0\nf -2 1 1", /Line 2 .* names -2/],
+    ["v 0 0 0\nf 1.5 1 1", /names 1.5/],
+    ["v 0 0 0\nf 1/9 1 1", /names 9, but there are 0/],
+    ["v 0 0\n", /needs 3 numbers/],
+    ["v 0 0 1e999\n", /needs 3 numbers/],
+    ["v 0 0 0\nf 1 1", /fewer than three/],
+    ["v 0 0 0\n", /no faces/],
+  ]) assert.throws(() => importModel(text(body)), message);
+});

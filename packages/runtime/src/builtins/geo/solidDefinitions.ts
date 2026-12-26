@@ -216,9 +216,9 @@ export const booleanDefinition = {
 export const modelFileDefinition = {
   apiVersion: 1,
   label: "Model File",
-  description: "A 3D model from the project as solid geometry: STL, binary or text.",
+  description: "A 3D model from the project as solid geometry: STL, binary or text, and OBJ.",
   category: "load",
-  tags: ["import", "open", "stl", "mesh", "3d print", "scan", "3d", "geometry"],
+  tags: ["import", "open", "stl", "obj", "mesh", "3d print", "scan", "3d", "geometry"],
   icon: "File",
   runsOn: "portable",
   capabilities: ["assets"],
