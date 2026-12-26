@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { builtinNodeRegistrations } from "../dist/builtins/index.js";
+import { boxGeometry } from "../dist/geometry/index.js";
 import { geometryOf, grid, names } from "./volumeFixtures.mjs";
 
 /*
@@ -13,6 +14,8 @@ import { geometryOf, grid, names } from "./volumeFixtures.mjs";
  * - It keeps volumes: add it to VOLUME_CARRIERS in
  *   src/builtins/volumeRefusal.ts and to CARRIES here, with the input to feed
  *   and the output to look in. Keeping means every grid follows its primitive.
+ * - It turns volumes into something else: add it to VOLUME_CARRIERS and to
+ *   CONVERTS, with what it makes.
  * - It takes `any` value and is not about geometry: add it to UNGATED.
  */
 
@@ -35,12 +38,19 @@ const CARRIES = {
 /** Draws the rest and leaves volumes out; volume-render.test.mjs runs it. */
 const SKIPS = ["geo.Render"];
 
+/** Takes a volume and hands on something else. */
+const CONVERTS = {
+  // Closed solids of triangles. It needs the solid kernel, so tests/definition-node-studio.test.ts runs it.
+  "geo.VolumeToMesh": "polygons",
+};
+
+// MeshToVolume is here because its input is a solid: a volume is what it makes.
 const REFUSES = [
   "geo.CopyToPoints", "geo.SvgExport", "geo.Normal", "geo.MeshCheck", "geo.Boolean",
   "geo.AttributeTransfer", "geo.Resample", "geo.Fuse", "geo.Clean", "geo.FillHoles",
   "geo.Connectivity", "geo.Measure", "geo.PolyExtrude", "geo.Revolve", "geo.Mirror",
   "geo.Clip", "geo.Sweep", "geo.Subdivide", "geo.Scatter", "geo.Mountain", "geo.Bend",
-  "geo.Twist", "geo.Taper", "geo.Ray", "geo.Reduce", "geo.Remesh",
+  "geo.Twist", "geo.Taper", "geo.Ray", "geo.Reduce", "geo.Remesh", "geo.MeshToVolume",
   "pop.Simulate", "pop.Source", "pop.Solver", "pop.NoiseForce", "pop.Separate",
   "pop.FieldForce", "pop.Trail",
 ];
@@ -64,7 +74,7 @@ const takers = builtinNodeRegistrations.filter((item) => portsTaking(item, "geom
 const defaults = (entries = {}) => Object.fromEntries(Object.entries(entries).map(([name, item]) => [name, item.default]));
 
 test("every node that could be handed a volume has been decided", () => {
-  const decided = [...Object.keys(CARRIES), ...SKIPS, ...REFUSES, ...UNGATED];
+  const decided = [...Object.keys(CARRIES), ...SKIPS, ...Object.keys(CONVERTS), ...REFUSES, ...UNGATED];
   const found = takers.map(shortName);
   assert.deepEqual(found.filter((name) => !decided.includes(name)), [], "new nodes: see the comment at the top of this test");
   assert.deepEqual(decided.filter((name) => !found.includes(name)), [], "names no node has any more");
@@ -106,7 +116,29 @@ test("every other geometry input refuses a volume", async () => {
       assert.throws(
         () => execute({ inputs: { [port]: geometryOf([grid("a")]) } }),
         (error) => error.message.includes(`${registration.moduleId} cannot work on a volume (input "${port}")`) &&
-          error.message.includes("VolumeToMesh"),
+          error.message.includes("cascade.geo.VolumeToMesh"),
       );
   }
+});
+
+test("MeshToVolume follows its parameters", async () => {
+  const { definition, loadExecute } = takers.find((item) => shortName(item) === "geo.MeshToVolume");
+  const execute = await loadExecute("server");
+  const geometry = boxGeometry({ size: [2, 1, 1] });
+  const cook = (inputs = {}, props = {}) => {
+    let result;
+    execute({
+      inputs: { ...defaults(definition.inputs), geometry, ...inputs },
+      props: { ...defaults(definition.props), ...props },
+      outputs: { geometry: { set: (value) => (result = value) } },
+    });
+    return result.volumes[0];
+  };
+  const plain = cook();
+  assert.deepEqual([plain.name, plain.class, plain.voxelSize, plain.size], ["distance", "distance", 2 / 64, [70, 38, 38]]);
+  const fog = cook({ divisions: 8, padding: 1 }, { output: "density" });
+  assert.deepEqual([fog.name, fog.class, fog.size], ["density", "density", [10, 6, 6]]);
+  const sized = cook({ divisions: 8, voxelSize: 0.5 }, { sizeBy: "voxelSize", name: "body" });
+  assert.deepEqual([sized.name, sized.voxelSize], ["body", 0.5]);
+  assert.throws(() => cook({ geometry: undefined }), /not connected/);
 });

@@ -148,13 +148,15 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.Ray",
       "cascade.geo.Reduce",
       "cascade.geo.Remesh",
+      "cascade.geo.MeshToVolume",
+      "cascade.geo.VolumeToMesh",
     ],
   );
   for (const registration of geoNodeRegistrations) {
     assert.equal(registration.definition.apiVersion, 1);
     assert.equal(registration.definition.runsOn, "portable");
   }
-  // Only the two that write files touch the world, and each declares exactly
+  // Only those that read or write files, or need the kernel, touch the world, and each declares exactly
   // one capability. Everything else is a pure function of its inputs.
   assert.deepEqual(
     geoNodeRegistrations
@@ -166,6 +168,7 @@ test("every geo node registers once, under one namespace", () => {
       // The host hands over the solid kernel as `assets.solids`.
       ["cascade.geo.Boolean", ["assets"]],
       ["cascade.geo.ModelFile", ["assets"]],
+      ["cascade.geo.VolumeToMesh", ["assets"]],
     ],
   );
 });

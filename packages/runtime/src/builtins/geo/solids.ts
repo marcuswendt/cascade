@@ -5,10 +5,12 @@ import * as controlDefinitions from "./controlDefinitions.js";
 import { geoModuleId } from "./namespace.js";
 import * as shapingDefinitions from "./shapingDefinitions.js";
 import * as definitions from "./solidDefinitions.js";
+import * as volumeDefinitions from "./volumeDefinitions.js";
 
 const bodies = () => import("./solidExecutes.js");
 const controls = () => import("./controlExecutes.js");
 const shaping = () => import("./shapingExecutes.js");
+const volumes = () => import("./volumeExecutes.js");
 
 function lazy<D extends NodeDefinition>(
   name: string,
@@ -67,4 +69,10 @@ export const shapingNodeRegistrations = Object.freeze([
   lazy("Ray", shapingDefinitions.rayDefinition, async () => (await shaping()).executeRay),
   lazy("Reduce", shapingDefinitions.reduceDefinition, async () => (await shaping()).executeReduce),
   lazy("Remesh", shapingDefinitions.remeshDefinition, async () => (await shaping()).executeRemesh),
+] as DefinitionNodeRegistration[]);
+
+/** The nodes that turn a solid into a volume and a volume back into a solid. */
+export const volumeNodeRegistrations = Object.freeze([
+  lazy("MeshToVolume", volumeDefinitions.meshToVolumeDefinition, async () => (await volumes()).executeMeshToVolume),
+  lazy("VolumeToMesh", volumeDefinitions.volumeToMeshDefinition, async () => (await volumes()).executeVolumeToMesh),
 ] as DefinitionNodeRegistration[]);

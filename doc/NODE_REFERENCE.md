@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -1467,6 +1467,35 @@ Runs on `portable`. Category `analysis`. Tags: validate, watertight, manifold, v
 | `parts` | `int` |  |  | Shells of faces joined edge to edge, cavities included. |
 | `report` | `object` |  |  | closed, manifold, winding, faceCount, openEdges, nonManifoldEdges, area, volume, bounds, parts, cavities and problems, each problem with a message and its first places. |
 
+### `cascade.geo.MeshToVolume`
+
+Mesh to Volume — Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.
+
+Runs on `portable`. Category `adjust`. Tags: vdb from polygons, vdb, sdf, distance field, fog, density, voxel, convert, solid, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | One or more closed solids. An open mesh is refused; Mesh Check shows where it is open. |
+| `divisions` | `int` | `64` |  | Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory. VolumeToMesh may run out of memory past about 384 samples a side. |
+| `voxelSize` | `float` | `0.1` |  | Side of one voxel when Size By is Voxel Size, above zero. Smaller keeps finer detail. |
+| `padding` | `int` | `3` |  | Empty voxels around the solid. Leave more room than VolumeToMesh's Isovalue grows it by, or the result is cut flat. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `sizeBy` | `string` | `"divisions"` |  | Divisions fits the voxels to the solid. Voxel Size keeps them the same size whatever the solid does, which is steadier when it moves or grows. |
+| `output` | `string` | `"distance"` |  | Distance is to the surface, negative inside: choose it to grow, shrink or round a shape. Density is 1 inside and 0 outside, like fog. |
+| `name` | `string` | `""` |  | Name of the volume. Empty names it distance or density. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | One volume. The mesh and its attributes are not kept, apart from detail attributes. |
+
 ### `cascade.geo.Mirror`
 
 Mirror — Reflect geometry in a plane and join it to the original along the seam.
@@ -2146,6 +2175,32 @@ Runs on `portable`. Category `adjust`. Tags: twist, spiral, screw, deform, 3d, g
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | The moved points. N is dropped; add a Normal node for a new one. |
+
+### `cascade.geo.VolumeToMesh`
+
+Volume to Mesh — Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.
+
+Runs on `portable`. Category `adjust`. Tags: convert vdb, vdb, sdf, isosurface, marching cubes, polygons, offset, round, solid, mesh, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Volumes to turn into meshes. Everything else passes through. |
+| `isovalue` | `float` | `0` |  | For distance volumes: where to put the surface. 0 is the original; above 0 grows the solid and rounds its outer corners, below 0 shrinks it. In world units. |
+| `fogIsovalue` | `float` | `0.5` |  | For density volumes: the surface goes where the density passes this. Higher gives a smaller solid. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | `""` |  | Only volumes of this name; empty is every volume. The others stay volumes. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | What passed through, then the new solids. They have no N; add a Normal node for smooth shading. |
 
 ### `cascade.image.Blur`
 
@@ -3782,6 +3837,8 @@ under `src/nodes/<library>/nodes/`.
 **Control.** `cascade.geo.Group` (Name a set of points or primitives, chosen by pattern, attribute value, bounding box or direction. An element must pass every test that is on.), `cascade.geo.Delete` (Remove a group of points or primitives, or everything but the group.), `cascade.geo.Attribute` (Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.), `cascade.geo.AttributePromote` (Move attributes between points, vertices, primitives and the whole geometry.), `cascade.geo.AttributeTransfer` (Copy attributes from the nearest points or primitives of another geometry.), `cascade.geo.Resample` (Rebuild lines and curves as polylines with evenly spaced points.), `cascade.geo.Fuse` (Merge points that lie within a distance of each other into one. The lowest-numbered point of each cluster stays, with its own position and attributes.), `cascade.geo.Clean` (Remove points nothing uses, and corners and polygons that have no length or area.), `cascade.geo.FillHoles` (Close each hole in a surface of closed polygons with one polygon. Holes are found from the edges that only one polygon uses.), `cascade.geo.Connectivity` (Number each connected piece of polygons, so that a later node can select or delete one piece at a time.), `cascade.geo.Measure` (Write the size of each polygon as an attribute: its area and perimeter, and the volume of a closed surface.), `cascade.geo.ForEach` (Run the nodes inside once per piece of a geometry, then merge the results in piece order. Inside, Piece gives the piece and Output takes its result; an empty result drops the piece. Pieces cannot read each other. Seeds are the same for every piece: wire Piece's index into a seed to vary them.), `cascade.geo.Piece` (The piece the For Each box around it is running, with its index and how many there are.), `cascade.geo.Loop` (Starts a block: the nodes from here to its Loop End run once per piece of the geometry, or in passes. Wire its loop output into the Loop End's loop input. Nodes after the block take their wires from the Loop End, never from inside.), `cascade.geo.LoopPiece` (The piece its own Loop is running, with its index and count, also when read inside a loop nested in the block. In Feedback mode: the last pass's result, the pass number and the pass count. The first pass gets the Loop's geometry.), `cascade.geo.LoopEnd` (Ends a block. Pieces: runs the body once per piece of the Loop's geometry and merges the results. Feedback: runs the body the set number of passes, each from the last, and keeps only the final result; for a history of passes use a Feedback box. Piece settings apply only to Pieces.)
 
 **Shaping.** `cascade.geo.PolyExtrude` (Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.), `cascade.geo.Revolve` (Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.), `cascade.geo.Mirror` (Reflect geometry in a plane and join it to the original along the seam.), `cascade.geo.Clip` (Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.), `cascade.geo.Sweep` (Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.), `cascade.geo.Subdivide` (Split every polygon into four or so and round the shape, or only add points. A solid stays solid.), `cascade.geo.Scatter` (Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.), `cascade.geo.Mountain` (Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.), `cascade.geo.Bend` (Bend geometry along an arc, keeping its length.), `cascade.geo.Twist` (Turn geometry about an axis, more the further along it is.), `cascade.geo.Taper` (Narrow or widen geometry along an axis.), `cascade.geo.Ray` (Project points onto the surface of another geometry: drape, shrink-wrap, or measure the way there.), `cascade.geo.Reduce` (Lower the number of polygons while keeping the shape: flat areas go first, corners and edges last. A solid stays solid.), `cascade.geo.Remesh` (Rebuild a surface from even triangles of about one edge length. Creases, open edges and seams stay, and a solid stays solid.)
+
+**Volumes.** `cascade.geo.MeshToVolume` (Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.), `cascade.geo.VolumeToMesh` (Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask

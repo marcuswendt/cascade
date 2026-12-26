@@ -37,12 +37,14 @@ import ArrowUpFromDot from '@lucide/svelte/icons/arrow-up-from-dot';
 import Rotate3d from '@lucide/svelte/icons/rotate-3d';
 import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
 import Slice from '@lucide/svelte/icons/slice';
+import Boxes from '@lucide/svelte/icons/boxes';
+import Cuboid from '@lucide/svelte/icons/cuboid';
 
 export const nodeIcons: Record<string, unknown> = {
   CloudSun, Telescope, Rainbow, Mountain, Crop, Contrast, Scan, Spline, Dot, Grid2x2, Tag,
   Aperture, Gauge, Wind, Combine, Group, FileOutput, Sparkles, Binary, Radar,
   ArrowRightLeft, Bell, Database, File, Heart, RotateCcw, CircleQuestionMark,
-  Merge, Eraser, CircleDashed, ArrowUpFromDot, Rotate3d, FlipHorizontal2, Slice,
+  Merge, Eraser, CircleDashed, ArrowUpFromDot, Rotate3d, FlipHorizontal2, Slice, Boxes, Cuboid,
   Restart: RotateCcw,
   Question: CircleQuestionMark,
   CircleHelp: CircleQuestionMark,

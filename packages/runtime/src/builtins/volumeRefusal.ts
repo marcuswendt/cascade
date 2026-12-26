@@ -3,7 +3,8 @@ import type { NodeExecute } from "@cascade/contracts";
 import type { DefinitionNodeRegistration } from "../types.js";
 
 /**
- * The nodes that keep a volume (or, for Render, skip it and draw the rest).
+ * The nodes that keep a volume, skip it and draw the rest (Render), or turn it
+ * into something else (VolumeToMesh).
  * Every other node with a geometry input refuses one, so a new node is safe
  * until someone decides that it carries volumes too.
  */
@@ -20,6 +21,7 @@ const VOLUME_CARRIERS: ReadonlySet<string> = new Set([
   "cascade.geo.LoopPiece",
   "cascade.geo.LoopEnd",
   "cascade.geo.Render",
+  "cascade.geo.VolumeToMesh",
   "cascade.scene.Scene",
 ]);
 
@@ -45,7 +47,7 @@ export function refuseVolumes(
     for (const port of ports)
       if (holdsVolume(inputs[port]))
         throw new Error(
-          `${moduleId} cannot work on a volume (input "${port}"). Turn it into a mesh with VolumeToMesh first.`,
+          `${moduleId} cannot work on a volume (input "${port}"). Turn it into a mesh with cascade.geo.VolumeToMesh first.`,
         );
     return execute(context);
   };

@@ -1,7 +1,7 @@
 /**
- * What a static export needs to cook solids. A graph without a solid operation
+ * What a static export needs to cook solids. A graph without a node that needs the kernel
  * gets nothing. With one, Manifold ships as two files of its own beside the
- * bundles, and the browser fetches them when the first Boolean cooks.
+ * bundles, and the browser fetches them when the first such node cooks.
  */
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -11,7 +11,7 @@ import { builtinNodeRegistration } from '../../packages/runtime/src/builtins/ind
 import { moduleId } from './projectRuntime.js';
 
 /** Built-in nodes that call `assets.solids`. */
-const SOLID_KERNEL_NODES = new Set(['cascade.geo.Boolean']);
+const SOLID_KERNEL_NODES = new Set(['cascade.geo.Boolean', 'cascade.geo.VolumeToMesh']);
 export const SOLID_KERNEL_FILES = ['manifold.js', 'manifold.wasm'] as const;
 
 export interface SolidExport {

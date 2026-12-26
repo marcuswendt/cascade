@@ -1,6 +1,7 @@
 import { controlNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/controlDefinitions.js';
 import { shapingNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/shapingDefinitions.js';
 import { solidNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/solidDefinitions.js';
+import { volumeNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/volumeDefinitions.js';
 import type { Category } from '../../types/library.types.js';
 
 /** The solid-model nodes' menu entries, added to the Geometry library when `geo/index.ts` loads: apart from `library.ts` because that file is in the first-paint bundle. */
@@ -22,4 +23,11 @@ export const shapingCategory: Category = {
   id: 'shaping',
   label: 'Shaping',
   nodes: shapingNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
+};
+
+/** The volume nodes: from a solid to a volume and back. */
+export const volumeCategory: Category = {
+  id: 'volumes',
+  label: 'Volumes',
+  nodes: volumeNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
 };

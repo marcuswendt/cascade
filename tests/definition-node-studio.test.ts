@@ -6,6 +6,7 @@ import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import type { NodeDefinition, NodeExecutionContext } from '../packages/contracts/src/index.js';
 import { createRuntime } from '../packages/runtime/src/index.js';
+import { analyseMesh } from '../packages/runtime/src/geometry/index.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 import { classifyPreflight } from '@/cli/projectRuntime';
 import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
@@ -210,8 +211,29 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Ray',
       'cascade.geo.Reduce',
       'cascade.geo.Remesh',
+      'cascade.geo.MeshToVolume',
+      'cascade.geo.VolumeToMesh',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
+  });
+
+  it('turns a solid into a volume and back through the Studio host', async () => {
+    const graph = new Graph();
+    const box = graph.addNode('cascade.geo.Box', { x: 0, y: 0 });
+    const volume = graph.addNode('cascade.geo.MeshToVolume', { x: 0, y: 100 });
+    const mesh = graph.addNode('cascade.geo.VolumeToMesh', { x: 0, y: 200 });
+    volume.inputs.find(port => port.name === 'divisions')!.value = 20;
+    volume.inputs.find(port => port.name === 'padding')!.value = 5;
+    mesh.inputs.find(port => port.name === 'isovalue')!.value = 0.1;
+    graph.connect(box.outputs[0], volume.inputs[0]);
+    graph.connect(volume.outputs[0], mesh.inputs[0]);
+    await graph.execute();
+
+    expect(volume.outputs[0].value).toMatchObject({ kind: 'geometry', primitiveCount: 1, volumes: [{ class: 'distance', size: [30, 30, 30] }] });
+    // A unit cube grown by 0.1 with round edges and corners.
+    const { solid, volume: size } = analyseMesh(mesh.outputs[0].value);
+    expect(solid).toBe(true);
+    expect(size).toBeCloseTo(1 + 6 * 0.1 + 3 * Math.PI * 0.1 ** 2 + (4 / 3) * Math.PI * 0.1 ** 3, 1);
   });
 
   it('runs capability-backed SVG export through the Studio host', async () => {

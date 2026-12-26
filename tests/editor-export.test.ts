@@ -269,10 +269,10 @@ describe('cascade export boundary', () => {
     }
   });
 
-  it('ships the solid kernel, and a policy that lets it run, only with a Boolean', async () => {
+  it.each(['cascade.geo.Boolean', 'cascade.geo.VolumeToMesh'])('ships the solid kernel, and a policy that lets it run, only with a node that needs it: %s', async (needsKernel) => {
     const graph = (module: string, port: string) => JSON.stringify({ version: '0.2', nodes: [{ id: 'solid', module }], connections: [],
       editor: { id: 'solid', parameters: [], outputs: [{ id: 'out', node: 'solid', port, format: 'json', view: true }] } });
-    const root = project({ 'g.cascade': graph('cascade.geo.Boolean', 'geometry') });
+    const root = project({ 'g.cascade': graph(needsKernel, 'geometry') });
     const file = path.join(root, 'g.cascade'), out = path.join(root, 'site');
     const read = (name: string) => fs.readFileSync(path.join(out, name), 'utf8');
     const { plan } = await exportEditor(file, { out, log: () => {} });
@@ -281,7 +281,7 @@ describe('cascade export boundary', () => {
     expect(read('editor.js')).not.toContain('manifold.js');
     expect(read('vercel.json')).toContain("script-src 'self' 'wasm-unsafe-eval';");
 
-    fs.writeFileSync(file, graph('cascade.geo.Box', 'geometry'));
+    fs.writeFileSync(file, graph('cascade.geo.MeshToVolume', 'geometry'));
     await exportEditor(file, { out, log: () => {} });
     expect(fs.readdirSync(out).filter((name) => /manifold/.test(name))).toEqual([]);
     expect(read('editor-worker.js')).not.toMatch(/manifold\.js|solidKernel/);
