@@ -167,6 +167,7 @@ async function runPieces(
   settings: { pieces: string; attributeName: string; by: string },
   each: NonNullable<NodeExecutionContext<typeof forEachDefinition>["each"]>,
   signal: NodeExecutionContext<typeof forEachDefinition>["signal"],
+  into: string,
 ): Promise<Geometry | undefined> {
   const pieces = splitPieces(geometry, { kind: settings.pieces as PieceKind, attribute: settings.attributeName, by: settings.by as ConnectivityBy });
   const results = await each(pieces);
@@ -176,7 +177,7 @@ async function runPieces(
   results.forEach((result, piece) => {
     if (result === null) return;
     if ((result as Partial<Geometry> | undefined)?.kind !== "geometry")
-      geometryError("foreach-result", `${nodeId} piece ${piece} gave ${Array.isArray(result) ? "an array" : `a value of type ${typeof result}`}, not geometry. Wire geometry into the box's Output`);
+      geometryError("foreach-result", `${nodeId} piece ${piece} gave ${Array.isArray(result) ? "an array" : `a value of type ${typeof result}`}, not geometry. Wire geometry into ${into}`);
     const { pointCount, primitiveCount } = result as Geometry;
     if (pointCount || primitiveCount) kept.push(result as Geometry);
   });
@@ -185,7 +186,7 @@ async function runPieces(
 
 export async function executeForEach({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof forEachDefinition>): Promise<void> {
   if (!each) geometryError("foreach-unsupported", "this host cannot run a For Each box: it gives the node no way to run its contents");
-  const merged = await runPieces(nodeId, inputs.geometry ?? emptyGeometry(3), props, each, signal);
+  const merged = await runPieces(nodeId, inputs.geometry ?? emptyGeometry(3), props, each, signal, "the box's Output");
   if (merged) outputs.geometry.set(merged);
 }
 
@@ -209,7 +210,7 @@ export function executeLoopPiece({ inputs, outputs }: NodeExecutionContext<typeo
 export async function executeLoopEnd({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof loopEndDefinition>): Promise<void> {
   if (props.mode === "feedback") return;
   if (!each) geometryError("foreach-unsupported", "this host cannot run a block: it gives the node no way to run its body");
-  const merged = await runPieces(nodeId, inputs.loop ?? emptyGeometry(3), props, each, signal);
+  const merged = await runPieces(nodeId, inputs.loop ?? emptyGeometry(3), props, each, signal, "its geometry input");
   if (merged) outputs.geometry.set(merged);
 }
 

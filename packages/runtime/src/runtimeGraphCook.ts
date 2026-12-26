@@ -607,7 +607,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         if (value === undefined)
           throw runtimeError(
             "runtime/foreach-no-result",
-            `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result. Is the piece's result wired into the Output?`,
+            `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result.${block ? "" : " Is the piece's result wired into the Output?"}`,
           );
         results.push(value);
         kept.push(value);

@@ -343,3 +343,173 @@ test("a wire that leaves a block without its Loop End, and a block split across 
   const split = loop.nodes.map((node) => (node.id === "aE" ? node : { ...node, parent: "box" }));
   await assert.rejects(runGraph([given_, ...box.nodes, ...split], base), { code: "runtime/loop-split" });
 });
+
+/** given -> block "a" -> Body, with `extra` nodes and wires beside it. */
+function simpleBlock(mode, passes, extra = {}) {
+  const loop = loopOf("block", mode, "a", passes);
+  return [
+    [{ id: "given", module: "project.Given" }, ...loop.nodes, { id: "body", module: "project.Body" }, ...(extra.nodes ?? [])],
+    [
+      ...loop.wires,
+      wire("given", "geometry", "aL", "geometry"),
+      wire("aP", "geometry", "body", "geometry"),
+      wire("aP", "index", "body", "index"),
+      ...(extra.result ?? [wire("body", "result", "aE", "geometry")]),
+      ...(extra.wires ?? []),
+    ],
+  ];
+}
+
+for (const mode of ["pieces", "feedback"]) {
+  const turn = mode === "pieces" ? "piece" : "step";
+
+  test(`${mode}: a cancel during a long block stops it and sets no output`, async () => {
+    given = triangles(1000);
+    const controller = new AbortController();
+    let calls = 0;
+    body = (piece, index) => {
+      calls += 1;
+      // A timer, not a direct abort: it only fires if the block lets it in.
+      if (index === 0) setTimeout(() => controller.abort("test cancellation"), 0);
+      const until = Date.now() + 1;
+      while (Date.now() < until);
+      return piece;
+    };
+    const { graph, run } = await runGraph(...simpleBlock(mode, 1000), { signal: controller.signal });
+    assert.equal(run.status, "cancelled");
+    assert.ok(calls > 0 && calls < 1000, `ran ${calls} turns`);
+    assert.equal(graph.getOutput("aE", "geometry"), undefined);
+  });
+
+  test(`${mode}: a cancel inside an inner block stops the outer one too, and neither sets an output`, async () => {
+    given = triangles(2);
+    const controller = new AbortController();
+    log = [];
+    let after = 0;
+    body = (geometry) => ((after += 1), geometry);
+    const outer = loopOf("block", mode, "outer", 2);
+    const inner = loopOf("block", mode, "inner", 3);
+    const { nodes, wires } = nested(outer, inner, "outer");
+    nodes.push({ id: "stop", module: "project.Stop" });
+    probe("project.Stop", { inputs: { geometry: ANY }, outputs: { result: { kind: "data", type: "any" } } }, ({ inputs, outputs }) => {
+      controller.abort("test cancellation");
+      outputs.result.set(inputs.geometry);
+    });
+    const { graph, run } = await runGraph(
+      nodes,
+      [...wires.filter(([, [to]]) => to !== "innerE" ), wire("innerL", "loop", "innerE", "loop"), wire("log", "result", "stop", "geometry"), wire("stop", "result", "innerE", "geometry")],
+      { signal: controller.signal },
+    );
+    assert.equal(run.status, "cancelled");
+    assert.deepEqual(log, ["0,0"]);
+    assert.equal(after, 0);
+    assert.equal(graph.getOutput("innerE", "geometry"), undefined);
+    assert.equal(graph.getOutput("outerE", "geometry"), undefined);
+  });
+
+  test(`${mode}: a body node that fails is named with its ${turn}, once, also from an inner block`, async () => {
+    given = triangles(3);
+    body = (piece, index) => {
+      if (index === 2) throw new Error("test failure");
+      return piece;
+    };
+    const { graph, run } = await runGraph(...simpleBlock(mode, 3));
+    assert.equal(run.status, "failed");
+    assert.equal(run.diagnostics[0].message, `body failed on ${turn} 2: test failure`);
+    assert.equal(run.diagnostics[0].path, "body");
+    assert.equal(graph.getOutput("aE", "geometry"), undefined);
+
+    given = triangles(2);
+    probe("project.Fail", { inputs: { geometry: ANY }, outputs: GEOMETRY }, () => {
+      throw new Error("inner failure");
+    });
+    const { nodes, wires } = nested(loopOf("block", mode, "outer", 2), loopOf("block", mode, "inner", 3), "outer");
+    nodes.push({ id: "bad", module: "project.Fail" });
+    const inner = await runGraph(nodes, [
+      ...wires.filter(([, [to, , input]]) => !(to === "innerE" && input === "geometry")),
+      wire("log", "result", "bad", "geometry"),
+      wire("bad", "geometry", "innerE", "geometry"),
+    ]);
+    assert.equal(inner.run.diagnostics[0].message, `bad failed on ${turn} 0: inner failure`);
+  });
+
+  test(`${mode}: an outside node wired into the body cooks once`, async () => {
+    given = triangles(4);
+    log = [];
+    let cooks = 0;
+    probe("project.Outside", { outputs: { value: { kind: "data", type: "float" } } }, ({ outputs }) => {
+      cooks += 1;
+      outputs.value.set(7);
+    });
+    body = (geometry) => geometry;
+    const { run } = await runGraph(
+      ...simpleBlock(mode, 4, {
+        nodes: [{ id: "outside", module: "project.Outside" }, { id: "log", module: "project.Log" }],
+        result: [wire("body", "result", "log", "geometry"), wire("log", "result", "aE", "geometry")],
+        wires: [wire("outside", "value", "log", "a"), wire("aP", "index", "log", "b")],
+      }),
+    );
+    assert.deepEqual(run.diagnostics, []);
+    assert.equal(cooks, 1);
+    assert.deepEqual(log, ["7,0", "7,1", "7,2", "7,3"]);
+  });
+
+  test(`${mode}: targeting a node inside a block runs the whole block, and gives the last ${turn}'s value`, async () => {
+    given = triangles(3);
+    for (const nodeId of ["body", "aP", "aL", "aE"]) {
+      const seen = [];
+      body = (geometry, index) => (seen.push(index), geometry);
+      const { graph, run } = await runGraph(...simpleBlock(mode, 3), { target: { kind: "node", nodeId } });
+      assert.deepEqual(run.diagnostics, [], nodeId);
+      assert.deepEqual(seen, [0, 1, 2], nodeId);
+      assert.equal(graph.getOutput("aP", "index"), 2, nodeId);
+      assert.ok(graph.getOutput("aE", "geometry"), nodeId);
+    }
+    // From inside an inner block, both blocks run.
+    given = triangles(2);
+    log = [];
+    body = (geometry) => geometry;
+    const { nodes, wires } = nested(loopOf("block", mode, "outer", 2), loopOf("block", mode, "inner", 3), "outer");
+    const { run } = await runGraph(nodes, wires, { target: { kind: "node", nodeId: "log" } });
+    assert.deepEqual(run.diagnostics, []);
+    assert.equal(log.length, 6);
+  });
+
+  test(`${mode}: a leftover body node that reaches nothing does not fail the run`, async () => {
+    given = triangles(3);
+    body = (geometry) => geometry;
+    const leftover = { nodes: [{ id: "log", module: "project.Log" }], wires: [wire("aP", "index", "log", "a")] };
+    for (const [target, cooks] of [[undefined, 3], ["aE", 0], ["log", 3]]) {
+      log = [];
+      const { graph, run } = await runGraph(...simpleBlock(mode, 3, leftover), target && { target: { kind: "node", nodeId: target } });
+      assert.deepEqual(run.diagnostics, [], target);
+      assert.equal(run.status, "completed");
+      assert.equal(log.length, cooks, `target ${target}`);
+      assert.equal(graph.getOutput("aE", "geometry").pointCount, 9);
+    }
+  });
+
+  test(`${mode}: a Cache node in the body reports its cache as off and passes each ${turn} on`, async () => {
+    given = triangles(3);
+    const seen = [];
+    body = (geometry, index) => (seen.push(index), geometry);
+    const { graph, run } = await runGraph(
+      ...simpleBlock(mode, 3, {
+        nodes: [{ id: "cache", module: "cascade.core.Cache" }],
+        result: [wire("body", "result", "cache", "value"), wire("cache", "value", "aE", "geometry")],
+      }),
+    );
+    assert.deepEqual(run.diagnostics, []);
+    assert.deepEqual(seen, [0, 1, 2]);
+    assert.equal(graph.getOutput("cache", "cache").state, "off");
+    assert.match(graph.getOutput("cache", "cache").reason, /inside a loop/);
+    assert.deepEqual(xs(graph.getOutput("aE", "geometry")), xs(given));
+  });
+}
+
+test("a block's result that is not geometry fails, naming the End and the piece", async () => {
+  given = triangles(2);
+  body = (piece, index) => (index === 1 ? 7 : piece);
+  const { run } = await runGraph(...simpleBlock("pieces"));
+  assert.match(run.diagnostics[0].message, /aE piece 1 gave a value of type number, not geometry. Wire geometry into its geometry input/);
+});
