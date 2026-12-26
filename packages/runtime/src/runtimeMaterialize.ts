@@ -153,7 +153,7 @@ export function materialize(
     strayParams: strayParams(authored, registration),
     unknownProps: unknownProps(authored, registration),
     outputs: new Map(),
-    bypassed: authored.bypass === true && (registration.moduleId === LOOP_END_MODULE ||
+    bypassed: authored.bypass === true && (registration.moduleId === LOOP_END_MODULE || registration.definition.container === "foreach" ||
       Object.values(registration.definition.outputs ?? {}).some((port) => port.kind === "data" && port.type === "texture")),
   };
 }

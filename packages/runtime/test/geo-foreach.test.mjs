@@ -390,3 +390,29 @@ test("Feedback in For Each: every piece runs its own steps from its own start", 
   assert.deepEqual(run.diagnostics, []);
   assert.deepEqual(xs(graph.getOutput("each", "geometry")), [0, 1, 0, 11, 12, 11]);
 });
+
+test("a bypassed For Each passes its geometry on and does not run its contents", async () => {
+  const builder = new GeometryBuilder({ positionSize: 3 });
+  for (const x of [0, 1, 2]) builder.addPoint(x, 0, 0);
+  builder.addPrimitive([0, 1, 2], { closed: true });
+  given = builder.build();
+  body = () => null;
+  bodyCalls = 0;
+  const { graph, run } = await runGraph(
+    [
+      { id: "given", module: "project.Given" },
+      { id: "each", module: "cascade.geo.ForEach", bypass: true },
+      { id: "piece", module: "cascade.geo.Piece", parent: "each" },
+      { id: "body", module: "project.Body", parent: "each" },
+      output("out", "each"),
+    ],
+    [
+      wire("given", "geometry", "each", "geometry"),
+      wire("piece", "geometry", "body", "geometry"),
+      wire("body", "result", "out", "input"),
+    ],
+  );
+  assert.deepEqual(run.diagnostics, []);
+  assert.equal(graph.getOutput("each", "geometry"), given);
+  assert.equal(bodyCalls, 0);
+});
