@@ -190,7 +190,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 139,150 for Studio drawing packed copies, or their boxes (measured 139,047).
 // 26 Dec 2026: 139,500 for loops that reuse the results of unchanged pieces (measured 139,441).
 // 26 Dec 2026: 140,000 for how loop values and errors cross to a worker (measured 139,890).
-const SOURCE_LINES_CEILING = 140_000;
+// 26 Dec 2026: 140,400 for loops in Studio split into plan, run and publish, and run in a worker.
+const SOURCE_LINES_CEILING = 140_400;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
