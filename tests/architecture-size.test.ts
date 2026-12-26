@@ -182,7 +182,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 135,750 for MeshToVolume and VolumeToMesh as nodes.
 // 26 Dec 2026: 136,500 for VolumeReshape and VolumeSmooth, and for cutting finely divided hollow solids (measured 136,384).
 // 26 Dec 2026: 137,000 for VolumeCombine: joining distance volumes, and reading one grid on another.
-const SOURCE_LINES_CEILING = 137_000;
+// 26 Dec 2026: 137,200 for our own volume mesher in place of the solid kernel's (measured 137,094).
+const SOURCE_LINES_CEILING = 137_200;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

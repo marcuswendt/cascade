@@ -97,13 +97,15 @@ test("solids that touch at an edge, a corner or every corner stay sound", () => 
 });
 
 test("a box of any size, flat sides exact", () => {
-  // Manifold's level set ran out of memory at 120, 128, 160 and 200.
+  // Manifold's level set ran out of memory at 120, 128, 160 and 200. The sides lie between samples, tight in the grid.
   for (const divisions of [100, 120, 128, 160, 200, 240]) {
-    const mesh = volumeToMesh(meshToVolume(boxGeometry({ size: [1, 1, 1] }), { divisions }));
-    const { volume, bounds, parts } = divisions > 128 ? analyseMesh(mesh) : check(mesh, `${divisions}`);
+    const middle = (divisions + 3) / 2, half = divisions / 2;
+    const row = Float64Array.from({ length: divisions + 4 }, (_, i) => Math.abs(i - middle) - half);
+    const mesh = volumeToMesh(holding([row.length, row.length, row.length], (i, j, k) => Math.max(row[i], row[j], row[k])));
+    const { volume, bounds, parts } = check(mesh, `${divisions}`);
     assert.equal(parts.length, 1);
-    assert.ok(volume > 0.9998 && volume < 1 + 1e-9, `${divisions}: ${volume}`);
-    for (const side of [...bounds.max, ...bounds.min]) assert.ok(Math.abs(Math.abs(side) - 0.5) < 1e-6);
+    assert.ok(volume / divisions ** 3 > 0.9998 && volume / divisions ** 3 < 1 + 1e-9, `${divisions}: ${volume}`);
+    assert.deepEqual([bounds.min, bounds.max], [[1.5, 1.5, 1.5], [divisions + 1.5, divisions + 1.5, divisions + 1.5]]);
   }
 });
 

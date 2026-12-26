@@ -1478,7 +1478,7 @@ Runs on `portable`. Category `adjust`. Tags: vdb from polygons, vdb, sdf, distan
 | name | type | default | range | description |
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  | One or more closed solids. An open mesh is refused; Mesh Check shows where it is open. |
-| `divisions` | `int` | `64` |  | Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory. VolumeToMesh may run out of memory past about 384 samples a side. |
+| `divisions` | `int` | `64` |  | Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory. |
 | `voxelSize` | `float` | `0.1` |  | Side of one voxel when Size By is Voxel Size, above zero. Smaller keeps finer detail. |
 | `padding` | `int` | `3` |  | Empty voxels around the solid. Leave more room than VolumeToMesh's Isovalue grows it by, or the result is cut flat. |
 
@@ -2258,7 +2258,7 @@ Runs on `portable`. Category `adjust`. Tags: vdb smooth sdf, vdb, sdf, gaussian,
 
 ### `cascade.geo.VolumeToMesh`
 
-Volume to Mesh — Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.
+Volume to Mesh — Turn volumes into closed solids of triangles. Works up to the largest volume, 512 samples a side; memory and time follow the area of the surface.
 
 Runs on `portable`. Category `adjust`. Tags: convert vdb, vdb, sdf, isosurface, marching cubes, polygons, offset, round, solid, mesh, 3d, geometry.
 
@@ -3918,7 +3918,7 @@ under `src/nodes/<library>/nodes/`.
 
 **Shaping.** `cascade.geo.PolyExtrude` (Push polygons out along their normals and wall in the gap. A closed 2D outline becomes a solid.), `cascade.geo.Revolve` (Turn an outline about an axis into a surface, all the way round or along an arc. A closed solid while End Caps is on.), `cascade.geo.Mirror` (Reflect geometry in a plane and join it to the original along the seam.), `cascade.geo.Clip` (Cut geometry with a plane and keep one side or both. Fill closes the cut, so a solid stays solid.), `cascade.geo.Sweep` (Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.), `cascade.geo.Subdivide` (Split every polygon into four or so and round the shape, or only add points. A solid stays solid.), `cascade.geo.Scatter` (Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.), `cascade.geo.Mountain` (Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.), `cascade.geo.Bend` (Bend geometry along an arc, keeping its length.), `cascade.geo.Twist` (Turn geometry about an axis, more the further along it is.), `cascade.geo.Taper` (Narrow or widen geometry along an axis.), `cascade.geo.Ray` (Project points onto the surface of another geometry: drape, shrink-wrap, or measure the way there.), `cascade.geo.Reduce` (Lower the number of polygons while keeping the shape: flat areas go first, corners and edges last. A solid stays solid.), `cascade.geo.Remesh` (Rebuild a surface from even triangles of about one edge length. Creases, open edges and seams stay, and a solid stays solid.)
 
-**Volumes.** `cascade.geo.MeshToVolume` (Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.), `cascade.geo.VolumeToMesh` (Turn volumes into closed solids of triangles. Past about 384 samples a side it may run out of memory: use a coarser volume.), `cascade.geo.VolumeReshape` (Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.), `cascade.geo.VolumeSmooth` (Smooth the surfaces in distance volumes: bumps, dents and hard joins soften, and the overall size stays almost the same.), `cascade.geo.VolumeCombine` (Join, intersect or subtract the solids in distance volumes, with a hard edge or a soft, rounded join.)
+**Volumes.** `cascade.geo.MeshToVolume` (Turn a closed solid into a volume: a grid of distances to its surface, or of density. Join overlapping parts with Boolean first, or the distances inside are measured to buried faces.), `cascade.geo.VolumeToMesh` (Turn volumes into closed solids of triangles. Works up to the largest volume, 512 samples a side; memory and time follow the area of the surface.), `cascade.geo.VolumeReshape` (Grow, shrink, hollow out or tidy the solids in distance volumes. The grid grows by itself when a solid needs more room.), `cascade.geo.VolumeSmooth` (Smooth the surfaces in distance volumes: bumps, dents and hard joins soften, and the overall size stays almost the same.), `cascade.geo.VolumeCombine` (Join, intersect or subtract the solids in distance volumes, with a hard edge or a soft, rounded join.)
 ## A project's own nodes
 
 Not listed here, because they belong to the project rather than to Cascade. Ask
