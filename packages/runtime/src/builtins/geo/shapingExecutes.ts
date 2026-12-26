@@ -1,7 +1,8 @@
 import type { NodeExecutionContext } from "@cascade/contracts";
-import { emptyGeometry } from "@cascade/contracts";
+import { emptyGeometry, type Geometry } from "@cascade/contracts";
 
 import { clipGeometry, type ClipKeep } from "../../geometry/clip.js";
+import { bendGeometry, type DeformRegion } from "../../geometry/deform.js";
 import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
 import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.js";
@@ -10,7 +11,7 @@ import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js"
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
+import type { bendDefinition, clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -107,4 +108,25 @@ export function executeMountain({ inputs, props, outputs }: NodeExecutionContext
     offset,
     direction: Array.from(direction),
   }));
+}
+
+type Deforms = Pick<NodeExecutionContext<typeof bendDefinition>, "props"> & {
+  readonly inputs: Pick<NodeExecutionContext<typeof bendDefinition>["inputs"], "origin" | "direction" | "length">;
+};
+
+function regionOf(geometry: Geometry, { inputs, props }: Deforms): DeformRegion {
+  return {
+    fit: props.region === "fit",
+    origin: Array.from(inputs.origin),
+    direction: Array.from(inputs.direction),
+    length: inputs.length,
+    limit: props.limit,
+    both: props.both,
+    group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.group),
+  };
+}
+
+export function executeBend({ inputs, props, outputs }: NodeExecutionContext<typeof bendDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  outputs.geometry.set(bendGeometry(geometry, { ...regionOf(geometry, { inputs, props }), up: Array.from(inputs.up), angle: inputs.angle }));
 }

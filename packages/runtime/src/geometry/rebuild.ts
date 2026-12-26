@@ -1,6 +1,6 @@
 import { attributeArrayFrom, createGeometry, POSITION_ATTRIBUTE, PRIMITIVE_KINDS, type AttributeSet, type Geometry, type Groups } from "@cascade/contracts";
 
-import { geometryError } from "./attributes.js";
+import { geometryError, removeAttribute, setAttribute } from "./attributes.js";
 import { interpolate, nearer, type Sources } from "./blend.js";
 import { positionReader } from "./faces.js";
 import { loosePointMask } from "./primitives.js";
@@ -154,6 +154,19 @@ export const dot = (a: readonly number[], b: readonly number[]): number => a[0]!
 
 /** `a` plus `b` times `by`. */
 export const along = (a: readonly number[], b: readonly number[], by: number): number[] => a.map((value, axis) => value + b[axis]! * by);
+
+/**
+ * The same geometry with its points elsewhere. Always 3D, and without `N`,
+ * because the surface it described is gone.
+ */
+export function movePoints(geometry: Geometry, place: (point: number) => readonly number[]): Geometry {
+  const places = new Float64Array(geometry.pointCount * 3);
+  for (let point = 0; point < geometry.pointCount; point += 1) places.set(place(point), point * 3);
+  const storage = geometry.point[POSITION_ATTRIBUTE]?.storage === "f32" ? "f32" : "f64";
+  let result = setAttribute(geometry, "point", POSITION_ATTRIBUTE, { storage, size: 3, data: attributeArrayFrom(storage, places) });
+  for (const level of ["point", "vertex", "primitive"] as const) if (result[level].N) result = removeAttribute(result, level, "N");
+  return result;
+}
 
 export interface PlaneOptions {
   readonly origin?: readonly number[];

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   GeometryBuilder,
   analyseMesh,
+  bendGeometry,
   boxGeometry,
   clipGeometry,
   getPosition,
@@ -462,4 +463,36 @@ test("Mountain moves points along their normals, one direction or every axis, by
   const group = new Uint8Array(ball.pointCount).fill(1, 0, 8);
   assert.ok(moves(mountainGeometry(ball, { ...options, group }), ball).slice(8).every((move) => Math.hypot(...move) === 0));
   assert.throws(() => mountainGeometry(ball, { ...options, along: "direction", direction: [0, 0, 0] }), /length above zero/);
+});
+
+/** A 1 x 4 x 1 bar around the origin, with points every 0.25 up its length. */
+const bar = () => subdivideGeometry(boxGeometry({ size: [1, 4, 1] }), { algorithm: "bilinear", depth: 4 });
+const positions = (geometry) => Array.from({ length: geometry.pointCount }, (_, point) => getPosition(geometry, point));
+const closeTo = (actual, expected, message) => actual.forEach((value, axis) => near(value, expected[axis], message));
+
+test("Bend keeps the length of the middle line, and what is past the region goes on straight", () => {
+  const line = outline([0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, -1, 0], { closed: false }).build();
+  const set = { fit: false, length: 2, angle: 90 };
+  const radius = 4 / Math.PI;
+  const [start, middle, end, past, before] = positions(bendGeometry(line, set));
+  closeTo(start, [0, 0, 0]);
+  closeTo(middle, [radius * (1 - Math.SQRT1_2), radius * Math.SQRT1_2, 0]);
+  closeTo(end, [radius, radius, 0]);
+  closeTo(past, [radius + 1, radius, 0], "past the end");
+  closeTo(before, [0, -1, 0], "before the start");
+  closeTo(positions(bendGeometry(line, { ...set, both: true }))[4], [radius * (1 - Math.SQRT1_2), -radius * Math.SQRT1_2, 0], "both ways bend the same way");
+  closeTo(positions(bendGeometry(line, { ...set, limit: false }))[3], [radius * (1 + Math.SQRT1_2), radius * Math.SQRT1_2, 0], "unlimited");
+});
+
+test("Bend keeps a solid sound, fits itself to the points, and leaves the group's others alone", () => {
+  const source = bar();
+  const bent = bendGeometry(source, { angle: 120 });
+  assert.ok(Math.abs(volume(bent) - 4) < 0.02, "an arc through the middle keeps the volume");
+  positions(bendGeometry(source, { angle: 0 })).forEach((at, point) => closeTo(at, getPosition(source, point)));
+  const group = new Uint8Array(source.pointCount);
+  assert.deepEqual(positions(bendGeometry(source, { group })), positions(source));
+  assert.equal(bendGeometry(square(2).build()).point.P.size, 3);
+  assert.throws(() => bendGeometry(source, { up: [0, 2, 0] }), /Up must point away/);
+  assert.throws(() => bendGeometry(source, { direction: [0, 0, 0] }), /length above zero/);
+  assert.throws(() => bendGeometry(source, { fit: false, length: 0 }), /Length must be above zero/);
 });

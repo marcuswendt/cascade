@@ -18,6 +18,7 @@ export * from "./clip.js";
 export * from "./connectivity.js";
 export * from "./copy.js";
 export * from "./cubic.js";
+export * from "./deform.js";
 export * from "./delete.js";
 export * from "./elementExpression.js";
 export * from "./faces.js";

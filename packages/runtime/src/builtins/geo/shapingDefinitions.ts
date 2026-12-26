@@ -259,6 +259,45 @@ export const mountainDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+const region = {
+  origin: vector([0, 0, 0], "Where the region starts when Region is Set by Hand."),
+  direction: vector([0, 1, 0], "The way the region runs; any length above zero."),
+  length: { kind: "data", type: "float", default: 1, description: "Length of the region when it is Set by Hand." },
+} as const;
+const regionProps = {
+  region: {
+    type: "string",
+    default: "fit",
+    label: "Region",
+    control: "select",
+    options: [{ value: "fit", label: "Fit to Geometry" }, { value: "set", label: "Set by Hand" }],
+    description: "Fit runs through the middle of the points, from the first to the last along Direction. Set by Hand uses Origin and Length.",
+  },
+  limit: { type: "bool", default: true, label: "Limit to Region", description: "What lies past the end moves along with the end. Off, it keeps deforming." },
+  both: { type: "bool", default: false, label: "Both Directions", description: "Also deform the other side of Origin, which otherwise stays." },
+  group: { type: "string", default: "", label: "Group", description: "Points to move; empty is all. Takes any pattern the Group node's Base Group takes." },
+} as const;
+const deformed = { geometry: { kind: "data", type: "geometry", description: "The moved points. N is dropped; add a Normal node for a new one." } } as const;
+const deformable = { kind: "data", type: "geometry", description: "Only points move, so give it enough of them along Direction: Subdivide a mesh or Resample a curve first." } as const;
+
+export const bendDefinition = {
+  apiVersion: 1,
+  label: "Bend",
+  description: "Bend geometry along an arc, keeping its length.",
+  category: "adjust",
+  tags: ["bend", "curl", "arc", "deform", "3d", "geometry"],
+  icon: "Rainbow",
+  runsOn: "portable",
+  inputs: {
+    geometry: deformable,
+    angle: { kind: "data", type: "float", default: 90, description: "Degrees between the start of the region and its end; 360 closes a ring, below zero bends the other way." },
+    ...region,
+    up: vector([1, 0, 0], "The way it bends. Only the part square to Direction counts."),
+  },
+  outputs: deformed,
+  props: regionProps,
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -268,4 +307,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Subdivide", subdivideDefinition],
   ["cascade.geo.Scatter", scatterDefinition],
   ["cascade.geo.Mountain", mountainDefinition],
+  ["cascade.geo.Bend", bendDefinition],
 ] as const);

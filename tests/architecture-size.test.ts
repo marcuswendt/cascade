@@ -159,7 +159,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 128,420 for the PolyExtrude, Revolve, Mirror and Clip nodes (measured 128,390).
 // 26 Dec 2026: 129,400 for the Sweep, Subdivide, Scatter and Mountain nodes (measured 129,373).
 // 26 Dec 2026: 130,200 for the Model File node, STL, OBJ and GLB import (measured 130,172).
-const SOURCE_LINES_CEILING = 130_200;
+// 26 Dec 2026: 130,900 for the Bend, Twist, Taper and Ray nodes.
+const SOURCE_LINES_CEILING = 130_900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
