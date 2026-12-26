@@ -10,7 +10,7 @@ import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
-import type { CascadeDocument, DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
+import type { CascadeDocument, DefinitionNodeRegistration, LoadedCascadeGraph, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
 import { LoopCook, LoopMemberError, loopAbove, loopMembers } from '../loopBoxes.js';
@@ -78,12 +78,48 @@ function isShutOff(node: Node, box: Node): boolean {
   return false;
 }
 
+/**
+ * Holds each node of a run to its own time limit, as `Node.execute` does
+ * outside a box. A run cooks one node at a time, so one timer follows the
+ * latest to start. A box only waits for its contents, so it has no limit.
+ */
+function nodeTimeouts(graph: LoadedCascadeGraph, inside: ReadonlyMap<string, Node>) {
+  let running: { node: Node; since: number } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let due = Infinity;
+  let fail: (error: Error) => void = () => {};
+  const check = (): void => {
+    clearTimeout(timer);
+    due = Infinity;
+    if (!running) return;
+    const { node, since } = running;
+    const left = since + node.executionTimeout - performance.now();
+    if (left > 0) {
+      due = since + node.executionTimeout;
+      timer = setTimeout(check, left);
+    } else fail(new LoopMemberError(node, new Error(`Node execution timeout after ${node.executionTimeout}ms`)));
+  };
+  const unsubscribe = graph.subscribe(event => {
+    if (event.type === 'node:start') {
+      const node = inside.get(event.nodeId);
+      running = node && Number.isFinite(node.executionTimeout) ? { node, since: performance.now() } : undefined;
+      // Left alone while it is due first: arming one per step would add up.
+      if (running && running.since + running.node.executionTimeout < due) check();
+    } else if (event.type === 'node:complete') running = undefined;
+  });
+  return {
+    exceeded: new Promise<never>((_, reject) => { fail = reject; }),
+    stop: () => { unsubscribe(); clearTimeout(timer); },
+  };
+}
+
 export async function cookLoopBox(
   box: Node,
   graph: GraphHost<Node>,
   attachedTo: (node: Node) => AttachedDefinition | undefined,
+  /** Taken when the cook began: one superseded since then must not start. */
+  signal: AbortSignal | null,
 ): Promise<LoopCook<Node>> {
-  const signal = box.cookSignal;
   const members = loopMembers<Node>(box).filter(member => !isShutOff(member, box));
   await Promise.all(members.map(member => member.moduleLoading));
   signal?.throwIfAborted();
@@ -156,7 +192,8 @@ export async function cookLoopBox(
     const loaded = await runtime.load({
       version: '0.2', nodes, connections: wires, ...(seed === undefined ? {} : { seed }),
     } as unknown as CascadeDocument);
-    const result = await loaded.run(signal ? { signal } : {});
+    const timeouts = nodeTimeouts(loaded, inside);
+    const result = await Promise.race([loaded.run(signal ? { signal } : {}), timeouts.exceeded]).finally(timeouts.stop);
     signal?.throwIfAborted();
     if (result.status !== 'completed') {
       const failure = result.diagnostics[result.diagnostics.length - 1];
@@ -181,7 +218,8 @@ export async function cookLoopBox(
     }
     return new LoopCook(cooked, () => { void runtime.dispose(); });
   } catch (error) {
-    await runtime.dispose();
+    // Not awaited: a node past its limit may never finish, and this waits for it.
+    void runtime.dispose();
     throw error;
   }
 }

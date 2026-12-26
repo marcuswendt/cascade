@@ -2,11 +2,13 @@
  * A Feedback box gives the same values in Studio as in the runtime: one
  * document, cooked by both. How the box is scheduled is `loop-boxes.test.ts`.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Graph } from '@/nodes/Graph';
+import { registerDefinitionNodes } from '@/nodes/definition/DefinitionNode';
 import { initializeNodeLibraries } from '@/nodes/initializeLibraries';
 import { createRuntime } from '../packages/runtime/src/index.js';
+import type { DefinitionNodeRegistration } from '../packages/runtime/src/types.js';
 import { createNodeRuntimeHost } from '../packages/runtime/src/node.js';
 
 type Wire = [[string, number, string], [string, number, string]];
@@ -86,11 +88,14 @@ function cooksOf(graph: Graph, id: string): { count: number } {
   return counter;
 }
 
-/** Long enough for a box that marks itself stale to be caught cooking again. */
+/**
+ * Long enough for a box that marks itself stale to be caught cooking again.
+ * Never by `flush`, which is an explicit request and retries a failed node.
+ */
 const idle = async (graph: Graph) => {
   for (let turn = 0; turn < 5; turn++) {
-    await new Promise(resolve => setTimeout(resolve, 5));
-    await graph.scheduler.flush();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    await graph.scheduler.whenIdle();
   }
 };
 
@@ -331,5 +336,111 @@ describe('a Feedback box in Studio and in the runtime', () => {
     await cook(graph);
     expect(output(graph, 'inner', 'result')).toBe(7);
     expect(output(graph, 'innerPrevious', 'value')).toBe(7);
+  });
+
+  describe('failing and stopping', () => {
+    /** A body whose work the test decides, one call per step. */
+    let work: (value: number, signal: AbortSignal) => unknown = value => value + 1;
+    const probe = {
+      kind: 'definition-v1', moduleId: 'cascade.looptest.Probe',
+      definition: {
+        apiVersion: 1, runsOn: 'portable',
+        inputs: { value: { kind: 'data', type: 'float', default: 0 } },
+        outputs: { value: { kind: 'data', type: 'float' } },
+      },
+      loadExecute: async () => async ({ inputs, outputs, signal }: { inputs: { value: number }; outputs: { value: { set(value: unknown): void } }; signal: AbortSignal }) => {
+        outputs.value.set(await work(inputs.value, signal));
+      },
+    } as unknown as DefinitionNodeRegistration;
+    beforeAll(() => { registerDefinitionNodes([probe]); });
+    beforeEach(() => { work = value => value + 1; });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const probed = (): [Entry[], Wire[]] => [[
+      loop({ initial: 1, steps: 3 }, { history: 3 }),
+      within('previous', 'cascade.core.Previous'),
+      within('body', 'cascade.looptest.Probe'),
+      within('out', 'cascade.core.Output', { props: { outputIndex: 0 } }),
+    ], [wire('previous', 'value', 'body', 'value'), wire('body', 'value', 'out', 'input')]];
+    const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    it('shows a failure on the node that failed, once, and recovers', async () => {
+      const logged = quiet();
+      const graph = await open(...probed());
+      expect(output(graph, 'loop', 'result')).toBe(4);
+      const cooks = cooksOf(graph, 'loop');
+      work = value => { if (value === 2) throw new Error('no twos'); return value + 1; };
+      graph.getNode('body')!.markDirty();
+      await idle(graph);
+      // What the Viewer asks before it polls for another cook.
+      expect(graph.nodes.filter(node => node.isDirty && !node.hasSettledFailure)).toEqual([]);
+      expect(cooks.count).toBe(1);
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(graph.getNode('body')!.error?.message).toBe('failed on step 1: no twos');
+      expect(graph.getNode('loop')!.error?.message).toBe('body: failed on step 1: no twos');
+      expect(graph.getNode('previous')!.error).toBeNull();
+      expect(output(graph, 'loop', 'result')).toBe(4);
+      work = value => value + 2;
+      graph.getNode('body')!.markDirty();
+      await cook(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'result')).toBe(7);
+    });
+
+    it('publishes nothing from a cook that was superseded part way', async () => {
+      const graph = await open(...probed());
+      const before = outputs(graph);
+      const seen: unknown[] = [];
+      let entered = () => {};
+      const reached = new Promise<void>(resolve => { entered = resolve; });
+      let release = () => {};
+      const held = new Promise<void>(resolve => { release = resolve; });
+      let first = true;
+      work = async (value, signal) => {
+        if (first && value === 2) {
+          first = false;
+          entered();
+          await held;
+          seen.push(signal.aborted, outputs(graph));
+          return 100;
+        }
+        return value + 10;
+      };
+      edit(graph, 'loop', 'initial', 2);
+      const running = cook(graph);
+      await reached;
+      edit(graph, 'loop', 'initial', 5);
+      release();
+      await running;
+      await cook(graph);
+      expect(seen).toEqual([true, before]);
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'result')).toBe(35);
+      expect(output(graph, 'loop', 'history')).toEqual([15, 25, 35]);
+    });
+
+    it('limits each inner node, not the box around them', async () => {
+      const graph = await open(...probed());
+      graph.getNode('body')!.executionTimeout = 60;
+      const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+      work = async value => { await pause(30); return value + 1; };
+      edit(graph, 'loop', 'steps', 6);
+      await cook(graph);
+      expect(unsettled(graph)).toEqual([]);
+      expect(output(graph, 'loop', 'result')).toBe(7);
+
+      quiet();
+      const cooks = cooksOf(graph, 'loop');
+      work = () => new Promise(() => {});
+      graph.getNode('body')!.markDirty();
+      await pause(80);
+      await idle(graph);
+      // What the Viewer asks before it polls for another cook.
+      expect(graph.nodes.filter(node => node.isDirty && !node.hasSettledFailure)).toEqual([]);
+      expect(cooks.count).toBe(1);
+      expect(graph.getNode('body')!.error?.message).toBe('Node execution timeout after 60ms');
+      expect(graph.getNode('loop')!.error?.message).toContain('body');
+      expect(output(graph, 'loop', 'result')).toBe(7);
+    });
   });
 });

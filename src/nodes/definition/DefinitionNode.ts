@@ -131,6 +131,8 @@ export function attachDefinition(
   }
   attached.set(node, { registration, capabilities });
   const loops = container === 'feedback' || container === 'foreach';
+  // Each node inside has its own limit; the box takes as long as they do.
+  if (loops) node.executionTimeout = Infinity;
 
   for (const [name, input] of Object.entries(definition.inputs ?? {})) {
     if (input.kind === 'trigger') {
@@ -207,7 +209,10 @@ export function attachDefinition(
     // Runtime trigger branches are dormant until an event reaches them. Studio
     // must not turn loading or an ordinary cook into an implicit trigger.
     if (hasTriggerInputs && pendingTriggers.size === 0) return;
-    if (loops && graph) return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member));
+    if (loops && graph) {
+      const signal = node.cookSignal;
+      return (await import('./loopRunner.js')).cookLoopBox(node, graph, member => attached.get(member), signal);
+    }
     for (const name of definition.capabilities ?? []) {
       if (!capabilities[name]) {
         throw new Error(`${registration.moduleId} requires the Studio ${name} capability`);
