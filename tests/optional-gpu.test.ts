@@ -111,7 +111,7 @@ describe('an optional gpu in the runtime', () => {
       cooking--;
     } };
     const runtime = createRuntime({
-      host: createNodeRuntimeHost({ modules: { resolve: async () => null } }), nodes: [slow], execution: { concurrency: 4 },
+      host: createNodeRuntimeHost({ modules: { resolve: async () => null } }), nodes: [slow], concurrency: 4,
     });
     const nodes = ['a', 'b', 'c'].map((id) => ({ id, module: 'project.Slow' }));
     const graph = await runtime.load({ version: '0.2', nodes, connections: [] });
