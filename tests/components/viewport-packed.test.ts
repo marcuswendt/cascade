@@ -25,6 +25,10 @@ describe('the 3D view and packed copies', () => {
     expect(view.querySelector('.hud')?.textContent).not.toContain('packed');
   });
 
+  it('puts the message below the dots, so it cannot cover a single one', () => {
+    expect(show(packedGeometry()).querySelector('.undrawn')?.classList).toContain('below');
+  });
+
   it('keeps the view clear beside ordinary geometry and notes the copies in the corner', () => {
     const view = show(packedGeometry({ line: true }));
     expect(view.querySelector('.undrawn')).toBeNull();

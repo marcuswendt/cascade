@@ -468,7 +468,7 @@
     {/if}
   </div>
   {#if onlyUndrawn}
-    <div class="undrawn">
+    <div class="undrawn" class:below={packedNames !== ''}>
       {#if volumeCount > 0}
         <strong>{volumeNames}</strong>
         <span>Volumes are not drawn yet. Volume to Mesh turns one into a surface you can see.</span>
@@ -530,6 +530,11 @@
     font-size: 12px;
     color: var(--text-tertiary);
     pointer-events: none;
+  }
+  /* Fitting puts the dots round the middle, a single copy exactly there. */
+  .undrawn.below {
+    justify-content: flex-end;
+    padding-bottom: 72px;
   }
   .undrawn strong {
     font-weight: 500;
