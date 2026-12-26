@@ -41,8 +41,14 @@ describe('what a new node brings with it in Studio', () => {
 
     const second = graph.addNode('cascade.geo.Loop', { x: 0, y: 90 });
     addStartingNodes(graph, second, 'cascade.geo.Loop');
-    const at = (id: string) => graph.getNode(id)!.position;
-    expect(Math.abs(at(`${second.id}-piece`).x - at(piece).x)).toBeGreaterThanOrEqual(210);
+    // The first is a small group with a free row for a body node; the second goes below it, whole.
+    const from = (loop: string, id: string) => {
+      const [a, b] = [graph.getNode(loop)!.position, graph.getNode(id)!.position];
+      return [b.x - a.x, b.y - a.y];
+    };
+    expect([from(node.id, piece), from(node.id, end)]).toEqual([[-150, 90], [0, 270]]);
+    expect([from(second.id, `${second.id}-piece`), from(second.id, `${second.id}-end`)]).toEqual([[-150, 90], [0, 270]]);
+    expect(from(end, second.id)).toEqual([0, 90]);
     expect((graph.toJSON() as { nodes: unknown[] }).nodes).toHaveLength(7);
   });
 });

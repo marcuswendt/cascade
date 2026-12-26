@@ -8,19 +8,27 @@ import type { Graph } from '@/nodes/Graph';
 import type { Node } from '@/nodes/Node';
 import { ADDED, startingCompanions, startingContents, type StartingContents } from '../../packages/runtime/src/edit/startingContents.js';
 
-/** Room a node needs beside another, as in the CLI's layout. */
-const CLEAR = { x: 210, y: 120 };
+/** Nodes closer than this overlap, counting the name beside each. */
+const CLEAR = { x: 150, y: 70 };
+/** The canvas's own row (`placeNewNode`), and a column that clears a Loop Piece's name. */
+const SPACING = { x: 150, y: 90 };
 
 export function addStartingNodes(graph: Graph, added: Node, moduleId: string): void {
-  const beside = startingCompanions(moduleId);
+  const beside = startingCompanions(moduleId, SPACING);
   if (beside) {
     const others = graph.nodes.filter(node => node !== added && node.parent === added.parent);
-    const taken = (shift: number) => beside.nodes.some(({ position }) => others.some(({ position: at }) =>
-      Math.abs(at.x - added.position.x - shift - position.x) < CLEAR.x
-      && Math.abs(at.y - added.position.y - position.y) < CLEAR.y));
-    let shift = 0;
-    while (shift < 40 * CLEAR.x && taken(shift)) shift += CLEAR.x;
-    if (shift) added.position = { x: added.position.x + shift, y: added.position.y };
+    const xs = [0, ...beside.nodes.map(({ position }) => position.x)];
+    const ys = [0, ...beside.nodes.map(({ position }) => position.y)];
+    // The group's whole box, so no other node ends up between its nodes.
+    const taken = (down: number) => others.some(({ position }) => {
+      const x = position.x - added.position.x;
+      const y = position.y - added.position.y - down;
+      return x > Math.min(...xs) - CLEAR.x && x < Math.max(...xs) + CLEAR.x
+        && y > Math.min(...ys) - CLEAR.y && y < Math.max(...ys) + CLEAR.y;
+    });
+    let down = 0;
+    while (down < 64 * SPACING.y && taken(down)) down += SPACING.y;
+    if (down) added.position = { x: added.position.x, y: added.position.y + down };
     put(graph, added, beside, added.parent, added.position);
   }
   const contents = startingContents(moduleId);

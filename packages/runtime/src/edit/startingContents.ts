@@ -55,25 +55,29 @@ const FEEDBACK: StartingContents = {
 /** The suffix that stands for the added node itself, in `startingCompanions`. */
 export const ADDED = "";
 
-const LOOP: StartingContents = {
+/** The space between rows and columns where the nodes are put. The CLI's, unless Studio passes its own. */
+const SPACING: Point = { x: 260, y: 190 };
+
+const loop = ({ x, y }: Point): StartingContents => ({
   nodes: [
-    // To the left, so the wire that pairs Loop and Loop End neither runs behind it nor crosses the body's.
-    { suffix: "piece", module: "cascade.geo.LoopPiece", position: { x: -260, y: 190 } },
-    { suffix: "end", module: "cascade.geo.LoopEnd", position: { x: 0, y: 570 } },
+    // One row is left free for the first body node. The Piece is to the left, so the wire that
+    // pairs Loop and Loop End misses it and its name, and crosses no other wire.
+    { suffix: "piece", module: "cascade.geo.LoopPiece", position: { x: -x, y } },
+    { suffix: "end", module: "cascade.geo.LoopEnd", position: { x: 0, y: 3 * y } },
   ],
   wires: [
     { from: { suffix: ADDED, port: "loop", index: 0 }, to: { suffix: "piece", port: "loop", index: 0 } },
     { from: { suffix: "piece", port: "geometry", index: 0 }, to: { suffix: "end", port: "geometry", index: 0 } },
     { from: { suffix: ADDED, port: "loop", index: 0 }, to: { suffix: "end", port: "loop", index: 1 } },
   ],
-};
+});
 
 /**
  * The nodes added beside a new node of this module, on the same canvas, and
  * the wires that join them to it. Positions are offsets from the added node.
  */
-export function startingCompanions(moduleId: string): StartingContents | undefined {
-  return moduleId === "cascade.geo.Loop" ? LOOP : undefined;
+export function startingCompanions(moduleId: string, spacing = SPACING): StartingContents | undefined {
+  return moduleId === "cascade.geo.Loop" ? loop(spacing) : undefined;
 }
 
 /** The nodes and wires a new container of this module starts with, if any. */
