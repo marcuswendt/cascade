@@ -3,8 +3,8 @@
  * and no DOM here. Lines and dots are packed in `packLines.ts`.
  */
 import type { Color, Geometry } from '@cascade/contracts';
-import { DEFAULT_FILL, numericAttribute, surfaceFaces } from '@cascade/runtime/shade';
-import { triangulate } from './triangulate';
+import { DEFAULT_FILL, numericAttribute, surfaceFaces } from '../shade.js';
+import { triangulate } from './triangulate.js';
 
 export interface FacePack {
   /** Zero, or the middle of bounds far from it. Positions are kept from here, or large coordinates jitter. */

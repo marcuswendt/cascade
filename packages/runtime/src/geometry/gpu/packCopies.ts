@@ -4,9 +4,9 @@
  * say in the runtime. No GPU and no DOM here.
  */
 import { PRIMITIVE_KINDS, type Geometry } from '@cascade/contracts';
-import { copyOnlyPoints, holdsSolidShape, numericAttribute, surfaceFaces } from '@cascade/runtime/shade';
-import { packFaces, recentre, type FacePack } from './packFaces';
-import { packLines, SEGMENT_WORDS, type LinePack, type LineStyle } from './packLines';
+import { copyOnlyPoints, holdsSolidShape, numericAttribute, surfaceFaces } from '../shade.js';
+import { packFaces, recentre, type FacePack } from './packFaces.js';
+import { packLines, SEGMENT_WORDS, type LinePack, type LineStyle } from './packLines.js';
 
 /**
  * Words in a place: where the shape's x, y and z go and then its middle, three

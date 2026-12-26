@@ -20,7 +20,7 @@ const card = vi.hoisted(() => ({
   capabilities: {} as { gpu?: unknown },
 }));
 vi.mock('@/nodes/definition/projectDefinition', () => ({ studioCapabilities: card.capabilities }));
-vi.mock('@/editor/viewport/gpu/viewRenderer', () => {
+vi.mock('@cascade/runtime/draw-gpu', async (original) => {
   const upload = (kind: string) => () => {
     const mesh = { destroy: () => card.live.delete(mesh) };
     card.live.add(mesh);
@@ -28,6 +28,7 @@ vi.mock('@/editor/viewport/gpu/viewRenderer', () => {
     return mesh;
   };
   return {
+    ...(await original<object>()),
     createViewRenderer: async () => ({
       uploadFaces: upload('faces'),
       uploadLines: upload('lines'),

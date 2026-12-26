@@ -4,9 +4,9 @@
  * `render.ts`'s to say. No GPU and no DOM here.
  */
 import type { Color, Geometry } from '@cascade/contracts';
-import { plainLayer, type RenderOptions } from '@cascade/runtime/render';
-import { surfaceFaces } from '@cascade/runtime/shade';
-import { byte, recentre } from './packFaces';
+import { plainLayer, type RenderOptions } from '../render.js';
+import { surfaceFaces } from '../shade.js';
+import { byte, recentre } from './packFaces.js';
 
 export interface LinePack {
   /** As in `FacePack`. */

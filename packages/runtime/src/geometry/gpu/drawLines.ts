@@ -3,10 +3,10 @@
  * a dot being one of no length. Hidden pixel by pixel where a face is nearer
  * than the middle of the line, as `shade.ts` decides it.
  */
-import { BIAS, NEAR_W } from '@cascade/runtime/shade';
-import type { CopyGroup } from './packCopies';
-import { NO_POINT, SEGMENT_WORDS, type LinePack } from './packLines';
-import { ALONE, BUFFER, FRAGMENT, moveTo, SCENE, store, VERTEX, type Held } from './scene';
+import { BIAS, NEAR_W } from '../shade.js';
+import type { CopyGroup } from './packCopies.js';
+import { NO_POINT, SEGMENT_WORDS, type LinePack } from './packLines.js';
+import { ALONE, BUFFER, FRAGMENT, moveTo, SCENE, store, VERTEX, type Held } from './scene.js';
 
 /** Lines and dots to draw, at one place or at many. */
 export interface LineDraw extends Held {

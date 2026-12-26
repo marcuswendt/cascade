@@ -1,7 +1,7 @@
 import type { Color, Geometry } from '@cascade/contracts';
 import { describe, expect, it } from 'vitest';
-import { packFaces, type FacePack } from '../src/editor/viewport/gpu/packFaces';
-import { triangulate } from '../src/editor/viewport/gpu/triangulate';
+import { packFaces, type FacePack } from '../packages/runtime/src/geometry/gpu/packFaces';
+import { triangulate } from '../packages/runtime/src/geometry/gpu/triangulate';
 import { cube, faces, grey, random, sphere, type V } from './fixtures/viewport-gpu-shapes';
 
 type P = readonly [number, number];

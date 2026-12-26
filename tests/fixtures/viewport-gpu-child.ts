@@ -1,10 +1,10 @@
 import { createCanvas } from '@napi-rs/canvas';
 import type { Camera, Geometry } from '@cascade/contracts';
 import { createDawnGpuHost } from '../../src/cli/headlessGpu';
-import { packFaces } from '../../src/editor/viewport/gpu/packFaces';
-import { isSolid, packCopies, packShape } from '../../src/editor/viewport/gpu/packCopies';
-import { packLines, type LineStyle } from '../../src/editor/viewport/gpu/packLines';
-import { createViewRenderer, type ViewLayer } from '../../src/editor/viewport/gpu/viewRenderer';
+import { packFaces } from '../../packages/runtime/src/geometry/gpu/packFaces';
+import { isSolid, packCopies, packShape } from '../../packages/runtime/src/geometry/gpu/packCopies';
+import { packLines, type LineStyle } from '../../packages/runtime/src/geometry/gpu/packLines';
+import { createViewRenderer, type ViewLayer } from '../../packages/runtime/src/geometry/gpu/viewRenderer';
 import { boxOf } from '../../src/editor/viewport/packedDraw';
 import { gridGeometry } from '../../src/editor/viewport/grid';
 import { defaultView, viewCameraFor, worldPerPixel, type ViewState } from '../../src/editor/viewport/viewCamera';

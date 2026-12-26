@@ -2,10 +2,10 @@
  * Shaded faces: flat, one light fixed to the camera, nearest wins with no
  * see-through.
  */
-import { NEAR_W } from '@cascade/runtime/shade';
-import type { CopyGroup } from './packCopies';
-import type { FacePack } from './packFaces';
-import { ALONE, BUFFER, moveTo, SCENE, store, VERTEX, type Held } from './scene';
+import { NEAR_W } from '../shade.js';
+import type { CopyGroup } from './packCopies.js';
+import type { FacePack } from './packFaces.js';
+import { ALONE, BUFFER, moveTo, SCENE, store, VERTEX, type Held } from './scene.js';
 
 /** Faces to draw, at one place or at many. */
 export interface FaceDraw extends Held {

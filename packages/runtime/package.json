@@ -29,6 +29,10 @@
       "types": "./dist/geometry/shade.d.ts",
       "default": "./dist/geometry/shade.js"
     },
+    "./draw-gpu": {
+      "types": "./dist/geometry/gpu/index.d.ts",
+      "default": "./dist/geometry/gpu/index.js"
+    },
     "./scene": {
       "types": "./dist/scene/index.d.ts",
       "default": "./dist/scene/index.js"

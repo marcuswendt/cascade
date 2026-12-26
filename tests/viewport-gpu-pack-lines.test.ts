@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_POINT, packLines, SEGMENT_WORDS } from '../src/editor/viewport/gpu/packLines';
+import { NO_POINT, packLines, SEGMENT_WORDS } from '../packages/runtime/src/geometry/gpu/packLines';
 import { cube, strokes, type V } from './fixtures/viewport-gpu-shapes';
 
 const style = { stroke: [1, 1, 1, 1], strokeWidth: 2, pointRadius: 1.5, drawPoints: true } as const;

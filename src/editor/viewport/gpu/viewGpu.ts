@@ -7,13 +7,13 @@
  * browser's local storage, keeps it there.
  */
 import type { Camera, Geometry } from '@cascade/contracts';
+import {
+  createViewRenderer, isSolid, packCopies, packFaces, packLines, packShape,
+  type LineStyle, type ShapeFacts, type ShapeMesh, type ShapePack, type ViewLayer,
+} from '@cascade/runtime/draw-gpu';
 import { surfaceFaces } from '@cascade/runtime/shade';
 import { studioCapabilities } from '@/nodes/definition/projectDefinition';
 import type { GpuHost } from '../../../../packages/runtime/src/gpu.js';
-import { isSolid, packCopies, packShape, type ShapeFacts, type ShapePack } from './packCopies';
-import { packFaces } from './packFaces';
-import { type LineStyle, packLines } from './packLines';
-import { createViewRenderer, type ShapeMesh, type ViewLayer } from './viewRenderer';
 
 interface ViewScene {
   /** Its resolution is the size of the picture. */

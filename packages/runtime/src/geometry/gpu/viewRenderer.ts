@@ -1,5 +1,5 @@
 /**
- * Studio's 3D view on the graphics card, matching the picture `render.ts` and
+ * A scene drawn on the graphics card, matching the picture `render.ts` and
  * `shade.ts` make. It takes a device and a texture to draw to, and knows
  * nothing of the DOM. The picture is premultiplied, over nothing.
  *
@@ -7,14 +7,14 @@
  * layer's lines and dots are drawn over them, hidden where a face is nearer.
  */
 import type { Camera } from '@cascade/contracts';
-import { projectionMatrix, viewMatrix } from '@cascade/runtime/camera';
-import { AMBIENT, LIGHT, SUPERSAMPLE_LIMIT } from '@cascade/runtime/shade';
-import { createFacePass, type FaceDraw, type FaceMesh } from './drawFaces';
-import { createLinePass, type LineDraw, type LineMesh } from './drawLines';
-import type { CopyPack } from './packCopies';
-import type { FacePack } from './packFaces';
-import type { LinePack } from './packLines';
-import { BUFFER, FRAGMENT, SCENE_BYTES, store, UNMOVED, VERTEX, type Held } from './scene';
+import { projectionMatrix, viewMatrix } from '../../camera/index.js';
+import { AMBIENT, LIGHT, SUPERSAMPLE_LIMIT } from '../shade.js';
+import { createFacePass, type FaceDraw, type FaceMesh } from './drawFaces.js';
+import { createLinePass, type LineDraw, type LineMesh } from './drawLines.js';
+import type { CopyPack } from './packCopies.js';
+import type { FacePack } from './packFaces.js';
+import type { LinePack } from './packLines.js';
+import { BUFFER, FRAGMENT, SCENE_BYTES, store, UNMOVED, VERTEX, type Held } from './scene.js';
 
 /** One geometry of the scene. The grid is one like any other, and goes first. */
 export interface ViewLayer {
