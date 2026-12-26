@@ -430,6 +430,7 @@ test("feedback clears transient carried state when a child throws", async () => 
   throwCalls = 0;
   const failed = await graph.run();
   assert.equal(failed.status, "failed");
+  assert.equal(failed.diagnostics[0].path, "body");
   // White-box by design: the leak is transient runtime state and has no public
   // value surface. A failed loop must not remain registered as live.
   assert.equal(graph.feedbackState.size, 0);

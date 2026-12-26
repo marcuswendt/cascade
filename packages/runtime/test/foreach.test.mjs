@@ -405,6 +405,7 @@ test("a failing node is named with its piece index (trap 8)", async () => {
   const { run } = await runGraph(doc);
   assert.equal(run.status, "failed");
   assert.match(run.diagnostics[0].message, /boom failed on piece 1: test piece failure/);
+  assert.equal(run.diagnostics[0].path, "boom");
 });
 
 test("an error from a box inside a box names the inner node once (trap 8)", async () => {
@@ -433,6 +434,7 @@ test("an error from a box inside a box names the inner node once (trap 8)", asyn
   assert.match(message, /boom failed on piece 1: test piece failure/);
   assert.equal(message.match(/boom/g).length, 1, message);
   assert.doesNotMatch(message, /outer|outerPiece/);
+  assert.equal(run.diagnostics[0].path, "boom");
 });
 
 test("nested boxes: a box inside a box gives each outer piece its own inner result", async () => {

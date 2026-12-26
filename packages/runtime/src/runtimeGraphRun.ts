@@ -11,7 +11,7 @@ import { MutableAbortSignal } from "./runtimeAbort.js";
 import { isRemote } from "./runtimePreflight.js";
 import type { QueuedTrigger, RuntimeNode } from "./runtimeTypes.js";
 import { cooksAlone, graphDependencies, topological } from "./runtimeTopology.js";
-import { RuntimeGraphCook } from "./runtimeGraphCook.js";
+import { LoopPassError, RuntimeGraphCook } from "./runtimeGraphCook.js";
 
 export abstract class RuntimeGraphRun extends RuntimeGraphCook {
 
@@ -197,6 +197,8 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
         phase: "run",
         code: "runtime/execution-failed",
         message: error instanceof Error ? error.message : String(error),
+        // The message names a loop's failing node in words; a host marks the node by this id.
+        ...(error instanceof LoopPassError ? { path: error.nodeId } : {}),
       };
       runDiagnostics.push(diagnostic);
       this.diagnostics.push(diagnostic);

@@ -37,9 +37,10 @@ declare function setTimeout(handler: () => void, ms: number): unknown;
 /**
  * A node's failure inside a loop pass, naming that node and the piece or step
  * it failed on. Only the innermost node names itself: a loop inside a loop
- * passes the error up unchanged rather than wrapping it again.
+ * passes the error up unchanged rather than wrapping it again. The run puts
+ * `nodeId` on its diagnostic as `path`.
  */
-class LoopPassError extends Error {
+export class LoopPassError extends Error {
   readonly nodeId: string;
   constructor(message: string, nodeId: string, cause: unknown) {
     super(message);
