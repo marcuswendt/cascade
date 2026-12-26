@@ -82,6 +82,9 @@ export function smoothVolume(geometry: Geometry, { radius = 0.1, name = "" }: Sm
   });
 }
 
+/** More than reading the surface as flat pieces can put a distance out by, in voxels. */
+const RIPPLE = 0.3;
+
 /**
  * Beside the surface, the distance a smooth field gives by its own slope.
  * Measuring again reads the surface as flat pieces, which shows as ripples in
@@ -98,8 +101,9 @@ export function keepSurface({ data, size: [a, b, c] }: DistanceGrid, soft: Float
         if (right?.[at]) data[at] = soft[at]!;
         if (right?.[at] || !sloped) continue;
         const slope = Math.hypot(...steps.map((step) => (soft[at + step]! - soft[at - step]!) / 2));
-        // Where the field hardly slopes, two surfaces meet and the measured distance is the better one.
-        if (slope > 0.3) data[at] = soft[at]! / slope;
+        // Where two surfaces meet the field hardly slopes, and the measured distance is the better one.
+        const value = soft[at]! / slope;
+        if (slope > 0.3 && Math.abs(value) < 1.5 + RIPPLE) data[at] = value;
       }
 }
 
