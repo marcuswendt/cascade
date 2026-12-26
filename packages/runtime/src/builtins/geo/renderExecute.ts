@@ -54,7 +54,7 @@ let warnedUnlit = false;
 function warnUnlit(): void {
   if (warnedUnlit) return;
   warnedUnlit = true;
-  warn("cascade.geo.Render ignored the scene's lights: only solid faces drawn on a graphics card are lit.");
+  warn("cascade.geo.Render ignored the scene's lights and materials: only solid faces drawn on a graphics card are lit.");
 }
 
 function warn(message: string): void {

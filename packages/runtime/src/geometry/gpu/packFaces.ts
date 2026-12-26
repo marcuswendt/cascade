@@ -4,6 +4,7 @@
  */
 import type { Color, Geometry } from '@cascade/contracts';
 import { DEFAULT_FILL, numericAttribute, surfaceFaces } from '../shade.js';
+import { cornerNormals, materialWriter } from './materials.js';
 import { triangulate } from './triangulate.js';
 
 export interface FacePack {
@@ -22,12 +23,16 @@ export interface FacePack {
   normals?: Float32Array;
   /** Four for each triangle, in place of the 8-bit colour, where one is brighter than 1. */
   colours?: Float32Array;
+  /** Four words for each triangle, where the primitives have a material. Only seen under lights. */
+  materials?: Uint32Array;
+  /** A normal for each corner of each triangle, where the geometry has `N`. Only seen under lights. */
+  corners?: Uint32Array;
 }
 
 export const byte = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
 
-/** Undefined where nothing is shaded: the software renderer's own test decides. */
-export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FacePack | undefined {
+/** Undefined where nothing is shaded: the software renderer's own test decides. Without `lit` it leaves out what only lights show. */
+export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL, lit = true): FacePack | undefined {
   const position = geometry.point.P;
   if (!position || position.storage === 'string' || position.size < 3) return undefined;
   const surface = surfaceFaces(geometry);
@@ -49,6 +54,9 @@ export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FaceP
   const triangles = new Uint32Array(count * 4);
   const normals = most > 3 ? new Float32Array(count * 3) : undefined;
   const colours = bright ? new Float32Array(count * 4) : undefined;
+  const materials = lit ? materialWriter(geometry, count) : undefined;
+  const normalOf = lit ? cornerNormals(geometry) : undefined;
+  const cornerBits = normalOf && new Uint32Array(count * 3);
 
   const polygon = new Polygon(position.data as ArrayLike<number>, position.size, most);
   const own = fill as unknown as readonly number[];
@@ -69,8 +77,12 @@ export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FaceP
     }
     for (let piece = 0; piece < corners - 2; piece += 1) {
       const to = written * 4;
-      for (let i = 0; i < 3; i += 1)
-        triangles[to + i] = vertexPoints[start + (corners > 3 ? polygon.pieces[piece * 3 + i]! : i)]!;
+      for (let i = 0; i < 3; i += 1) {
+        const corner = start + (corners > 3 ? polygon.pieces[piece * 3 + i]! : i);
+        triangles[to + i] = vertexPoints[corner]!;
+        if (cornerBits) cornerBits[written * 3 + i] = normalOf!(corner);
+      }
+      materials?.write(face, written);
       triangles[to + 3] = colour;
       if (normals) {
         normals[written * 3] = polygon.nx;
@@ -89,6 +101,8 @@ export function packFaces(geometry: Geometry, fill: Color = DEFAULT_FILL): FaceP
     triangles: triangles.subarray(0, written * 4),
     normals: normals?.subarray(0, written * 3),
     colours: colours?.subarray(0, written * 4),
+    materials: materials?.data.subarray(0, written * 4),
+    corners: cornerBits?.subarray(0, written * 3),
   };
 }
 

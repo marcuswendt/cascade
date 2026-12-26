@@ -1,9 +1,11 @@
 /**
  * Shaded faces: flat, lit by one light fixed to the camera or, when the scene has
- * lights, by those alone (`lights.ts`). Nearest wins with no see-through.
+ * lights, by those alone (`lights.ts`), smooth where the geometry has `N`
+ * and as its material says (`materials.ts`). Nearest wins with no see-through.
  */
 import { NEAR_W } from '../shade.js';
 import { LIT } from './lights.js';
+import { MATERIAL } from './materials.js';
 import type { CopyGroup } from './packCopies.js';
 import type { FacePack } from './packFaces.js';
 import { ALONE, BUFFER, moveTo, SCENE, store, VERTEX, type Held } from './scene.js';
@@ -21,17 +23,20 @@ export interface FaceDraw extends Held {
 /** One geometry's faces on the card, drawn where they are. */
 export interface FaceMesh extends FaceDraw {
   /** The same faces at the places of a group. Goes with its own `destroy`, and before the mesh. */
-  at(places: GPUBuffer, group: CopyGroup, pack: FaceDraw['pack']): FaceDraw;
+  at(places: GPUBuffer, group: CopyGroup, pack: FaceDraw['pack'], materials?: GPUBuffer): FaceDraw;
 }
 
 const FACES = /* wgsl */ `${SCENE}
-struct Mesh { view: mat4x4f, normals: u32, colours: u32, coloured: u32 }
+struct Mesh { view: mat4x4f, normals: u32, colours: u32, coloured: u32, corners: u32, materials: u32, given: u32 }
 @group(1) @binding(0) var<uniform> mesh: Mesh;
 @group(1) @binding(1) var<storage> positions: array<f32>;
 @group(1) @binding(2) var<storage> triangles: array<vec4u>;
 @group(1) @binding(3) var<storage> normals: array<f32>;
 @group(1) @binding(4) var<storage> colours: array<vec4f>;
 @group(1) @binding(5) var<storage> places: array<Place>;
+@group(1) @binding(6) var<storage> corners: array<u32>;
+@group(1) @binding(7) var<storage> materials: array<vec4u>;
+@group(1) @binding(8) var<storage> placeMaterials: array<vec4u>;
 
 // Without lights the colour is the finished one. With them it is the face's own,
 // and each sample is lit where it is.
@@ -40,6 +45,10 @@ struct Varying {
   @location(0) @interpolate(flat) colour: vec4f,
   @location(1) @interpolate(flat) normal: vec3f,
   @location(2) place: vec3f,
+  @location(3) smoothed: vec3f,
+  // Rough, metallic, and 1 where the normal is the smoothed one.
+  @location(4) @interpolate(flat) surface: vec3f,
+  @location(5) @interpolate(flat) glow: vec3f,
 }
 
 fn position(point: u32) -> vec3f {
@@ -77,7 +86,7 @@ fn shade(normal: vec3f, base: vec3f) -> vec3f {
   let light = scene.ambient + (1 - scene.ambient) * max(0.0, dot(normal, scene.headlight.xyz));
   return round(clamp(base * light, vec3f(0), vec3f(1)) * 255) / 255;
 }
-
+${MATERIAL}
 @vertex fn vertex(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> Varying {
   let place = places[copy];
   let triangle = index / 3;
@@ -100,23 +109,40 @@ fn shade(normal: vec3f, base: vec3f) -> vec3f {
   out.at = toClip(corner);
   out.normal = normal;
   out.place = corner;
-  if (scene.lampCount > 0) { out.colour = vec4f(base.rgb, alpha); }
-  else { out.colour = vec4f(shade(normal, base.rgb) * alpha, alpha); }
+  if (scene.lampCount == 0) {
+    out.colour = vec4f(shade(normal, base.rgb) * alpha, alpha);
+    return out;
+  }
+  out.colour = vec4f(base.rgb, alpha);
+  if (mesh.corners == 1) { out.smoothed = smoothNormal(corners[index], place, mesh.view, normal); }
+  // Matte, no metal, no glow.
+  var made = vec4u(0, 0, 0, 0xffff);
+  if (mesh.materials == 1) { made = materials[triangle]; }
+  if (mesh.given != 0) {
+    let own = placeMaterials[copy];
+    if ((mesh.given & 1) != 0) { made.w = (made.w & 0xffff0000) | (own.w & 0xffff); }
+    if ((mesh.given & 2) != 0) { made.w = (made.w & 0xffff) | (own.w & 0xffff0000); }
+    if ((mesh.given & 4) != 0) { made = vec4u(own.xyz, made.w); }
+  }
+  out.surface = vec3f(unpack2x16unorm(made.w), f32(mesh.corners));
+  out.glow = bitcast<vec3f>(made.xyz);
   return out;
 }
 ${LIT}
 @fragment fn fragment(in: Varying) -> @location(0) vec4f {
   if (scene.lampCount == 0) { return in.colour * scene.opacity; }
-  return vec4f(lit(in.colour.rgb, in.normal, in.place) * in.colour.a, in.colour.a) * scene.opacity;
+  var normal = in.normal;
+  if (in.surface.z == 1) { normal = unit(in.smoothed); }
+  return vec4f(lit(in.colour.rgb, normal, in.place, in.surface.xy, in.glow) * in.colour.a, in.colour.a) * scene.opacity;
 }
 `;
 
-const MESH_BYTES = 80;
+const MESH_BYTES = 96;
 
 /** `unmoved` holds the one place of what is no copy. */
 export async function createFacePass(device: GPUDevice, sceneLayout: GPUBindGroupLayout, unmoved: GPUBuffer) {
   const layout = device.createBindGroupLayout({
-    entries: [0, 1, 2, 3, 4, 5].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: binding === 0 ? 'uniform' : 'read-only-storage' } })),
+    entries: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: binding === 0 ? 'uniform' : 'read-only-storage' } })),
   });
   const module = device.createShaderModule({ code: FACES });
   const pipeline = await device.createRenderPipelineAsync({
@@ -129,19 +155,25 @@ export async function createFacePass(device: GPUDevice, sceneLayout: GPUBindGrou
   const nothing = device.createBuffer({ size: 16, usage: BUFFER.STORAGE });
 
   return {
-    upload({ origin, radius, positions, triangles, normals, colours }: FacePack): FaceMesh {
-      const own = [store(device, positions), store(device, triangles), ...(normals ? [store(device, normals)] : []), ...(colours ? [store(device, colours)] : [])];
-      const bound = [own[0]!, own[1]!, normals ? own[2]! : nothing, colours ? own[own.length - 1]! : nothing];
-      const at: FaceMesh['at'] = (places, { first, count, coloured }, pack) => {
+    upload({ origin, radius, positions, triangles, normals, colours, corners, materials }: FacePack): FaceMesh {
+      const own: GPUBuffer[] = [];
+      const kept = (data: Float32Array | Uint32Array | undefined): GPUBuffer => {
+        if (!data) return nothing;
+        own.push(store(device, data));
+        return own[own.length - 1]!;
+      };
+      const bound = [positions, triangles, normals, colours].map(kept);
+      const surface = [corners, materials].map(kept);
+      const at: FaceMesh['at'] = (places, { first, count, coloured, materials: given = 0 }, pack, placeMaterials = nothing) => {
         const uniform = device.createBuffer({ size: MESH_BYTES, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
-        device.queue.writeBuffer(uniform, 64, new Uint32Array([normals ? 1 : 0, colours ? 1 : 0, coloured ? 1 : 0]));
+        device.queue.writeBuffer(uniform, 64, new Uint32Array([normals ? 1 : 0, colours ? 1 : 0, coloured ? 1 : 0, corners ? 1 : 0, materials ? 1 : 0, given]));
         return {
           pack,
           corners: (triangles.length / 4) * 3,
           first,
           count,
           uniform,
-          bind: device.createBindGroup({ layout, entries: [uniform, ...bound, places].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
+          bind: device.createBindGroup({ layout, entries: [uniform, ...bound, places, ...surface, placeMaterials].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
           bytes: uniform.size,
           destroy: () => uniform.destroy(),
         };

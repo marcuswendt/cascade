@@ -5,7 +5,10 @@
  * Houdini's `/obj/hlight` with No Attenuation: a light is as strong at any
  * distance, and `intensity` doubles with each stop of `exposure`. Faces are
  * Lambert, lit in linear light, so one distant light of intensity 1 straight at a
- * face shows its own colour. A spot has a hard edge at half its cone angle.
+ * face shows its own colour. `Ce` is added.
+ * Below rough 1 a face has a highlight (GGX; 0.04 head on, a metal its own colour),
+ * and a metal has nothing else. With no surroundings to mirror, a smooth metal is
+ * dark away from its highlights, save under an ambient light. A spot has a hard edge at half its cone angle.
  * Nothing casts a shadow.
  */
 import { LIGHT_DEFAULTS, MAX_LIGHTS, type Light } from '@cascade/contracts';
@@ -23,21 +26,43 @@ fn toLinear(c: vec3f) -> vec3f {
 fn toSrgb(c: vec3f) -> vec3f {
   return select(1.055 * pow(c, vec3f(1 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
 }
-/** A face of colour \`base\` at a place in view space, under the scene's lights. */
-fn lit(base: vec3f, normal: vec3f, at: vec3f) -> vec3f {
+/** GGX with Smith's shadowing, times pi as the matte part is. Nothing where rough is 1 and metallic 0. */
+fn highlight(colour: vec3f, normal: vec3f, towards: vec3f, eye: vec3f, surface: vec2f) -> vec3f {
+  let gloss = 1 - surface.x;
+  let edge = max(gloss, surface.y);
+  if (edge == 0) { return vec3f(0); }
+  let across = unit(towards + eye);
+  let nl = max(0.0, dot(normal, towards));
+  let nv = max(1e-3, abs(dot(normal, eye)));
+  let nh = clamp(dot(normal, across), 0, 1);
+  // Never a perfect mirror, whose highlight would be smaller than a sample.
+  let a = pow(max(0.045, surface.x), 2);
+  let a2 = a * a;
+  let spread = nh * nh * (a2 - 1) + 1;
+  let hidden = nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2);
+  let head = mix(vec3f(0.04 * gloss), colour, surface.y);
+  let fresnel = head + max(vec3f(0), vec3f(edge) - head) * pow(1 - clamp(dot(eye, across), 0, 1), 5);
+  return fresnel * (a2 / (spread * spread) * 0.5 * nl / max(hidden, 1e-6));
+}
+/** A face of colour \`base\` at a place in view space, under the scene's lights. \`surface\` is rough, metallic. */
+fn lit(base: vec3f, normal: vec3f, at: vec3f, surface: vec2f, glow: vec3f) -> vec3f {
+  let colour = toLinear(base);
+  let eye = select(vec3f(0, 0, 1), unit(-at), scene.perspective == 1);
   var sum = vec3f(0);
+  var shine = vec3f(0);
   for (var i = 0u; i < scene.lampCount; i++) {
     let lamp = scene.lamps[i];
     let kind = u32(lamp.at.w);
-    if (kind == ${KINDS.ambient}) { sum += lamp.colour.rgb; continue; }
+    if (kind == ${KINDS.ambient}) { sum += lamp.colour.rgb; shine += lamp.colour.rgb * colour * surface.y; continue; }
     var towards = lamp.at.xyz;
     if (kind != ${KINDS.distant}) {
       towards = unit(lamp.at.xyz - at);
       if (kind == ${KINDS.spot} && dot(-towards, lamp.aim.xyz) < lamp.colour.w) { continue; }
     }
     sum += lamp.colour.rgb * max(0.0, dot(normal, towards));
+    shine += lamp.colour.rgb * highlight(colour, normal, towards, eye, surface);
   }
-  return round(toSrgb(clamp(toLinear(base) * sum, vec3f(0), vec3f(1))) * 255) / 255;
+  return round(toSrgb(clamp(colour * sum * (1 - surface.y) + shine + toLinear(glow), vec3f(0), vec3f(1))) * 255) / 255;
 }
 `;
 

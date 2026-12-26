@@ -30,7 +30,7 @@ export class SceneCanvases {
       if (onCard) return onCard;
       if (scene.lights.length > 0 && !this.warnedUnlit) {
         this.warnedUnlit = true;
-        console.warn("Cascade ignored the scene's lights: only solid faces drawn on a graphics card are lit.");
+        console.warn("Cascade ignored the scene's lights and materials: only solid faces drawn on a graphics card are lit.");
       }
       return renderSceneCanvas(hostDocument, scene, width, height, stroke);
     });

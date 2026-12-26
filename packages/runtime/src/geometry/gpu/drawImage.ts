@@ -56,7 +56,7 @@ export async function createImageRenderer(device: GPUDevice): Promise<ImageRende
 
       // A canvas ignores a width of 0 and keeps the 1 it starts with.
       const style: LineStyle = { ...options, strokeWidth: options.strokeWidth > 0 ? options.strokeWidth : 1 };
-      const packed = geometry.map((one) => pack(one, style, options.fill));
+      const packed = geometry.map((one) => pack(one, style, options.fill, !!options.lights?.length));
       refuseTooLarge(packed, Math.min(maxBufferSize, maxStorageBufferBindingSize));
 
       const held: { destroy(): void }[] = [];
@@ -111,11 +111,11 @@ async function scoped<T>(device: GPUDevice, work: () => T): Promise<Awaited<T>> 
   return done;
 }
 
-function pack(geometry: Geometry, style: LineStyle, fill?: Color): Packed {
-  if (!geometry.packed) return { faces: packFaces(geometry, fill), lines: packLines(geometry, style) };
-  const shapes = geometry.packed.shapes.map((shape) => packShape(shape, isSolid(geometry), style, fill));
-  const copies = packCopies(geometry, shapes.map(({ facts }) => facts), style);
-  return { ...(copies.rest && pack(copies.rest, style, fill)), copies: { pack: copies, shapes } };
+function pack(geometry: Geometry, style: LineStyle, fill: Color | undefined, lit: boolean): Packed {
+  if (!geometry.packed) return { faces: packFaces(geometry, fill, lit), lines: packLines(geometry, style) };
+  const shapes = geometry.packed.shapes.map((shape) => packShape(shape, isSolid(geometry), style, fill, lit));
+  const copies = packCopies(geometry, shapes.map(({ facts }) => facts), style, lit);
+  return { ...(copies.rest && pack(copies.rest, style, fill, lit)), copies: { pack: copies, shapes } };
 }
 
 function refuseTooLarge(packed: readonly Packed[], limit: number): void {

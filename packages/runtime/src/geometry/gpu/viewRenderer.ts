@@ -96,21 +96,22 @@ export async function createViewRenderer(device: GPUDevice, format: GPUTextureFo
     uploadFaces: faces.upload,
     uploadLines: lines.upload,
 
-    uploadCopies({ origin, radius, places, groups }, shapes) {
+    uploadCopies({ origin, radius, places, groups, materials }, shapes) {
       const buffer = store(device, places);
+      const made = materials && store(device, materials);
       const draws: ViewLayer[] = [];
       const dots: ViewLayer[] = [];
       for (const group of groups) {
         const { faces, lines } = shapes[group.shape]!;
         const strokes = lines?.at(buffer, group, origin);
-        draws.push({ faces: faces?.at(buffer, group, { origin, radius }), lines: strokes?.lines });
+        draws.push({ faces: faces?.at(buffer, group, { origin, radius }, made), lines: strokes?.lines });
         if (strokes?.dots) dots.push({ lines: strokes.dots });
       }
       draws.push(...dots);
-      const held = [buffer, ...draws.flatMap((draw) => [draw.faces ?? [], draw.lines ?? []].flat())];
+      const held = [buffer, ...(made ? [made] : []), ...draws.flatMap((draw) => [draw.faces ?? [], draw.lines ?? []].flat())];
       return {
         draws,
-        bytes: buffer.size + draws.reduce((sum, draw) => sum + (draw.faces?.bytes ?? 0) + (draw.lines?.bytes ?? 0), 0),
+        bytes: buffer.size + (made?.size ?? 0) + draws.reduce((sum, draw) => sum + (draw.faces?.bytes ?? 0) + (draw.lines?.bytes ?? 0), 0),
         destroy: () => held.forEach((one) => one.destroy()),
       };
     },

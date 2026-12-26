@@ -3,8 +3,9 @@
  * a place for every copy. Which colour and width a copy has is `copies.ts`'s to
  * say in the runtime. No GPU and no DOM here.
  */
-import { PRIMITIVE_KINDS, type Color, type Geometry } from '@cascade/contracts';
+import { isStringAttribute, PRIMITIVE_KINDS, type AnyAttribute, type AttributeSet, type Color, type Geometry } from '@cascade/contracts';
 import { copyOnlyPoints, holdsSolidShape, numericAttribute, surfaceFaces } from '../shade.js';
+import { MATERIAL_NAMES, materialsOf, materialWriter } from './materials.js';
 import { packFaces, recentre, type FacePack } from './packFaces.js';
 import { packLines, SEGMENT_WORDS, type LinePack, type LineStyle } from './packLines.js';
 
@@ -41,6 +42,8 @@ export interface CopyGroup {
   count: number;
   /** The copy's colour is used, the shape having none. */
   coloured: boolean;
+  /** Bits of `MATERIAL_NAMES`: what the copies give, the shape having none. */
+  materials?: number;
 }
 
 export interface CopyPack {
@@ -48,6 +51,8 @@ export interface CopyPack {
   origin: readonly [number, number, number];
   radius: number;
   places: Float32Array;
+  /** The copies' own materials, four words each in the order of `places`, where they have any. */
+  materials?: Uint32Array;
   groups: readonly CopyGroup[];
   /** What the geometry holds besides copies, to be packed as an ordinary one. */
   rest?: Geometry;
@@ -68,12 +73,12 @@ function spatial(geometry: Geometry): Geometry {
     wide[point * 3] = from[point * 2]!;
     wide[point * 3 + 1] = from[point * 2 + 1]!;
   }
-  return { ...geometry, point: { P: { storage: 'f64', size: 3, data: wide } } } as Geometry;
+  return { ...geometry, point: { ...(geometry.point.N && { N: geometry.point.N }), P: { storage: 'f64', size: 3, data: wide } } } as Geometry;
 }
 
-export function packShape(shape: Geometry, solid: boolean, style: LineStyle, fill?: Color): ShapePack {
+export function packShape(shape: Geometry, solid: boolean, style: LineStyle, fill?: Color, lit?: boolean): ShapePack {
   const posed = solid ? spatial(shape) : shape;
-  const faces = packFaces(posed, fill);
+  const faces = packFaces(posed, fill, lit);
   const lines = packLines(posed, style, true);
   const strokes = lines?.strokes ?? 0;
   return {
@@ -90,7 +95,7 @@ export function packShape(shape: Geometry, solid: boolean, style: LineStyle, fil
 }
 
 /** `about` is of the geometry's own shapes, in its order. */
-export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], style: LineStyle): CopyPack {
+export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], style: LineStyle, lit = true): CopyPack {
   const { transforms, shape: shapeOf, shapes: held } = geometry.packed!;
   const { kinds, offsets, vertexPoints } = geometry.topology;
   const { data: raw, size } = geometry.point.P!;
@@ -107,12 +112,16 @@ export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], sty
   const hasColour = !!colours || used.some((shape) => shape.primitive.Cd);
   const hasWidth = !!widths || used.some((shape) => shape.primitive.width);
 
+  // A name a shape has is the shape's to say, as `unpack` has it.
+  const given = lit ? materialsOf(geometry) : 0;
+  const materials = given ? materialWriter(geometry, count) : undefined;
+
   const groups: CopyGroup[] = [];
   const next = new Uint32Array(held.length);
   let first = 0;
   held.forEach((shape, index) => {
     next[index] = first;
-    if (counts[index]! > 0) groups.push({ shape: index, first, count: counts[index]!, coloured: hasColour && !shape.primitive.Cd });
+    if (counts[index]! > 0) groups.push({ shape: index, first, count: counts[index]!, coloured: hasColour && !shape.primitive.Cd, ...(given && { materials: given & ~materialsOf(shape) }) });
     first += counts[index]!;
   });
 
@@ -162,6 +171,7 @@ export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], sty
       words[at + 12] = half(colours.data[own]!) | (half(colours.data[own + 1]!) << 16);
       words[at + 13] = half(colours.data[own + 2]!) | (half(colours.data[own + 3]!) << 16);
     }
+    materials?.write(primitive, to);
     const width = ownWidths ? wide : inForce(asked(primitive));
     places[at + 14] = width;
     if (strokes) wide = ownWidths ? lastWidth || wide : width;
@@ -171,7 +181,7 @@ export function packCopies(geometry: Geometry, about: readonly ShapeFacts[], sty
   for (let place = 0; place < count; place += 1)
     for (let axis = 0; axis < 3; axis += 1) places[place * PLACE_WORDS + 9 + axis] = positions[place * 3 + axis]!;
 
-  return { origin, radius: radius + reach, places, groups, rest: restOf(geometry, solid, ordinary, hasColour, hasWidth ? ordinaryWidths : undefined) };
+  return { origin, radius: radius + reach, places, groups, ...(materials && { materials: materials.data }), rest: restOf(geometry, solid, ordinary, hasColour, hasWidth ? ordinaryWidths : undefined) };
 }
 
 /** The geometry without its copies and the points that only place them; undefined where nothing is left. */
@@ -190,9 +200,13 @@ function restOf(geometry: Geometry, solid: boolean, primitives: readonly number[
     for (let axis = 0; axis < size; axis += 1) points[to * size + axis] = from[point * size + axis]!;
   });
   const vertices: number[] = [];
+  const corners: number[] = [];
   const ends = [0];
   for (const primitive of primitives) {
-    for (let vertex = offsets[primitive]!; vertex < offsets[primitive + 1]!; vertex += 1) vertices.push(renumbered[vertexPoints[vertex]!]!);
+    for (let vertex = offsets[primitive]!; vertex < offsets[primitive + 1]!; vertex += 1) {
+      vertices.push(renumbered[vertexPoints[vertex]!]!);
+      corners.push(vertex);
+    }
     ends.push(vertices.length);
   }
   const cd = geometry.primitive.Cd?.data as ArrayLike<number> | undefined;
@@ -205,9 +219,10 @@ function restOf(geometry: Geometry, solid: boolean, primitives: readonly number[
     pointCount: kept.length,
     primitiveCount: primitives.length,
     vertexCount: vertices.length,
-    point: { P: { storage: 'f64', size, data: points } },
-    vertex: {},
+    point: { ...only(geometry.point, ['N'], kept), P: { storage: 'f64', size, data: points } },
+    vertex: only(geometry.vertex, ['N'], corners),
     primitive: {
+      ...only(geometry.primitive, MATERIAL_NAMES, primitives),
       ...(hasColour && { Cd: { storage: 'f32', size: 4, data: colours } }),
       ...(widths && { width: { storage: 'f32', size: 1, data: Float32Array.from(widths) } }),
     },
@@ -219,6 +234,19 @@ function restOf(geometry: Geometry, solid: boolean, primitives: readonly number[
     },
   } as unknown as Geometry;
   return solid ? spatial(rest) : rest;
+}
+
+/** Some attributes, of some elements. */
+function only(set: AttributeSet, names: readonly string[], elements: readonly number[]): AttributeSet {
+  const out: Record<string, AnyAttribute> = {};
+  for (const name of names) {
+    const from = set[name];
+    if (!from || isStringAttribute(from)) continue;
+    const data = new Float64Array(elements.length * from.size);
+    elements.forEach((element, to) => { for (let i = 0; i < from.size; i += 1) data[to * from.size + i] = from.data[element * from.size + i]!; });
+    out[name] = { storage: 'f64', size: from.size, data };
+  }
+  return out;
 }
 
 /** A colour's value as the bits of a half float; nothing below zero is asked for. */
