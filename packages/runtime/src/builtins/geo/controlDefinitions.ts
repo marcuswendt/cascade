@@ -419,6 +419,93 @@ export const pieceDefinition = {
   props: {},
 } as const satisfies NodeDefinition;
 
+/**
+ * `cascade.geo.Loop`: starts an open-canvas block. Its `loop` output passes the
+ * geometry on; the block's Loop End is wired from it, which pairs them.
+ */
+export const loopDefinition = {
+  apiVersion: 1,
+  label: "Loop",
+  description: "Starts a block: the nodes from here to its Loop End run once per piece of the geometry, or in passes. Wire its loop output into the Loop End's loop input.",
+  category: "adjust",
+  tags: ["loop", "block", "iterate", "for each", "3d", "geometry"],
+  icon: "Repeat",
+  runsOn: "portable",
+  inputs: { geometry: { kind: "data", type: "geometry", description: "The geometry the block splits (pieces) or starts from (passes)." } },
+  outputs: { loop: { kind: "data", type: "geometry", description: "The geometry, passed on to the block." } },
+  props: {},
+} as const satisfies NodeDefinition;
+
+/**
+ * `cascade.geo.LoopPiece`: the piece its block is running, or in Feedback mode
+ * the last pass's result. Outside a block the `loop` input passes through as
+ * piece 0 of 1.
+ */
+export const loopPieceDefinition = {
+  apiVersion: 1,
+  label: "Loop Piece",
+  description: "The piece the block around it is running, with its index and count. In Feedback mode: the last pass's result, its pass number and the pass count.",
+  category: "adjust",
+  tags: ["loop", "block", "piece", "index", "count", "3d", "geometry"],
+  icon: "Repeat",
+  runsOn: "portable",
+  inputs: { loop: { kind: "data", type: "geometry", description: "Wire from the Loop. Used only outside a block: passed through as piece 0 of 1." } },
+  outputs: {
+    geometry: { kind: "data", type: "geometry", description: "The piece, or the last pass's result." },
+    index: { kind: "data", type: "int", description: "Piece number, or pass number, from 0." },
+    count: { kind: "data", type: "int", description: "How many pieces, or passes, there are." },
+  },
+  props: {},
+} as const satisfies NodeDefinition;
+
+/**
+ * `cascade.geo.LoopEnd`: ends a block. Pieces mode splits the Loop's geometry
+ * and merges the results; Feedback mode runs the block `passes` times in order.
+ * The piece settings do nothing in Feedback mode.
+ */
+export const loopEndDefinition = {
+  apiVersion: 1,
+  label: "Loop End",
+  description: "Ends a block. Pieces: runs the body once per piece of the Loop's geometry and merges the results. Feedback: runs the body the set number of passes, each from the last. Piece settings apply only to Pieces.",
+  category: "adjust",
+  tags: ["loop", "block", "end", "feedback", "for each", "3d", "geometry"],
+  icon: "Repeat",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "The body's result: one piece's, or one pass's." },
+    loop: { kind: "data", type: "geometry", description: "Wire from the Loop. It pairs the two and gives the geometry to split or start from." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "All the pieces merged in piece order, or the last pass's result." } },
+  props: {
+    mode: {
+      type: "string",
+      default: "pieces",
+      label: "Mode",
+      control: "select",
+      options: [{ value: "pieces", label: "Pieces" }, { value: "feedback", label: "Feedback" }],
+      description: "Pieces: one run per piece. Feedback: passes in order; the piece settings are not used.",
+    },
+    passes: { type: "int", default: 1, label: "Passes", min: 0, description: "Feedback mode: how many passes to run." },
+    pieces: {
+      type: "string",
+      default: "connected",
+      label: "Pieces",
+      control: "select",
+      options: [{ value: "connected", label: "Connected Parts" }, { value: "attribute", label: "Attribute Values" }, { value: "primitive", label: "Each Primitive" }],
+      description: "Pieces mode: what one piece is. Each Primitive leaves loose points out.",
+    },
+    attributeName: { type: "string", default: "", label: "Attribute", description: "Pieces mode, Attribute Values: elements with the same value are one piece." },
+    by: {
+      type: "string",
+      default: "point",
+      label: "Connected By",
+      control: "select",
+      options: [{ value: "point", label: "Shared Points" }, { value: "edge", label: "Shared Edges" }],
+      description: "Pieces mode, Connected Parts: pieces join at shared points, or only at shared edges.",
+    },
+  },
+} as const satisfies NodeDefinition;
+
 export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Group", groupDefinition],
   ["cascade.geo.Delete", deleteDefinition],
@@ -433,4 +520,7 @@ export const controlNodeDefinitions = Object.freeze([
   ["cascade.geo.Measure", measureDefinition],
   ["cascade.geo.ForEach", forEachDefinition],
   ["cascade.geo.Piece", pieceDefinition],
+  ["cascade.geo.Loop", loopDefinition],
+  ["cascade.geo.LoopPiece", loopPieceDefinition],
+  ["cascade.geo.LoopEnd", loopEndDefinition],
 ] as const);

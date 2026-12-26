@@ -11,7 +11,7 @@ import { CACHE_MODULE } from "./nodeCache.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
 import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import type { RuntimeNode } from "./runtimeTypes.js";
-import { integerProp, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
+import { integerProp, loopKind, LOOP_END_MODULE, LOOP_PIECE_MODULE, nearestLoop, readsBundleFields, topological } from "./runtimeTopology.js";
 import { RuntimeGraphPlan } from "./runtimeGraphPlan.js";
 import { bypassTextures, carriesTextures, texturesIn, type TextureCook } from "./textures.js";
 
@@ -165,13 +165,16 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
      * way `Previous` reads the step. Outside a box it falls through to its own
      * execute, which passes its geometry input through as piece 0 of 1.
      */
-    if (node.moduleId === PIECE_MODULE) {
-      const owner = nearestLoop(node, this.loops, "foreach");
-      const piece = owner ? this.pieceState.get(owner.id) : undefined;
-      if (piece) {
-        node.outputs.set("geometry", piece.value);
-        node.outputs.set("index", piece.index);
-        node.outputs.set("count", piece.count);
+    if (node.moduleId === PIECE_MODULE || node.moduleId === LOOP_PIECE_MODULE) {
+      const owner = nearestLoop(node, this.loops, node.moduleId === PIECE_MODULE ? "foreach" : undefined);
+      const kind = owner ? loopKind(owner) : undefined;
+      // A block in Feedback mode gives the last pass; in Pieces mode, the piece.
+      const pass = owner && kind === "feedback" ? this.feedbackState.get(owner.id) : undefined;
+      const piece = owner && kind === "foreach" ? this.pieceState.get(owner.id) : undefined;
+      if (pass || piece) {
+        node.outputs.set("geometry", pass ? pass.value : piece!.value);
+        node.outputs.set("index", pass ? pass.step : piece!.index);
+        node.outputs.set("count", pass ? pass.steps : piece!.count);
         this.emit({ type: "node:complete", runId, nodeId: node.id });
         return;
       }
@@ -188,6 +191,8 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
           const index = integerProp(node.props.inputIndex);
           return [name, this.dataInputValue(parent, `input_${index}`)];
         }
+        // A block's End reads its Loop's input: the Loop is in the body, which has not run yet.
+        if (node.moduleId === LOOP_END_MODULE && name === "loop") return [name, this.loopInput(node)];
         const connections =
           this.dataConnectionsByInput.get(`${node.id}\0${name}`) ?? [];
         if (definition.variadic) {
@@ -368,18 +373,22 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       // Fresh per cook: a node that draws N numbers draws the same N each time.
       random: seededRandom(seed),
       // Only a For Each box runs its contents per item, so only it is given the means to.
-      ...(node.definition.container === "foreach"
+      ...(node.definition.container === "foreach" || node.moduleId === LOOP_END_MODULE
         ? { each: (items: readonly unknown[]) => this.eachPiece(node, runId, signal, enqueue, items) }
         : {}),
     } as never);
     if (signal.aborted) return;
-    if (node.definition.container === "feedback") {
+    const feedbackEnd = node.moduleId === LOOP_END_MODULE && loopKind(node) === "feedback";
+    if (node.definition.container === "feedback" || feedbackEnd) {
       // Resolved here rather than in the node's own execute, because the loop
       // needs the graph and a definition-v1 node is given only its own id.
       const feedback = await this.runFeedback(node, runId, signal, enqueue);
       if (signal.aborted) return;
-      pendingData.set("result", feedback.result);
-      pendingData.set("history", feedback.history);
+      if (feedbackEnd) pendingData.set("geometry", feedback.result);
+      else {
+        pendingData.set("result", feedback.result);
+        pendingData.set("history", feedback.history);
+      }
     }
     if (node.moduleId === "cascade.core.Subnet") {
       for (const child of this.nodes) {
@@ -475,6 +484,14 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     const nodes = this.orderFor(runId).filter(
       (child) => this.runReachable.has(child.id) && nearestLoop(child, this.loops)?.id === owner.id,
     );
+    if (owner.moduleId === LOOP_END_MODULE) {
+      const wire = this.dataConnectionsByInput.get(`${owner.id}\0geometry`)?.[0];
+      return {
+        ownerId: owner.id,
+        nodes,
+        result: wire ? { nodeId: wire.source.nodeId, outputName: wire.source.outputName } : undefined,
+      };
+    }
     const sink = nodes.find(
       (child) =>
         child.parent === owner.id &&
@@ -486,6 +503,12 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       nodes,
       result: sink ? { nodeId: sink.id, outputName: "output" } : undefined,
     };
+  }
+
+  /** A block's Loop input, read from outside: the Loop is in the body, which has not run yet. */
+  protected loopInput(end: RuntimeNode): unknown {
+    const wire = this.dataConnectionsByInput.get(`${end.id}\0loop`)?.[0];
+    return wire ? this.dataInputValue(this.requireNode(wire.source.nodeId), "geometry") : undefined;
   }
 
   /**
@@ -552,13 +575,16 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     items: readonly unknown[],
   ): Promise<unknown[]> {
     const body = this.loopBody(owner, runId);
+    const block = owner.moduleId === LOOP_END_MODULE;
     if (items.length > 0 && !body.result)
       throw runtimeError(
-        "runtime/foreach-no-output",
-        `${owner.id} has no cascade.core.Output inside it, so a piece has no result. Add one and wire the piece's result into it.`,
+        block ? "runtime/loop-no-result" : "runtime/foreach-no-output",
+        block
+          ? `${owner.id} has nothing wired into its geometry input, so a piece has no result. Wire the body's result into it.`
+          : `${owner.id} has no cascade.core.Output inside it, so a piece has no result. Add one and wire the piece's result into it.`,
       );
     // An unwired Output reads its input's default (null), which would look like a dropped piece. Checked once, here.
-    if (items.length > 0 && body.result && !(this.dataConnectionsByInput.get(`${body.result.nodeId}\0input`)?.length))
+    if (!block && items.length > 0 && body.result && !(this.dataConnectionsByInput.get(`${body.result.nodeId}\0input`)?.length))
       throw runtimeError(
         "runtime/foreach-output-unwired",
         `${owner.id}'s Output ${body.result.nodeId} has nothing wired into it, so a piece has no result. Wire the piece's result into it.`,
@@ -600,8 +626,9 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       source: TriggerEvent["source"],
     ) => void,
   ): Promise<Readonly<{ result: unknown; history: readonly unknown[] }>> {
-    const initial = this.dataInputValue(node, "initial");
-    const requested = this.dataInputValue(node, "steps");
+    const block = node.moduleId === LOOP_END_MODULE;
+    const initial = block ? this.loopInput(node) : this.dataInputValue(node, "initial");
+    const requested = block ? node.props.passes : this.dataInputValue(node, "steps");
     const steps = Math.max(0, Math.trunc(Number(requested ?? 0)));
     if (!Number.isFinite(steps))
       throw runtimeError(
@@ -616,7 +643,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     const body = this.loopBody(node, runId);
     if (steps > 0 && !body.result)
       throw runtimeError(
-        "runtime/feedback-no-output",
+        block ? "runtime/loop-no-result" : "runtime/feedback-no-output",
         `${node.id} has no cascade.core.Output inside it, so a step has no result to carry. Add one and wire the step's result into it.`,
       );
 
@@ -628,7 +655,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
      * between a preview and a tab that runs out of memory, so keeping history
      * is something a graph asks for and bounds.
      */
-    const keep = Math.max(0, integerProp(node.props.history));
+    const keep = block ? 0 : Math.max(0, integerProp(node.props.history));
     const history: unknown[] = [];
 
     // Zero steps is the initial state, not a failure: frame zero of a
@@ -640,7 +667,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       for (let step = 0; step < steps; step += 1) {
         await giveTurn();
         if (signal.aborted) break;
-        this.feedbackState.set(node.id, { value: carried, step, history });
+        this.feedbackState.set(node.id, { value: carried, step, steps, history });
         const value = await this.runPass(body, runId, signal, enqueue, { kind: "step", index: step });
         if (signal.aborted) break;
         carried = value;

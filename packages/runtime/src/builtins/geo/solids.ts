@@ -46,6 +46,9 @@ export const controlNodeRegistrations = Object.freeze([
   lazy("Measure", controlDefinitions.measureDefinition, async () => (await controls()).executeMeasure),
   lazy("ForEach", controlDefinitions.forEachDefinition, async () => (await controls()).executeForEach),
   lazy("Piece", controlDefinitions.pieceDefinition, async () => (await controls()).executePiece),
+  lazy("Loop", controlDefinitions.loopDefinition, async () => (await controls()).executeLoop),
+  lazy("LoopPiece", controlDefinitions.loopPieceDefinition, async () => (await controls()).executeLoopPiece),
+  lazy("LoopEnd", controlDefinitions.loopEndDefinition, async () => (await controls()).executeLoopEnd),
 ] as DefinitionNodeRegistration[]);
 
 /** The nodes that give a geometry a new shape. */

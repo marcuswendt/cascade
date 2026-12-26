@@ -13,8 +13,8 @@ export type LoopKind = "feedback" | "foreach";
 
 /** The open-canvas loop nodes. A block is a Loop, the Loop Pieces wired from it, and the Loop End wired back to it. */
 const LOOP_START_MODULE = "cascade.geo.Loop";
-const LOOP_PIECE_MODULE = "cascade.geo.LoopPiece";
-const LOOP_END_MODULE = "cascade.geo.LoopEnd";
+export const LOOP_PIECE_MODULE = "cascade.geo.LoopPiece";
+export const LOOP_END_MODULE = "cascade.geo.LoopEnd";
 
 /** A box, or a block's Loop End: the nodes that run a loop's body. */
 export function isLoopContainer(node: RuntimeNode): boolean {
@@ -22,7 +22,7 @@ export function isLoopContainer(node: RuntimeNode): boolean {
 }
 
 /** The kind of loop a container runs. A Loop End runs by its mode: pieces (For Each) or passes (Feedback). */
-function loopKind(node: RuntimeNode): LoopKind | undefined {
+export function loopKind(node: RuntimeNode): LoopKind | undefined {
   if (node.moduleId === LOOP_END_MODULE) return node.props.mode === "feedback" ? "feedback" : "foreach";
   const container = node.definition.container;
   return container === "feedback" || container === "foreach" ? container : undefined;

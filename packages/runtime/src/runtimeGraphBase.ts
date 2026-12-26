@@ -434,7 +434,7 @@ export abstract class RuntimeGraphBase {
    */
   protected readonly feedbackState = new Map<
     string,
-    { readonly value: unknown; readonly step: number; readonly history: readonly unknown[] }
+    { readonly value: unknown; readonly step: number; readonly steps: number; readonly history: readonly unknown[] }
   >();
 
   /**

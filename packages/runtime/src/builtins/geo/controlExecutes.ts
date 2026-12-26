@@ -28,6 +28,9 @@ import type {
   forEachDefinition,
   fuseDefinition,
   groupDefinition,
+  loopDefinition,
+  loopEndDefinition,
+  loopPieceDefinition,
   measureDefinition,
   pieceDefinition,
   resampleDefinition,
@@ -157,13 +160,18 @@ export function executeMeasure({ inputs, props, outputs }: NodeExecutionContext<
   }));
 }
 
-export async function executeForEach({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof forEachDefinition>): Promise<void> {
-  if (!each) geometryError("foreach-unsupported", "this host cannot run a For Each box: it gives the node no way to run its contents");
-  const geometry = inputs.geometry ?? emptyGeometry(3);
-  const pieces = splitPieces(geometry, { kind: props.pieces as PieceKind, attribute: props.attributeName, by: props.by as ConnectivityBy });
+/** Splits, runs `each` per piece, and merges the kept results in piece order. Shared by a box and a block's Loop End. */
+async function runPieces(
+  nodeId: string,
+  geometry: Geometry,
+  settings: { pieces: string; attributeName: string; by: string },
+  each: NonNullable<NodeExecutionContext<typeof forEachDefinition>["each"]>,
+  signal: NodeExecutionContext<typeof forEachDefinition>["signal"],
+): Promise<Geometry | undefined> {
+  const pieces = splitPieces(geometry, { kind: settings.pieces as PieceKind, attribute: settings.attributeName, by: settings.by as ConnectivityBy });
   const results = await each(pieces);
   // A cancelled run resolves with fewer results: merging them would pass for a whole one.
-  if (signal.aborted) return;
+  if (signal.aborted) return undefined;
   const kept: Geometry[] = [];
   results.forEach((result, piece) => {
     if (result === null) return;
@@ -172,7 +180,37 @@ export async function executeForEach({ nodeId, inputs, props, outputs, each, sig
     const { pointCount, primitiveCount } = result as Geometry;
     if (pointCount || primitiveCount) kept.push(result as Geometry);
   });
-  outputs.geometry.set(mergePieces(kept, geometry));
+  return mergePieces(kept, geometry);
+}
+
+export async function executeForEach({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof forEachDefinition>): Promise<void> {
+  if (!each) geometryError("foreach-unsupported", "this host cannot run a For Each box: it gives the node no way to run its contents");
+  const merged = await runPieces(nodeId, inputs.geometry ?? emptyGeometry(3), props, each, signal);
+  if (merged) outputs.geometry.set(merged);
+}
+
+/** A block's Loop: passes its geometry on to the block. */
+export function executeLoop({ inputs, outputs }: NodeExecutionContext<typeof loopDefinition>): void {
+  outputs.loop.set(inputs.geometry ?? emptyGeometry(3));
+}
+
+/** A block's Loop Piece, outside a block: piece 0 of 1. Inside one, the runtime sets the outputs. */
+export function executeLoopPiece({ inputs, outputs }: NodeExecutionContext<typeof loopPieceDefinition>): void {
+  outputs.geometry.set(inputs.loop ?? emptyGeometry(3));
+  outputs.index.set(0);
+  outputs.count.set(1);
+}
+
+/**
+ * A block's Loop End in Pieces mode. The runtime gives `loop` the Loop's
+ * geometry (its input) and `each` the pass over pieces. In Feedback mode the
+ * runtime sets the output itself, so this does nothing.
+ */
+export async function executeLoopEnd({ nodeId, inputs, props, outputs, each, signal }: NodeExecutionContext<typeof loopEndDefinition>): Promise<void> {
+  if (props.mode === "feedback") return;
+  if (!each) geometryError("foreach-unsupported", "this host cannot run a block: it gives the node no way to run its body");
+  const merged = await runPieces(nodeId, inputs.loop ?? emptyGeometry(3), props, each, signal);
+  if (merged) outputs.geometry.set(merged);
 }
 
 /** Runs only outside a For Each box: inside one, the runtime sets the outputs. */
