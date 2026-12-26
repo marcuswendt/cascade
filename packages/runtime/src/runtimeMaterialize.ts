@@ -500,6 +500,49 @@ export function validateHierarchy(
   }
 }
 
+/** Whether `node` sits inside the container `ownerId`, at any depth. */
+function isInside(node: RuntimeNode, ownerId: string, byId: ReadonlyMap<string, RuntimeNode>): boolean {
+  for (let parentId = node.parent; parentId; parentId = byId.get(parentId)?.parent)
+    if (parentId === ownerId) return true;
+  return false;
+}
+
+/**
+ * A For Each box's pieces cannot be read from outside, and cannot be triggered
+ * from it. Both would show the last piece to something that cooks after the
+ * merge, so the graph is refused at load rather than quietly giving that.
+ *
+ * Wires into the box are fine: they cook once, outside, and the contents read
+ * them every piece. Only the box's own merged result leaves it.
+ */
+export function validateForEachWires(
+  nodes: readonly RuntimeNode[],
+  byId: ReadonlyMap<string, RuntimeNode>,
+  connections: readonly RuntimeConnection[],
+): void {
+  const boxes = nodes.filter((node) => node.definition.container === "foreach");
+  if (boxes.length === 0) return;
+  for (const connection of connections) {
+    const source = byId.get(connection.source.nodeId);
+    const target = byId.get(connection.target.nodeId);
+    if (!source || !target) continue;
+    for (const box of boxes) {
+      if (isInside(source, box.id, byId) && !isInside(target, box.id, byId))
+        misuse(
+          "runtime/foreach-wire-out",
+          `${source.id}.${connection.source.outputName} is read outside the For Each box ${box.id}, which would see only the last piece. Wire it into the box's own output instead.`,
+        );
+    }
+    const touchesBox = (node: RuntimeNode) =>
+      node.definition.container === "foreach" || boxes.some((box) => isInside(node, box.id, byId));
+    if (connection.kind === "trigger" && (touchesBox(source) || touchesBox(target)))
+      misuse(
+        "runtime/foreach-trigger",
+        `Trigger ${source.id} to ${target.id} is inside or into a For Each box. Pieces cook without triggers; remove the wire.`,
+      );
+  }
+}
+
 export function snapshotRegistration(
   registration: NodeRegistration,
 ): NodeRegistration {

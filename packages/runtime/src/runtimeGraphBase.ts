@@ -423,6 +423,16 @@ export abstract class RuntimeGraphBase {
     { readonly value: unknown; readonly step: number; readonly history: readonly unknown[] }
   >();
 
+  /**
+   * The piece a For Each box is cooking now, keyed by box id. Set for one pass
+   * and removed after; a `cascade.geo.Piece` inside the box reads it, the same
+   * way a `Previous` reads `feedbackState`. Nothing else reads it.
+   */
+  protected readonly pieceState = new Map<
+    string,
+    { readonly value: unknown; readonly index: number; readonly count: number }
+  >();
+
   /** Every value a node can still read: outputs, typed inputs, and what a running feedback loop carries. */
   private *textureRoots(): Iterable<unknown> {
     for (const node of this.nodes) {

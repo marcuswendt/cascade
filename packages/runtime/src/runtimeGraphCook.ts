@@ -27,6 +27,34 @@ export interface LoopBody {
 
 type Enqueue = (nodeId: string, inputName: string, payload: JsonValue | undefined, source: TriggerEvent["source"]) => void;
 
+/** The node that reads the piece its For Each box is cooking. */
+const PIECE_MODULE = "cascade.geo.Piece";
+/** How long a loop's passes run before the event loop gets a turn, so a timer or a cancel can land. */
+const YIELD_EVERY_MS = 50;
+// The runtime compiles without DOM or Node typings; timers exist on every host that runs it.
+declare function setTimeout(handler: () => void, ms: number): unknown;
+
+/**
+ * A node's failure inside a loop pass, naming that node and the piece or step
+ * it failed on. Only the innermost node names itself: a loop inside a loop
+ * passes the error up unchanged rather than wrapping it again.
+ */
+class LoopPassError extends Error {
+  readonly nodeId: string;
+  constructor(message: string, nodeId: string, cause: unknown) {
+    super(message);
+    this.name = "LoopPassError";
+    this.nodeId = nodeId;
+    (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+function passError(error: unknown, nodeId: string, pass: { readonly kind: "piece" | "step"; readonly index: number }): unknown {
+  if (error instanceof LoopPassError) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new LoopPassError(`${nodeId} failed on ${pass.kind} ${pass.index}: ${detail}`, nodeId, error);
+}
+
 export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   protected async executeNode(
     node: RuntimeNode,
@@ -126,6 +154,22 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       if (state) {
         node.outputs.set("value", state.value);
         node.outputs.set("step", state.step);
+        this.emit({ type: "node:complete", runId, nodeId: node.id });
+        return;
+      }
+    }
+    /**
+     * `cascade.geo.Piece` reads the piece its For Each box is cooking, the same
+     * way `Previous` reads the step. Outside a box it falls through to its own
+     * execute, which passes its geometry input through as piece 0 of 1.
+     */
+    if (node.moduleId === PIECE_MODULE) {
+      const owner = nearestLoop(node, this.byId, "foreach");
+      const piece = owner ? this.pieceState.get(owner.id) : undefined;
+      if (piece) {
+        node.outputs.set("geometry", piece.value);
+        node.outputs.set("index", piece.index);
+        node.outputs.set("count", piece.count);
         this.emit({ type: "node:complete", runId, nodeId: node.id });
         return;
       }
@@ -320,6 +364,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       seed,
       // Fresh per cook: a node that draws N numbers draws the same N each time.
       random: seededRandom(seed),
+      // Only a For Each box runs its contents per item, so only it is given the means to.
+      ...(node.definition.container === "foreach"
+        ? { each: (items: readonly unknown[]) => this.eachPiece(node, runId, signal, enqueue, items) }
+        : {}),
     } as never);
     if (signal.aborted) return;
     if (node.definition.container === "feedback") {
@@ -451,13 +499,79 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       payload: JsonValue | undefined,
       source: TriggerEvent["source"],
     ) => void,
+    pass: { readonly kind: "piece" | "step"; readonly index: number },
   ): Promise<unknown> {
     for (const child of body.nodes) {
       if (signal.aborted) break;
-      await this.executeNode(child, runId, signal, {}, enqueue);
+      try {
+        await this.executeNode(child, runId, signal, {}, enqueue);
+      } catch (error) {
+        throw passError(error, child.id, pass);
+      }
     }
     if (!body.result) return undefined;
     return this.requireNode(body.result.nodeId).outputs.get(body.result.outputName);
+  }
+
+  /**
+   * A For Each box's pass over its pieces. For each item its body cooks once,
+   * with the item readable through the piece node, and the results come back by
+   * index. The body is built once; nothing carries from one piece to the next,
+   * so every body node's outputs are cleared before its piece.
+   *
+   * A cancelled run returns the results so far; the box must not commit them.
+   */
+  protected async eachPiece(
+    owner: RuntimeNode,
+    runId: string,
+    signal: MutableAbortSignal,
+    enqueue: (
+      nodeId: string,
+      inputName: string,
+      payload: JsonValue | undefined,
+      source: TriggerEvent["source"],
+    ) => void,
+    items: readonly unknown[],
+  ): Promise<unknown[]> {
+    const body = this.loopBody(owner, runId);
+    if (items.length > 0 && !body.result)
+      throw runtimeError(
+        "runtime/foreach-no-output",
+        `${owner.id} has no cascade.core.Output inside it, so a piece has no result. Add one and wire the piece's result into it.`,
+      );
+    // An unwired Output reads its input's default (null), which would look like a dropped piece. Checked once, here.
+    if (items.length > 0 && body.result && !(this.dataConnectionsByInput.get(`${body.result.nodeId}\0input`)?.length))
+      throw runtimeError(
+        "runtime/foreach-output-unwired",
+        `${owner.id}'s Output ${body.result.nodeId} has nothing wired into it, so a piece has no result. Wire the piece's result into it.`,
+      );
+    const results: unknown[] = [];
+    let yieldedAt = this.host.now();
+    try {
+      for (let index = 0; index < items.length; index += 1) {
+        // A synchronous body only awaits microtasks, which never let a timer or
+        // a Ctrl-C in. So every few tens of milliseconds the loop gives the
+        // event loop a turn.
+        if (this.host.now() - yieldedAt >= YIELD_EVERY_MS) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          yieldedAt = this.host.now();
+        }
+        if (signal.aborted) break;
+        for (const child of body.nodes) child.outputs.clear();
+        this.pieceState.set(owner.id, { value: items[index], index, count: items.length });
+        const value = await this.runPass(body, runId, signal, enqueue, { kind: "piece", index });
+        if (signal.aborted) break;
+        if (value === undefined)
+          throw runtimeError(
+            "runtime/foreach-no-result",
+            `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result. Is the piece's result wired into the Output?`,
+          );
+        results.push(value);
+      }
+    } finally {
+      this.pieceState.delete(owner.id);
+    }
+    return results;
   }
 
   protected async runFeedback(
@@ -510,7 +624,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       for (let step = 0; step < steps; step += 1) {
         if (signal.aborted) break;
         this.feedbackState.set(node.id, { value: carried, step, history });
-        const value = await this.runPass(body, runId, signal, enqueue);
+        const value = await this.runPass(body, runId, signal, enqueue, { kind: "step", index: step });
         if (signal.aborted) break;
         carried = value;
         if (keep > 0) {

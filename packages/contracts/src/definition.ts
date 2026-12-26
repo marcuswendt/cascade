@@ -505,6 +505,16 @@ export interface NodeExecutionContext<D extends NodeDefinition> {
    * cook. Use it instead of `Math.random`, which no host can reproduce.
    */
   readonly random: () => number;
+  /**
+   * Only on a `foreach` container: runs the container's contents once for each
+   * item and resolves with one result per item, by index. The host gives each
+   * pass only that item (through the piece node), so a pass cannot read another
+   * pass's result. A pass whose Output has no value is an error naming the
+   * piece, so `null` is the way to say "no result" and drops the piece. A
+   * cancelled run may resolve with fewer results, and the node must not commit
+   * them.
+   */
+  readonly each?: (items: readonly unknown[]) => Promise<readonly unknown[]>;
 }
 export type NodeExecute<D extends NodeDefinition = NodeDefinition> = (
   context: NodeExecutionContext<D>,

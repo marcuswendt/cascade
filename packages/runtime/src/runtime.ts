@@ -30,6 +30,7 @@ import {
   snapshotRegistration,
   specializeCoreRegistration,
   validateCardinality,
+  validateForEachWires,
   validateHierarchy,
 } from "./runtimeMaterialize.js";
 import { validateTopology } from "./runtimeTopology.js";
@@ -179,6 +180,7 @@ class Runtime implements CascadeRuntime {
     );
     validateCardinality(byId, connections);
     validateTopology(nodes, connections);
+    validateForEachWires(nodes, byId, connections);
     const graph = new Graph(
       this.host,
       nodes,
