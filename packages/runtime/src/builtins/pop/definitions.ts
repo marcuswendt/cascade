@@ -26,6 +26,7 @@ import {
   type TrailFrame,
 } from "../../pop/index.js";
 import type { DefinitionNodeRegistration } from "../../types.js";
+import { gateVolumes } from "../volumeGate.js";
 
 /**
  * `cascade.pop.*` - the minimum useful particle set.
@@ -920,7 +921,7 @@ const trailRegistration = {
   loadExecute: async () => executeTrail,
 } satisfies DefinitionNodeRegistration<typeof trailDefinition>;
 
-export const popNodeRegistrations: readonly DefinitionNodeRegistration[] = Object.freeze([
+export const popNodeRegistrations: readonly DefinitionNodeRegistration[] = gateVolumes([
   simulateRegistration,
   sourceRegistration,
   solverRegistration,

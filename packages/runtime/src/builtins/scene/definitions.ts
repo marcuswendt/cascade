@@ -11,6 +11,7 @@ import {
 } from "@cascade/contracts";
 
 import type { DefinitionNodeRegistration } from "../../types.js";
+import { gateVolumes } from "../volumeGate.js";
 
 /**
  * The one place the scene built-in namespace is written down.
@@ -255,6 +256,6 @@ export const lightRegistration = {
 } satisfies DefinitionNodeRegistration<typeof lightDefinition>;
 
 export const sceneNodeRegistrations: readonly DefinitionNodeRegistration[] =
-  Object.freeze([sceneRegistration, lightRegistration]);
+  gateVolumes([sceneRegistration, lightRegistration]);
 
 export type { Scene };

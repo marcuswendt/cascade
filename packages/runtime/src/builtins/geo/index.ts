@@ -1,4 +1,5 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
+import { gateVolumes } from "../volumeGate.js";
 import { copyToPointsRegistration } from "./copyToPoints.js";
 import { fromRectsRegistration } from "./fromRects.js";
 export { fromRectsDefinition } from "./definitions.js";
@@ -35,7 +36,7 @@ export {
 export { GEO_NAMESPACE, geoModuleId } from "./namespace.js";
 
 export const geoNodeRegistrations: readonly DefinitionNodeRegistration[] =
-  Object.freeze([
+  gateVolumes([
     rectangleRegistration,
     circleRegistration,
     transformRegistration,

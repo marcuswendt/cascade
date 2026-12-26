@@ -177,7 +177,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 134,000 for the area behind an open loop (measured 133,871) and for showing refused wires.
 // 26 Dec 2026: 134,700 for choosing which pass of a loop to look at in Studio, control included.
 // 26 Dec 2026: 134,850 for the volume type in the geometry contract (measured 134,796).
-const SOURCE_LINES_CEILING = 134_850;
+// 26 Dec 2026: 135,100 for every geometry node carrying a volume or refusing it.
+const SOURCE_LINES_CEILING = 135_100;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
