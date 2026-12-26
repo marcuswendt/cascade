@@ -294,7 +294,8 @@
     let onCard = false;
     waiting = false;
     try {
-      onCard = solid && !!card?.draw({ camera, grid: ground[0], layers: drawn, style, version });
+      // Asked for every scene: one it does not draw lets go of the last.
+      onCard = !!card?.draw({ camera, grid: ground[0], layers: drawn, style, version });
       const plan = planCopies(drawn);
       waiting = solid && cardAsked === 'pending' && plan.faces > FACE_BUDGET;
       const shown = drawing ? plan.geometries : drawn.filter((geometry) => !geometry.packed);

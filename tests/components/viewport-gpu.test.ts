@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+/** Which of its two canvases the 3D view draws on, and what each shows meanwhile. */
+import { render, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Geometry } from '../../packages/contracts/src/index';
+import { createGeometry } from '../../packages/contracts/src/index';
+import SceneViewport from '@/editor/viewport/SceneViewport.svelte';
+import { lineShape, packedGeometry } from '../packed-fixture';
+
+const seen = vi.hoisted(() => ({
+  software: [] as Geometry[][],
+  card: [] as { grid?: Geometry; layers: readonly Geometry[] }[],
+  destroyed: 0,
+  answer: true,
+  redraw: () => {},
+  /** Hands the view its card, or none. */
+  arrive: (_: boolean) => {},
+}));
+vi.mock('@cascade/runtime/render', async (original) => ({
+  ...(await original<object>()),
+  renderScene: (layers: Geometry[]) => void seen.software.push(layers),
+}));
+vi.mock('@/editor/viewport/gpu/viewGpu', () => ({
+  createViewGpu: (_: HTMLCanvasElement, redraw: () => void) =>
+    new Promise((resolve) => {
+      seen.redraw = redraw;
+      seen.arrive = (works) =>
+        resolve(works ? { draw: (scene: (typeof seen.card)[0]) => (seen.card.push(scene), seen.answer), destroy: () => (seen.destroyed += 1) } : undefined);
+    }),
+}));
+
+class StubResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+(globalThis as Record<string, unknown>).ResizeObserver ??= StubResizeObserver;
+const cleared = vi.fn();
+const context = new Proxy({}, { get: (_, key) => (key === 'clearRect' ? cleared : () => {}), set: () => true });
+vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+
+/** Triangles that all share two points; `faces` of them. */
+function solid(faces = 2): Geometry {
+  return createGeometry({
+    pointCount: 3,
+    point: { P: { storage: 'f32', size: 3, data: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 1) } },
+    topology: {
+      vertexPoints: Int32Array.from({ length: faces * 3 }, (_, i) => i % 3),
+      offsets: Int32Array.from({ length: faces + 1 }, (_, i) => i * 3),
+      kinds: new Uint8Array(faces),
+      closed: new Uint8Array(faces).fill(1),
+    },
+  });
+}
+
+const show = (value: unknown) => render(SceneViewport, { props: { value } as never });
+const under = (view: ReturnType<typeof show>) => view.container.querySelector<HTMLCanvasElement>('canvas.under')!.style.visibility;
+const frame = () => new Promise((resolve) => setTimeout(resolve, 60));
+const arrived = async (works: boolean) => {
+  await frame();
+  seen.arrive(works);
+  await frame();
+};
+
+describe('the 3D view and the graphics card', () => {
+  beforeEach(() => {
+    Object.assign(seen, { software: [], card: [], destroyed: 0, answer: true, arrive: () => {} });
+  });
+
+  it('draws in software until the card is ready, then on the card alone', async () => {
+    const geometry = solid();
+    const view = show(geometry);
+    await waitFor(() => expect(seen.software.some((layers) => layers.includes(geometry))).toBe(true));
+    expect(under(view)).toBe('hidden');
+    await arrived(true);
+    expect(under(view)).toBe('visible');
+    seen.software.length = 0;
+    cleared.mockClear();
+    seen.redraw();
+    await frame();
+    expect(seen.software).toEqual([]);
+    expect(cleared).toHaveBeenCalled();
+    view.unmount();
+    expect(seen.destroyed).toBe(1);
+  });
+
+  it('hands over the same grid while the camera moves', async () => {
+    const view = show(solid());
+    await arrived(true);
+    const canvas = view.container.querySelector('canvas:not(.under)')!;
+    const before = seen.card.length;
+    for (let i = 0; i < 3; i += 1) {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true, cancelable: true }));
+      await frame();
+    }
+    expect(seen.card.length).toBeGreaterThan(before);
+    expect(new Set(seen.card.map((scene) => scene.grid)).size).toBe(1);
+    expect(seen.card[0]!.grid).toBeDefined();
+  });
+
+  it('hides the card canvas for a scene that is software to draw, and shows it again', async () => {
+    const view = show(solid());
+    await arrived(true);
+    const calls = seen.card.length;
+    seen.answer = false;
+    await view.rerender({ value: packedGeometry(), version: 1 } as never);
+    await frame();
+    expect(under(view)).toBe('hidden');
+    expect(seen.card.length).toBeGreaterThan(calls);
+    await view.rerender({ value: lineShape(), version: 2 } as never);
+    await frame();
+    expect(under(view)).toBe('hidden');
+    seen.answer = true;
+    await view.rerender({ value: solid(), version: 3 } as never);
+    await frame();
+    expect(under(view)).toBe('visible');
+  });
+
+  it('shows the grid and says so while a scene too large for software waits, then draws it either way', async () => {
+    const large = solid(1_500_001);
+    const view = show(large);
+    await frame();
+    await waitFor(() => expect(view.getByRole('status').textContent).toContain('Preparing'));
+    expect(seen.software.some((layers) => layers.includes(large))).toBe(false);
+    expect(seen.software[seen.software.length - 1]!.length).toBe(1);
+    await arrived(false);
+    expect(view.queryByRole('status')).toBeNull();
+    expect(seen.software[seen.software.length - 1]).toContain(large);
+    expect(under(view)).toBe('hidden');
+  }, 20_000);
+});
