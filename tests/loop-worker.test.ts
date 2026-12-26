@@ -58,7 +58,7 @@ const plain = each('move', [at('each', 'move', 'Transform', moved)], [g('piece',
 const boolean = each('cut', [at('each', 'move', 'Transform', { inputs: { translate: [0.2, 0, 0] } }), at('each', 'cut', 'Boolean', { props: { operation: 'subtract' } })],
   [g('box', 'move'), g('move', 'cut', 'a'), g('cutter', 'cut', 'b', 1)]);
 const shared = each('both', [at('each', 'one', 'CopyToPoints', packed), at('each', 'two', 'CopyToPoints', packed), at('each', 'both', 'Merge')],
-  [g('box', 'one', 'source'), g('piece', 'one', 'target', 1), g('box', 'two', 'source'), g('piece', 'two', 'target', 1), g('one', 'both', 'inputs'), g('two', 'both', 'inputs')]);
+  [g('box', 'one', 'source'), g('piece', 'one', 'target', 1), g('box', 'two', 'source'), g('piece', 'two', 'target', 1), g('one', 'both', 'input_0'), g('two', 'both', 'input_1', 1)]);
 
 const cases: Record<string, Case> = {
   'a For Each box': plain,
@@ -97,6 +97,7 @@ describe('a loop on the page and in the worker', () => {
     // One graph, so that both routes are given the same objects: shapes are the same only as themselves.
     const graph = await cooked(cases[name], false);
     const [here, passes] = [outputs(graph), passesOf(graph)];
+    expect(result(graph).pointCount).toBeGreaterThan(0);
     expect([unsettled(graph), runs(), passes.length]).toEqual([[], 0, 1]);
     loopWorkers.on = true;
     graph.getNode('each')!.markDirty();
@@ -111,7 +112,6 @@ describe('a loop on the page and in the worker', () => {
   it('keeps an outside shape one object, also in the next cook', async () => {
     const graph = await cooked(shared, true);
     const box = output(graph, 'box', 'geometry');
-    for (const id of ["one", "two", "both", "each"]) { const v = output(graph, id, "geometry") as any; console.log("PROBE", id, JSON.stringify([Object.keys(v).join(), v.pointCount, v.primitiveCount, v.packed && Object.keys(v.packed).join()])); }
     const shapes = () => (result(graph) as unknown as { packed: { shapes: object[] } }).packed.shapes;
     expect([shapes().length, shapes()[0] === box]).toEqual([1, true]);
     edit(graph, 'cells', 'rows', 4);
