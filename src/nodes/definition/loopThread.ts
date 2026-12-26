@@ -9,11 +9,11 @@
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { Crossing, loopMove, type LoopStays } from '../../../packages/runtime/src/loopWorker/index.js';
 import type { GraphHost } from '../graphHost.js';
-import { loopChoices } from '../loopShown.js';
 import type { Node } from '../Node.js';
 import type { PreparedLoop } from './loopPlan.js';
-import { LoopFault, type LoopPlan } from './loopRun.js';
-import type { LoopAnswer, LoopOutcome, LoopReply, LoopRequest } from './loopServe.js';
+import type { Kept, Values } from './loopFollow.js';
+import { LoopFault } from './loopRun.js';
+import type { LoopAnswer, LoopOutcome, LoopReply, LoopRequest, ServedPlan } from './loopServe.js';
 import { watchLimits } from './loopWatch.js';
 
 /** A `Worker`, as far as it is used here. */
@@ -43,10 +43,7 @@ export const loopWorkers = {
 };
 
 /** "yes", or what keeps a loop on the page. */
-export function mayMove(box: Node, { plan, members, registrations }: PreparedLoop): 'yes' | LoopStays {
-  // The values of a chosen pass are read while the loop runs.
-  const chosen = [box, ...members].find(node => loopChoices.has(node));
-  if (chosen) return { nodeId: chosen.id, reason: 'shows a chosen pass' };
+export function mayMove(box: Node, { plan, registrations }: PreparedLoop): 'yes' | LoopStays {
   const body = [];
   let owner;
   for (const { id, module, props = {} } of plan.nodes) {
@@ -64,9 +61,9 @@ export function mayMove(box: Node, { plan, members, registrations }: PreparedLoo
   return owner ? loopMove(owner, body) : { nodeId: box.id, reason: 'is bypassed' };
 }
 
-/** What a run gave: each node's outputs, or how it failed. */
+/** What a run gave: each node's outputs, and what they were in the chosen pass; or how it failed. */
 export type LoopResult =
-  | (Extract<LoopOutcome, { kind: 'done' }> & { readonly values: ReadonlyMap<string, Record<string, unknown>> })
+  | { readonly kind: 'done'; readonly values: ReadonlyMap<string, Values>; readonly last: Kept['passes']; readonly shown: Kept }
   | Extract<LoopOutcome, { kind: 'fault' | 'error' }>;
 
 /** How long a worker may take to answer a cancel before it is ended, in ms. */
@@ -87,7 +84,7 @@ class LoopThread {
   private closed = false;
 
   /** Runs a plan once the loops before it are done. Nothing means it has to cook on the page. */
-  run(plan: LoopPlan, signal: AbortSignal | null): Promise<LoopResult | undefined> {
+  run(plan: ServedPlan, signal: AbortSignal | null): Promise<LoopResult | undefined> {
     const turn = this.last.then(() => this.cook(plan, signal));
     this.last = turn.catch(() => {});
     return turn;
@@ -99,7 +96,7 @@ class LoopThread {
     this.stop(new Error('the graph was closed'));
   }
 
-  private async cook(plan: LoopPlan, signal: AbortSignal | null): Promise<LoopResult | undefined> {
+  private async cook(plan: ServedPlan, signal: AbortSignal | null): Promise<LoopResult | undefined> {
     signal?.throwIfAborted();
     if (this.closed) throw new Error('the graph was closed');
     if (loopWorkers.failed) return undefined;
@@ -158,11 +155,13 @@ class LoopThread {
     }
   }
 
-  private read(plan: LoopPlan, outcome: LoopOutcome, results: readonly unknown[]): LoopResult | undefined {
+  private read(plan: ServedPlan, outcome: LoopOutcome, results: readonly unknown[]): LoopResult | undefined {
     if (outcome.kind === 'refused') return undefined;
     if (outcome.kind !== 'done') return outcome;
     let at = 0;
-    return { ...outcome, values: new Map(plan.outputs.map(({ id, ports }) => [id, Object.fromEntries(ports.map(([name]) => [name, results[at++]]))])) };
+    const values = new Map((plan.look ? [] : plan.outputs).map(({ id, ports }) => [id, Object.fromEntries(ports.map(([name]) => [name, results[at++]]))]));
+    const kept = new Map(outcome.kept.map(id => [id, results[at++] as Values]));
+    return { kind: 'done', values, last: outcome.last, shown: { passes: outcome.shown, values: kept } };
   }
 
   private start(): LoopWorkerPort {

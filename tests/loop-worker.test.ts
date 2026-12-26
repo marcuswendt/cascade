@@ -6,30 +6,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Graph } from '@/nodes/Graph';
-import { loopChoices, loopViews } from '@/nodes/loopShown';
+import { loopViews } from '@/nodes/loopShown';
+import { chooseLoopPass } from '@/nodes/definition/loopView';
 import { serveLoops, type LoopServerPort } from '@/nodes/definition/loopServe';
 import { loopWorkers, type LoopWorkerPort } from '@/nodes/definition/loopThread';
 import { clock, watchLimits } from '@/nodes/definition/loopWatch';
+import { channelWorker as channel, type StartedWorker } from './loopChannelWorker.js';
 import type { Geometry } from '../packages/contracts/src/index.js';
 import { sameValue } from '../packages/runtime/src/pieceMemory.js';
 import { cook, edit, loop, open, output, outputs, unsettled, useStudioLibraries, wire, within, type Entry, type Wire } from './studioLoopGraphs.js';
 
 useStudioLibraries();
 
-const started: { port: LoopWorkerPort; runs: number; ended: boolean }[] = [];
+const started: StartedWorker[] = [];
 const runs = () => started.reduce((sum, worker) => sum + worker.runs, 0);
-
-function channelWorker(serve = serveLoops): LoopWorkerPort {
-  const { port1, port2 } = new MessageChannel();
-  serve(port2 as unknown as LoopServerPort);
-  const port = port1 as unknown as LoopWorkerPort;
-  const worker = { port, runs: 0, ended: false };
-  const post = port1.postMessage.bind(port1);
-  port.postMessage = (message, transfer = []) => { if ('run' in message) worker.runs += 1; post(message, transfer); };
-  port.terminate = () => { worker.ended = true; port1.close(); };
-  started.push(worker);
-  return port;
-}
+const channelWorker = (serve?: (port: LoopServerPort) => void) => channel(started, serve);
 
 const { start } = loopWorkers;
 beforeEach(() => { Object.assign(loopWorkers, { on: true, failed: false, start: () => channelWorker() }); });
@@ -133,15 +124,44 @@ describe('a loop on the page and in the worker', () => {
   });
 });
 
+describe('a chosen pass', () => {
+  const nested = cases['a loop in a loop'];
+  const show = (graph: Graph, id: string, index: number | null) => chooseLoopPass(graph.getNode(id)!, graph, index);
+  const seen = (graph: Graph) => {
+    const view = loopViews.get(graph.getNode('each')!)!;
+    return [passesOf(graph), view.waits, Object.fromEntries([...view.values ?? []].map(([node, values]) => [node.id, values]))];
+  };
+
+  it.each([[[['each', 2]]], [[['each', 3], ['inner', 0]]]] as [string, number][][][])('is the one the page would show: %j', async choices => {
+    const page = await cooked(nested, false);
+    const worker = await cooked(nested, true);
+    const before = runs();
+    for (const graph of [page, worker]) {
+      loopWorkers.on = graph === worker;
+      for (const [id, index] of choices) await show(graph, id, index);
+    }
+    // Only to look: the box keeps its result.
+    expect(runs()).toBe(before + choices.length);
+    expect(Object.keys(seen(page)[2]).length).toBeGreaterThan(0);
+    expect(sameValue(seen(worker), seen(page))).toBe(true);
+    // And in a whole cook.
+    for (const graph of [page, worker]) {
+      loopWorkers.on = graph === worker;
+      edit(graph, 'cells', 'rows', 4);
+      await cook(graph);
+    }
+    expect(runs()).toBe(before + choices.length + 1);
+    expect(sameValue(seen(worker), seen(page))).toBe(true);
+    expect(sameValue(result(worker), result(page))).toBe(true);
+    for (const [id] of choices) await show(worker, id, null);
+    expect(loopViews.get(worker.getNode('each')!)!.values).toBe(null);
+  });
+});
+
 describe('a loop that cannot go', () => {
-  it('stays on the page for a Feedback and for a chosen pass', async () => {
+  it('stays on the page for a Feedback', async () => {
     const feedback = await open([loop({ initial: 1, steps: 3 }), within('previous', 'cascade.core.Previous'), out('loop')], [wire('previous', 'value', 'loop-out', 'input')]);
-    const graph = await cooked(plain, false);
-    loopWorkers.on = true;
-    loopChoices.set(graph.getNode('each')!, 1);
-    edit(graph, 'cells', 'rows', 4);
-    await cook(graph);
-    expect([unsettled(feedback), unsettled(graph), runs()]).toEqual([[], [], 0]);
+    expect([unsettled(feedback), runs()]).toEqual([[], 0]);
   });
 
   it('cooks on the page when a value cannot cross, and the next loop still goes', async () => {

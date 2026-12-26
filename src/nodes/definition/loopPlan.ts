@@ -9,8 +9,10 @@ import { LOOP_END_MODULE, LOOP_PIECE_MODULE, LOOP_START_MODULE } from '../../../
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { cookedProps } from '../cookOverrides.js';
 import type { GraphHost } from '../graphHost.js';
-import { LoopMemberError, loopAbove, loopMembers } from '../loopBoxes.js';
+import { LoopMemberError, isLoop, loopAbove, loopMembers } from '../loopBoxes.js';
+import { loopChoices } from '../loopShown.js';
 import type { Node } from '../Node.js';
+import type { PlanLoop } from './loopFollow.js';
 import type { LoopPlan, PlanBypass, PlanNode, PlanWire } from './loopRun.js';
 
 /** What Studio attached to a node: see `attachDefinition`. */
@@ -62,6 +64,17 @@ function isShutOff(node: Node, box: Node, attached: AttachedDefinition | undefin
   if (above && above !== box && attached?.registration.moduleId === LOOP_START_MODULE) above = loopAbove<Node>(above);
   for (; above && above !== box; above = loopAbove<Node>(above)) if (above.bypass) return true;
   return false;
+}
+
+/** The loops of a cook: which nodes and which loops each holds directly. */
+function loopsOf(box: Node, members: readonly Node[]): PlanLoop[] {
+  const under = (loop: Node) => members.filter(member => loopAbove<Node>(member) === loop);
+  return [box, ...members.filter(member => isLoop<Node>(member))].map(loop => ({
+    id: loop.id,
+    ...(loop === box ? {} : { above: loopAbove<Node>(loop)!.id }),
+    nodes: under(loop).map(({ id }) => id),
+    inner: under(loop).filter(member => isLoop<Node>(member)).map(({ id }) => id),
+  }));
 }
 
 export async function prepareLoop(
@@ -151,6 +164,8 @@ export async function prepareLoop(
       id: node.id,
       ports: node.outputs.flatMap((port, index) => port.portType === 'trigger' ? [] : [[port.name, portName(node, 'output', index)] as const]),
     })),
+    loops: loopsOf(box, members),
+    chosen: [box, ...members].flatMap(node => loopChoices.has(node) ? [[node.id, loopChoices.get(node)!] as const] : []),
     limits: [...inside.values()].filter(node => Number.isFinite(node.executionTimeout)).map(node => [node.id, node.executionTimeout] as const),
   };
   return { plan, members, inside, registrations };

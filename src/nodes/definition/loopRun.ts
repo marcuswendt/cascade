@@ -6,6 +6,7 @@ import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
 import type { CascadeDocument, CreateRuntimeOptions, DefinitionNodeRegistration, LoadedCascadeGraph, LoopPass, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
+import type { PlanLoop } from './loopFollow.js';
 
 export type PlanWire = [[string, number, string], [string, number, string]];
 
@@ -37,6 +38,10 @@ export interface LoopPlan {
   readonly bypassed: readonly PlanBypass[];
   /** Each node's data outputs: Studio's name for one, and the runtime's. */
   readonly outputs: readonly { readonly id: string; readonly ports: readonly (readonly [name: string, port: string])[] }[];
+  /** The box, and every loop inside it. */
+  readonly loops: readonly PlanLoop[];
+  /** By loop, the pass a person chose to look at, from 0. */
+  readonly chosen: readonly (readonly [id: string, index: number])[];
   /** How long a node may run, in ms, for those with a limit. */
   readonly limits: readonly (readonly [id: string, ms: number])[];
 }

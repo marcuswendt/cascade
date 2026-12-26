@@ -1,17 +1,28 @@
 /** The worker's side: runs one loop at a time from its plan and sends back every output. `loopThread.ts` is the page's. */
 import { Crossing, packError, type CrossingError, type CrossingMessage } from '../../../packages/runtime/src/loopWorker/index.js';
-import type { LoopPass, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
+import type { RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { solidKernel } from '../geo/manifoldKernel.js';
+import type { LoopPassInfo } from '../loopViewStore.js';
+import { flatten, followPasses } from './loopFollow.js';
 import { LoopFault, openLoop, planModules, type LoopPlan } from './loopRun.js';
 import { clock, type NodeStart } from './loopWatch.js';
 
-/** A run holds one value, the plan; each node that starts is posted on `starts`. `cancel` asks the run of that number to stop. */
+/** With `look`, a run is only for the chosen pass: it stops there and gives no outputs. */
+export type ServedPlan = LoopPlan & { readonly look: boolean };
+
+/** A run holds one value, a `ServedPlan`; each node that starts is posted on `starts`. `cancel` asks the run of that number to stop. */
 export type LoopRequest = { readonly run: number; readonly message: CrossingMessage; readonly starts: MessagePort } | { readonly cancel: number };
 
 /** What each reply says about its run. */
 export type LoopOutcome =
-  /** `message` holds the plan's `outputs`, in that order. */
-  | { readonly kind: 'done'; readonly passes: readonly LoopPass[] }
+  /** `message` holds the plan's `outputs`, in that order, then what each node of `kept` had in the chosen pass. */
+  | {
+    readonly kind: 'done';
+    /** Each loop's last pass, and the one chosen. */
+    readonly last: ReadonlyMap<string, LoopPassInfo>;
+    readonly shown: ReadonlyMap<string, LoopPassInfo>;
+    readonly kept: readonly string[];
+  }
   | { readonly kind: 'fault'; readonly text: string; readonly nodeId?: string }
   | { readonly kind: 'error'; readonly error: CrossingError }
   /** A result cannot leave the worker. */
@@ -32,27 +43,11 @@ const HOST_OF: Readonly<Record<string, RuntimeCapabilities>> = {
   'cascade.geo.Boolean': { assets: { solids: solidKernel } } as unknown as RuntimeCapabilities,
 };
 
-/**
- * Keeps the passes that decide what the page counts: the last of each loop, and
- * one that follows another loop's, which starts the loops inside it afresh.
- */
-function countPasses() {
-  const kept: LoopPass[] = [];
-  let before: string | undefined;
-  return {
-    kept,
-    pass({ loopId, kind, index, count }: LoopPass): void {
-      if (index === count - 1 || (before !== undefined && before !== loopId)) kept.push({ loopId, kind, index, count });
-      before = loopId;
-    },
-  };
-}
-
 export function serveLoops(port: LoopServerPort): void {
   const crossing = new Crossing();
   let current: { readonly run: number; readonly stop: AbortController } | undefined;
 
-  async function cook(plan: LoopPlan, signal: AbortSignal, starts: MessagePort): Promise<{ outcome: LoopOutcome; message: CrossingMessage }> {
+  async function cook(plan: ServedPlan, stop: AbortController, starts: MessagePort): Promise<{ outcome: LoopOutcome; message: CrossingMessage }> {
     const nothing = (outcome: LoopOutcome) => ({ outcome, message: crossing.pack([]) });
     const modules = planModules(plan);
     const moduleOf = new Map(plan.nodes.map(({ id, module }) => [id, module]));
@@ -61,19 +56,28 @@ export function serveLoops(port: LoopServerPort): void {
       // What the plan does not bring is a built-in, which the runtime finds itself.
       const loop = await openLoop(plan, { resolve: id => modules.get(id), capabilitiesOf: id => HOST_OF[moduleOf.get(id) ?? ''], started });
       try {
-        const passes = countPasses();
-        const fault = await loop.run(signal, pass => {
-          passes.pass(pass);
+        const last = followPasses(plan.loops, new Map());
+        const shown = plan.chosen.length ? followPasses(plan.loops, new Map(plan.chosen), loop.valuesOf) : null;
+        const found = (): boolean => plan.look && !!shown?.held.has(plan.boxId);
+        const fault = await loop.run(stop.signal, pass => {
+          last.pass(pass);
+          shown?.pass(pass);
+          if (found()) stop.abort();
           // Joining the pieces is no node's time.
           if (pass.index === pass.count - 1) started();
         });
-        if (fault) throw fault;
-        const values = plan.outputs.flatMap(({ id, ports }) => {
+        if (fault && !found()) throw fault;
+        const kept = flatten(plan.boxId, shown?.held.get(plan.boxId));
+        const values = (plan.look ? [] : plan.outputs).flatMap(({ id, ports }) => {
           const cooked = loop.valuesOf(id);
           return ports.map(([name]) => ({ nodeId: id, port: name, value: cooked[name], once: true }));
         });
+        for (const [nodeId, value] of kept.values) values.push({ nodeId, port: 'the chosen pass', value, once: true });
         try {
-          return { message: crossing.pack(values), outcome: { kind: 'done', passes: passes.kept } };
+          return {
+            message: crossing.pack(values),
+            outcome: { kind: 'done', last: flatten(plan.boxId, last.held.get(plan.boxId)).passes, shown: kept.passes, kept: [...kept.values.keys()] },
+          };
         } catch {
           return nothing({ kind: 'refused' });
         }
@@ -92,7 +96,7 @@ export function serveLoops(port: LoopServerPort): void {
     try {
       crossing.nextRun();
       const [plan] = crossing.unpack(message);
-      port.postMessage({ run, ...await cook(plan as LoopPlan, stop.signal, starts) });
+      port.postMessage({ run, ...await cook(plan as ServedPlan, stop, starts) });
     } catch (error) {
       // Unread values would leave the two sides out of step for good.
       port.postMessage({ run, broken: error instanceof Error ? error.message : String(error) });

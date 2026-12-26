@@ -13,7 +13,8 @@ import { unpackError } from '../../../packages/runtime/src/loopWorker/index.js';
 import type { GraphHost } from '../graphHost.js';
 import { LoopCook, LoopMemberError } from '../loopBoxes.js';
 import type { Node } from '../Node.js';
-import { watchPasses } from './loopPasses.js';
+import { showPasses, watchPasses } from './loopPasses.js';
+import type { Values } from './loopFollow.js';
 import { prepareLoop, type AttachedDefinition, type PreparedLoop } from './loopPlan.js';
 import { LoopFault, openLoop, planModules, type OpenLoop } from './loopRun.js';
 import { loopThreadOf, loopWorkers, mayMove } from './loopThread.js';
@@ -51,7 +52,7 @@ function blame(error: unknown, inside: PreparedLoop['inside']): unknown {
 function publishLoop(
   box: Node,
   { members }: PreparedLoop,
-  valuesOf: (nodeId: string) => Record<string, unknown>,
+  valuesOf: (nodeId: string) => Values,
   dispose: LoopCook<Node>['dispose'],
   published: LoopCook<Node>['published'],
 ): LoopCook<Node> {
@@ -73,8 +74,8 @@ export async function cookLoopBox(
   look = false,
 ): Promise<LoopCook<Node>> {
   const prepared = await prepareLoop(box, graph, attachedTo, signal);
-  if (!look && loopWorkers.on && !loopWorkers.failed && mayMove(box, prepared) === 'yes') {
-    const cooked = await cookInWorker(box, graph, prepared, signal);
+  if (loopWorkers.on && !loopWorkers.failed && mayMove(box, prepared) === 'yes') {
+    const cooked = await cookInWorker(box, graph, prepared, signal, look);
     if (cooked) return cooked;
     signal?.throwIfAborted();
   }
@@ -82,17 +83,17 @@ export async function cookLoopBox(
 }
 
 /** Nothing means the loop has to cook on the page after all. */
-async function cookInWorker(box: Node, graph: GraphHost<Node>, prepared: PreparedLoop, signal: AbortSignal | null): Promise<LoopCook<Node> | undefined> {
+async function cookInWorker(box: Node, graph: GraphHost<Node>, prepared: PreparedLoop, signal: AbortSignal | null, look: boolean): Promise<LoopCook<Node> | undefined> {
   const thread = loopThreadOf(graph);
   if (!thread) throw new Error('the graph was closed');
-  const passes = watchPasses(box, prepared.members, () => ({}));
-  const result = await thread.run(prepared.plan, signal);
+  const result = await thread.run({ ...prepared.plan, look }, signal);
   signal?.throwIfAborted();
   if (!result) return undefined;
   if (result.kind === 'error') throw unpackError(result.error);
   if (result.kind === 'fault') throw blame(new LoopFault(result.text, result.nodeId), prepared.inside);
-  for (const pass of result.passes) passes.pass(pass);
-  return publishLoop(box, prepared, id => result.values.get(id) ?? {}, () => {}, counts => passes.publish(counts));
+  const publish: LoopCook<Node>['published'] = counts => showPasses(box, prepared, counts ?? result.last, result.shown);
+  if (look) return new LoopCook(new Map(), () => {}, publish);
+  return publishLoop(box, prepared, id => result.values.get(id) ?? {}, () => {}, publish);
 }
 
 async function cookOnPage(
@@ -104,7 +105,7 @@ async function cookOnPage(
   texturesOf: (graph: GraphHost<Node>) => Promise<GraphHost<Node>['textures']>,
   look: boolean,
 ): Promise<LoopCook<Node>> {
-  const { plan, members, inside, registrations } = prepared;
+  const { plan, inside, registrations } = prepared;
   const modules = new Map([...planModules(plan), ...[...registrations].map(([id, registration]) => [id, hostedHere(registration)] as const)]);
   const wiresTextures = [...modules.values()].some(({ definition }) => hasTexturePorts(definition));
   const textures = wiresTextures ? await texturesOf(graph) : undefined;
@@ -126,7 +127,7 @@ async function cookOnPage(
       },
       ...(textures ? { textures: textures.forRun(box, inside) } : {}),
     });
-    const passes = watch = watchPasses(box, members, node => opened.valuesOf(node.id));
+    const passes = watch = watchPasses(box, prepared, opened.valuesOf);
     // Set only when the values were put on the nodes. A cook superseded after its run ends never gets there.
     let published = false;
     const publish = (counts?: Parameters<typeof passes.publish>[0]): void => { published = true; passes.publish(counts); };
