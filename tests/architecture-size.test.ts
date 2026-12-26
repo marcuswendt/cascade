@@ -160,7 +160,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 129,400 for the Sweep, Subdivide, Scatter and Mountain nodes (measured 129,373).
 // 26 Dec 2026: 130,200 for the Model File node, STL, OBJ and GLB import (measured 130,172).
 // 26 Dec 2026: 130,900 for the Bend, Twist, Taper and Ray nodes (measured 130,853).
-const SOURCE_LINES_CEILING = 130_900;
+// 26 Dec 2026: 131,850 for the Reduce and Remesh nodes (measured 131,812).
+const SOURCE_LINES_CEILING = 131_850;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
