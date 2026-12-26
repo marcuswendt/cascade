@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { createCanvas } from '@napi-rs/canvas';
-import { LIGHT_DEFAULTS, type Color, type Geometry, type Light } from '@cascade/contracts';
+import { createGeometry, LIGHT_DEFAULTS, PRIMITIVE_KINDS, type Color, type Geometry, type Light } from '@cascade/contracts';
 import { createDawnGpuHost } from '../../src/cli/headlessGpu';
 import { createImageRenderer, type ImageOptions } from '../../packages/runtime/src/geometry/gpu/drawImage';
+import { fillAttribute } from '../../packages/runtime/src/geometry/attributeFill';
+import { mergeGeometry } from '../../packages/runtime/src/geometry/merge';
+import { transformGeometry3D } from '../../packages/runtime/src/geometry/transform3d';
+import { unpack } from '../../packages/runtime/src/geometry/unpack';
 import { packedLayer } from '../../packages/runtime/src/geometry/copies';
 import { renderScene, renderToPng, type DrawingSurface } from '../../packages/runtime/src/geometry/render';
 import { solidShader } from '../../packages/runtime/src/geometry/shade';
@@ -125,6 +129,45 @@ if (mode === 'images') {
   results.push(await during, await attempt('lost before', options(size)));
   results.push({ name: 'renderer on a lost device', outcome: await createImageRenderer(device).then((late) => late.draw(scene, options(size))).then(() => 'drawn', (error: Error) => error.message), left: 0 });
   console.log(JSON.stringify({ results, errors }));
+} else if (mode === 'materials') {
+  const renderer = await createImageRenderer(device);
+  // What the Attribute node calls.
+  const set = (geometry: Geometry, name: string, value: number | number[], level: 'primitive' | 'point' = 'primitive') =>
+    fillAttribute(geometry, { level, name, type: 'float', size: Array.isArray(value) ? value.length : 1 }, () => value);
+  const ball = sphere(48, 32);
+  const asked = options([256, 256], { camera: viewCameraFor({ ...defaultView(false), yaw: 0, pitch: 0, distance: 4 }, [256, 256]), fill: [0.8, 0.3, 0.2, 1] });
+  const lights: Light[] = [{ ...LIGHT_DEFAULTS, type: 'distant', direction: [-0.5, -0.5, -1], intensity: 0.7 }];
+  const smooth = { ...ball, point: { ...ball.point, N: { ...ball.point.P!, data: Float64Array.from(ball.point.P!.data as ArrayLike<number>) } } } as Geometry;
+  const shiny = set(ball, 'rough', 0.3);
+  const aside = (one: Geometry, x: number) => transformGeometry3D(one, [0.45, 0, 0, 0, 0, 0.45, 0, 0, 0, 0, 0.45, 0, x, 0, 0, 1] as never);
+  // Turned, squashed and mirrored copies, each with its own rough and glow; the shape says how metallic it is.
+  const copies = createGeometry({
+    pointCount: 2,
+    point: { P: { storage: 'f64', size: 3, data: Float64Array.of(-0.5, 0, 0, 0.5, 0, 0) } },
+    primitive: { rough: { storage: 'f64', size: 1, data: Float64Array.of(0.2, 0.6) }, metallic: { storage: 'f64', size: 1, data: Float64Array.of(0, 0) }, Ce: { storage: 'f64', size: 3, data: Float64Array.of(0, 0, 0.3, 0, 0.2, 0) } },
+    topology: { vertexPoints: Int32Array.of(0, 1), offsets: Int32Array.of(0, 1, 2), kinds: new Uint8Array(2).fill(PRIMITIVE_KINDS.indexOf('packed')), closed: new Uint8Array(2) },
+    packed: { shapes: [set(smooth, 'metallic', 0.5)], shape: new Int32Array(2), transforms: Float64Array.of(0.3, 0.2, 0, -0.2, 0.5, 0, 0, 0, 0.4, -0.4, 0, 0, 0, 0.3, 0.1, 0, 0, 0.5) },
+  });
+  const results: Record<string, { bytes: string; brightest: number; middle: number[] }> = {};
+  const pictures: Uint8ClampedArray[] = [];
+  for (const [name, geometry, lit] of [
+    ['plain', ball, true], ['rough 1', set(set(ball, 'rough', 1), 'metallic', 0), true], ['shiny', shiny, true], ['shiny smooth', set(smooth, 'rough', 0.3), true],
+    ['metal', set(set(smooth, 'rough', 0.3), 'metallic', 1), true], ['glow', set(ball, 'Ce', [0, 0, 1]), true],
+    ['merged', mergeGeometry(aside(ball, -0.6), aside(shiny, 0.6)), true], ['merged matte', mergeGeometry(aside(ball, -0.6), aside(ball, 0.6)), true],
+    ['unlit plain', ball, false], ['unlit all', set(set(smooth, 'rough', 0.1), 'Ce', [1, 1, 1]), false],
+    ['packed', copies, true], ['unpacked', unpack(copies), true],
+  ] as [string, Geometry, boolean][]) {
+    const picture = await renderer.draw([geometry], { ...asked, ...(lit && { lights }) });
+    const context = picture.getContext('2d')!;
+    const { data } = context.getImageData(0, 0, 256, 256);
+    pictures.push(data);
+    results[name] = { bytes: createHash('sha256').update(data).digest('hex'), brightest: data.reduce((most, value, i) => (i % 4 === 1 ? Math.max(most, value) : most), 0), middle: [...context.getImageData(128, 128, 1, 1).data] };
+    const png = await renderToPng(picture);
+    if (folder) await writeFile(`${folder}/${name.replace(/ /g, '-')}.png`, png);
+  }
+  const apart = (a: Uint8ClampedArray, b: Uint8ClampedArray, to = 256) => a.reduce((sum, value, i) => sum + Number((i >> 2) % 256 < to && Math.abs(value - b[i]!) > 2), 0);
+  renderer.destroy();
+  console.log(JSON.stringify({ results, plainHalf: apart(pictures[6]!, pictures[7]!, 128), shinyHalf: apart(pictures[6]!, pictures[7]!), packed: apart(pictures[10]!, pictures[11]!), errors }));
 } else if (mode === 'lights') {
   const renderer = await createImageRenderer(device);
   const ball = [sphere(120, 90)];

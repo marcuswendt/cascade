@@ -114,6 +114,23 @@ describe('drawing a picture on the graphics card', () => {
     expect(refused).toMatch(/at most 32 lights/);
   }, 130_000);
 
+  it('shades by material and smooth normals, only under lights', async (context) => {
+    interface Made { results: Record<string, { bytes: string; brightest: number; middle: number[] }>; plainHalf: number; shinyHalf: number; packed: number; errors: string[] }
+    const { results, plainHalf, shinyHalf, packed, errors } = await child<Made>('materials', context, 'draw-image-child');
+    expect(errors).toEqual([]);
+    const of = (name: string) => results[name]!;
+    expect(of('rough 1').bytes).toBe(of('plain').bytes);
+    expect(of('unlit all').bytes).toBe(of('unlit plain').bytes);
+    expect(of('shiny').brightest).toBeGreaterThan(of('plain').brightest + 10);
+    expect(of('shiny smooth').bytes).not.toBe(of('shiny').bytes);
+    expect(of('metal').bytes).not.toBe(of('shiny smooth').bytes);
+    expect(of('glow').middle[2]).toBe(255);
+    // The plain ball of the two, on the left, stays matte.
+    expect(plainHalf).toBe(0);
+    expect(shinyHalf).toBeGreaterThan(100);
+    expect(packed).toBeLessThan(256 * 256 * 4 * 0.001);
+  }, 130_000);
+
   it('rejects what it cannot draw, and leaves nothing on the card', async (context) => {
     const { results, errors } = await child<Failures>('failures', context, 'draw-image-child');
     expect(errors).toEqual([]);

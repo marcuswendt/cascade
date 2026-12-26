@@ -205,7 +205,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 142,900 for the lights of a scene shading Render's picture (measured 142,893).
 // 26 Dec 2026: 142,950 for the lights of a scene in the 3D view (measured 142,901).
 // 26 Dec 2026: 143,000 for the Scene and Light nodes in Studio.
-const SOURCE_LINES_CEILING = 143_000;
+// 26 Dec 2026: 143,250 for materials and smooth normals under lights.
+const SOURCE_LINES_CEILING = 143_250;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
