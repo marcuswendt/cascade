@@ -1,6 +1,6 @@
 import { PRIMITIVE_KINDS, createGeometry } from "@cascade/contracts";
 
-import { grid } from "./volumeFixtures.mjs";
+import { geometryOf, grid } from "./volumeFixtures.mjs";
 
 /** One face with its own points, `width` numbers a point. */
 export function face(points, width = 3) {
@@ -73,7 +73,7 @@ export function packedGeometry(items, extra = {}, width = 3) {
   });
 }
 
-export { grid };
+export { geometryOf, grid };
 
 export function pointAt({ point: { P } }, index) {
   return [0, 1, 2].map((axis) => (axis < P.size ? P.data[index * P.size + axis] : 0));

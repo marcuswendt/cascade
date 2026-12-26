@@ -1,5 +1,5 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
-import { gateVolumes } from "../volumeGate.js";
+import { gateKinds } from "../kindGate.js";
 import { copyToPointsRegistration } from "./copyToPoints.js";
 import { fromRectsRegistration } from "./fromRects.js";
 export { fromRectsDefinition } from "./definitions.js";
@@ -35,7 +35,7 @@ export {
 export { GEO_NAMESPACE, geoModuleId } from "./namespace.js";
 
 export const geoNodeRegistrations: readonly DefinitionNodeRegistration[] =
-  gateVolumes([
+  gateKinds([
     rectangleRegistration,
     circleRegistration,
     transformRegistration,

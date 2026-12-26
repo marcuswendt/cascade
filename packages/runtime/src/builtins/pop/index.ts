@@ -1,5 +1,5 @@
 import type { DefinitionNodeRegistration } from "../../types.js";
-import { gateVolumes } from "../volumeGate.js";
+import { gateKinds } from "../kindGate.js";
 import {
   fieldForceDefinition,
   noiseForceDefinition,
@@ -59,7 +59,7 @@ const trailRegistration = {
   loadExecute: async () => (await import("./executes.js")).executeTrail,
 } satisfies DefinitionNodeRegistration<typeof trailDefinition>;
 
-export const popNodeRegistrations: readonly DefinitionNodeRegistration[] = gateVolumes([
+export const popNodeRegistrations: readonly DefinitionNodeRegistration[] = gateKinds([
   simulateRegistration,
   sourceRegistration,
   solverRegistration,
