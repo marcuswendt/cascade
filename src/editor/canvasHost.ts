@@ -32,6 +32,7 @@ import { markdownRenderer } from './utils/lazyMarkdown';
 import { getNodeIcon } from './nodeTemplates';
 import { bundleFacts, declaredBundleFields, geometryFacts } from './components/typePresentation';
 import Icon from './Icon.svelte';
+import LoopTint from './components/LoopTint.svelte';
 import CoreValue from './components/CoreValue.svelte';
 // Direct module, not the './dockview' barrel: the barrel also exports
 // DockviewContainer, which renders GraphPanel, which renders the canvas.
@@ -76,7 +77,7 @@ export const studioCanvasHost: CanvasHost = {
   },
   portFacts: { bundleFacts, declaredBundleFields, geometryFacts },
   theme: { getPortColor, dataTypeColors: DATA_TYPE_COLORS },
-  renderers: { icon: Icon, preview: CoreValue, annotations: annotationRegistry },
+  renderers: { icon: Icon, preview: CoreValue, behind: LoopTint, annotations: annotationRegistry },
 };
 
 setDefaultCanvasHost(studioCanvasHost);

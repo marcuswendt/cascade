@@ -116,6 +116,7 @@
   const portGeometry = new PortGeometry(() => internalTransform.zoom);
   setContext(PORT_GEOMETRY_CONTEXT, portGeometry);
   const portGeometryRevision = portGeometry.revision;
+  const nodeSize = (id: string) => portGeometry.size(id);
   
   // Track last known prop value to detect external changes
   let lastPropTransform = transform ? { ...transform } : null;
@@ -3175,6 +3176,18 @@
   {/if}
   
   <CanvasGrid />
+
+  {#if host.renderers.behind}
+    <div class="behind" style="transform: translate({internalTransform.x}px, {internalTransform.y}px) scale({internalTransform.zoom})">
+      <svelte:component
+        this={host.renderers.behind}
+        {graph}
+        positions={nodePositionById}
+        sizeOf={nodeSize}
+        revision={$portGeometryRevision}
+      />
+    </div>
+  {/if}
   
   <!-- Connections layer -->
   <ConnectionsLayer
@@ -3418,6 +3431,15 @@
     z-index: 5;
   }
   
+  .behind {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    pointer-events: none;
+    z-index: 3;
+  }
+
   .annotations-container {
     position: absolute;
     top: 0;

@@ -174,7 +174,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 133,500 for loops nested in a block: whole boxes in a body, and each Loop Piece reading its own Loop (measured 133,408).
 // 26 Dec 2026: 133,600 for a Loop added with its whole block, and loop layout that reports faults for Studio (measured 133,510).
 // 26 Dec 2026: 133,750 for Studio finding the open-canvas loop blocks and cooking each as one unit (measured 133,631 before the cook).
-const SOURCE_LINES_CEILING = 133_750;
+// 26 Dec 2026: 134,000 for the area behind an open loop (measured 133,871) and for showing refused wires.
+const SOURCE_LINES_CEILING = 134_000;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

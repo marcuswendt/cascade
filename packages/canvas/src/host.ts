@@ -59,6 +59,13 @@ export interface CanvasRenderers {
   preview: AnyComponent;
   /** An icon by name: props { name, size, strokeWidth }. */
   icon: AnyComponent;
+  /**
+   * Drawn behind the wires and nodes, in graph coordinates; never takes the
+   * pointer. Props: { graph, positions, sizeOf, revision }: where each node on
+   * this level is (a new Map when one moves), its measured size by id, and a
+   * count that rises when a size was measured again.
+   */
+  behind?: AnyComponent;
   /** Annotation components by annotation type; defaults to the package's registry. */
   annotations?: Map<string, AnyComponent>;
 }
