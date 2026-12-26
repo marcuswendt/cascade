@@ -8,6 +8,7 @@ import {
 
 import { positionAttribute } from "../../geometry/attributes.js";
 import { transformMatrix, type TransformParameters } from "../../geometry/matrix.js";
+import { holdsSolidShape } from "../../geometry/packed.js";
 import { transformGeometry } from "../../geometry/transform.js";
 import { transform3DMatrix, transformGeometry3D, type RotateOrder } from "../../geometry/transform3d.js";
 import { transformDefinition } from "./definitions.js";
@@ -23,7 +24,9 @@ import { transformDefinition } from "./definitions.js";
  * `N` and the winding are left alone.
  *
  * A volume is solid, so geometry holding one always takes the 3D path: a 2D
- * scale of 2 would stretch its voxels.
+ * scale of 2 would stretch its voxels. Solid packed shapes are solid too, on
+ * whatever points they stand, when the values are three-dimensional. The 2D
+ * values leave their z alone, as they do the z of a 3-wide `P`.
  */
 export function executeTransform({ inputs, props, outputs }: NodeExecutionContext<typeof transformDefinition>): void {
   const { uniformScale, ...given } = inputs;
@@ -56,7 +59,7 @@ export function executeTransform({ inputs, props, outputs }: NodeExecutionContex
   });
   // 2D geometry is widened only by a transform that leaves its plane.
   const staysFlat = rotate[0] === 0 && rotate[1] === 0 && matrix[14] === 0;
-  if (!geometry.volumes && staysFlat && geometry.pointCount > 0 && positionAttribute(geometry).size === 2) {
+  if (!geometry.volumes && !holdsSolidShape(geometry) && staysFlat && geometry.pointCount > 0 && positionAttribute(geometry).size === 2) {
     return flat(geometry, {
       translate: [translate[0], translate[1]],
       rotate: rotate[2],

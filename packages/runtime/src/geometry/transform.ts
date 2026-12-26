@@ -13,6 +13,7 @@ import {
   positionAttribute,
   withAttributeSet,
 } from "./attributes.js";
+import { transformPacked } from "./packed.js";
 import { transformVolumes } from "./volumes.js";
 
 /**
@@ -32,6 +33,9 @@ import { transformVolumes } from "./volumes.js";
  *
  * A volume moves by its origin and axes (see `transformVolumes`), and a matrix
  * it cannot take is refused.
+ *
+ * A packed copy stands at its point, which moves as any point does, and its 3x3
+ * takes the linear part of the matrix (see `transformPacked`).
  */
 export function transformGeometry(
   geometry: Geometry,
@@ -41,9 +45,15 @@ export function transformGeometry(
     geometryError("matrix", "transform needs a mat3 or a mat4");
   if (!matrix.every(Number.isFinite))
     geometryError("matrix", "transform matrix values must be finite");
-  const { volumes } = geometry;
+  const { volumes, packed } = geometry;
   if (geometry.pointCount === 0 && !volumes) return geometry;
-  const carried = volumes ? createGeometry({ ...geometry, volumes: transformVolumes(volumes, matrix) }) : geometry;
+  const carried = volumes || packed
+    ? createGeometry({
+        ...geometry,
+        volumes: volumes && transformVolumes(volumes, matrix),
+        packed: packed && transformPacked(packed, matrix),
+      })
+    : geometry;
   const position = positionAttribute(geometry);
   const size = position.size;
   const data = copyAttributeArray(position);

@@ -6,6 +6,7 @@ import {
   positionAttribute,
   positionSize,
 } from "./attributes.js";
+import { holdsSolidShape, packedBoxes } from "./packed.js";
 import { volumeBounds } from "./volumes.js";
 
 /** Topology and measurement reads that the operations share. */
@@ -151,15 +152,19 @@ export interface Bounds {
 }
 
 /**
- * Axis-aligned bounds over every point and volume, or undefined for an empty
- * geometry. A volume makes them three-wide.
+ * Axis-aligned bounds over every point, volume and packed copy, or undefined
+ * for an empty geometry. A volume makes them three-wide, and so does a copy
+ * that reaches out of the plane. A turned copy's box may be a little large (see
+ * `packedBoxes`).
  */
 export function geometryBounds(geometry: Geometry): Bounds | undefined {
   const { volumes = [] } = geometry;
   if (geometry.pointCount === 0 && volumes.length === 0) return undefined;
   const position = positionAttribute(geometry);
   const width = positionSize(geometry);
-  const size = volumes.length > 0 ? 3 : width;
+  const copies = packedBoxes(geometry, geometryBounds);
+  const deep = volumes.length > 0 || holdsSolidShape(geometry) || copies.some((box) => box.min[2] !== 0 || box.max[2] !== 0);
+  const size = deep ? 3 : width;
   const min = new Array<number>(size).fill(Number.POSITIVE_INFINITY);
   const max = new Array<number>(size).fill(Number.NEGATIVE_INFINITY);
   for (let point = 0; point < geometry.pointCount; point += 1)
@@ -168,8 +173,8 @@ export function geometryBounds(geometry: Geometry): Bounds | undefined {
       if (value < min[component]) min[component] = value;
       if (value > max[component]) max[component] = value;
     }
-  for (const box of volumes.map(volumeBounds))
-    for (let component = 0; component < 3; component += 1) {
+  for (const box of [...volumes.map(volumeBounds), ...copies])
+    for (let component = 0; component < size; component += 1) {
       min[component] = Math.min(min[component]!, box.min[component]!);
       max[component] = Math.max(max[component]!, box.max[component]!);
     }
