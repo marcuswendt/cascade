@@ -3,9 +3,10 @@ import { Crossing, packError, type CrossingError, type CrossingMessage } from '.
 import type { LoopPass, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { solidKernel } from '../geo/manifoldKernel.js';
 import { LoopFault, openLoop, planModules, type LoopPlan } from './loopRun.js';
+import { clock, type NodeStart } from './loopWatch.js';
 
-/** A run holds one value, the plan. `cancel` asks the run of that number to stop. */
-export type LoopRequest = { readonly run: number; readonly message: CrossingMessage } | { readonly cancel: number };
+/** A run holds one value, the plan; each node that starts is posted on `starts`. `cancel` asks the run of that number to stop. */
+export type LoopRequest = { readonly run: number; readonly message: CrossingMessage; readonly starts: MessagePort } | { readonly cancel: number };
 
 /** What each reply says about its run. */
 export type LoopOutcome =
@@ -16,8 +17,9 @@ export type LoopOutcome =
   /** A result cannot leave the worker. */
   | { readonly kind: 'refused' };
 
-/** One reply per run; without a `message` the worker can no longer be used. */
-export type LoopReply = { readonly run: number } & ({ readonly message: CrossingMessage; readonly outcome: LoopOutcome } | { readonly broken: string });
+/** `ready` comes once, when the worker has loaded. Then one reply per run; without a `message` the worker can no longer be used. */
+export type LoopReply = { readonly ready: true } | LoopAnswer;
+export type LoopAnswer = { readonly run: number } & ({ readonly message: CrossingMessage; readonly outcome: LoopOutcome } | { readonly broken: string });
 
 /** Of a worker's own scope or a message port. */
 export interface LoopServerPort {
@@ -50,16 +52,21 @@ export function serveLoops(port: LoopServerPort): void {
   const crossing = new Crossing();
   let current: { readonly run: number; readonly stop: AbortController } | undefined;
 
-  async function cook(plan: LoopPlan, signal: AbortSignal): Promise<{ outcome: LoopOutcome; message: CrossingMessage }> {
+  async function cook(plan: LoopPlan, signal: AbortSignal, starts: MessagePort): Promise<{ outcome: LoopOutcome; message: CrossingMessage }> {
     const nothing = (outcome: LoopOutcome) => ({ outcome, message: crossing.pack([]) });
     const modules = planModules(plan);
     const moduleOf = new Map(plan.nodes.map(({ id, module }) => [id, module]));
+    const started = (id?: string): void => starts.postMessage([id, clock()] satisfies NodeStart);
     try {
       // What the plan does not bring is a built-in, which the runtime finds itself.
-      const loop = await openLoop(plan, { resolve: id => modules.get(id), capabilitiesOf: id => HOST_OF[moduleOf.get(id) ?? ''] });
+      const loop = await openLoop(plan, { resolve: id => modules.get(id), capabilitiesOf: id => HOST_OF[moduleOf.get(id) ?? ''], started });
       try {
         const passes = countPasses();
-        const fault = await loop.run(signal, passes.pass);
+        const fault = await loop.run(signal, pass => {
+          passes.pass(pass);
+          // Joining the pieces is no node's time.
+          if (pass.index === pass.count - 1) started();
+        });
         if (fault) throw fault;
         const values = plan.outputs.flatMap(({ id, ports }) => {
           const cooked = loop.valuesOf(id);
@@ -79,13 +86,13 @@ export function serveLoops(port: LoopServerPort): void {
     }
   }
 
-  async function serve(run: number, message: CrossingMessage): Promise<void> {
+  async function serve({ run, message, starts }: Extract<LoopRequest, { run: number }>): Promise<void> {
     const stop = new AbortController();
     current = { run, stop };
     try {
       crossing.nextRun();
       const [plan] = crossing.unpack(message);
-      port.postMessage({ run, ...await cook(plan as LoopPlan, stop.signal) });
+      port.postMessage({ run, ...await cook(plan as LoopPlan, stop.signal, starts) });
     } catch (error) {
       // Unread values would leave the two sides out of step for good.
       port.postMessage({ run, broken: error instanceof Error ? error.message : String(error) });
@@ -95,6 +102,7 @@ export function serveLoops(port: LoopServerPort): void {
   port.onmessage = ({ data }) => {
     if ('cancel' in data) {
       if (current?.run === data.cancel) current.stop.abort();
-    } else void serve(data.run, data.message);
+    } else void serve(data);
   };
+  port.postMessage({ ready: true });
 }

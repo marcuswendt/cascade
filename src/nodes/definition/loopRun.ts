@@ -49,6 +49,8 @@ export class LoopFault extends Error {
   }
 }
 
+export const pastLimit = (nodeId: string, limit: number): LoopFault => new LoopFault(`Node execution timeout after ${limit}ms`, nodeId);
+
 /** A node that only hands over a value from outside the box. */
 function standIn(moduleId: string, value: unknown): DefinitionNodeRegistration {
   return {
@@ -93,7 +95,7 @@ export function planModules(plan: LoopPlan): Map<string, DefinitionNodeRegistrat
  * outside a box. A run cooks one node at a time, so one timer follows the
  * latest to start. A box only waits for its contents, so it has no limit.
  */
-function nodeTimeouts(graph: LoadedCascadeGraph, limits: ReadonlyMap<string, number>) {
+function nodeTimeouts(graph: LoadedCascadeGraph, limits: ReadonlyMap<string, number>, started?: (nodeId: string) => void) {
   let running: { id: string; limit: number; since: number } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
@@ -107,10 +109,11 @@ function nodeTimeouts(graph: LoadedCascadeGraph, limits: ReadonlyMap<string, num
     if (left > 0) {
       due = since + limit;
       timer = setTimeout(check, left);
-    } else fail(new LoopFault(`Node execution timeout after ${limit}ms`, id));
+    } else fail(pastLimit(id, limit));
   };
   const unsubscribe = graph.subscribe(event => {
     if (event.type === 'node:start') {
+      started?.(event.nodeId);
       const limit = limits.get(event.nodeId);
       running = limit === undefined ? undefined : { id: event.nodeId, limit, since: performance.now() };
       // Left alone while it is due first: arming one per step would add up.
@@ -128,6 +131,8 @@ export interface LoopHost {
   resolve(moduleId: string): DefinitionNodeRegistration | undefined;
   capabilitiesOf(nodeId: string): RuntimeCapabilities | undefined;
   readonly textures?: CreateRuntimeOptions['textures'];
+  /** Told of each node just before it runs. */
+  started?(nodeId: string): void;
 }
 
 export interface OpenLoop {
@@ -165,7 +170,7 @@ export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop
         return Object.fromEntries((ports.get(nodeId) ?? []).map(([name, port]) => [name, cooked.get(port)]));
       },
       async run(signal, onLoopPass) {
-        const timeouts = nodeTimeouts(loaded, new Map(plan.limits));
+        const timeouts = nodeTimeouts(loaded, new Map(plan.limits), host.started);
         const result = await Promise.race([loaded.run({ ...plan.when, signal, onLoopPass }), timeouts.exceeded]).finally(timeouts.stop);
         if (result.status === 'completed') return undefined;
         const failure = result.diagnostics[result.diagnostics.length - 1];

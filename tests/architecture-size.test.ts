@@ -191,7 +191,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 139,500 for loops that reuse the results of unchanged pieces (measured 139,441).
 // 26 Dec 2026: 140,000 for how loop values and errors cross to a worker (measured 139,890).
 // 26 Dec 2026: 140,400 for loops in Studio split into plan, run and publish, and run in a worker.
-const SOURCE_LINES_CEILING = 140_400;
+// 26 Dec 2026: 140,900 for a loop worker that can be stopped, shows a chosen pass and reuses unchanged pieces.
+const SOURCE_LINES_CEILING = 140_900;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

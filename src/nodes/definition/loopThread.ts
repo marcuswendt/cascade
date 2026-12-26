@@ -12,12 +12,13 @@ import type { GraphHost } from '../graphHost.js';
 import { loopChoices } from '../loopShown.js';
 import type { Node } from '../Node.js';
 import type { PreparedLoop } from './loopPlan.js';
-import type { LoopPlan } from './loopRun.js';
-import type { LoopOutcome, LoopReply, LoopRequest } from './loopServe.js';
+import { LoopFault, type LoopPlan } from './loopRun.js';
+import type { LoopAnswer, LoopOutcome, LoopReply, LoopRequest } from './loopServe.js';
+import { watchLimits } from './loopWatch.js';
 
 /** A `Worker`, as far as it is used here. */
 export interface LoopWorkerPort {
-  postMessage(message: LoopRequest): void;
+  postMessage(message: LoopRequest, transfer?: Transferable[]): void;
   terminate(): void;
   onmessage: ((event: { readonly data: LoopReply }) => void) | null;
   onmessageerror: ((event: unknown) => void) | null;
@@ -68,6 +69,9 @@ export type LoopResult =
   | (Extract<LoopOutcome, { kind: 'done' }> & { readonly values: ReadonlyMap<string, Record<string, unknown>> })
   | Extract<LoopOutcome, { kind: 'fault' | 'error' }>;
 
+/** How long a worker may take to answer a cancel before it is ended, in ms. */
+const CANCEL_WAIT = 200;
+
 /** The worker is gone. The loop it ran cooks on the page. */
 class WorkerGone extends Error {}
 
@@ -77,7 +81,9 @@ class LoopThread {
   private crossing = new Crossing();
   private last: Promise<unknown> = Promise.resolve();
   private runs = 0;
-  private waiting: { resolve(reply: LoopReply): void; reject(error: Error): void } | undefined;
+  /** Resolves once the worker has loaded. */
+  private ready: Promise<void> = Promise.resolve();
+  private waiting: { resolve(reply: LoopAnswer): void; reject(error: Error): void } | undefined;
   private closed = false;
 
   /** Runs a plan once the loops before it are done. Nothing means it has to cook on the page. */
@@ -98,7 +104,16 @@ class LoopThread {
     if (this.closed) throw new Error('the graph was closed');
     if (loopWorkers.failed) return undefined;
     const run = this.runs += 1;
-    const cancel = (): void => { this.worker?.postMessage({ cancel: run }); };
+    let ended = false;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    let unwatch = (): void => {};
+    const cancel = (): void => {
+      this.worker?.postMessage({ cancel: run });
+      // One node may hold the worker for long. Loading is not that, and starting again would only repeat it.
+      void this.ready.then(() => {
+        if (!ended) late = setTimeout(() => this.stop(new Error('the loop was cancelled')), CANCEL_WAIT);
+      });
+    };
     try {
       const worker = this.worker ??= this.start();
       this.crossing.nextRun();
@@ -108,10 +123,12 @@ class LoopThread {
       } catch {
         return undefined; // a value that cannot cross
       }
-      const answered = new Promise<LoopReply>((resolve, reject) => { this.waiting = { resolve, reject }; });
+      const answered = new Promise<LoopAnswer>((resolve, reject) => { this.waiting = { resolve, reject }; });
       answered.catch(() => {}); // `postMessage` may throw before anyone waits
       try {
-        worker.postMessage({ run, message });
+        const { port1, port2 } = new MessageChannel();
+        unwatch = watchLimits(new Map(plan.limits), port1, fault => this.stop(fault));
+        worker.postMessage({ run, message, starts: port2 }, [port2]);
       } catch (error) {
         throw new WorkerGone(String(error));
       }
@@ -126,12 +143,16 @@ class LoopThread {
       }
       return this.read(plan, reply.outcome, results);
     } catch (error) {
+      if (error instanceof LoopFault) return { kind: 'fault', text: error.message, nodeId: error.nodeId };
       if (!(error instanceof WorkerGone)) throw error;
       this.stop(error);
       if (!loopWorkers.failed) console.warn(`[loops] The loop worker failed, so loops cook on the page until a reload: ${error.message}`);
       loopWorkers.failed = true;
       return undefined;
     } finally {
+      ended = true;
+      clearTimeout(late);
+      unwatch();
       this.waiting = undefined;
       signal?.removeEventListener('abort', cancel);
     }
@@ -152,7 +173,9 @@ class LoopThread {
       throw new WorkerGone(String(error));
     }
     const gone = (why: string): void => this.waiting?.reject(new WorkerGone(why));
-    worker.onmessage = ({ data }) => this.waiting?.resolve(data);
+    let loaded = (): void => {};
+    this.ready = new Promise(resolve => { loaded = resolve; });
+    worker.onmessage = ({ data }) => { if ('ready' in data) loaded(); else this.waiting?.resolve(data); };
     worker.onmessageerror = () => gone('a message could not be read');
     worker.onerror = ({ message }) => gone(message || 'it did not load');
     return worker;

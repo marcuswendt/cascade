@@ -9,6 +9,7 @@ import type { Graph } from '@/nodes/Graph';
 import { loopChoices, loopViews } from '@/nodes/loopShown';
 import { serveLoops, type LoopServerPort } from '@/nodes/definition/loopServe';
 import { loopWorkers, type LoopWorkerPort } from '@/nodes/definition/loopThread';
+import { clock, watchLimits } from '@/nodes/definition/loopWatch';
 import type { Geometry } from '../packages/contracts/src/index.js';
 import { sameValue } from '../packages/runtime/src/pieceMemory.js';
 import { cook, edit, loop, open, output, outputs, unsettled, useStudioLibraries, wire, within, type Entry, type Wire } from './studioLoopGraphs.js';
@@ -24,7 +25,7 @@ function channelWorker(serve = serveLoops): LoopWorkerPort {
   const port = port1 as unknown as LoopWorkerPort;
   const worker = { port, runs: 0, ended: false };
   const post = port1.postMessage.bind(port1);
-  port.postMessage = message => { if ('run' in message) worker.runs += 1; post(message); };
+  port.postMessage = (message, transfer = []) => { if ('run' in message) worker.runs += 1; post(message, transfer); };
   port.terminate = () => { worker.ended = true; port1.close(); };
   started.push(worker);
   return port;
@@ -163,7 +164,7 @@ describe('a loop that cannot go', () => {
     ['dies', () => {
       const port = channelWorker(() => {});
       const post = port.postMessage;
-      port.postMessage = message => { post(message); setTimeout(() => port.onerror?.({ message: 'out of memory' }), 0); };
+      port.postMessage = (message, transfer) => { post(message, transfer); setTimeout(() => port.onerror?.({ message: 'out of memory' }), 0); };
       return port;
     }],
   ])('cooks on the page, now and later, when the worker %s', async (_, make) => {
@@ -211,5 +212,65 @@ describe('the worker of a graph', () => {
     const page = await cooked([plain[0].map(node => node.id === 'cells' ? top('cells', 'Grid', { inputs: { rows: 7, columns: 4 } }) : node), plain[1]], false);
     expect(sameValue(result(graph), result(page))).toBe(true);
     expect([...new Set(seen)]).toEqual([result(page).pointCount]);
+  });
+});
+
+/** Loads, starts `nodeId`, and then never gives its thread back. */
+const stuckIn = (nodeId: string) => (port: LoopServerPort): void => {
+  port.onmessage = ({ data }) => { if ('run' in data) data.starts.postMessage([nodeId, clock()]); };
+  port.postMessage({ ready: true });
+};
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+describe('a worker that does not answer', () => {
+  /** The first worker is stuck; any after it are real. */
+  const firstStuck = (nodeId: string) => { loopWorkers.start = () => channelWorker(started.length ? serveLoops : stuckIn(nodeId)); };
+
+  it('is ended when its loop is superseded, and a new one cooks the newer loop', async () => {
+    const graph = await cooked(plain, false);
+    loopWorkers.on = true;
+    firstStuck('move');
+    edit(graph, 'cells', 'rows', 5);
+    const first = graph.execute().catch(() => {});
+    while (runs() < 1) await wait(0);
+    edit(graph, 'cells', 'rows', 7);
+    await first;
+    await cook(graph);
+    expect([unsettled(graph), started.map(({ ended }) => ended), loopWorkers.failed]).toEqual([[], [true, false], false]);
+    const page = await cooked([plain[0].map(node => node.id === 'cells' ? top('cells', 'Grid', { inputs: { rows: 7, columns: 4 } }) : node), plain[1]], false);
+    expect(sameValue(result(graph), result(page))).toBe(true);
+  });
+
+  it('is ended when a node passes its limit, which shows on that node', async () => {
+    const graph = await cooked(plain, false);
+    loopWorkers.on = true;
+    loopWorkers.start = () => channelWorker(stuckIn('move'));
+    graph.getNode('move')!.executionTimeout = 60;
+    edit(graph, 'cells', 'rows', 5);
+    await cook(graph);
+    expect(graph.getNode('move')!.error?.message).toBe('Node execution timeout after 60ms');
+    expect([started.every(({ ended }) => ended), loopWorkers.failed]).toEqual([true, false]);
+    const before = started.length;
+    loopWorkers.start = () => channelWorker();
+    edit(graph, 'cells', 'rows', 6);
+    await cook(graph);
+    expect([unsettled(graph), started.length]).toEqual([[], before + 1]);
+  });
+
+  it('is not blamed while its nodes keep starting, nor between nodes', async () => {
+    const { port1, port2 } = new MessageChannel();
+    const stuck = vi.fn();
+    const end = watchLimits(new Map([['a', 50], ['b', 50]]), port1, stuck);
+    for (let turn = 0; turn < 20; turn += 1) {
+      port2.postMessage([turn % 2 ? 'a' : 'b', clock()]);
+      await wait(20);
+    }
+    port2.postMessage([undefined, clock()]);
+    await wait(400);
+    expect(stuck).not.toHaveBeenCalled();
+    port2.postMessage(['a', clock()]);
+    await vi.waitFor(() => expect(stuck).toHaveBeenCalledTimes(1), 3000);
+    expect(stuck.mock.calls[0][0]).toMatchObject({ nodeId: 'a', message: 'Node execution timeout after 50ms' });
+    end();
   });
 });
