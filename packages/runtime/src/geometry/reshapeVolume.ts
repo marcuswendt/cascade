@@ -107,22 +107,31 @@ export function keepSurface({ data, size: [a, b, c] }: DistanceGrid, soft: Float
       }
 }
 
-/** The volumes of a name, or all of them. A name that is not there and a density volume are refused. */
-export function chooseDistances({ volumes = [] }: Geometry, name: string, node: string): readonly Volume[] {
+/** The volumes of a name, or all of them. A name that is not there is refused. */
+export function chooseVolumes({ volumes = [] }: Geometry, name: string): readonly Volume[] {
   if (volumes.length === 0) return volumes;
   const chosen = volumes.filter((volume) => !name || volume.name === name);
   if (chosen.length === 0)
     geometryError("volume-name", `no volume is named "${name}"; there is ${[...new Set(volumes.map((volume) => `"${volume.name}"`))].join(", ")}`);
-  const fog = chosen.find((volume) => volume.class !== "distance");
-  if (fog)
-    geometryError("volume-class", `${node} works on distance volumes, and "${fog.name}" is a density volume. Make a distance volume with MeshToVolume's Output, or choose another volume by Name`);
   return chosen;
 }
 
-/** The geometry with its chosen volumes replaced. Everything else is shared with the input. */
+/** The same, for a node that works on distances: a density volume is refused. */
+export function chooseDistances(geometry: Geometry, name: string, node: string): readonly Volume[] {
+  const chosen = chooseVolumes(geometry, name);
+  const fog = chosen.find((volume) => volume.class !== "distance");
+  if (fog)
+    geometryError("volume-class", `${node} works on distance volumes, and "${fog.name}" is a density volume. Turn it into distances with cascade.geo.ConvertVolume first, or choose another volume by Name`);
+  return chosen;
+}
+
 function replaceDistances(geometry: Geometry, name: string, node: string, change: (volume: Volume) => Volume): Geometry {
+  return replaceVolumes(geometry, chooseDistances(geometry, name, node), change);
+}
+
+/** The geometry with its chosen volumes replaced. Everything else is shared with the input. */
+export function replaceVolumes(geometry: Geometry, chosen: readonly Volume[], change: (volume: Volume) => Volume): Geometry {
   const { volumes } = geometry;
-  const chosen = chooseDistances(geometry, name, node);
   if (!volumes || chosen.length === 0) return geometry;
   const changed = volumes.map((volume) => (chosen.includes(volume) ? change(volume) : volume));
   return changed.every((volume, index) => volume === volumes[index]) ? geometry : createGeometry({ ...geometry, volumes: changed });

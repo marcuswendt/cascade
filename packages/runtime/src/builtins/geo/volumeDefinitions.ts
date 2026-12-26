@@ -157,3 +157,68 @@ export const volumeNodeDefinitions = Object.freeze([
   ["cascade.geo.VolumeSmooth", volumeSmoothDefinition],
   ["cascade.geo.VolumeCombine", volumeCombineDefinition],
 ] as const);
+
+export const convertVolumeDefinition = {
+  apiVersion: 1,
+  label: "Convert Volume",
+  description: "Turn distance volumes into density, for fog, or density volumes into distances, for nodes that reshape, smooth or combine solids.",
+  category: "adjust",
+  tags: ["convert vdb", "vdb", "sdf", "sdf to fog", "fog to sdf", "distance field", "density", "volume", "3d", "geometry"],
+  icon: "ArrowRightLeft",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Volumes to convert. One that is of the wanted kind already passes through, and so do meshes and the volumes that Name leaves out." },
+    falloff: { kind: "data", type: "float", default: 0, min: 0, description: "To Density: how wide the fall from 1 inside to 0 outside is, half on each side of the surface, in world units. 0 is two voxels, as in MeshToVolume." },
+    threshold: { kind: "data", type: "float", default: 0.5, min: 0, description: "To Distance: the surface goes where the density passes this, above zero. Higher gives a smaller solid." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The same geometry with the volumes converted, under the names they had. The grid grows where a solid or its falloff needs room." } },
+  props: {
+    to: {
+      type: "string",
+      default: "density",
+      label: "To",
+      control: "select",
+      options: [{ value: "density", label: "Density" }, { value: "distance", label: "Distance" }],
+      description: "Density is 1 inside and 0 outside, like fog. Distance is to the surface, negative inside.",
+    },
+    name: { type: "string", default: "", label: "Name", description: "Only volumes of this name; empty is every volume. The others stay as they are." },
+  },
+} as const satisfies NodeDefinition;
+
+export const pointsToVolumeDefinition = {
+  apiVersion: 1,
+  label: "Points to Volume",
+  description: "Turn points or particles into one solid or cloud: a sphere at every point, melted together as far as Blend reaches.",
+  category: "adjust",
+  tags: ["vdb from particles", "vdb", "particle fluid surface", "sdf", "metaballs", "blobs", "fluid", "melt", "spheres", "cloud", "fog", "voxel", "volume", "3d", "geometry"],
+  icon: "Droplets",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Any geometry; only its points count. 2D points lie at z = 0." },
+    radius: { kind: "data", type: "float", default: 0.1, min: 0, description: "Radius of the sphere at each point, in world units, times the point's pscale where it has one. A radius under one voxel is refused, because the sphere would vanish or break up; a point with a pscale of 0 is left out." },
+    blend: { kind: "data", type: "float", default: 0, min: 0, description: "Melts neighbouring points together: fills every crease and gap that a ball of this radius cannot get into. 0 leaves hard creases. In world units. It never swells a sphere, however many points lie on each other." },
+    divisions: { kind: "data", type: "int", default: 64, min: 1, step: 1, description: "Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory." },
+    voxelSize: { kind: "data", type: "float", default: 0.1, min: 0, description: "Side of one voxel when Size By is Voxel Size, above zero. Smaller keeps finer detail." },
+    padding: { kind: "data", type: "int", default: 3, min: 1, step: 1, description: "Empty voxels around the spheres. Leave more room than VolumeToMesh's Isovalue grows them by, or the result is cut flat." },
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "One volume. The points and what they belonged to are not kept, apart from detail attributes. No points give empty geometry." } },
+  props: {
+    sizeBy: {
+      type: "string",
+      default: "divisions",
+      label: "Size By",
+      control: "select",
+      options: [{ value: "divisions", label: "Divisions" }, { value: "voxelSize", label: "Voxel Size" }],
+      description: "Divisions fits the voxels to the points and their spheres. Voxel Size keeps them the same size whatever the points do, which is steadier when they move.",
+    },
+    output: {
+      type: "string",
+      default: "distance",
+      label: "Output",
+      control: "select",
+      options: [{ value: "distance", label: "Distance" }, { value: "density", label: "Density" }],
+      description: "Distance is to the surface, negative inside: choose it to grow, shrink or round a shape. Density is 1 inside and 0 outside, like fog.",
+    },
+    name: { type: "string", default: "", label: "Name", description: "Name of the volume. Empty names it distance or density." },
+  },
+} as const satisfies NodeDefinition;

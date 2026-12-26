@@ -21,6 +21,11 @@ export interface GridBox {
 
 /** Outside samples kept around a solid, as MeshToVolume leaves by default. */
 export const MARGIN = 3;
+/** Density beside a surface: 1 inside, 0 outside, 0.5 on it, falling evenly over `falloff`. */
+export function densityAt(distance: number, falloff: number): number {
+  return Math.min(1, Math.max(0, 0.5 - distance / falloff));
+}
+
 /** How far a foot may be from the zero surface, in voxels, to be believed. */
 const FOOT_TOLERANCE = 0.6;
 
@@ -55,9 +60,14 @@ export function cropGrid(grid: DistanceGrid): DistanceGrid {
 
 /** The volume a grid has become, back in world units. */
 export function closeGrid(volume: Volume, grid: DistanceGrid): Volume {
+  const cropped = cropGrid(grid);
+  for (let index = 0; index < cropped.data.length; index += 1) cropped.data[index]! *= volume.voxelSize;
+  return placeGrid(volume, cropped);
+}
+
+/** A grid's samples as they are, in a volume like the one it came from. */
+export function placeGrid(volume: Volume, { size, data, start }: DistanceGrid): Volume {
   const { voxelSize, axes, origin } = volume;
-  const { size, data, start } = cropGrid(grid);
-  for (let index = 0; index < data.length; index += 1) data[index]! *= voxelSize;
   const moved = origin.map((value, axis) =>
     value + voxelSize * (start[0] * axes[axis]! + start[1] * axes[3 + axis]! + start[2] * axes[6 + axis]!));
   return createVolume({ ...volume, size, data, origin: moved as unknown as VolumeVector });
@@ -70,7 +80,7 @@ export function closeGrid(volume: Volume, grid: DistanceGrid): Volume {
  * slope at the edge, which is right next to it and only a positive guess
  * further out: `redistance` measures those.
  */
-function resize({ size: [nx, ny, nz], data, start }: DistanceGrid, low: readonly number[], high: readonly number[], voxelSize: number, scale: number): DistanceGrid {
+export function resize({ size: [nx, ny, nz], data, start }: DistanceGrid, low: readonly number[], high: readonly number[], voxelSize: number, scale: number): DistanceGrid {
   const [lx, ly, lz] = low as [number, number, number];
   const size: VolumeVector = [nx + lx + high[0]!, ny + ly + high[1]!, nz + lz + high[2]!];
   const [mx, my, mz] = size;
@@ -207,6 +217,12 @@ function findNear([nx, ny, nz]: VolumeVector, data: Float32Array): Near | null {
     if (mark[at] === 1) samples[one++] = at;
     else if (mark[at] === 2) samples[two++] = at;
   return { samples, beside };
+}
+
+/** How steep a field is where it changes sign, a sample, or null when it does not. */
+export function surfaceSlope(size: VolumeVector, data: Float32Array): number | null {
+  const near = findNear(size, data);
+  return near && usualSlope(size, data, near.samples);
 }
 
 /** The middle slope of the field at the surface: 1 for a distance, 3 for one scaled by 3. */

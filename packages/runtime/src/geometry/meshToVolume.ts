@@ -1,17 +1,12 @@
-import { createGeometry, createVolume, emptyGeometry, PRIMITIVE_KINDS, volumeArray, type Geometry, type VolumeClass, type VolumeVector } from "@cascade/contracts";
+import { createVolume, volumeArray, type Geometry, type VolumeClass, type VolumeVector } from "@cascade/contracts";
 
-import { geometryError } from "./attributes.js";
+import { densityAt } from "./distanceGrid.js";
 import { positionReader } from "./faces.js";
 import { requireSolid, type MeshBounds } from "./meshCheck.js";
+import { gridFrame, volumeGeometry, type GridOptions } from "./newGrid.js";
 import { triangles } from "./surface.js";
 
-export interface MeshToVolumeOptions {
-  /** Voxels along the solid's longest side. Not used when `voxelSize` is set. */
-  readonly divisions?: number;
-  /** World size of a voxel. Grids of one voxel size then share one world lattice. */
-  readonly voxelSize?: number;
-  /** Voxels around the solid, at least 1. */
-  readonly padding?: number;
+export interface MeshToVolumeOptions extends GridOptions {
   /** `density` is 1 inside and 0 outside, and passes 0.5 at the surface over two voxels. */
   readonly output?: VolumeClass;
   readonly name?: string;
@@ -25,9 +20,9 @@ export interface MeshToVolumeOptions {
  * middle of voxels: a face on a voxel's side then falls halfway between two
  * samples, where it meshes back cleanly.
  */
-export function meshToVolume(geometry: Geometry, { divisions = 64, voxelSize, padding = 3, output = "distance", name = output }: MeshToVolumeOptions = {}): Geometry {
+export function meshToVolume(geometry: Geometry, { divisions, voxelSize, padding, output = "distance", name = output }: MeshToVolumeOptions = {}): Geometry {
   requireSolid(geometry, "MeshToVolume's input");
-  const frame = gridFrame(faceBounds(geometry), voxelSize, divisions, padding);
+  const frame = gridFrame(faceBounds(geometry), { divisions, voxelSize, padding });
   const { size, origin, voxel } = frame;
   // Refuses a grid that is too large before it allocates anything.
   const data = volumeArray(size, voxel);
@@ -45,20 +40,10 @@ export function meshToVolume(geometry: Geometry, { divisions = 64, voxelSize, pa
     for (let index = row * nx; index < (row + 1) * nx; index += 1) {
       turns += winding[index]!;
       const distance = turns > 0 ? -data[index]! : data[index]!;
-      data[index] = output === "distance" ? distance * voxel : Math.min(1, Math.max(0, 0.5 - distance / 2));
+      data[index] = output === "distance" ? distance * voxel : densityAt(distance, 2);
     }
   }
-  return createGeometry({
-    ...emptyGeometry(3),
-    detail: geometry.detail,
-    topology: {
-      vertexPoints: new Int32Array(0),
-      offsets: Int32Array.of(0, 0),
-      kinds: Uint8Array.of(PRIMITIVE_KINDS.indexOf("volume")),
-      closed: Uint8Array.of(0),
-    },
-    volumes: [createVolume({ name, class: output, size, origin, voxelSize: voxel, data })],
-  });
+  return volumeGeometry(createVolume({ name, class: output, size, origin, voxelSize: voxel, data }), geometry.detail);
 }
 
 /** Of the points faces use: a loose point far away must not stretch the grid. */
@@ -73,26 +58,6 @@ function faceBounds(geometry: Geometry): MeshBounds {
       if (value > max[axis]!) max[axis] = value;
     }
   return { min, max };
-}
-
-function gridFrame({ min, max }: MeshBounds, voxelSize: number | undefined, divisions: number, padding: number) {
-  if (!Number.isInteger(padding) || padding < 1) geometryError("volume-padding", `Padding must be a whole number of at least 1, not ${padding}.`);
-  if (voxelSize === undefined && (!Number.isInteger(divisions) || divisions < 1)) geometryError("volume-divisions", `Divisions must be a whole number of at least 1, not ${divisions}.`);
-  if (voxelSize !== undefined && !(voxelSize > 0 && voxelSize < Infinity)) geometryError("volume-voxel-size", `Voxel Size must be above zero, not ${voxelSize}.`);
-  const extent = max.map((value, axis) => value - min[axis]!);
-  const voxel = voxelSize ?? Math.max(...extent) / divisions;
-  // Kept below what a size may hold, so that the refusal is about the limit.
-  const cells = (count: number): number => Math.min(2 ** 31, Math.max(1, count)) + padding * 2;
-  if (voxelSize === undefined) {
-    // Centred, with slack so that rounding does not add a voxel.
-    const size = extent.map((value) => cells(Math.ceil(value / voxel - 1e-6))) as unknown as VolumeVector;
-    const origin = size.map((count, axis) => (min[axis]! + max[axis]!) / 2 - ((count - 1) / 2) * voxel) as unknown as VolumeVector;
-    return { size, origin, voxel };
-  }
-  const first = min.map((value) => Math.floor(value / voxel));
-  const size = max.map((value, axis) => cells(Math.ceil(value / voxel) - first[axis]!)) as unknown as VolumeVector;
-  const origin = first.map((value) => (value - padding + 0.5) * voxel) as unknown as VolumeVector;
-  return { size, origin, voxel };
 }
 
 /** Every face as triangles, nine numbers each, in grid units. */

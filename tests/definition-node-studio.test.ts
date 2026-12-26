@@ -215,6 +215,8 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.VolumeReshape',
       'cascade.geo.VolumeSmooth',
       'cascade.geo.VolumeCombine',
+      'cascade.geo.ConvertVolume',
+      'cascade.geo.PointsToVolume',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });

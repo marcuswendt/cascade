@@ -153,6 +153,8 @@ test("every geo node registers once, under one namespace", () => {
       "cascade.geo.VolumeReshape",
       "cascade.geo.VolumeSmooth",
       "cascade.geo.VolumeCombine",
+      "cascade.geo.ConvertVolume",
+      "cascade.geo.PointsToVolume",
     ],
   );
   for (const registration of geoNodeRegistrations) {

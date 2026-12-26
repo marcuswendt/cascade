@@ -18,7 +18,7 @@ Every built-in has a description, a category and a description on each prop.
 Search from the CLI: `cascade help node --category <c>` or
 `cascade help node --search "<words>"` (MCP `node_help`).
 
-- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.VolumeReshape`, `cascade.geo.VolumeSmooth`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
+- **adjust**: `cascade.geo.Attribute`, `cascade.geo.AttributePromote`, `cascade.geo.AttributeTransfer`, `cascade.geo.Bend`, `cascade.geo.Clean`, `cascade.geo.Clip`, `cascade.geo.Connectivity`, `cascade.geo.ConvertVolume`, `cascade.geo.Delete`, `cascade.geo.FillHoles`, `cascade.geo.ForEach`, `cascade.geo.Fuse`, `cascade.geo.Group`, `cascade.geo.Loop`, `cascade.geo.LoopEnd`, `cascade.geo.LoopPiece`, `cascade.geo.Measure`, `cascade.geo.MeshToVolume`, `cascade.geo.Mirror`, `cascade.geo.Mountain`, `cascade.geo.Normal`, `cascade.geo.Piece`, `cascade.geo.PointsToVolume`, `cascade.geo.PolyExtrude`, `cascade.geo.Ray`, `cascade.geo.Reduce`, `cascade.geo.Remesh`, `cascade.geo.Resample`, `cascade.geo.Revolve`, `cascade.geo.Scatter`, `cascade.geo.Subdivide`, `cascade.geo.Sweep`, `cascade.geo.Taper`, `cascade.geo.Transform`, `cascade.geo.Twist`, `cascade.geo.VolumeReshape`, `cascade.geo.VolumeSmooth`, `cascade.geo.VolumeToMesh`, `cascade.image.Blur`, `cascade.image.Crop`, `cascade.image.Curves`, `cascade.image.IccProof`, `cascade.image.Invert`, `cascade.image.Levels`, `cascade.image.NormalMap`, `cascade.image.Resize`, `cascade.image.Transform`, `cascade.image.Vignette`
 - **analysis**: `cascade.assert.Equals`, `cascade.assert.NotBlank`, `cascade.assert.Range`, `cascade.assert.True`, `cascade.geo.MeshCheck`, `cascade.image.Diff`, `cascade.image.Measure`
 - **composite**: `cascade.geo.Boolean`, `cascade.geo.Merge`, `cascade.geo.VolumeCombine`, `cascade.image.Composite`, `cascade.image.Stack`
 - **data**: `cascade.anim.Ease`, `cascade.anim.Keyframes`, `cascade.anim.Sequence`, `cascade.anim.Wiggle`, `cascade.audio.Fade`, `cascade.audio.Loudness`, `cascade.audio.Mix`, `cascade.core.Cache`, `cascade.core.Camera`, `cascade.core.Feedback`, `cascade.core.Frozen`, `cascade.core.Input`, `cascade.core.Look`, `cascade.core.Merge`, `cascade.core.Null`, `cascade.core.Output`, `cascade.core.Pack`, `cascade.core.Pick`, `cascade.core.Previous`, `cascade.core.Random`, `cascade.core.Remap`, `cascade.core.Select`, `cascade.core.Subnet`, `cascade.core.Switch`, `cascade.core.Thread`, `cascade.core.Time`, `cascade.gen.Blender`, `cascade.gen.Model`, `cascade.math.Binary`, `cascade.math.Clamp`, `cascade.math.Compare`, `cascade.math.Mix`, `cascade.math.Unary`
@@ -1112,6 +1112,33 @@ Runs on `portable`. Category `adjust`. Tags: piece, island, component, split, cl
 | --- | --- | --- | --- | --- |
 | `geometry` | `geometry` |  |  |  |
 
+### `cascade.geo.ConvertVolume`
+
+Convert Volume — Turn distance volumes into density, for fog, or density volumes into distances, for nodes that reshape, smooth or combine solids.
+
+Runs on `portable`. Category `adjust`. Tags: convert vdb, vdb, sdf, sdf to fog, fog to sdf, distance field, density, volume, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Volumes to convert. One that is of the wanted kind already passes through, and so do meshes and the volumes that Name leaves out. |
+| `falloff` | `float` | `0` |  | To Density: how wide the fall from 1 inside to 0 outside is, half on each side of the surface, in world units. 0 is two voxels, as in MeshToVolume. |
+| `threshold` | `float` | `0.5` |  | To Distance: the surface goes where the density passes this, above zero. Higher gives a smaller solid. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `to` | `string` | `"density"` |  | Density is 1 inside and 0 outside, like fog. Distance is to the surface, negative inside. |
+| `name` | `string` | `""` |  | Only volumes of this name; empty is every volume. The others stay as they are. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | The same geometry with the volumes converted, under the names they had. The grid grows where a solid or its falloff needs room. |
+
 ### `cascade.geo.CopyToPoints`
 
 Copy to Points — Instance one geometry onto every point of another.
@@ -1626,6 +1653,37 @@ Runs on `portable`. Category `adjust`. Tags: for each, loop, index, count, 3d, g
 | `geometry` | `geometry` |  |  | The piece, with the attributes, groups and detail of the whole. |
 | `index` | `int` |  |  | Piece number, from 0. Wire it into a seed so that each piece gets its own random numbers. |
 | `count` | `int` |  |  | How many pieces there are. |
+
+### `cascade.geo.PointsToVolume`
+
+Points to Volume — Turn points or particles into one solid or cloud: a sphere at every point, melted together as far as Blend reaches.
+
+Runs on `portable`. Category `adjust`. Tags: vdb from particles, vdb, particle fluid surface, sdf, metaballs, blobs, fluid, melt, spheres, cloud, fog, voxel, volume, 3d, geometry.
+
+**Inputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | Any geometry; only its points count. 2D points lie at z = 0. |
+| `radius` | `float` | `0.1` |  | Radius of the sphere at each point, in world units, times the point's pscale where it has one. A radius under one voxel is refused, because the sphere would vanish or break up; a point with a pscale of 0 is left out. |
+| `blend` | `float` | `0` |  | Melts neighbouring points together: fills every crease and gap that a ball of this radius cannot get into. 0 leaves hard creases. In world units. It never swells a sphere, however many points lie on each other. |
+| `divisions` | `int` | `64` |  | Voxels along the longest side when Size By is Divisions. Twice as many keeps finer detail and takes about eight times the memory. |
+| `voxelSize` | `float` | `0.1` |  | Side of one voxel when Size By is Voxel Size, above zero. Smaller keeps finer detail. |
+| `padding` | `int` | `3` |  | Empty voxels around the spheres. Leave more room than VolumeToMesh's Isovalue grows them by, or the result is cut flat. |
+
+**Props**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `sizeBy` | `string` | `"divisions"` |  | Divisions fits the voxels to the points and their spheres. Voxel Size keeps them the same size whatever the points do, which is steadier when they move. |
+| `output` | `string` | `"distance"` |  | Distance is to the surface, negative inside: choose it to grow, shrink or round a shape. Density is 1 inside and 0 outside, like fog. |
+| `name` | `string` | `""` |  | Name of the volume. Empty names it distance or density. |
+
+**Outputs**
+
+| name | type | default | range | description |
+| --- | --- | --- | --- | --- |
+| `geometry` | `geometry` |  |  | One volume. The points and what they belonged to are not kept, apart from detail attributes. No points give empty geometry. |
 
 ### `cascade.geo.PolyExtrude`
 
