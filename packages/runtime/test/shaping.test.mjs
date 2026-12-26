@@ -9,6 +9,7 @@ import {
   getPosition,
   groupIndices,
   mirrorGeometry,
+  mountainGeometry,
   polyExtrude,
   primitivePoints,
   readAttribute,
@@ -443,4 +444,22 @@ test("Scatter follows a density attribute and a group, and reads attributes wher
   assert.equal(new Set(values(one, "point", "N").map(String)).size, 1);
   assert.equal(scatterGeometry(outline([0, 0, 0, 1, 0, 0], { closed: false }).build(), { count: 9 }).pointCount, 0);
   assert.throws(() => scatterGeometry(sheet, { densityAttribute: "none" }), /no point or primitive attribute/);
+});
+
+test("Mountain moves points along their normals, one direction or every axis, by no more than the amplitude", () => {
+  const ball = subdivideGeometry(boxGeometry(), { depth: 3 });
+  const options = { amplitude: 0.1, elementSize: [0.4, 0.4, 0.4], centered: true, octaves: 3 };
+  const moves = (result, source) => Array.from({ length: source.pointCount }, (_, point) => getPosition(result, point).map((value, axis) => value - (getPosition(source, point)[axis] ?? 0)));
+  const rough = mountainGeometry(ball, options);
+  assert.notEqual(volume(rough), volume(ball));
+  const lengths = moves(rough, ball).map((move) => Math.hypot(...move));
+  assert.ok(Math.max(...lengths) <= 0.1 + 1e-9 && Math.max(...lengths) > 0.02);
+  const flat = subdivideGeometry(square().build(), { algorithm: "bilinear", depth: 3 });
+  const land = moves(mountainGeometry(flat, { ...options, centered: false }), flat);
+  assert.ok(land.every(([x, y, z]) => x === 0 && y === 0 && z >= 0), "a flat outline rises towards +Z");
+  assert.ok(moves(mountainGeometry(ball, { ...options, along: "direction", direction: [3, 0, 0] }), ball).every(([, y, z]) => y === 0 && z === 0));
+  assert.ok(moves(mountainGeometry(ball, { ...options, along: "all" }), ball).some(([x, y]) => Math.abs(x - y) > 0.01));
+  const group = new Uint8Array(ball.pointCount).fill(1, 0, 8);
+  assert.ok(moves(mountainGeometry(ball, { ...options, group }), ball).slice(8).every((move) => Math.hypot(...move) === 0));
+  assert.throws(() => mountainGeometry(ball, { ...options, along: "direction", direction: [0, 0, 0] }), /length above zero/);
 });

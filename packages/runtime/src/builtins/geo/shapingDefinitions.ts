@@ -226,6 +226,39 @@ export const scatterDefinition = {
   },
 } as const satisfies NodeDefinition;
 
+export const mountainDefinition = {
+  apiVersion: 1,
+  label: "Mountain",
+  description: "Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.",
+  category: "adjust",
+  tags: ["noise", "displace", "terrain", "deform", "rough", "3d", "geometry"],
+  icon: "Mountain",
+  runsOn: "portable",
+  inputs: {
+    geometry: { kind: "data", type: "geometry", description: "Faces that do not share points come apart along their normals; Fuse them first." },
+    amplitude: { kind: "data", type: "float", default: 0.5, description: "The furthest a point moves." },
+    elementSize: vector([1, 1, 1], "Size of the largest noise features on each axis."),
+    offset: vector([0, 0, 0], "Moves the noise; animate it to make the surface flow."),
+    direction: vector([0, 1, 0], "The way points move when Along is Direction; any length above zero."),
+  },
+  outputs: { geometry: { kind: "data", type: "geometry", description: "The moved points. N is dropped; add a Normal node for a new one." } },
+  props: {
+    along: {
+      type: "string",
+      default: "normal",
+      label: "Along",
+      control: "select",
+      options: [{ value: "normal", label: "Normal" }, { value: "direction", label: "Direction" }, { value: "all", label: "All Axes" }],
+      description: "Normal uses the points' N, or the faces when there is none. All Axes moves each axis by its own noise.",
+    },
+    centered: { type: "bool", default: true, label: "Center Noise", description: "Move both ways. Off only pushes out." },
+    octaves: { type: "int", default: 3, min: 1, max: 16, label: "Octaves", description: "Layers of noise, each half the size of the last." },
+    roughness: { type: "float", default: 0.5, min: 0, max: 1, label: "Roughness", description: "Strength of each layer against the last." },
+    seed: { type: "int", default: 0, label: "Seed", description: "Another number gives another noise." },
+    group: { type: "string", default: "", label: "Group", description: "Points to move; empty is all. Takes any pattern the Group node's Base Group takes." },
+  },
+} as const satisfies NodeDefinition;
+
 export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.PolyExtrude", polyExtrudeDefinition],
   ["cascade.geo.Revolve", revolveDefinition],
@@ -234,4 +267,5 @@ export const shapingNodeDefinitions = Object.freeze([
   ["cascade.geo.Sweep", sweepDefinition],
   ["cascade.geo.Subdivide", subdivideDefinition],
   ["cascade.geo.Scatter", scatterDefinition],
+  ["cascade.geo.Mountain", mountainDefinition],
 ] as const);

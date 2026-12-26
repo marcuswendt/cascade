@@ -157,7 +157,7 @@ const LIMIT = 750;
 // 25 Dec 2026: 127,100 for `cascade graph layout`, the layout score in `cascade check` and the edit warning (src/cli/layoutReport.ts).
 // 25 Dec 2026: 127,150 for `cascade node caption`, a comment beside the output dots (measured 127,142).
 // 26 Dec 2026: 128,420 for the PolyExtrude, Revolve, Mirror and Clip nodes (measured 128,390).
-// 26 Dec 2026: 129,400 for the Sweep, Subdivide, Scatter and Mountain nodes.
+// 26 Dec 2026: 129,400 for the Sweep, Subdivide, Scatter and Mountain nodes (measured 129,373).
 const SOURCE_LINES_CEILING = 129_400;
 
 /** Over the limit on main on 2026-11-06 (19 files). */

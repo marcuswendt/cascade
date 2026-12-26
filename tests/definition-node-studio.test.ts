@@ -191,6 +191,7 @@ describe('definition-v1 nodes in Studio', () => {
       'cascade.geo.Sweep',
       'cascade.geo.Subdivide',
       'cascade.geo.Scatter',
+      'cascade.geo.Mountain',
     ]);
     expect(getNodePathShort('cascade.geo.Transform')).toBe('geo.Transform');
   });

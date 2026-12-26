@@ -4,12 +4,13 @@ import { emptyGeometry } from "@cascade/contracts";
 import { clipGeometry, type ClipKeep } from "../../geometry/clip.js";
 import { matchGroupPattern } from "../../geometry/groupPattern.js";
 import { mirrorGeometry } from "../../geometry/mirror.js";
+import { mountainGeometry, type MountainOptions } from "../../geometry/mountain.js";
 import { polyExtrude, type PolyExtrudeOptions } from "../../geometry/polyExtrude.js";
 import { revolveGeometry, type RevolveOptions } from "../../geometry/revolve.js";
 import { scatterGeometry } from "../../geometry/scatter.js";
 import { subdivideGeometry, type SubdivideOptions } from "../../geometry/subdivide.js";
 import { sweepGeometry, type SweepOptions } from "../../geometry/sweep.js";
-import type { clipDefinition, mirrorDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
+import type { clipDefinition, mirrorDefinition, mountainDefinition, polyExtrudeDefinition, revolveDefinition, scatterDefinition, subdivideDefinition, sweepDefinition } from "./shapingDefinitions.js";
 
 /** The shaping nodes' bodies, loaded when one first cooks. */
 
@@ -91,5 +92,19 @@ export function executeScatter({ inputs, props, outputs }: NodeExecutionContext<
     seed: inputs.seed,
     even: props.even,
     group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "primitive", props.group),
+  }));
+}
+
+export function executeMountain({ inputs, props, outputs }: NodeExecutionContext<typeof mountainDefinition>): void {
+  const geometry = inputs.geometry ?? emptyGeometry(3);
+  const { amplitude, elementSize, offset, direction } = inputs;
+  outputs.geometry.set(mountainGeometry(geometry, {
+    ...props,
+    along: props.along as MountainOptions["along"],
+    group: props.group.trim() === "" ? undefined : matchGroupPattern(geometry, "point", props.group),
+    amplitude,
+    elementSize,
+    offset,
+    direction: Array.from(direction),
   }));
 }
