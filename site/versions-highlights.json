@@ -1,4 +1,16 @@
 {
+  "0.28.0": [
+    "Loops: `cascade.geo.ForEach` and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.",
+    "Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and `cascade.geo.ModelFile` for STL, OBJ and GLB.",
+    "Lights and materials, drawn on the graphics card in Render, Studio's 3D view, the player and web exports.",
+    "`cascade graph layout` tidies a graph, and notes and frames can be added from the command line."
+  ],
+  "0.27.0": [
+    "Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.",
+    "`cascade.geo.Boolean`: union, intersect and subtract for closed solids.",
+    "`Transform` works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.",
+    "The `mesh` value type is retired; use `geometry`."
+  ],
   "0.23.0": [
     "Needs Node 26 or newer.",
     "`cascade run --json` returns each node's values, and a graph that cannot run (missing file, key or WebGL2, unknown flag) is refused in milliseconds with every problem named.",

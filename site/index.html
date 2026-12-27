@@ -108,7 +108,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.27.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.28.0, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
@@ -348,6 +348,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.28.0 <span>27 Dec 2026</span></dt>
+    <dd><ul><li>Loops: <code>cascade.geo.ForEach</code> and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.</li><li>Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and <code>cascade.geo.ModelFile</code> for STL, OBJ and GLB.</li><li>Lights and materials, drawn on the graphics card in Render, Studio's 3D view, the player and web exports.</li><li><code>cascade graph layout</code> tidies a graph, and notes and frames can be added from the command line.</li></ul></dd>
     <dt>0.27.0 <span>25 Dec 2026</span></dt>
     <dd><ul><li>Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.</li><li><code>cascade.geo.Boolean</code>: union, intersect and subtract for closed solids.</li><li><code>Transform</code> works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.</li><li>The <code>mesh</code> value type is retired; use <code>geometry</code>.</li></ul></dd>
     <dt>0.26.7 <span>21 Dec 2026</span></dt>
