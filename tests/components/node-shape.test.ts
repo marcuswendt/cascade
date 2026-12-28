@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** A node definition's \`shape\` and \`icon\` as Studio draws them. */
 import { cleanup, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NODE_SHAPES, validateNodeDefinition } from '@cascade/contracts';
 import { Graph } from '@/nodes/Graph';
 import { Node } from '@/nodes/Node';
@@ -74,9 +74,13 @@ describe('shape on the canvas', () => {
 });
 
 describe('node icons outside first paint', () => {
+  // The set is a dynamic import; on a busy machine its first load took longer
+  // than waitFor's 1 s. Load it here, so the component's own import is instant.
+  beforeAll(() => import('@/editor/nodeIcons'), 60_000);
+
   const svg = async (name: string) => {
     const { container } = render(Icon, { props: { name } });
-    // Held transparent until the lazy set has loaded.
+    // Held transparent until the component has its set.
     await waitFor(() => expect(container.querySelector('svg')?.getAttribute('stroke')).not.toBe('transparent'));
     return container.querySelector('svg')!.innerHTML;
   };

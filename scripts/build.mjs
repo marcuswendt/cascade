@@ -11,46 +11,21 @@
  * replaced only when all of them succeed (see atomic-build.mjs).
  */
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import { join, resolve } from 'node:path';
 import { atomicBuild } from './atomic-build.mjs';
+import { mtimes, stalePackages } from './package-freshness.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const cliOnly = process.argv.includes('--cli');
 const force = process.argv.includes('--force');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-/** Newest (or oldest) mtime under a path, directories included, so a deleted
- *  source file still counts as a change (its directory's mtime moves). */
-function mtimes(path, pick) {
-  if (!fs.existsSync(path)) return null;
-  const stat = fs.statSync(path);
-  if (!stat.isDirectory()) return stat.mtimeMs;
-  let found = pick === 'newest' ? stat.mtimeMs : null;
-  for (const entry of fs.readdirSync(path)) {
-    const value = mtimes(join(path, entry), pick);
-    if (value === null) continue;
-    if (found === null || (pick === 'newest' ? value > found : value < found)) found = value;
-  }
-  return found;
-}
-
 /**
  * Whether every workspace package's dist was built after its last source
  * change: `build --cli` then skips the package build (2.2 of its 3.5 s).
- * Inputs are src/, package.json and tsconfig*.json; the dist time is its
- * oldest file, since each package build empties dist first. `--force`, a
- * missing dist, or any newer input rebuilds all three, in order.
+ * `--force`, a missing dist, or any newer input rebuilds all three, in order.
  */
-function packagesFresh() {
-  return ['contracts', 'runtime', 'kit'].every((name) => {
-    const dir = resolve(root, 'packages', name);
-    const built = mtimes(join(dir, 'dist'), 'oldest');
-    if (built === null) return false;
-    const inputs = [join(dir, 'src'), join(dir, 'package.json'), ...fs.readdirSync(dir).filter((file) => /^tsconfig.*\.json$/.test(file)).map((file) => join(dir, file))];
-    return inputs.every((input) => (mtimes(input, 'newest') ?? 0) < built);
-  });
-}
+const packagesFresh = () => !stalePackages(root, (name) => resolve(root, 'packages', name, 'dist')).length;
 
 /**
  * @field/cascade-code-editor (Monaco) is a separate package, not part of the

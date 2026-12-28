@@ -1,17 +1,8 @@
 /** The volume mesher: a closed, manifold, outward solid from any grid at all, with well-shaped triangles. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createVolume } from "@cascade/contracts";
-import { analyseMesh, boxGeometry, emptyGeometry, meshToVolume, sphereGeometry, torusGeometry, volumeToMesh } from "../dist/geometry/index.js";
-
-const holding = (size, value, parts = {}) => {
-  const data = new Float32Array(size[0] * size[1] * size[2]);
-  for (let at = 0; at < data.length; at += 1)
-    data[at] = value(at % size[0], Math.floor(at / size[0]) % size[1], Math.floor(at / size[0] / size[1]));
-  const volume = createVolume({ name: "grid", class: "distance", size, origin: [0, 0, 0], voxelSize: 1, data, ...parts });
-  const source = meshToVolume(boxGeometry({ size: [1, 1, 1] }), { divisions: 1 });
-  return { ...source, volumes: [volume] };
-};
+import { analyseMesh, emptyGeometry, meshToVolume, sphereGeometry, torusGeometry, volumeToMesh } from "../dist/geometry/index.js";
+import { check, holding } from "./levelMeshFixtures.mjs";
 
 /** Faces around each point must be one closed fan; analyseMesh looks at edges only. */
 function pinchedPoints({ topology: { vertexPoints }, pointCount }) {
@@ -32,13 +23,6 @@ function pinchedPoints({ topology: { vertexPoints }, pointCount }) {
     if (around !== faces[point]) pinched += 1; // An unused point fails too.
   }
   return pinched;
-}
-
-function check(mesh, label) {
-  const analysis = analyseMesh(mesh);
-  assert.deepEqual(analysis.problems.map(({ message }) => message), [], label);
-  assert.ok(analysis.solid && analysis.winding === "outward", label);
-  return analysis;
 }
 
 function smallestAngle(mesh) {
@@ -93,19 +77,6 @@ test("solids that touch at an edge, a corner or every corner stay sound", () => 
     const mesh = volumeToMesh(holding([6, 6, 6], value));
     check(mesh, name);
     assert.equal(pinchedPoints(mesh), 0, name);
-  }
-});
-
-test("a box of any size, flat sides exact", () => {
-  // Manifold's level set ran out of memory at 120, 128, 160 and 200. The sides lie between samples, tight in the grid.
-  for (const divisions of [100, 120, 128, 160, 200, 240]) {
-    const middle = (divisions + 3) / 2, half = divisions / 2;
-    const row = Float64Array.from({ length: divisions + 4 }, (_, i) => Math.abs(i - middle) - half);
-    const mesh = volumeToMesh(holding([row.length, row.length, row.length], (i, j, k) => Math.max(row[i], row[j], row[k])));
-    const { volume, bounds, parts } = check(mesh, `${divisions}`);
-    assert.equal(parts.length, 1);
-    assert.ok(volume / divisions ** 3 > 0.9998 && volume / divisions ** 3 < 1 + 1e-9, `${divisions}: ${volume}`);
-    assert.deepEqual([bounds.min, bounds.max], [[1.5, 1.5, 1.5], [divisions + 1.5, divisions + 1.5, divisions + 1.5]]);
   }
 });
 

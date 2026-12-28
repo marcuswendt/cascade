@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
-import { isBuiltinLeaf, narrowRelated } from '../scripts/related-tests.mjs';
+import { isBuiltinLeaf, isRuntimeCore, narrowRelated } from '../scripts/related-tests.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -28,9 +28,27 @@ describe('narrowRelated', () => {
     expect(tests.length).toBeGreaterThan(0);
   });
 
-  it('leaves everything that is not a leaf builtin to vitest related', () => {
-    const files = ['packages/runtime/src/runtimeGraphCook.ts', 'packages/runtime/src/builtins/index.ts', 'packages/runtime/src/builtins/core/index.ts', 'src/cli/run.ts'];
-    for (const file of files) expect(isBuiltinLeaf(file)).toBe(false);
+  it('leaves out of a runtime file\'s tests only the Studio ones with no loop', () => {
+    const { related, tests } = narrowRelated(root, ['packages/runtime/src/runtimeGraphCook.ts']);
+    expect(related).toEqual([]);
+    // They start a runtime themselves, or through the CLI, the player or a test helper.
+    for (const test of ['runtime-copies', 'concurrent-nodes', 'cli-project-runtime', 'player-app', 'studio-loop', 'loop-worker'])
+      expect(tests).toContain(`tests/${test}.test.ts`);
+    // Studio graphs whose loops run in a runtime.
+    for (const test of ['studio-textures', 'foreach-round-trip', 'feedback-round-trip', 'loop-boxes'])
+      expect(tests).toContain(`tests/${test}.test.ts`);
+    // Studio graphs with no loop: they never start one.
+    for (const test of ['graph', 'expressions', 'cook-scheduler']) expect(tests).not.toContain(`tests/${test}.test.ts`);
+  });
+
+  it('keeps a Studio test for a runtime file Studio also uses outside loops', () => {
+    // Graph.ts imports expressions/bundlePaths.ts itself.
+    expect(narrowRelated(root, ['packages/runtime/src/expressions/bundlePaths.ts']).tests).toContain('tests/graph.test.ts');
+  });
+
+  it('leaves everything else to vitest related', () => {
+    const files = ['packages/runtime/src/builtins/index.ts', 'packages/runtime/src/builtins/core/index.ts', 'src/cli/run.ts'];
+    for (const file of files) expect(isBuiltinLeaf(file) || isRuntimeCore(file)).toBe(false);
     expect(narrowRelated(root, files)).toEqual({ related: files, tests: [], notes: [] });
   });
 });

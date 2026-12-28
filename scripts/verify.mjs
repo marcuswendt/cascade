@@ -13,7 +13,7 @@
  * vitest `perf` project, off in every other run); the pre-release run, on a
  * quiet machine.
  *
- * Full: packages build -> types (src + tests, server) -> package types ->
+ * Full: built CLI current -> packages build -> types (src + tests, server) -> package types ->
  * node reference -> svelte-check -> vitest -> package tests -> packed imports
  * (scripts/check-pack.mjs, on the current dist/) -> Studio bundle
  * budget. Prints each step's time and the load average, since timings on a
@@ -23,6 +23,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { staleDistMessage } from './package-freshness.mjs';
 import { narrowRelated } from './related-tests.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -149,17 +150,24 @@ let svelteCheck = null;
 const packagesBuilt = ['contracts', 'runtime', 'kit'].every((name) => fs.existsSync(path.join(root, 'packages', name, 'dist')));
 
 const steps = [
-  // tsc, the package tests and every alias import read packages/*/dist.
-  { name: 'packages build', run: () => run(npm, ['run', '--silent', 'build:workspaces']), skip: fast && packagesBuilt },
   {
-    // The player and editor-export tests bundle against the published
-    // dist/contracts and dist/runtime; verify reads dist/ but never writes it.
-    name: 'built CLI present',
+    // The player, editor-export and share tests bundle against dist/contracts
+    // and dist/runtime, which verify reads and never writes. A stale copy
+    // failed 17 of them 44 s in, naming a missing export (2026-12-28), so this
+    // comes first. It compares with the sources: packages/*/dist is always
+    // newer once the next step has built it. `--fast` only warns, so a runtime
+    // edit does not need a build each time round the loop.
+    name: 'built CLI current',
     run: () => {
       if (!fs.existsSync(path.join(root, 'dist', 'contracts', 'index.js'))) throw new Error('dist/ has no package build: run `npm run build:cli` once in this checkout');
-      if (!fs.existsSync(path.join(root, 'dist', 'kit', 'paper.js'))) throw new Error('dist/kit/paper.js is missing: the sketch kit ships inside @field/cascade; run `npm run build:cli --force` once');
+      if (!fs.existsSync(path.join(root, 'dist', 'kit', 'paper.js'))) throw new Error('dist/kit/paper.js is missing: the sketch kit ships inside @field/cascade; run `npm run build:cli -- --force` once');
+      const stale = staleDistMessage(root);
+      if (stale && (push || !fast)) throw new Error(stale);
+      if (stale) console.warn(`[verify] ${stale} (tests that bundle dist/ may fail)`);
     },
   },
+  // tsc, the package tests and every alias import read packages/*/dist.
+  { name: 'packages build', run: () => run(npm, ['run', '--silent', 'build:workspaces']), skip: fast && packagesBuilt },
   { name: 'types: src + tests', run: typecheckSourceAndTests },
   { name: 'types: server', run: () => run(node, [tsc, '-p', 'server/tsconfig.json', '--noEmit']) },
   {
@@ -207,19 +215,25 @@ const steps = [
       // A leaf runtime builtin is reached by every test through the registry
       // barrels; scripts/related-tests.mjs picks the tests that import it or
       // name its node types instead (look.ts: 78 test files -> 9, 2026-12-16).
-      // Anything it is unsure of stays with `vitest related`.
+      // For the runtime's own files it leaves out Studio tests that would only
+      // run them in a loop and have none. Anything it is unsure of stays with
+      // `vitest related`.
       const narrowed = narrowRelated(root, files);
       for (const note of narrowed.notes) console.log(`[verify] ${note}`);
       // The same projects as below: a studio test only when studio code
       // changed, an e2e test only when the CLI did.
       const tests = narrowed.tests.filter((test) => (studio || !/^tests\/(components|workflows)\//.test(test)) && (cli || !/^tests\/e2e\//.test(test)));
-      if (narrowed.related.length < files.length) console.log(`[verify] ${files.length - narrowed.related.length} builtin file(s): ${tests.length} test file(s) picked by import and node type`);
+      if (narrowed.related.length < files.length) console.log(`[verify] ${files.length - narrowed.related.length} runtime file(s): ${tests.length} test file(s) picked by scripts/related-tests.mjs`);
       const targets = [...narrowed.related, ...tests];
-      if (!targets.length) return console.log('[verify] no tests import or name the changed builtins');
+      if (!targets.length) return console.log('[verify] no tests reach the changed runtime files');
       // The timing tests (tests/performance) are the `perf` project, which only
       // `verify --perf` runs: they fail when another session loads the machine
       // (a Graph.ts push failed one at load 52, 2026-11-09).
-      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...targets]);
+      // `vitest related` first walks the imports of every test file (4 to 5 s of a
+      // runtime push, 2026-12-28). When every target is a test file there is
+      // nothing to look up: nothing imports a test, so it is its own answer.
+      const command = targets.every((file) => /\.test\.(ts|mjs)$/.test(file)) ? ['run'] : ['related', '--run'];
+      run(node, [vitest, ...command, '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...targets]);
     },
   },
   {
