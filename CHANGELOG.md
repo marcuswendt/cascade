@@ -15,6 +15,9 @@ Notable changes to Cascade. Newest first.
 - `npm run verify` and the pre-push gate stop at once when `dist/contracts`, `dist/runtime` or `dist/kit` is older than its package sources, and name the command to run (`npm run build:cli`). `verify:fast` only warns.
 - A push of a runtime file outside the builtins leaves out Studio tests that reach it only through Studio's loop runner and have no loop. When a push needs only picked test files, they run directly, without the walk through every test's imports. Full `verify` still runs every test.
 - The slowest package tests and the video tests are split into files that run side by side, and the I/O lane tests overlap.
+- Heavy 3D graphs cook about a third faster: the checks on every geometry take a fraction of the time. All of them still run on every geometry, and pictures are identical.
+- `cascade run` starts faster: geometry, volume and layout code loads only when the graph needs it.
+- Studio is ready to cook images slightly sooner after a cold open: the libvips workers share one download. Files under `/vendor/` stay fresh for ten seconds, so an upgraded package shows up on a reload after that.
 
 ### Fixed
 

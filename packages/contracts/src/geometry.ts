@@ -383,6 +383,36 @@ function checkName(name: string, path: string): void {
     fail("invalid-name", `${path}.${name} is not a valid attribute name`);
 }
 
+/**
+ * The scans below run on every array of every geometry a cook builds, so they are
+ * indexed loops with one array type each: `for...of` over the same data took several
+ * times as long. They are complete scans. An array that passed before is scanned
+ * again, because project code can write into one between two geometries.
+ */
+function firstNonFinite(data: AttributeArray): number {
+  // Integer storage cannot hold NaN or an infinity.
+  if (data instanceof Float64Array) return firstNonFiniteF64(data);
+  if (data instanceof Float32Array) return firstNonFiniteF32(data);
+  return -1;
+}
+
+function firstNonFiniteF64(data: Float64Array): number {
+  for (let index = 0; index < data.length; index += 1) if (!Number.isFinite(data[index])) return index;
+  return -1;
+}
+
+function firstNonFiniteF32(data: Float32Array): number {
+  for (let index = 0; index < data.length; index += 1) if (!Number.isFinite(data[index])) return index;
+  return -1;
+}
+
+/** The first position whose value is below `low` or not below `end`, or -1. */
+function firstOutside(data: Int32Array, low: number, end: number): number {
+  for (let index = 0; index < data.length; index += 1)
+    if (data[index]! < low || data[index]! >= end) return index;
+  return -1;
+}
+
 function checkAttributeSet(
   set: AttributeSet,
   count: number,
@@ -400,14 +430,14 @@ function checkAttributeSet(
           "attribute-length",
           `${level}.${name} has ${attribute.data.length} entries for ${count} elements`,
         );
-      for (const index of attribute.data)
-        if (index < -1 || index >= attribute.table.length)
-          fail(
-            "string-index",
-            `${level}.${name} references table entry ${index}`,
-          );
       if (!Array.isArray(attribute.table) || attribute.table.some((item) => typeof item !== "string"))
         fail("string-table", `${level}.${name} needs a string table`);
+      const bad = firstOutside(attribute.data, -1, attribute.table.length);
+      if (bad >= 0)
+        fail(
+          "string-index",
+          `${level}.${name} references table entry ${attribute.data[bad]}`,
+        );
       continue;
     }
     if (!Number.isInteger(attribute.size) || attribute.size < 1)
@@ -427,9 +457,9 @@ function checkAttributeSet(
         "attribute-length",
         `${level}.${name} has ${attribute.data.length} values for ${count} elements of size ${attribute.size}`,
       );
-    for (const value of attribute.data)
-      if (!Number.isFinite(value))
-        fail("non-finite", `${level}.${name} contains ${String(value)}`);
+    const broken = firstNonFinite(attribute.data);
+    if (broken >= 0)
+      fail("non-finite", `${level}.${name} contains ${String(attribute.data[broken])}`);
   }
 }
 
@@ -441,9 +471,9 @@ function checkGroups(groups: Groups, count: number, level: string): void {
         "group-length",
         `${level}.${name} covers ${mask.length} of ${count} elements`,
       );
-    for (const member of mask)
-      if (member !== 0 && member !== 1)
-        fail("group-mask", `${level}.${name} contains ${member}; masks contain only 0 or 1`);
+    for (let index = 0; index < count; index += 1)
+      if (mask[index] !== 0 && mask[index] !== 1)
+        fail("group-mask", `${level}.${name} contains ${mask[index]}; masks contain only 0 or 1`);
   }
 }
 
@@ -486,8 +516,9 @@ export function createGeometry(parts: GeometryParts): Geometry {
     fail("offsets", "topology.offsets needs primitiveCount + 1 entries");
   if (topology.offsets[0] !== 0)
     fail("offsets", "topology.offsets starts at 0");
+  const { offsets, kinds, closed: closedFlags } = topology;
   for (let index = 1; index <= primitiveCount; index += 1)
-    if (topology.offsets[index]! < topology.offsets[index - 1]!)
+    if (offsets[index]! < offsets[index - 1]!)
       fail("offsets", "topology.offsets must not decrease");
   const vertexCount = topology.offsets[primitiveCount]!;
   if (vertexCount !== topology.vertexPoints.length)
@@ -503,21 +534,22 @@ export function createGeometry(parts: GeometryParts): Geometry {
       "topology-length",
       `topology.kinds and topology.closed need ${primitiveCount} entries`,
     );
-  for (const point of topology.vertexPoints)
-    if (point < 0 || point >= pointCount)
-      fail("vertex-point", `vertex references point ${point}`);
-  for (const kind of topology.kinds)
-    if (kind >= PRIMITIVE_KINDS.length)
-      fail("primitive-kind", `unknown primitive kind ${kind}`);
-  for (const closed of topology.closed)
-    if (closed !== 0 && closed !== 1)
-      fail("closed-mask", `topology.closed contains ${closed}; flags contain only 0 or 1`);
+  const stray = firstOutside(topology.vertexPoints, 0, pointCount);
+  if (stray >= 0)
+    fail("vertex-point", `vertex references point ${topology.vertexPoints[stray]}`);
+  const kindCount = PRIMITIVE_KINDS.length;
+  for (let index = 0; index < primitiveCount; index += 1)
+    if (kinds[index]! >= kindCount)
+      fail("primitive-kind", `unknown primitive kind ${kinds[index]}`);
+  for (let index = 0; index < primitiveCount; index += 1)
+    if (closedFlags[index]! > 1)
+      fail("closed-mask", `topology.closed contains ${closedFlags[index]}; flags contain only 0 or 1`);
   // A Bézier chain's vertex count is not free: the handles are vertices too, so
   // an arity mistake here is a malformed curve that every later operation would
   // read as a valid one.
   const bezier = PRIMITIVE_KINDS.indexOf("bezier");
   for (let index = 0; index < primitiveCount; index += 1) {
-    if (topology.kinds[index] !== bezier) continue;
+    if (kinds[index] !== bezier) continue;
     const count = topology.offsets[index + 1]! - topology.offsets[index]!;
     const closed = topology.closed[index] === 1;
     const minimum = closed ? BEZIER_STRIDE : BEZIER_STRIDE + 1;

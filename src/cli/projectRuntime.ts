@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { loadTypescript } from './typescriptLazy.js';
 import { build } from 'esbuild';
 import { CAPABILITIES_BY_ENVIRONMENT, type Diagnostic, type NodeDefinition } from '../../packages/contracts/src/index.js';
-import { createRuntime, PREFLIGHT_WARNING_CODES } from '../../packages/runtime/src/index.js';
+// Not the barrel: esbuild keeps every module it re-exports that any lazy node uses, so all commands would load them.
+import { createRuntime, PREFLIGHT_WARNING_CODES } from '../../packages/runtime/src/runtime.js';
 import { builtinNodeRegistration } from '../../packages/runtime/src/builtins/index.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
 import { createNodeRuntimeHost } from '../../packages/runtime/src/node.js';

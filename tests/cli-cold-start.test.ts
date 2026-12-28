@@ -29,9 +29,16 @@ const STARTUP_MODULES_CEILING = 3;
 /** npm packages imported on the start-up path (before: typescript, esbuild, sharp, express, multer). */
 const STARTUP_PACKAGES_CEILING = 0;
 
+/**
+ * Source modules a run evaluates before it reads the graph: runner.ts and all it imports statically. 0.28.0 had
+ * crept up by the whole geometry library and the layout code, because projectRuntime.ts imported the runtime barrel:
+ * esbuild keeps every re-export some lazy node uses. Import from the module that has the thing, or load it lazily.
+ */
+const RUN_MODULES_CEILING = 167;
+
 const builtins = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`)]);
 
-async function startupClosure() {
+async function startupClosure(source = 'src/cli/index.ts') {
   const result = await build({
     entryPoints: [path.resolve('src/cli/index.ts')],
     outdir: '/virtual/cli',
@@ -47,7 +54,7 @@ async function startupClosure() {
     tsconfig: path.resolve('tsconfig.json'),
   });
   const outputs: Metafile['outputs'] = result.metafile.outputs;
-  const entry = Object.keys(outputs).find((file) => outputs[file]!.entryPoint?.endsWith('src/cli/index.ts'))!;
+  const entry = Object.keys(outputs).find((file) => outputs[file]!.entryPoint?.endsWith(source))!;
   const seen = new Set<string>();
   const packages = new Set<string>();
   const visit = (file: string) => {
@@ -73,6 +80,13 @@ describe('CLI cold start', () => {
     expect(closure.packages, `packages on the start-up path: ${closure.packages.join(', ')}`).toHaveLength(STARTUP_PACKAGES_CEILING);
     expect(closure.modules.length, `modules on the start-up path:\n${closure.modules.join('\n')}`).toBeLessThanOrEqual(STARTUP_MODULES_CEILING);
     expect(closure.modules.some((file) => /runner|projectRuntime|graphFile|server\//.test(file))).toBe(false);
+  }, 60_000);
+
+  it('a run loads geometry operations, volumes and layout only when a node needs them', async () => {
+    const { modules } = await startupClosure('src/cli/runner.ts');
+    const lazy = modules.filter((file) => /runtime\/src\/(geometry|layout|edit)\//.test(file));
+    expect(lazy, 'loaded by every run').toEqual([]);
+    expect(modules.length, `modules every run loads:\n${modules.join('\n')}`).toBeLessThanOrEqual(RUN_MODULES_CEILING);
   }, 60_000);
 
   it('is split in the published build, so handlers keep their packages to themselves', () => {

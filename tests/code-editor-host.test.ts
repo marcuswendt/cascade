@@ -9,7 +9,7 @@ import {
   resetCodeEditorModule,
   type CodeEditorOptions,
 } from '../src/editor/codeEditorHost';
-import { resolveVendorDir, vendorFile, WASM_VIPS_BROWSER_FILES } from '../server/src/vendorAssets';
+import { resolveVendorDir, vendorAssets, vendorFile, WASM_VIPS_BROWSER_FILES } from '../server/src/vendorAssets';
 
 const options = (overrides: Partial<CodeEditorOptions> = {}): CodeEditorOptions => ({
   value: 'export function execute() {}',
@@ -119,6 +119,27 @@ describe('vendor assets', () => {
     fs.mkdirSync(local, { recursive: true });
     fs.writeFileSync(path.join(local, 'vips-es6.js'), '');
     expect(resolveVendorDir('wasm-vips', roots)).toBe(fs.realpathSync(local));
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  it('keeps a file fresh for ten seconds, so the libvips workers share one download, and never keeps a missing one', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-vendor-'));
+    const lib = path.join(base, 'node_modules', 'wasm-vips', 'lib');
+    fs.mkdirSync(lib, { recursive: true });
+    for (const name of WASM_VIPS_BROWSER_FILES) fs.writeFileSync(path.join(lib, name), name);
+    const ask = (url: string) => {
+      const headers: Record<string, string> = {};
+      const res = { statusCode: 200, setHeader: (name: string, value: string) => { headers[name.toLowerCase()] = value; }, end: vi.fn() };
+      const next = vi.fn();
+      vendorAssets(() => ({ projectRoot: base, installRoot: base }))({ method: 'HEAD', url } as never, res as never, next);
+      return { status: res.statusCode, headers, next };
+    };
+    const worker = ask('/vendor/wasm-vips/vips-es6.js');
+    expect(worker.status).toBe(200);
+    expect(worker.headers['cache-control']).toBe('max-age=10, must-revalidate');
+    expect(worker.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(ask('/vendor/code-editor/index.js')).toMatchObject({ status: 404, headers: { 'cache-control': 'no-store' } });
+    expect(ask('/other.js').next).toHaveBeenCalledOnce();
     fs.rmSync(base, { recursive: true, force: true });
   });
 });
