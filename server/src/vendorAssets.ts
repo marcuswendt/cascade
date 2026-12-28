@@ -107,8 +107,10 @@ export const sendPlain: VendorServe = (req, res, file, type) => {
 
 /**
  * The middleware. URLs are stable (index.js, vips.wasm) rather than hashed, so
- * responses are `no-cache`: the browser revalidates, and an upgrade of the
- * package is picked up on reload. A path that is not a vendor file falls
+ * responses stay fresh for ten seconds only: long enough for the ~36 workers
+ * libvips starts in one page load to share a single vips-es6.js (with `no-cache`
+ * each asked the server again, ~50 ms of a cold open), short enough that an
+ * upgrade of the package is picked up on reload. A path that is not a vendor file falls
  * through, so a missing package is an ordinary 404 the loaders expect.
  */
 export function vendorAssets(roots: () => VendorRoots, serve: VendorServe = sendPlain) {
@@ -122,7 +124,7 @@ export function vendorAssets(roots: () => VendorRoots, serve: VendorServe = send
       res.end('not installed');
       return;
     }
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'max-age=10, must-revalidate');
     try { serve(req, res, file, TYPES[path.extname(file)]); } catch (error) { next(error); }
   };
 }
