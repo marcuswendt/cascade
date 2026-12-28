@@ -206,7 +206,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 142,950 for the lights of a scene in the 3D view (measured 142,901).
 // 26 Dec 2026: 143,000 for the Scene and Light nodes in Studio.
 // 26 Dec 2026: 143,250 for materials and smooth normals under lights.
-const SOURCE_LINES_CEILING = 143_250;
+// 28 Dec 2026: 143,300 for geometry checks as indexed loops, one per array type.
+const SOURCE_LINES_CEILING = 143_300;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
