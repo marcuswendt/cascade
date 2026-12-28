@@ -9,11 +9,6 @@ import {
   colorToCss,
   colorToHex,
   isColorValue,
-  hexToRgb,
-  rgbToHex,
-  isHexColor,
-  isRgbColor,
-  normalizeColorToRgb,
   type ColorObject
 } from '@/utils/colorUtils';
 
@@ -270,73 +265,6 @@ describe('isColorValue', () => {
 
     it('should reject undefined', () => {
       expect(isColorValue(undefined)).toBe(false);
-    });
-  });
-});
-
-describe('legacy functions', () => {
-  describe('hexToRgb', () => {
-    it('should convert hex to rgb string', () => {
-      const result = hexToRgb('#ff0000');
-      expect(result).toBe('rgb(255,0,0)');
-    });
-
-    it('should handle 3-digit hex', () => {
-      const result = hexToRgb('#f00');
-      expect(result).toBe('rgb(255,0,0)');
-    });
-  });
-
-  describe('rgbToHex', () => {
-    it('should convert rgb string to hex', () => {
-      const result = rgbToHex('rgb(255, 0, 0)');
-      expect(result).toBe('#FF0000');
-    });
-
-    it('should convert rgb without spaces', () => {
-      const result = rgbToHex('rgb(255,128,64)');
-      expect(result).toBe('#FF8040');
-    });
-  });
-
-  describe('isHexColor', () => {
-    it('should detect valid 6-digit hex', () => {
-      expect(isHexColor('#ff0000')).toBe(true);
-      expect(isHexColor('ff0000')).toBe(true);
-    });
-
-    it('should detect valid 3-digit hex', () => {
-      expect(isHexColor('#f00')).toBe(true);
-      expect(isHexColor('f00')).toBe(true);
-    });
-
-    it('should reject invalid hex', () => {
-      expect(isHexColor('#gg0000')).toBe(false);
-      expect(isHexColor('rgb(255,0,0)')).toBe(false);
-    });
-  });
-
-  describe('isRgbColor', () => {
-    it('should detect valid rgb() format', () => {
-      expect(isRgbColor('rgb(255, 0, 0)')).toBe(true);
-      expect(isRgbColor('rgb(255,0,0)')).toBe(true);
-    });
-
-    it('should reject invalid formats', () => {
-      expect(isRgbColor('#ff0000')).toBe(false);
-      expect(isRgbColor('rgba(255,0,0,1)')).toBe(false);
-    });
-  });
-
-  describe('normalizeColorToRgb', () => {
-    it('should convert hex to rgb string', () => {
-      const result = normalizeColorToRgb('#ff0000');
-      expect(result).toBe('rgb(255,0,0)');
-    });
-
-    it('should pass through rgb strings', () => {
-      const result = normalizeColorToRgb('rgb(255, 0, 0)');
-      expect(result).toBe('rgb(255,0,0)');
     });
   });
 });
