@@ -2,6 +2,18 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- `npm run verify` and the pre-push gate stop at once when `dist/contracts`, `dist/runtime` or `dist/kit` is older than its package sources, and name the command to run (`npm run build:cli`). `verify:fast` only warns.
+- A push of a runtime file outside the builtins leaves out Studio tests that reach it only through Studio's loop runner and have no loop. Full `verify` still runs every test.
+- The slowest package tests are split into files that run side by side.
+
+### Fixed
+
+- The node icon test loads the icon set first; it could fail on a busy machine.
+
 ## 0.28.0 — 2026-12-27
 
 ### Added
