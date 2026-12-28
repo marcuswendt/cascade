@@ -207,15 +207,17 @@ const steps = [
       // A leaf runtime builtin is reached by every test through the registry
       // barrels; scripts/related-tests.mjs picks the tests that import it or
       // name its node types instead (look.ts: 78 test files -> 9, 2026-12-16).
-      // Anything it is unsure of stays with `vitest related`.
+      // For the runtime's own files it leaves out Studio tests that would only
+      // run them in a loop and have none. Anything it is unsure of stays with
+      // `vitest related`.
       const narrowed = narrowRelated(root, files);
       for (const note of narrowed.notes) console.log(`[verify] ${note}`);
       // The same projects as below: a studio test only when studio code
       // changed, an e2e test only when the CLI did.
       const tests = narrowed.tests.filter((test) => (studio || !/^tests\/(components|workflows)\//.test(test)) && (cli || !/^tests\/e2e\//.test(test)));
-      if (narrowed.related.length < files.length) console.log(`[verify] ${files.length - narrowed.related.length} builtin file(s): ${tests.length} test file(s) picked by import and node type`);
+      if (narrowed.related.length < files.length) console.log(`[verify] ${files.length - narrowed.related.length} runtime file(s): ${tests.length} test file(s) picked by scripts/related-tests.mjs`);
       const targets = [...narrowed.related, ...tests];
-      if (!targets.length) return console.log('[verify] no tests import or name the changed builtins');
+      if (!targets.length) return console.log('[verify] no tests reach the changed runtime files');
       // The timing tests (tests/performance) are the `perf` project, which only
       // `verify --perf` runs: they fail when another session loads the machine
       // (a Graph.ts push failed one at load 52, 2026-11-09).

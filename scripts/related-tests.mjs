@@ -20,8 +20,18 @@
  *      text names one of those node types
  *
  * It errs towards more tests. A builtin whose node types are not literal
- * strings, a fixture no test names, or any file outside the builtins
- * folders, is handed back to `vitest related` unchanged.
+ * strings, or a fixture no test names, is handed back to `vitest related`
+ * unchanged.
+ *
+ * The rest of the runtime (`packages/runtime/src`, not builtins) has one false
+ * path. Studio cooks its own graph and starts a runtime only to run a loop, in
+ * `src/nodes/definition/loopRun.ts`, yet every test that imports Studio's
+ * Graph reaches the runtime through that file: runtimeGraphCook.ts had 156
+ * related test files, and 76 of them never ran it (coverage per test file,
+ * 2026-12-28). So a test that reaches a runtime file only through loopRun.ts
+ * counts when it, a helper it imports or a graph it names mentions a loop. On
+ * that day's coverage this dropped no test that ran a function of any runtime
+ * file. Every other file is left to `vitest related`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,12 +40,21 @@ import { listFiles } from './architecture.mjs';
 const BUILTINS = /^packages\/runtime\/src\/builtins\/[^/]+\/(?!index\.ts$)[^/]+\.ts$/;
 const BARREL = /^packages\/runtime\/src\/builtins\/(?:[^/]+\/)?index\.ts$/;
 const TEST = /\.test\.ts$/;
-const GRAPH_DIRS = ['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'server/src', 'scripts', 'tests'];
+const RUNTIME = /^packages\/runtime\/src\/(?!builtins\/).+\.ts$/;
+/** Where Studio starts a runtime, only ever to run a loop. */
+const LOOP_BRIDGE = 'src/nodes/definition/loopRun.ts';
+/** A loop's node types and classes, or one of Studio's loop modules. */
+const LOOP = /\b(?:Loop|ForEach|Feedback)|\b(?:open|studio)?[lL]oop(?:Run|Plan|Watch|Serve|Thread|Follow|Boxes|Passes|View|Shown|Graphs)/;
+const LOOP_TYPE = /cascade\.(?:geo\.(?:Loop|ForEach)|core\.Feedback)/;
+const GRAPH_DIRS = ['src', 'packages/contracts/src', 'packages/runtime/src', 'packages/kit/src', 'packages/canvas/src', 'server/src', 'scripts', 'tests'];
 const FIXTURE_DIRS = ['tests', 'examples'];
+const LOOP_FIXTURE_DIRS = [...FIXTURE_DIRS, 'doc/examples'];
 const FIXTURE = /\.(cascade|json|ya?ml|txt|md)$/;
 
 /** Whether `file` (repo-relative, POSIX) is a leaf builtin this module narrows. */
 export const isBuiltinLeaf = (file) => BUILTINS.test(file);
+/** Whether `file` is a runtime file outside the builtins, narrowed at Studio's loop bridge. */
+export const isRuntimeCore = (file) => RUNTIME.test(file);
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const library = (file) => file.split('/')[4];
@@ -45,14 +64,17 @@ const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(
 
 /**
  * file -> files it imports at run time, the edges `vitest related` follows:
- * relative and `@/` imports, dynamic imports and `vi.mock` targets. Type-only
+ * relative, `@/` and `@cascade/canvas` imports (the aliases in
+ * vitest.config.ts), dynamic imports and `vi.mock` targets. Type-only
  * imports are erased before vitest sees them, and `@cascade/*` resolves to a
  * package's built dist, so neither is an edge here either.
  */
 function runtimeImports(read, files) {
   const known = new Set(files);
   const resolve = (from, spec) => {
-    const base = spec.startsWith('.') ? path.posix.join(path.posix.dirname(from), spec) : spec.startsWith('@/') ? `src/${spec.slice(2)}` : null;
+    const base = spec.startsWith('.') ? path.posix.join(path.posix.dirname(from), spec)
+      : spec.startsWith('@/') ? `src/${spec.slice(2)}`
+      : spec.startsWith('@cascade/canvas/') ? `packages/canvas/src/${spec.slice('@cascade/canvas/'.length)}` : null;
     if (!base) return null;
     const stem = base.replace(/\.(js|mjs|ts)$/, '');
     for (const candidate of [base, `${stem}.ts`, `${stem}.svelte`, `${stem}.mjs`, `${stem}.js`, `${base}.ts`, `${base}.svelte`, `${stem}/index.ts`]) {
@@ -135,15 +157,43 @@ function nodeTypes(read, chain, importers) {
   return { types: [...types], prefixes: [...prefixes] };
 }
 
+/** Every file that reaches `file` by imports, not looking past `stop`. */
+function reaching(importers, file, stop) {
+  const seen = new Set([file]);
+  const queue = [file];
+  while (queue.length) {
+    const next = queue.shift();
+    if (next === stop) continue;
+    for (const importer of importers.get(next) ?? []) {
+      if (seen.has(importer)) continue;
+      seen.add(importer);
+      queue.push(importer);
+    }
+  }
+  return seen;
+}
+
+/** Tests that mention a loop: themselves, in a helper they import, or in a graph either one names. */
+function loopTests(read, graph, tests) {
+  const fixtures = listFiles(LOOP_FIXTURE_DIRS, FIXTURE).filter((file) => LOOP_TYPE.test(read(file))).map((file) => path.posix.basename(file));
+  return new Set(tests.filter((test) => {
+    const files = new Set([test]);
+    for (const file of files) for (const target of graph.get(file) ?? []) if (target.startsWith('tests/')) files.add(target);
+    const text = [...files].map((file) => stripComments(read(file))).join('\n');
+    return LOOP.test(text) || LOOP_TYPE.test(text) || fixtures.some((name) => text.includes(name));
+  }));
+}
+
 /**
  * Split changed files into the ones `vitest related` should still take and
- * the test files picked for the builtin leaves.
+ * the test files picked for the builtin leaves and the runtime's own files.
  * Returns { related: string[], tests: string[], notes: string[] }.
  */
 export function narrowRelated(root, files) {
   const leaves = files.filter(isBuiltinLeaf);
-  const related = files.filter((file) => !isBuiltinLeaf(file));
-  if (!leaves.length) return { related, tests: [], notes: [] };
+  const cores = files.filter(isRuntimeCore);
+  const related = files.filter((file) => !isBuiltinLeaf(file) && !isRuntimeCore(file));
+  if (!leaves.length && !cores.length) return { related, tests: [], notes: [] };
 
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   const graph = runtimeImports(read, listFiles(GRAPH_DIRS));
@@ -159,6 +209,13 @@ export function narrowRelated(root, files) {
 
   const tests = new Set();
   const notes = [];
+  if (cores.length) {
+    const loops = loopTests(read, graph, testFiles);
+    for (const core of cores) {
+      const direct = reaching(importers, core, LOOP_BRIDGE);
+      for (const file of reaching(importers, core)) if (testText.has(file) && (direct.has(file) || loops.has(file))) tests.add(file);
+    }
+  }
   for (const leaf of leaves) {
     // 1 and 2: walk importers upwards. Past a barrel, follow only barrels
     // (builtins/<library>/index.ts -> builtins/index.ts) and the tests that
