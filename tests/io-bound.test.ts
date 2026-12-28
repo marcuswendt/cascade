@@ -60,7 +60,8 @@ async function cook(options: { ioBound: boolean; concurrency: number; ioLanes?: 
   return { result, elapsed, starts, peak, ids };
 }
 
-describe('ioBound nodes', () => {
+// Each test waits on 200 ms timers in its own runtime, so they overlap.
+describe.concurrent('ioBound nodes', () => {
   it('overlap with the CPU limit at 1, in graph order', async () => {
     const { result, elapsed, starts, peak, ids } = await cook({ ioBound: true, concurrency: 1, ioLanes: 8 });
     expect(result.status).toBe('completed');

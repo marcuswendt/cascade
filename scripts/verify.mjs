@@ -229,7 +229,11 @@ const steps = [
       // The timing tests (tests/performance) are the `perf` project, which only
       // `verify --perf` runs: they fail when another session loads the machine
       // (a Graph.ts push failed one at load 52, 2026-11-09).
-      run(node, [vitest, 'related', '--run', '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...targets]);
+      // `vitest related` first walks the imports of every test file (4 to 5 s of a
+      // runtime push, 2026-12-28). When every target is a test file there is
+      // nothing to look up: nothing imports a test, so it is its own answer.
+      const command = targets.every((file) => /\.test\.(ts|mjs)$/.test(file)) ? ['run'] : ['related', '--run'];
+      run(node, [vitest, ...command, '--passWithNoTests', ...(studio ? [] : ['--project', 'node', ...(cli ? ['--project', 'e2e'] : [])]), ...targets]);
     },
   },
   {

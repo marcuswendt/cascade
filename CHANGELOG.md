@@ -7,8 +7,8 @@ Notable changes to Cascade. Newest first.
 ### Changed
 
 - `npm run verify` and the pre-push gate stop at once when `dist/contracts`, `dist/runtime` or `dist/kit` is older than its package sources, and name the command to run (`npm run build:cli`). `verify:fast` only warns.
-- A push of a runtime file outside the builtins leaves out Studio tests that reach it only through Studio's loop runner and have no loop. Full `verify` still runs every test.
-- The slowest package tests are split into files that run side by side.
+- A push of a runtime file outside the builtins leaves out Studio tests that reach it only through Studio's loop runner and have no loop. When a push needs only picked test files, they run directly, without the walk through every test's imports. Full `verify` still runs every test.
+- The slowest package tests and the video tests are split into files that run side by side, and the I/O lane tests overlap.
 
 ### Fixed
 
