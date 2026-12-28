@@ -1,4 +1,7 @@
 {
+  "0.28.1": [
+    "`cascade check` and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score."
+  ],
   "0.28.0": [
     "Loops: `cascade.geo.ForEach` and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.",
     "Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and `cascade.geo.ModelFile` for STL, OBJ and GLB.",
