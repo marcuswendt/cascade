@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- Heavy 3D graphs cook about a third faster: the checks on every geometry take a fraction of the time. All of them still run on every geometry, and pictures are identical.
+- `cascade run` starts faster: geometry, volume and layout code loads only when the graph needs it.
+- Studio is ready to cook images slightly sooner after a cold open: the libvips workers share one download. Files under `/vendor/` stay fresh for ten seconds, so an upgraded package shows up on a reload after that.
+
 ## 0.28.0 — 2026-12-27
 
 ### Added
