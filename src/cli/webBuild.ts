@@ -6,7 +6,7 @@ import { build, type Plugin } from 'esbuild';
 import { libPinsPlugin } from '../../server/src/libPins.js';
 import ts from 'typescript';
 import type { CascadeDocument, NodeDefinition } from '../../packages/contracts/src/index.js';
-import { createRuntime } from '../../packages/runtime/src/index.js';
+import { createRuntime } from '../../packages/runtime/src/runtime.js';
 import { createBrowserRuntimeHost } from '../../packages/runtime/src/browser.js';
 import { builtinNodeRegistration } from '../../packages/runtime/src/builtins/index.js';
 import { extractNodeDefinition } from '../../packages/runtime/src/definition/extract.js';
