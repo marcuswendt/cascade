@@ -134,29 +134,3 @@ export function isColorValue(value: any): boolean {
   }
   return false;
 }
-
-/**
- * Legacy functions for backward compatibility (kept for ColorPicker)
- */
-export function hexToRgb(hex: string): string {
-  const color = normalizeColor(hex);
-  return colorToCss(color);
-}
-
-export function rgbToHex(rgb: string): string {
-  const color = normalizeColor(rgb);
-  return colorToHex(color);
-}
-
-export function isHexColor(value: string): boolean {
-  return /^#?[0-9a-fA-F]{3,6}$/.test(value);
-}
-
-export function isRgbColor(value: string): boolean {
-  return /^rgb\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/.test(value);
-}
-
-export function normalizeColorToRgb(color: string): string {
-  const normalized = normalizeColor(color);
-  return colorToCss(normalized);
-}

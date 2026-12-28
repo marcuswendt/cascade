@@ -41,30 +41,7 @@ export interface DefinitionNodeRegistration<
     environment: "browser" | "server",
   ) => Promise<NodeExecute<D>>;
 }
-export interface LegacyNodeRegistration {
-  readonly kind: "legacy-dynamic";
-  readonly moduleId: string;
-  readonly runsOn: "browser" | "server";
-  readonly shellBinding: "server-direct" | "browser-http" | "none";
-  readonly loadExecute: () => Promise<LegacyNodeExecute>;
-  readonly timeoutMs?: number;
-}
-export type LegacyNodeExecute = (
-  node: LegacyNodeFacade,
-  graph: LegacyGraphFacade,
-) => void | Promise<void>;
-export interface LegacyNodeFacade {
-  readonly id: string;
-  readonly moduleId: string;
-}
-export interface LegacyGraphFacade {
-  readonly nodes: readonly LegacyNodeFacade[];
-  getNode(id: string): LegacyNodeFacade | undefined;
-  getElement(id: string): LegacyNodeFacade | undefined;
-}
-export type NodeRegistration =
-  | DefinitionNodeRegistration
-  | LegacyNodeRegistration;
+export type NodeRegistration = DefinitionNodeRegistration;
 
 export interface RuntimeCapabilities {
   readonly files?: FileCapability;

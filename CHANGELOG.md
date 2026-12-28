@@ -2,6 +2,17 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Removed
+
+- The unused `legacy-dynamic` node registration, from `@field/cascade/runtime`: the types `LegacyNodeRegistration`, `LegacyNodeExecute`, `LegacyNodeFacade` and `LegacyGraphFacade`, and the error `runtime/legacy-adapter-required`. The runtime never ran such a node; it only refused it. `NodeRegistration` stays and is now the same type as `DefinitionNodeRegistration`.
+- Inside Studio, five old colour helpers that only their tests used: `hexToRgb`, `rgbToHex`, `isHexColor`, `isRgbColor` and `normalizeColorToRgb` in `src/utils/colorUtils.ts`. They were not part of the package's public entries.
+
+### Changed
+
+- Studio's theme colours are written once, with the dark and light value of each on one line of `src/editor/theme.css`. Every colour is the same as before in both themes.
+
 ## 0.28.1 — 2026-12-28
 
 ### Fixed

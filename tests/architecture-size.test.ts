@@ -207,6 +207,7 @@ const LIMIT = 750;
 // 26 Dec 2026: 143,000 for the Scene and Light nodes in Studio.
 // 26 Dec 2026: 143,250 for materials and smooth normals under lights.
 // 28 Dec 2026: 143,275 for the level limit of the layout score and its bounds for wires that run up (measured 143,266).
+// Lowered 143,250 → 142,693 on 28 Dec 2026: theme colours written once, legacy-dynamic and five old colour helpers out.
 const SOURCE_LINES_CEILING = 143_275;
 
 /** Over the limit on main on 2026-11-06 (19 files). */

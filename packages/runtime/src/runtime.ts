@@ -158,11 +158,6 @@ class Runtime implements CascadeRuntime {
           `Resolver returned ${resolved.moduleId} for ${moduleId}`,
         );
       const snapshot = snapshotRegistration(resolved);
-      if (snapshot.kind === "legacy-dynamic")
-        misuse(
-          "runtime/legacy-adapter-required",
-          `Legacy module ${moduleId} requires the explicit legacy adapter`,
-        );
       const registration = specializeCoreRegistration(
         snapshot,
         authored,

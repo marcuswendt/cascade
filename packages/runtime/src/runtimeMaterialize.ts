@@ -547,8 +547,6 @@ export function validateForEachWires(
 export function snapshotRegistration(
   registration: NodeRegistration,
 ): NodeRegistration {
-  if (registration.kind === "legacy-dynamic")
-    return Object.freeze({ ...registration });
   const definition = snapshot(registration.definition) as NodeDefinition;
   return Object.freeze({ ...registration, definition });
 }
