@@ -23,7 +23,12 @@ export interface DocumentLayoutScore extends LayoutCounts {
   readonly cost: number;
   /** `level` is a subnet id, or `null` for the top level. */
   readonly levels: readonly (LayoutScore & { readonly level: string | null })[];
+  /** Levels too big to score, left out of every count. Only there when some are. */
+  readonly unscored?: readonly (string | null)[];
 }
+
+/** Nodes, annotations and wires one level may have and still be scored: scoring compares them in pairs, and nobody reads a level this big. */
+const SCORED_LEVEL_LIMIT = 4_000;
 
 export interface LayoutDocumentOptions {
   /** Lay out this subnet and every level nested inside it; the whole graph otherwise. */
@@ -43,7 +48,13 @@ export interface LayoutDocumentResult {
 
 /** How cleanly a graph reads; `cost` 0 is clean. Changes nothing. */
 export function scoreLayout(document: EditableDocument, portsOf: PortLookup, options: Pick<LayoutDocumentOptions, "in"> = {}): DocumentLayoutScore {
-  return total([...describeLevels(document, portsOf, options.in)].map(([level, input]) => ({ level, ...scoreArrangement(input) })));
+  const scored: DocumentLayoutScore["levels"][number][] = [];
+  const unscored: (string | null)[] = [];
+  for (const [level, input] of describeLevels(document, portsOf, options.in)) {
+    if (input.elements.length + input.wires.length > SCORED_LEVEL_LIMIT) unscored.push(level);
+    else scored.push({ level, ...scoreArrangement(input) });
+  }
+  return { ...total(scored), ...(unscored.length ? { unscored } : {}) };
 }
 
 /** A score without its levels: the cost and the counts, for a report. */
@@ -88,18 +99,24 @@ function describeLevels(document: EditableDocument, portsOf: PortLookup, within?
     return level;
   };
   const wires = (document.connections ?? []).map(readWire).filter((wire): wire is Wire => wire !== null);
+  const ends = new Map<string, { into: Endpoint[]; outOf: Endpoint[] }>(document.nodes.map((node) => [node.id, { into: [], outOf: [] }]));
+  for (const { from, to } of wires) {
+    ends.get(to.node)?.into.push(to);
+    ends.get(from.node)?.outOf.push(from);
+  }
   const drawn = new Map<string, { parent: string | null; ports: NodePorts; geometry: NodeGeometry }>();
 
   for (const node of document.nodes) {
     const parent = parentOf(node);
     const level = levelOf(parent);
     if (!level) continue;
-    const ports = portsOf(node) ?? wiredPorts(node.id, wires);
+    const { into, outOf } = ends.get(node.id)!;
+    const ports = portsOf(node) ?? { inputs: wiredPorts(into), outputs: wiredPorts(outOf) };
     const geometry = estimateNodeSize({
       name: node.id,
       inputs: ports.inputs.map(drawnAs),
       outputs: ports.outputs.map(drawnAs),
-      listed: wires.filter((wire) => wire.to.node === node.id && ports.inputs[portAt(ports.inputs, wire.to)]?.variadic).length,
+      listed: into.filter((end) => ports.inputs[portAt(ports.inputs, end)]?.variadic).length,
       ...(typeof node.comment === "string" ? { comment: node.comment } : {}),
       ...(node.captionSide === "right" ? { captionSide: "right" } : {}),
     });
@@ -149,13 +166,10 @@ function portAt(ports: readonly PortInfo[], end: Endpoint): number {
 }
 
 /** For a node with no known definition: as many ports as its wires use. */
-function wiredPorts(id: string, wires: readonly Wire[]): NodePorts {
-  const ports = (ends: readonly Endpoint[]): PortInfo[] => {
-    const found: PortInfo[] = [];
-    for (const end of ends.filter(({ node }) => node === id)) found[end.index] = { name: end.port, index: end.index, kind: "data", type: "any", variadic: false };
-    return Array.from(found, (port, index) => port ?? { name: "", index, kind: "data", type: "any", variadic: false });
-  };
-  return { inputs: ports(wires.map((wire) => wire.to)), outputs: ports(wires.map((wire) => wire.from)) };
+function wiredPorts(ends: readonly Endpoint[]): PortInfo[] {
+  const found: PortInfo[] = [];
+  for (const end of ends) found[end.index] = { name: end.port, index: end.index, kind: "data", type: "any", variadic: false };
+  return Array.from(found, (port, index) => port ?? { name: "", index, kind: "data", type: "any", variadic: false });
 }
 
 /**
@@ -198,7 +212,7 @@ const membersOf = (annotation: JsonObject) =>
   (Array.isArray(annotation.containedElements) ? annotation.containedElements : []).filter((id): id is string => typeof id === "string");
 
 function total(levels: DocumentLayoutScore["levels"]): DocumentLayoutScore {
-  const sum = (key: Exclude<keyof DocumentLayoutScore, "levels">) => levels.reduce((all, level) => all + level[key], 0);
+  const sum = (key: keyof LayoutCounts | "cost") => levels.reduce((all, level) => all + level[key], 0);
   return {
     cost: sum("cost"), wires: sum("wires"), crossings: sum("crossings"), behindBox: sum("behindBox"), captionHits: sum("captionHits"),
     ownCaptionHits: sum("ownCaptionHits"), overlaps: sum("overlaps"), upward: sum("upward"), misaligned: sum("misaligned"), levels,

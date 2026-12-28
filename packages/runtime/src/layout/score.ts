@@ -107,10 +107,12 @@ export function curvesCross(a: Polyline, b: Polyline): boolean {
   const last = samePoint(a[a.length - 1]!, b[b.length - 1]!) ? 1 : 0;
   // A wire that runs down only ever runs down, so the segments level with this one are found by walking both once.
   const sorted = runsDown(b);
+  const [x0, y0, x1, y1] = boundsOf(b);
   let from = first;
   for (let i = first; i < a.length - 1 - last; i += 1) {
     const p = a[i]!, q = a[i + 1]!;
     const low = Math.min(p[1], q[1]), high = Math.max(p[1], q[1]);
+    if (high < y0 - 0.5 || low > y1 + 0.5 || Math.max(p[0], q[0]) < x0 - 0.5 || Math.min(p[0], q[0]) > x1 + 0.5) continue;
     if (sorted && runsDown(a)) while (from < b.length - 1 - last && b[from + 1]![1] < low) from += 1;
     for (let j = from; j < b.length - 1 - last; j += 1) {
       const r = b[j]!, s = b[j + 1]!;
@@ -126,9 +128,8 @@ export function curvesCross(a: Polyline, b: Polyline): boolean {
 /** Whether a wire enters a rectangle placed at `at`. */
 export function curveHits(curve: Polyline, rect: Rect, at: { x: number; y: number }): boolean {
   const x0 = at.x + rect[0], y0 = at.y + rect[1], x1 = at.x + rect[2], y1 = at.y + rect[3];
-  const start = curve[0]!, end = curve[curve.length - 1]!;
-  if (Math.max(start[0], end[0]) <= x0 || Math.min(start[0], end[0]) >= x1) return false;
-  if (runsDown(curve) && (end[1] <= y0 || start[1] >= y1)) return false;
+  const [left, top, right, bottom] = boundsOf(curve);
+  if (right <= x0 || left >= x1 || bottom <= y0 || top >= y1) return false;
   for (let i = 0; i < curve.length - 1; i += 1) {
     const p = curve[i]!, q = curve[i + 1]!;
     if (Math.max(p[1], q[1]) <= y0 || Math.min(p[1], q[1]) >= y1) continue;
@@ -200,7 +201,8 @@ export function scoreLevel(boxes: readonly ScoreBox[], wires: readonly ScoreWire
 
   drawn.forEach((wire, index) => {
     if (wire.curve[wire.curve.length - 1]![1] <= wire.curve[0]![1]) details.upward.push(wire.name);
-    for (const other of drawn.slice(index + 1)) {
+    for (let next = index + 1; next < drawn.length; next += 1) {
+      const other = drawn[next]!;
       if (curvesCross(wire.curve, other.curve)) details.crossings.push(`${wire.name} x ${other.name}`);
     }
     for (const box of boxes) {
@@ -240,9 +242,19 @@ const samePoint = (a: Point, b: Point) => Math.abs(a[0] - b[0]) < 0.5 && Math.ab
 /** Not a level wire: rounding makes its points wobble. */
 const runsDown = (curve: Polyline) => curve[0]![1] + 0.5 < curve[curve.length - 1]![1];
 
-/** A curve stays within its two ends sideways, so ends are enough to rule most pairs out. */
+/**
+ * A rectangle no point of a wire leaves. A curve stays within its two ends
+ * sideways, and one that runs down does so in height too; one that runs up
+ * overshoots each end by less than its handle, half its height. The 0.5 is for
+ * the rounding of a level one.
+ */
+function boundsOf(curve: Polyline): Rect {
+  const a = curve[0]!, b = curve[curve.length - 1]!;
+  const over = runsDown(curve) ? 0 : Math.max(0, a[1] - b[1]) / 2 + 0.5;
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]) - over, Math.max(a[0], b[0]), Math.max(a[1], b[1]) + over];
+}
+
 function boundsMeet(a: Polyline, b: Polyline): boolean {
-  const a0 = a[0]!, a1 = a[a.length - 1]!, b0 = b[0]!, b1 = b[b.length - 1]!;
-  if (runsDown(a) && runsDown(b) && (a1[1] < b0[1] || b1[1] < a0[1])) return false;
-  return Math.min(a0[0], a1[0]) <= Math.max(b0[0], b1[0]) && Math.min(b0[0], b1[0]) <= Math.max(a0[0], a1[0]);
+  const [ax0, ay0, ax1, ay1] = boundsOf(a), [bx0, by0, bx1, by1] = boundsOf(b);
+  return ax0 <= bx1 && bx0 <= ax1 && ay0 <= by1 && by0 <= ay1;
 }

@@ -8,8 +8,10 @@ import type { GraphEditOperation } from '../packages/runtime/src/edit/index.js';
 import { applyEdits, runGraphCommand } from '../src/cli/graphCommands.js';
 import { serializeGraph } from '../src/cli/graphFile.js';
 import { captureEnvelope } from '../src/cli/jsonEnvelope.js';
+import { layoutWarning } from '../src/cli/layoutReport.js';
 import { createMcpContext, handle } from '../src/cli/mcp.js';
 import { runCommand } from '../src/cli/runCommand.js';
+import { tangledGraph } from './fixtures/tangled-graph.js';
 
 type Node = { id: string; position: [number, number]; [key: string]: unknown };
 type Data = Record<string, any>;
@@ -113,5 +115,21 @@ describe('cascade check', () => {
     const lines = log.mock.calls.flat();
     log.mockRestore();
     expect(lines).toEqual(['Static check passed!', 'Layout: clean']);
+  });
+
+  // Comparing every pair of its wires took over a minute, far past this test's time limit.
+  it('says a level is too big to score rather than comparing all its wires', async () => {
+    await write(tangledGraph(8_000));
+    const { ok, data } = await envelope(() => runCommand(['check', file, '--json']));
+    expect(ok).toBe(true);
+    expect(data.output).toEqual(['Static check passed!', 'Layout: not scored, too big: the top level']);
+    expect(data.layout).toMatchObject({ unscored: [null], levels: [] });
+  });
+
+  it('does not warn about a level an edit made small enough to score', () => {
+    const counts = { cost: 0, wires: 0, crossings: 0, behindBox: 0, captionHits: 0, ownCaptionHits: 0, overlaps: 0, upward: 0, misaligned: 0 };
+    const scored = { ...counts, cost: 60, crossings: 10 };
+    expect(layoutWarning({ ...counts, unscored: [null] }, scored, file)).toBeNull();
+    expect(layoutWarning({ ...counts, unscored: ['deep'] }, { ...scored, unscored: ['deep'] }, file)).toContain('10 wire crossings (was 0)');
   });
 });

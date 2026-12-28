@@ -40,7 +40,7 @@ Every edit takes `--dry-run` (check, write nothing) and `--json`.
 
 ## The layout score
 
-`cascade check` ends with how cleanly the graph reads: `Layout: clean`, or `Layout: cost 13: 2 wire crossings, 1 node just off a row or column`. It never fails the check. With `--json`, `data.layout` holds the cost, each count, and for every level that is not clean up to 8 examples of each kind (`a->c x b->d`); `data.output` holds the printed lines.
+`cascade check` ends with how cleanly the graph reads: `Layout: clean`, or `Layout: cost 13: 2 wire crossings, 1 node just off a row or column`. It never fails the check. With `--json`, `data.layout` holds the cost, each count, and for every level that is not clean up to 8 examples of each kind (`a->c x b->d`); `data.output` holds the printed lines. A level with more than 4,000 nodes, annotations and wires is not scored: `Layout: not scored, too big: the top level`, and `data.layout.unscored` lists it (`null` is the top level).
 
 | Count | Cost each | What it is |
 | --- | --- | --- |

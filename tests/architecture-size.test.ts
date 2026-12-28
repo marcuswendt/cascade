@@ -206,7 +206,8 @@ const LIMIT = 750;
 // 26 Dec 2026: 142,950 for the lights of a scene in the 3D view (measured 142,901).
 // 26 Dec 2026: 143,000 for the Scene and Light nodes in Studio.
 // 26 Dec 2026: 143,250 for materials and smooth normals under lights.
-const SOURCE_LINES_CEILING = 143_250;
+// 28 Dec 2026: 143,275 for the level limit of the layout score and its bounds for wires that run up (measured 143,266).
+const SOURCE_LINES_CEILING = 143_275;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

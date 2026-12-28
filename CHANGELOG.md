@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.28.1 — 2026-12-28
+
+### Fixed
+
+- `cascade check`, and any edit that can move nodes, no longer hang on a very large graph: 0.28.0 compared every pair of wires for the layout score, which took minutes on a graph of 7,800 nodes. A level with more than 4,000 nodes, annotations and wires is now not scored, and `check` says so (`Layout: not scored, too big: the top level`; `data.layout.unscored` with `--json`). Smaller graphs score exactly as before, faster.
+
 ## 0.28.0 — 2026-12-27
 
 ### Added

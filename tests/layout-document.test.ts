@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { layoutDocument, scoreLayout, type EditableDocument } from '../packages/runtime/src/edit/index.js';
 import { estimateNodeSize, scoreLevel, type ScoreBox } from '../packages/runtime/src/layout/index.js';
 import { refineLevel } from '../packages/runtime/src/layout/refine.js';
+import { curvesCross, wireCurve, type Polyline } from '../packages/runtime/src/layout/score.js';
+import { tangledGraph } from './fixtures/tangled-graph.js';
 
 const ports = () => null;
 const node = (id: string, x: number, y: number, extra = {}) => ({ id, module: 'test.Step', position: [x, y], ...extra });
@@ -19,6 +21,30 @@ describe('scoreLevel', () => {
     const boxes = [box('a', 0, 0), box('b', 300, 0), box('c', 0, 300), box('d', 300, 300)];
     expect(scoreLevel(boxes, [link('a', 'd'), link('b', 'c')]).crossings).toBe(1);
     expect(scoreLevel(boxes, [link('a', 'c'), link('a', 'd')]).crossings).toBe(0);
+  });
+
+  it('rules out no crossing by its bounds, whichever way the wires run', () => {
+    const { nodes, connections } = tangledGraph(120);
+    const at = new Map(nodes.map(({ id, position: [x, y] }) => [id, { x, y }]));
+    const curves = connections.map(([from, to]) => wireCurve({ from: '', to: '', start: [40, 56], end: [40, 6] }, at.get(from![0])!, at.get(to![0])!));
+    const side = (a: readonly number[], b: readonly number[], c: readonly number[]) => (b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!) > 0;
+    const near = (a: readonly number[], b: readonly number[]) => Math.abs(a[0]! - b[0]!) < 0.5 && Math.abs(a[1]! - b[1]!) < 0.5;
+    /** Every segment against every other. */
+    const crossing = (a: Polyline, b: Polyline) => {
+      const first = near(a[0]!, b[0]!) ? 1 : 0, last = near(a[a.length - 1]!, b[b.length - 1]!) ? 1 : 0;
+      for (let i = first; i < a.length - 1 - last; i += 1) for (let j = first; j < b.length - 1 - last; j += 1) {
+        const p = a[i]!, q = a[i + 1]!, r = b[j]!, s = b[j + 1]!;
+        if (side(r, s, p) !== side(r, s, q) && side(p, q, r) !== side(p, q, s)) return true;
+      }
+      return false;
+    };
+    let found = 0;
+    curves.forEach((a, index) => curves.slice(index + 1).forEach((b) => {
+      const expected = crossing(a, b);
+      if (expected) found += 1;
+      if (curvesCross(a, b) !== expected) throw new Error(`wires ${index} and ${curves.indexOf(b)}: expected ${expected}`);
+    }));
+    expect(found).toBeGreaterThan(100);
   });
 
   it('counts wires behind boxes and captions, and its own caption apart', () => {
