@@ -2,7 +2,7 @@
 
 Notable changes to Cascade. Newest first.
 
-## Unreleased
+## 0.28.2 — 2026-12-28
 
 ### Removed
 

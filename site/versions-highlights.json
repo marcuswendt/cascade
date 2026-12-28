@@ -1,4 +1,9 @@
 {
+  "0.28.2": [
+    "Heavy 3D graphs cook about a third faster, with identical pictures.",
+    "`cascade run` starts faster: geometry, volume and layout code loads only when the graph needs it.",
+    "Studio is ready to cook images slightly sooner after a cold open."
+  ],
   "0.28.1": [
     "`cascade check` and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score."
   ],

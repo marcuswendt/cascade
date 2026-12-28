@@ -108,7 +108,7 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.28.1, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
@@ -348,6 +348,8 @@ cascade --help                all of it</pre>
   <h2>Versions</h2>
   <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
   <dl class="versions">
+    <dt>0.28.2 <span>28 Dec 2026</span></dt>
+    <dd><ul><li>Heavy 3D graphs cook about a third faster, with identical pictures.</li><li><code>cascade run</code> starts faster: geometry, volume and layout code loads only when the graph needs it.</li><li>Studio is ready to cook images slightly sooner after a cold open.</li></ul></dd>
     <dt>0.28.1 <span>28 Dec 2026</span></dt>
     <dd><ul><li><code>cascade check</code> and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score.</li></ul></dd>
     <dt>0.28.0 <span>27 Dec 2026</span></dt>
