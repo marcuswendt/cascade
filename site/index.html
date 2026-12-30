@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cascade</title>
-<meta name="description" content="An open-source node-graph runtime and visual Studio for generative design, browser experiences, motion, print, and installations. Built at FIELD.IO.">
+<meta name="description" content="An open-source tool for generative design that coding agents can build with and people can edit by hand, for print, motion, installations and the web. Built at FIELD.IO.">
 <style>
   :root {
     color-scheme: light dark;
@@ -37,20 +37,18 @@
     font: 16px/1.65 ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 46rem; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
-  header { margin-bottom: 3.5rem; }
+  main { max-width: 75rem; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
   h1 {
     font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em;
     margin: 0 0 0.4rem;
   }
-  .tagline { color: var(--ink-soft); margin: 0; max-width: 34rem; }
-  .release { color: var(--ink-soft); font-size: 0.8rem; margin-top: 0.7rem; }
   h2 {
     font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
     letter-spacing: 0.08em; color: var(--ink-soft);
-    margin: 3rem 0 0.9rem; padding-bottom: 0.5rem;
+    margin: 4.5rem 0 1.5rem; padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--rule);
   }
+  h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 0.5rem; }
   p { margin: 0 0 1rem; }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -64,7 +62,68 @@
     font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  p code, li code { background: var(--code-ground); padding: 0.1em 0.35em; border-radius: 3px; }
+  p code, li code { background: var(--code-ground); padding: 0.1em 0.35em; border-radius: 3px; overflow-wrap: anywhere; }
+  ul { margin: 0 0 1rem; padding-left: 1.3rem; }
+  li { margin-bottom: 0.4rem; }
+  img, video { display: block; width: 100%; height: auto; border-radius: 6px; }
+  figure { margin: 1.5rem 0; }
+  figure img { border: 1px solid var(--rule); }
+  figcaption { color: var(--ink-soft); font-size: 0.9em; margin-top: 0.5rem; }
+
+  /* Top */
+  .hero { display: grid; gap: 2rem; }
+  .tagline { margin: 0 0 1.25rem; max-width: 34rem; }
+  .release { color: var(--ink-soft); font-size: 0.8rem; max-width: 34rem; }
+  nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.9rem; }
+
+  /* Loops */
+  .loop { position: relative; }
+  .play {
+    font: 500 0.75rem/1 ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--ground);
+    border: 1px solid var(--rule); border-radius: 5px;
+    padding: 0.5rem 0.7rem; cursor: pointer;
+  }
+  .loop .play { position: absolute; right: 0.6rem; bottom: 0.6rem; opacity: 0.85; }
+  .play:hover, .play:focus-visible { opacity: 1; border-color: var(--ink-soft); }
+
+  /* How it works */
+  .row { display: grid; gap: 1rem; margin-bottom: 3rem; }
+  .row figure { margin: 0; }
+  .row .words { max-width: 30rem; min-width: 0; }
+  .row .words > :last-child { margin-bottom: 0; }
+  .row .loop { width: min(100%, 36rem * var(--r)); justify-self: center; }
+  .row .fold { padding-bottom: 0; font-size: 0.9rem; }
+  .windows { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1.2rem; margin: 0; }
+  .windows dt { font-weight: 600; }
+  .windows dd { margin: 0; color: var(--ink-soft); }
+
+  /* Made with Cascade: two columns on a phone, rows of equal height above that */
+  .made-head { margin-bottom: 1.5rem; }
+  .made-head p { max-width: 46rem; }
+  .work { list-style: none; margin: 0 0 1rem; padding: 0; columns: 2; column-gap: 0.9rem; }
+  .work li { break-inside: avoid; margin: 0; padding-bottom: 1.4rem; font-size: 0.85rem; line-height: 1.4; }
+  .work a { display: block; color: inherit; }
+  .work a:hover { text-decoration: none; }
+  .work a:hover strong { text-decoration: underline; }
+  .work strong { display: block; font-weight: 600; margin-top: 0.5rem; }
+  .line { color: var(--ink-soft); }
+  .frame { position: relative; display: block; }
+  .frame video { position: absolute; inset: 0; height: 100%; }
+
+  dialog {
+    border: 0; padding: 0; max-width: 94vw; max-height: 94vh; overflow: visible;
+    background: none; color: var(--ink); cursor: zoom-out;
+  }
+  dialog::backdrop { background: var(--ground); opacity: 0.96; }
+  dialog img, dialog video { width: min(94vw, 76vh * var(--r), var(--w) * 1px); margin: 0 auto; }
+  dialog p { margin: 0.8rem auto; max-width: 34rem; text-align: center; font-size: 0.9rem; line-height: 1.4; }
+  dialog p strong { display: block; }
+  dialog .play { display: block; margin: 0 auto; }
+
+  /* Install */
+  .pair { display: grid; gap: 2.5rem; }
+  .pair section { min-width: 0; }
   .step { display: flex; gap: 1rem; margin-bottom: 1.6rem; }
   .step-n {
     flex: 0 0 1.5rem; height: 1.5rem; margin-top: 0.1rem;
@@ -83,83 +142,232 @@
     font-size: 0.9rem;
   }
   .note > :last-child { margin-bottom: 0; }
-  figure { margin: 1.5rem 0; }
-  .versions dt { font-weight: 600; margin-top: 1.25rem; }
-  .versions dt span { font-weight: 400; color: var(--ink-soft); margin-left: 0.5rem; }
-  .versions dd { margin: 0.25rem 0 0; }
-  .versions ul { margin: 0; padding-left: 1.2rem; }
-  .made figure { margin: 0 0 2rem; }
-  .made video { display: block; width: 100%; height: auto; border-radius: 6px; background: #111; }
-  #commons + p { margin-top: 0; }
-  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; }
-  figcaption { color: var(--ink-soft); font-size: 0.9em; margin-top: 0.5rem; }
-  ul { margin: 0 0 1rem; padding-left: 1.3rem; }
-  li { margin-bottom: 0.4rem; }
+
+  /* Folded text */
+  summary { cursor: pointer; padding: 0.55rem 0; }
+  summary:hover { color: var(--accent); }
+  .fold { max-width: 46rem; padding: 0.5rem 0 1.5rem; }
+  .folds > details { border-bottom: 1px solid var(--rule); }
+  .folds > details > summary { font-weight: 600; }
+
+  /* Versions */
+  .versions { display: grid; gap: 1.5rem 2.5rem; margin: 0 0 1.5rem; }
+  .versions h3, .older summary { font-size: 1rem; font-weight: 600; }
+  .versions span, .older span { font-weight: 400; color: var(--ink-soft); margin-left: 0.5rem; letter-spacing: 0; }
+  .versions ul, .older ul { padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
+  .older details { border-bottom: 1px solid var(--rule); }
+
   footer {
     margin-top: 4rem; padding-top: 1.5rem;
     border-top: 1px solid var(--rule);
     color: var(--ink-soft); font-size: 0.875rem;
   }
-  footer p { margin-bottom: 0.5rem; }
+  footer p { margin-bottom: 0.5rem; max-width: 46rem; }
+
+  @media (min-width: 48rem) {
+    .hero { grid-template-columns: 5fr 6fr; gap: 4rem; align-items: center; }
+    .hero .loop { width: min(100%, 82vh * var(--r)); justify-self: end; }
+    .row { grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; margin-bottom: 4rem; }
+    .row:nth-of-type(even) .words { order: 1; }
+    .work { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.6rem 1.25rem; }
+    .work li { flex: var(--r) 1 calc(var(--r) * 15rem); min-width: 0; padding: 0; }
+    .work::after { content: ""; flex: 1000 1 0; }
+    .pair { grid-template-columns: 1fr 1fr; gap: 4rem; }
+    .versions { grid-template-columns: repeat(3, 1fr); }
+    .deeper { columns: 2; column-gap: 4rem; }
+    .deeper li { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Cascade</h1>
-    <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs).</p>
+  <header class="hero">
+    <div class="words">
+      <!-- The headline and the line under it. -->
+      <h1>Cascade</h1>
+      <p class="tagline">An open-source tool for generative design that coding agents can build with and people can edit by hand, for print, motion, installations and the web.</p>
+      <pre>npm install -g @field/cascade</pre>
+    <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs). MIT licensed. Built at FIELD.IO and used for our own work.</p>
+      <nav aria-label="On this page"><a href="#how">How it works</a> <a href="#made">Made with Cascade</a> <a href="#start">Install</a> <a href="#detail">In detail</a> <a href="#versions">Versions</a></nav>
+    </div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/spikes-web.mp4" poster="/img/work/growth.webp" width="1080" height="1350" muted loop playsinline preload="none" aria-label="A small ball grows spikes that twist outwards"></video></div>
   </header>
 
-  <h2>Made with Cascade</h2>
-  <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. A few things from the last three months, all of them made as Cascade graphs.</p>
-  <div class="made">
-    <figure>
-      <img src="/img/made-field-orb.webp" width="1024" height="1024" alt="The FIELD.IO orb: a deep blue sphere fading to pale cyan on a light ground" loading="lazy">
-      <figcaption><strong>The FIELD logo as a procedural asset.</strong> The orb is one eccentric radial gradient whose focus sits exactly on its circumference. Rebuilt from the Illustrator file as a node, it renders at any size, a mean 0.89 levels out of 255 from the original.</figcaption>
-    </figure>
-    <figure>
-      <video src="/img/made-cloud-volume-spin.mp4" poster="/img/made-cloud-volume.webp" autoplay muted loop playsinline width="1080" height="1080"></video>
-      <figcaption><strong>Cloud volumes.</strong> A moment from a mountain race (Lake Aoos, 06:12, 8.4°C) as a volumetric colour painting: the weather and the photo become a lit cube, raymarched on the GPU.</figcaption>
-    </figure>
-    <figure class="wide">
-      <img src="/img/made-cloud-plot-dots.webp" width="2000" height="1340" alt="A cloud photograph turned into thousands of white stipple dots on black" loading="lazy">
-      <figcaption><strong>Cloud plots.</strong> A ninety-node graph in seven stages turns a sky photo into pen-plotter dots, type and a data sidebar, ready for paper.</figcaption>
-    </figure>
-    <figure class="wide">
-      <img src="/img/made-cloud-plots.webp" width="1398" height="2000" alt="Eight book spreads, each a different sky in stipple dots under the headline In Search of a Longer Now" loading="lazy">
-      <figcaption>Eight skies, eight spreads, one graph.</figcaption>
-    </figure>
-    <figure class="wide">
-      <img src="/img/made-winter-skies.webp" width="2000" height="667" alt="Four tall soft-gradient skies side by side: blue and amber, rust, grey dusk, pale dawn" loading="lazy">
-      <figcaption><strong>Winter Skies.</strong> Orkney, Hampstead, the Embankment and Norfolk: one sky model, a table of named looks, a still per look.</figcaption>
-    </figure>
-    <figure>
-      <img src="/img/made-sky-scale.webp" width="1226" height="1846" alt="Two colour charts titled Sky scale, locked lightness and natural brightness: eight sky families from zenith blue to airglow green and two greys, each in ten grades with hex values" loading="lazy">
-      <figcaption><strong>A colour scale from the sky.</strong> Eight families and two greys, ten grades each, computed from the physics of a sky (a blackbody sun, Rayleigh and Mie scattering, ozone) in OKLab. One set holds lightness the same in every family; the other keeps each family's natural brightness.</figcaption>
-    </figure>
+  <h2 id="how">How it works</h2>
+  <section class="row">
+    <div class="words">
+      <h3>An agent builds it</h3>
+      <p>Point a coding agent at a project folder. It writes nodes as TypeScript files, wires them into a graph and renders stills or films, through the command line or MCP tools. Results come back as JSON, so it knows what was made and what failed.</p>
+  <details>
+  <summary>Headless rendering for agents</summary>
+  <div class="fold">
+  <p>The CLI can produce a still or numbered image sequence without opening Studio. Its JSON mode gives an agent or test process a small machine-readable contract: output files, frames, timing, and GPU adapter metadata when used.</p>
+  <pre>cascade run index.cascade --frames 1 --json --timeout 60000
+cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 120000</pre>
+  <p>Portable WebGPU nodes run through optional Dawn on supported machines. Dawn loads only when a GPU node cooks; CPU projects do not require it. It is a native GPU host, not a browser emulator, and does not provide DOM, video, WebGL, or browser-only APIs. Agent callers should bound frame counts and dimensions, set a timeout, check the exit code, and retain the graph, code, assets, seed, and settings with selected outputs.</p>
   </div>
-  <p>And the interactive side: <a href="https://cloud-type.vercel.app">Cloud Type</a>, further down, is a graph exported as an editor anyone can use in a browser.</p>
+  </details>
+    </div>
+    <div class="loop" style="--r:0.7988"><video src="/img/work/pen-plot.mp4" poster="/img/work/pen-plot.webp" width="540" height="676" muted loop playsinline preload="none" aria-label="A plotter draws a sheet of coloured patterns, made as a Cascade graph"></video></div>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>Anyone can adjust it</h3>
+      <p>The same file opens as a simple editor showing only the controls you choose. Export that editor as a small site and send the link: no install, no account. <a href="https://cloud-type.vercel.app">Cloud Type</a> is one you can try.</p>
+    </div>
+    <figure><a href="https://cloud-type.vercel.app"><img src="/img/cloud-type.webp" srcset="/img/cloud-type.webp 1x, /img/cloud-type@2x.webp 2x" width="1000" height="625" alt="The Cloud Type editor: dotted CLOUD lettering in the viewer, with input parameters on the right" loading="lazy"></a></figure>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>Studio opens all of it</h3>
+      <p>The full view of the same file. An agent panel works beside you, and its changes appear without a reload.</p>
+      <dl class="windows">
+        <dt>Viewer</dt><dd>the result, live</dd>
+        <dt>Parameters</dt><dd>the values of a node</dd>
+        <dt>Graph</dt><dd>the nodes and wires</dd>
+        <dt>Timeline</dt><dd>keyframes and playback</dd>
+        <dt>Log</dt><dd>what each cook reports</dd>
+      </dl>
+    </div>
+    <div class="loop" style="--r:1.4851"><video src="/img/loops/studio-loop.mp4" poster="/img/graph-stages.webp" width="995" height="670" muted loop playsinline preload="none" aria-label="Cascade Studio in use"></video></div>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>Every step stays editable</h3>
+      <p>Underneath is a graph: every step is a node that does one job and passes its result on. Open any step and change it, and only what depends on it cooks again. It is a plain <code>.cascade</code> file you can commit and diff.</p>
+    </div>
+    <figure><img src="/img/graph-stages.webp" srcset="/img/graph-stages.webp 1x, /img/graph-stages@2x.webp 2x" width="995" height="670" alt="The cloud-plots graph in Studio: seven stage nodes in a diagonal line, each with a short note" loading="lazy"></figure>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>3D: melt</h3>
+      <p>Put a sphere at every point and let them melt into one solid, as far as you set the blend to reach. Solids become volumes, and volumes turn back into closed solids.</p>
+    </div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/melt-loop.mp4" poster="/img/work/melt.webp" width="800" height="1000" muted loop playsinline preload="none" aria-label="Spheres melting into one solid"></video></div>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>3D: join</h3>
+      <p>Join, intersect or subtract solids, with a hard edge or a soft join of any width. Then light the scene and choose materials. Lights do not cast shadows yet; clouds and smoke are next.</p>
+    </div>
+    <div class="loop" style="--r:1.7778"><video src="/img/loops/join-loop.mp4" poster="/img/work/glass-spheres.webp" width="960" height="540" muted loop playsinline preload="none" aria-label="Two solids joining"></video></div>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>Images</h3>
+      <p>Levels, curves, blur, crop and composite are nodes too. The same graph makes a quick preview in Studio and a print-resolution still from the command line. Upscaling, film grain and AI models come from <a href="#commons">Commons</a>.</p>
+    </div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/image-loop.mp4" poster="/img/loops/image-loop-poster.webp" width="864" height="1080" muted loop playsinline preload="none" aria-label="A picture passing through image nodes"></video></div>
+  </section>
 
-  <h2>What it is</h2>
-  <p>Cascade separates a visual system from the application around it. You author typed stages as a graph; the runtime validates and schedules them; Studio, the CLI, a browser player, or another host supplies the environment. A project is an ordinary folder of TypeScript, assets, and diffable <code>.cascade</code> files.</p>
-  <p>Houdini is the conceptual north star: small composable operators, explicit data flow, nested networks, parameters, animation, feedback, and a result that can be cooked again in another context.</p>
-
-  <h2>What you can build</h2>
-  <ul>
-    <li><strong>2D and 3D geometry systems</strong> using a shared geometry type, solid models with Boolean operations, transforms, merging, copying to points, SVG export, scenes, lights, and Houdini-style cameras.</li>
-    <li><strong>Motion and simulation</strong> with expressions, keyframes, a timeline, explicit Feedback loops, particles, forces, bounded checkpoints, and trails that remain printable geometry.</li>
-    <li><strong>Interactive browser work</strong> as a standalone static player, without shipping Studio or running a Cascade server.</li>
-    <li><strong>Offline stills and sequences</strong> through the CLI, using libvips for image work, Skia for Canvas2D, or optional Dawn for portable WebGPU nodes.</li>
-    <li><strong>Project-specific tools</strong> as typed TypeScript nodes and trusted Studio panels, including file, Python, media, and allowlisted shell stages where the host permits them.</li>
+  <h2 id="made">Made with Cascade</h2>
+  <div class="made-head">
+    <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. Everything here is a Cascade graph. Tap a piece to see it large.</p>
+  </div>
+<!-- work:start -->
+  <ul class="work">
+    <li style="--r:0.8000"><a href="/img/work/growth.mp4" id="work-growth">
+      <span class="frame"><img src="/img/work/growth.webp" width="800" height="1000" alt="A red ball opening into a large cream and orange burst of twisted blades on black" loading="lazy" decoding="async"><video src="/img/work/growth.mp4" width="800" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Growth</strong> <span class="line">A small ball, its faces pushed out and twisted twenty times.</span>
+    </a></li>
+    <li style="--r:0.8000"><a href="/img/work/melt.webp" id="work-melt">
+      <span class="frame"><img src="/img/work/melt.webp" width="800" height="1000" alt="A lumpy ring of melted-together spheres in blue, red, pink and white on pale grey" loading="lazy" decoding="async"></span>
+      <strong>Melt</strong> <span class="line">150 spheres melted into one solid.</span>
+    </a></li>
+    <li style="--r:1.7762"><a href="/img/work/ripples.webp" id="work-ripples">
+      <span class="frame"><img src="/img/work/ripples.webp" width="1000" height="563" alt="Dark charcoal strokes in rings around an empty centre" loading="lazy" decoding="async"></span>
+      <strong>Ripples</strong> <span class="line">Charcoal strokes circling an empty centre.</span>
+    </a></li>
+    <li style="--r:1.7762"><a href="/img/work/field-logo.mp4" id="work-field-logo">
+      <span class="frame"><img src="/img/work/field-logo.webp" width="1000" height="563" alt="The lower part of a large sphere in deep blue gradients on white, with the name FIELD.IO at its centre" loading="lazy" decoding="async"><video src="/img/work/field-logo.mp4" width="1000" height="563" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>FIELD logo</strong> <span class="line">FIELD's own animated mark: a blue gradient moving inside a sphere.</span>
+    </a></li>
+    <li style="--r:0.7988"><a href="/img/work/pen-plot.mp4" id="work-pen-plot">
+      <span class="frame"><img src="/img/work/pen-plot.webp" width="540" height="676" alt="A pen plotter filling a cream sheet with eight small line patterns, each in its own colour" loading="lazy" decoding="async"><video src="/img/work/pen-plot.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Pen plot</strong> <span class="line">A plotter draws a sheet of eight coloured patterns, one pen at a time.</span>
+    </a></li>
+    <li style="--r:1.7778"><a href="/img/work/glass-spheres.webp" id="work-glass-spheres">
+      <span class="frame"><img src="/img/work/glass-spheres.webp" width="960" height="540" alt="A large and a small glass sphere joined together on black, with rainbow colours along their edges" loading="lazy" decoding="async"></span>
+      <strong>Glass spheres</strong> <span class="line">Two joined glass spheres with rainbow edges.</span>
+    </a></li>
+    <li style="--r:1.0000"><a href="/img/work/strata.webp" id="work-strata">
+      <span class="frame"><img src="/img/work/strata.webp" width="1000" height="1000" alt="A tilted teardrop in curved bands of black, white and grey on a pale ground" loading="lazy" decoding="async"></span>
+      <strong>Strata</strong> <span class="line">A banded grey teardrop.</span>
+    </a></li>
+    <li style="--r:1.0000"><a href="/img/work/packed-boxes.webp" id="work-packed-boxes">
+      <span class="frame"><img src="/img/work/packed-boxes.webp" width="1000" height="1000" alt="Rows of small tilted boxes in purple, yellow, orange and green on black" loading="lazy" decoding="async"></span>
+      <strong>Packed boxes</strong> <span class="line">Rows of tilted coloured boxes.</span>
+    </a></li>
+    <li style="--r:0.6990"><a href="/img/made-cloud-plots.webp" id="work-cloud-plots">
+      <span class="frame"><img src="/img/made-cloud-plots.webp" width="1398" height="2000" alt="Eight book spreads, each a different sky in stipple dots under the headline In Search of a Longer Now" loading="lazy" decoding="async"></span>
+      <strong>Cloud plots</strong> <span class="line">Eight skies, eight spreads, one graph.</span>
+    </a></li>
+    <li style="--r:1.0000"><a href="/img/work/fold.mp4" id="work-fold">
+      <span class="frame"><img src="/img/work/fold.webp" width="384" height="384" alt="A rounded shape in blue gradients, pale at the edge and near black at its core, changing form on black" loading="lazy" decoding="async"><video src="/img/work/fold.mp4" width="384" height="384" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Fold</strong> <span class="line">A round blue gradient bends out of its circle.</span>
+    </a></li>
+    <li style="--r:0.7988"><a href="/img/work/raking-light.mp4" id="work-raking-light">
+      <span class="frame"><img src="/img/work/raking-light.webp" width="540" height="676" alt="A beam of light crossing a printed sheet with a dark textured shape on it, on black" loading="lazy" decoding="async"><video src="/img/work/raking-light.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Raking light</strong> <span class="line">A beam of light passes over printed pages in the dark.</span>
+    </a></li>
+    <li style="--r:2.9985"><a href="/img/made-winter-skies.webp" id="work-winter-skies">
+      <span class="frame"><img src="/img/made-winter-skies.webp" width="2000" height="667" alt="Four tall soft-gradient skies side by side: blue and amber, rust, grey dusk, pale dawn" loading="lazy" decoding="async"></span>
+      <strong>Winter skies</strong> <span class="line">Four skies from one sky model, one still for each look.</span>
+    </a></li>
+    <li style="--r:0.7275"><a href="/img/work/cloud-volume.mp4" id="work-cloud-volume">
+      <span class="frame"><img src="/img/work/cloud-volume.webp" width="550" height="756" alt="A blurred cube in bands of grey, peach, blue and green, turning slowly on black, with the time 06:12 AM at its centre" loading="lazy" decoding="async"><video src="/img/work/cloud-volume.mp4" width="550" height="756" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Cloud volume</strong> <span class="line">The colours of a sky at 06:12, held in a soft turning cube.</span>
+    </a></li>
+    <li style="--r:1.0000"><a href="/img/work/rings.webp" id="work-rings">
+      <span class="frame"><img src="/img/work/rings.webp" width="512" height="512" alt="Blue and white rings inside one another, pushed towards the right, on pale blue" loading="lazy" decoding="async"></span>
+      <strong>Rings</strong> <span class="line">Off-centre blue rings.</span>
+    </a></li>
+    <li style="--r:1.4925"><a href="/img/made-cloud-plot-dots.webp" id="work-cloud-plot-dots">
+      <span class="frame"><img src="/img/made-cloud-plot-dots.webp" width="2000" height="1340" alt="A cloud photograph turned into thousands of white stipple dots on black" loading="lazy" decoding="async"></span>
+      <strong>Cloud plot, dots</strong> <span class="line">A cloud photograph turned into thousands of dots for a pen plotter.</span>
+    </a></li>
+    <li style="--r:0.5630"><a href="/img/work/gradient-tree.webp" id="work-gradient-tree">
+      <span class="frame"><img src="/img/work/gradient-tree.webp" width="563" height="1000" alt="Four domes stacked from large to small in blue, red, violet and yellow gradients, like a simple tree" loading="lazy" decoding="async"></span>
+      <strong>Gradient tree</strong> <span class="line">Four gradient domes stacked into a tree: blue, red, violet and yellow.</span>
+    </a></li>
+    <li style="--r:0.6641"><a href="/img/made-sky-scale.webp" id="work-sky-scale">
+      <span class="frame"><img src="/img/made-sky-scale.webp" width="1226" height="1846" alt="Two colour charts of sky colours, eight families and two greys, each in ten grades with hex values" loading="lazy" decoding="async"></span>
+      <strong>Sky scale</strong> <span class="line">Eight colour families and two greys, ten grades each, computed from the physics of a sky.</span>
+    </a></li>
+    <li style="--r:1.7762"><a href="/img/work/pulse-lift.mp4" id="work-pulse-lift">
+      <span class="frame"><img src="/img/work/pulse-lift.webp" width="1000" height="563" alt="A deep blue gradient resting on a glowing white curve, brightening and darkening" loading="lazy" decoding="async"><video src="/img/work/pulse-lift.mp4" width="1000" height="563" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Pulse lift</strong> <span class="line">A blue gradient lifts and settles above a white curve.</span>
+    </a></li>
   </ul>
+<!-- work:end -->
+  <details>
+  <summary>How some of these were made</summary>
+  <div class="fold">
+  <ul>
+    <li><strong>The FIELD logo as a procedural asset.</strong> The orb is one eccentric radial gradient whose focus sits exactly on its circumference. Rebuilt from the Illustrator file as a node, it renders at any size, a mean 0.89 levels out of 255 from the original.</li>
+    <li><strong>Cloud volumes.</strong> A moment from a mountain race (Lake Aoos, 06:12, 8.4°C) as a volumetric colour painting: the weather and the photo become a lit cube, raymarched on the GPU.</li>
+    <li><strong>Cloud plots.</strong> A ninety-node graph in seven stages turns a sky photo into pen-plotter dots, type and a data sidebar, ready for paper.</li>
+    <li>Eight skies, eight spreads, one graph.</li>
+    <li><strong>Winter Skies.</strong> Orkney, Hampstead, the Embankment and Norfolk: one sky model, a table of named looks, a still per look.</li>
+    <li><strong>A colour scale from the sky.</strong> Eight families and two greys, ten grades each, computed from the physics of a sky (a blackbody sun, Rayleigh and Mie scattering, ozone) in OKLab. One set holds lightness the same in every family; the other keeps each family's natural brightness.</li>
+  </ul>
+  </div>
+  </details>
 
-  <h2>Before you start</h2>
+  <h2 id="start">Install</h2>
+  <div class="pair">
+    <section>
+      <h3>Start a sketch</h3>
+      <p>You need <strong>Node 26 or newer</strong>. This makes a sketch, opens Studio in your browser, then installs the sketch's own dependencies. Do not skip the last step.</p>
+      <pre>npm install -g @field/cascade
+cascade new my-sketch
+cd ~/Documents/Cascade/my-sketch
+npm install</pre>
+  <details>
+  <summary>Step by step</summary>
+  <div class="fold">
   <p>You need <strong>Node 26 or newer</strong>. Check with <code>node --version</code>; if it is older, or missing, install it from <a href="https://nodejs.org">nodejs.org</a> or with <code>brew install node</code>.</p>
   <p>macOS and Linux are what we run. Studio is a web app; use a current Chromium, Firefox, or Safari release. Individual nodes can have narrower requirements, especially WebGPU work.</p>
-
-  <h2>Getting started</h2>
-
   <div class="step">
     <div class="step-n">1</div>
     <div class="step-body">
@@ -183,7 +391,7 @@
       <pre>cd ~/Documents/Cascade/my-sketch
 npm install</pre>
       <div class="note">
-        <p>A global CLI is not enough on its own. Any node that touches files, images, a shell command or a Python stage imports from <code>cascade/…</code>, and that resolves from the sketch's own <code>node_modules</code>. Without this step those nodes fail at run time with <code>Cannot find package 'cascade'</code>, while simpler graphs keep working — which makes it a confusing thing to debug later.</p>
+        <p>A global CLI is not enough on its own. Any node that touches files, images, a shell command or a Python stage imports from <code>cascade/…</code>, and that resolves from the sketch's own <code>node_modules</code>. Without this step those nodes fail at run time with <code>Cannot find package 'cascade'</code>, while simpler graphs keep working, which makes it a confusing thing to debug later.</p>
       </div>
     </div>
   </div>
@@ -196,34 +404,71 @@ npm install</pre>
 cascade my-sketch</pre>
     </div>
   </div>
-
-  <h2 id="commons">Cascade Commons</h2>
-  <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is a small library of nodes from our own projects: 19 so far, for upscaling, image and video models, contact sheets, film grain, pen strokes, app icons, TIFFs for print and 3D printing, with example graphs. Clone it to see how a node is built, or to borrow one for your own sketch.</p>
+  </div>
+  </details>
+    </section>
+    <section id="commons">
+      <h3>Cascade Commons</h3>
+      <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is a small library of nodes from our own projects, 19 so far, with example graphs. Borrow one for your own sketch.</p>
   <pre>git clone https://github.com/marcuswendt/cascade-commons ~/Documents/Cascade/commons
 cd ~/Documents/Cascade/commons
 npm install
 cascade .</pre>
+  <details>
+  <summary>What is in it, and keys</summary>
+  <div class="fold">
+  <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is a small library of nodes from our own projects: 19 so far, for upscaling, image and video models, contact sheets, film grain, pen strokes, app icons, TIFFs for print and 3D printing, with example graphs. Clone it to see how a node is built, or to borrow one for your own sketch.</p>
   <p>Some nodes call paid services (fal, Magnific, Topaz) or tools like ffmpeg and PrusaSlicer. They read keys from <code>commons/.env</code>, which is never committed; a graph without its key tells you which one is missing.</p>
+  </div>
+  </details>
+    </section>
+  </div>
 
-  <h2>Working in Studio</h2>
+  <h2 id="detail">In detail</h2>
+  <div class="folds">
+  <details>
+  <summary>What it is</summary>
+  <div class="fold">
+  <p>An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web.</p>
+  <p>Cascade separates a visual system from the application around it. You author typed stages as a graph; the runtime validates and schedules them; Studio, the CLI, a browser player, or another host supplies the environment. A project is an ordinary folder of TypeScript, assets, and diffable <code>.cascade</code> files.</p>
+  <p>Houdini is the conceptual north star: small composable operators, explicit data flow, nested networks, parameters, animation, feedback, and a result that can be cooked again in another context.</p>
+  </div>
+  </details>
+  <details>
+  <summary>What you can build</summary>
+  <div class="fold">
+  <ul>
+    <li><strong>2D and 3D geometry systems</strong> using a shared geometry type, solid models with Boolean operations, transforms, merging, copying to points, SVG export, scenes, lights, and Houdini-style cameras.</li>
+    <li><strong>Motion and simulation</strong> with expressions, keyframes, a timeline, explicit Feedback loops, particles, forces, bounded checkpoints, and trails that remain printable geometry.</li>
+    <li><strong>Interactive browser work</strong> as a standalone static player, without shipping Studio or running a Cascade server.</li>
+    <li><strong>Offline stills and sequences</strong> through the CLI, using libvips for image work, Skia for Canvas2D, or optional Dawn for portable WebGPU nodes.</li>
+    <li><strong>Project-specific tools</strong> as typed TypeScript nodes and trusted Studio panels, including file, Python, media, and allowlisted shell stages where the host permits them.</li>
+  </ul>
+  </div>
+  </details>
+  <details>
+  <summary>Working in Studio</summary>
+  <div class="fold">
   <p>Studio is dockable: a graph canvas, an inspector, a viewer, a code editor, logs, and panels a project defines itself. Tab adds a node, and the graph is a plain <code>.cascade</code> file you can commit and diff.</p>
-  <p>A sketch owns its own nodes as ordinary TypeScript under <code>nodes/&lt;Name&gt;/index.ts</code>, so anything you can write in a file you can wire into a graph. Read the <code>AGENTS.md</code> in your new sketch first — it is short, and written for both you and whatever coding agent you point at the folder.</p>
+  <p>A sketch owns its own nodes as ordinary TypeScript under <code>nodes/&lt;Name&gt;/index.ts</code>, so anything you can write in a file you can wire into a graph. Read the <code>AGENTS.md</code> in your new sketch first: it is short, and written for both you and whatever coding agent you point at the folder.</p>
   <p>Keep a graph readable by giving it a few top-level stages and putting the detail in subnets. The cloud-plots print graph has ninety-odd nodes and opens as seven stages, from the moment and the paper format through to marks, type and output.</p>
-  <figure>
-    <img src="/img/graph-stages.webp" srcset="/img/graph-stages.webp 1x, /img/graph-stages@2x.webp 2x" width="995" height="670" alt="The cloud-plots graph in Studio: seven stage nodes in a diagonal line, each with a short note" loading="lazy">
-    <figcaption>The cloud-plots graph at the top level.</figcaption>
-  </figure>
   <figure>
     <img src="/img/subnet-drawing.webp" srcset="/img/subnet-drawing.webp 1x, /img/subnet-drawing@2x.webp 2x" width="650" height="820" alt="Inside the drawing stage: input and output nodes and four groups of nodes for grain layers, hatches, daylight dots and stipple" loading="lazy">
     <figcaption>The drawing stage opened. Groups keep its four drawing modes apart.</figcaption>
   </figure>
-  <p>Subnets let a network become a reusable operator without changing the document into a second graph format. The 3D Viewer displays geometry, cameras, and scenes as wireframes and points; closed solids are flat shaded by one light fixed to the camera, while lit scene rendering is still future work.</p>
-
-  <h2>Animation and simulation</h2>
+  <p>Subnets let a network become a reusable operator without changing the document into a second graph format. The 3D Viewer displays geometry, cameras, and scenes as wireframes and points. Closed solids are flat shaded by one light fixed to the camera until you add lights and materials of your own, which shade the scene on the graphics card. Lights do not cast shadows yet; clouds and smoke are next.</p>
+  </div>
+  </details>
+  <details>
+  <summary>Animation and simulation</summary>
+  <div class="fold">
   <p>Parameters can use values, expressions, or keyframe channels. Expressions include <code>$F</code>, <code>$T</code>, <code>$FPS</code>, <code>ch()</code>, noise, fitting, and familiar maths functions. Keyframes are edited in the Inspector and Timeline, with constant, linear, or smooth interpolation.</p>
   <p>Feedback is explicit graph state. Particle nodes accumulate forces and integrate them once; trails are normal geometry, so the same simulation can feed a viewport, an SVG export, or an offline render. Checkpoints accelerate repeated work, but do not change the result.</p>
-
-  <h2>Publish to the web</h2>
+  </div>
+  </details>
+  <details>
+  <summary>Publish to the web</summary>
+  <div class="fold">
   <p>A compatible definition-v1 graph can become a self-contained static site. The output directory must be new; add repeatable <code>--asset &lt;project-relative-file&gt;</code> options for asset paths computed in node code.</p>
   <pre>cascade build index.cascade --out web-player</pre>
   <p>Serve the generated directory over HTTP or HTTPS. Open its <code>index.html</code>, embed <code>player.html</code> directly, or use the same-origin <code>embed.js</code> API for play, pause, seek, parameter changes, output selection, and downloads.</p>
@@ -234,8 +479,11 @@ cascade .</pre>
   <div class="note">
     <p>The static player supports deterministic definition-v1 graphs. Dynamic modules and nodes requiring Python, shell, server files, or Studio APIs are rejected during the build. Package any explicit assets and move heavy preprocessing outside the live browser graph.</p>
   </div>
-
-  <h2>Share an editor</h2>
+  </div>
+  </details>
+  <details>
+  <summary>Share an editor</summary>
+  <div class="fold">
   <p>New in 0.9. <code>cascade export</code> turns a graph into a small static site with a viewer, the parameters you chose to publish, presets, scene files and export buttons. Someone without Studio can change your scene, save it and send it back.</p>
   <pre>cascade publish index.cascade spec.capMm --label "Cap height" --min 3 --max 60 --unit mm
 cascade export index.cascade --plan
@@ -278,21 +526,14 @@ Files:
   <h3>Cloud Type</h3>
   <p>The first exported editor. It makes the dotted headlines for the Human First book, and "Inspect stages" shows every step of the graph behind it.</p>
   <figure>
-    <a href="https://cloud-type.vercel.app"><img src="/img/cloud-type.webp" srcset="/img/cloud-type.webp 1x, /img/cloud-type@2x.webp 2x" width="1000" height="625" alt="The Cloud Type editor: dotted CLOUD lettering in the viewer, with input parameters on the right" loading="lazy"></a>
-    <figcaption><a href="https://cloud-type.vercel.app">cloud-type.vercel.app</a> &middot; <a href="https://github.com/marcuswendt/cloud-type">source</a></figcaption>
-  </figure>
-  <figure>
     <img src="/img/cloud-type-stages.webp" srcset="/img/cloud-type-stages.webp 1x, /img/cloud-type-stages@2x.webp 2x" width="1000" height="818" alt="Cloud Type with Inspect stages on: a grid of cards, one per stage, showing each stage output from the spec values to the dotted lettering" loading="lazy">
     <figcaption>Inspect stages shows what each stage of the graph produced.</figcaption>
   </figure>
-
-  <h2>Headless rendering for agents</h2>
-  <p>The CLI can produce a still or numbered image sequence without opening Studio. Its JSON mode gives an agent or test process a small machine-readable contract: output files, frames, timing, and GPU adapter metadata when used.</p>
-  <pre>cascade run index.cascade --frames 1 --json --timeout 60000
-cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 120000</pre>
-  <p>Portable WebGPU nodes run through optional Dawn on supported machines. Dawn loads only when a GPU node cooks; CPU projects do not require it. It is a native GPU host, not a browser emulator, and does not provide DOM, video, WebGL, or browser-only APIs. Agent callers should bound frame counts and dimensions, set a timeout, check the exit code, and retain the graph, code, assets, seed, and settings with selected outputs.</p>
-
-  <h2>Fast image work</h2>
+  </div>
+  </details>
+  <details>
+  <summary>Fast image work</summary>
+  <div class="fold">
   <p>New in 0.20 to 0.22. Image nodes run on libvips: <code>sharp</code> in the CLI and <code>wasm-vips</code> in Studio, with the JS kernels kept as the fallback and the reference. In Studio an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit shows in 0.2 s instead of 13 s.</p>
   <ul>
     <li><strong>Every node is cached across runs</strong>, keyed on its inputs, props, seed and source, beside the graph in <code>&lt;graph&gt;.cache</code> (20 GB per graph, oldest out first). Change one parameter and only what depends on it cooks again. <code>--no-cache</code> skips it; <code>cascade cache ls|clear</code> shows and clears it.</li>
@@ -304,16 +545,22 @@ cascade run index.cascade --gpu-runs --out renders
 cascade run index.cascade --no-cache
 cascade cache ls index.cascade</pre>
   <div class="note">
-    <p>A browser only runs <code>wasm-vips</code> in a secure page. On localhost that is automatic. For Studio on another machine, serve it over https (next section) or it cooks on the slower JS kernels; the browser console says which is active.</p>
+    <p>A browser only runs <code>wasm-vips</code> in a secure page. On localhost that is automatic. For Studio on another machine, serve it over https (see Studio on another machine) or it cooks on the slower JS kernels; the browser console says which is active.</p>
   </div>
-
-  <h2>Studio on another machine</h2>
+  </div>
+  </details>
+  <details>
+  <summary>Studio on another machine</summary>
+  <div class="fold">
   <p>Studio serves on localhost by default. <code>--host</code> exposes it to a trusted network, and a certificate and key make it https, so the remote browser gets libvips too. On a tailnet, <code>tailscale cert</code> writes both files; any certificate that names the host you type works.</p>
   <pre>tailscale cert kuro.tailnet.ts.net
 cascade . --host kuro.tailnet.ts.net --tls-cert kuro.tailnet.ts.net.crt --tls-key kuro.tailnet.ts.net.key</pre>
   <p>Then open <code>https://kuro.tailnet.ts.net:3030</code>. <code>cascade serve start</code> takes the same flags and keeps them. Tailscale certificates last 90 days; run <code>tailscale cert</code> again and <code>cascade serve restart</code>.</p>
-
-  <h2>Useful commands</h2>
+  </div>
+  </details>
+  <details>
+  <summary>Useful commands</summary>
+  <div class="fold">
   <pre>cascade new &lt;name&gt;            create a sketch and open it
 cascade .                     open the sketch in this folder
 cascade node &lt;Name&gt;           scaffold a typed custom node
@@ -334,8 +581,11 @@ cascade check &lt;graph.cascade&gt;  static check of types and structure
 cascade inspect &lt;graph.cascade&gt; print a JSON graph summary
 cascade projects &lt;dir&gt;        move where sketches live
 cascade --help                all of it</pre>
-
-  <h2>A few things worth knowing</h2>
+  </div>
+  </details>
+  <details>
+  <summary>A few things worth knowing</summary>
+  <div class="fold">
   <ul>
     <li>Some sketches need more than Node. A project may use Python, native image libraries, external tools, or optional Dawn; check its README and <code>package.json</code> before assuming it is broken.</li>
     <li>Studio on another machine is for a trusted network only, https or not. <strong>Never put Studio on the public internet</strong>; it compiles and runs code from the project folder by design.</li>
@@ -343,118 +593,150 @@ cascade --help                all of it</pre>
     <li>GPU output can vary across hardware and drivers. Record adapter information and use image tolerances rather than assuming identical pixels everywhere.</li>
     <li>A project declares the credential names it needs, never their values. Values default to <code>~/.cascade/credentials.yaml</code>, or to the file selected by <code>CASCADE_CREDENTIALS</code>, and are never stored in a graph.</li>
   </ul>
+  </div>
+  </details>
+  </div>
 
 <!-- versions:start -->
-  <h2>Versions</h2>
-  <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
-  <dl class="versions">
-    <dt>0.28.2 <span>28 Dec 2026</span></dt>
-    <dd><ul><li>Heavy 3D graphs cook about a third faster, with identical pictures.</li><li><code>cascade run</code> starts faster: geometry, volume and layout code loads only when the graph needs it.</li><li>Studio is ready to cook images slightly sooner after a cold open.</li></ul></dd>
-    <dt>0.28.1 <span>28 Dec 2026</span></dt>
-    <dd><ul><li><code>cascade check</code> and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score.</li></ul></dd>
-    <dt>0.28.0 <span>27 Dec 2026</span></dt>
-    <dd><ul><li>Loops: <code>cascade.geo.ForEach</code> and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.</li><li>Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and <code>cascade.geo.ModelFile</code> for STL, OBJ and GLB.</li><li>Lights and materials, drawn on the graphics card in Render, Studio's 3D view, the player and web exports.</li><li><code>cascade graph layout</code> tidies a graph, and notes and frames can be added from the command line.</li></ul></dd>
-    <dt>0.27.0 <span>25 Dec 2026</span></dt>
-    <dd><ul><li>Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.</li><li><code>cascade.geo.Boolean</code>: union, intersect and subtract for closed solids.</li><li><code>Transform</code> works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.</li><li>The <code>mesh</code> value type is retired; use <code>geometry</code>.</li></ul></dd>
-    <dt>0.26.7 <span>21 Dec 2026</span></dt>
-    <dd><ul><li>Studio lists graphs in subfolders.</li><li>The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.</li></ul></dd>
-    <dt>0.26.6 <span>17 Dec 2026</span></dt>
-    <dd><ul><li>Brand derivatives.</li><li>Library pins.</li><li>Derivative mode reaches exports, node writes and <code>cascade open</code>.</li><li>A graph's project root is the nearest folder at or above it holding <code>cascade.json</code> (the graph's own folder when there is none), for <code>run</code>, <code>check</code>, <code>look</code>, <code>sweep</code>, <code>lock</code>, <code>ladder</code>, <code>open</code>, <code>share</code> and exports.</li></ul></dd>
-    <dt>0.26.5 <span>17 Dec 2026</span></dt>
-    <dd><ul><li>Gallery preset tiers.</li></ul></dd>
-    <dt>0.26.4 <span>17 Dec 2026</span></dt>
-    <dd><ul><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></dd>
-    <dt>0.26.3 <span>17 Dec 2026</span></dt>
-    <dd><ul><li>Node version pins.</li><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></dd>
-    <dt>0.26.2 <span>17 Dec 2026</span></dt>
-    <dd><ul><li>Line annotations carry an optional Link: <code>from</code> and <code>to</code> (node or annotation ids), a <code>label</code> drawn at the line's middle, and a <code>mark</code> of <code>open</code> (the default, left out of the file), <code>picked</code> (accent colour, heavier)…</li></ul></dd>
-    <dt>0.26.1 <span>16 Dec 2026</span></dt>
-    <dd><ul><li>A Studio | Editor switch at the top right of the menu bar, the current mode filled, in the same place in both modes: one click either way.</li><li>The node graph is bolder: node names 12px semibold, comments larger and darker, wires 2px and darker (2.75px in focus), node outlines a clear mid-grey, in both themes.</li></ul></dd>
-    <dt>0.26.0 <span>16 Dec 2026</span></dt>
-    <dd><ul><li>Gallery mode: <code>?mode=gallery</code> shows the graph's presets as a grid of pictures over Editor mode; tapping one applies it and opens Editor mode.</li><li>The Viewer has Fill and Original for a node with <code>width</code> and <code>height</code> props and a camera in its own props.</li><li>Editor sections declare <code>buttons</code> (rows that set, reset, randomise, step or copy published parameters) and <code>links</code> (one parameter drives others: mirror, offset, scale or a small expression).</li><li><code>cascade export --studio --base /volumes/</code> writes the frozen Studio for a subpath of its host: page, lazy chunks, workers and fonts all load from under the base. doc/EDITOR_EXPORT.md.</li></ul></dd>
-    <dt>0.25.0 <span>16 Dec 2026</span></dt>
-    <dd><ul><li><code>texture</code> ports work between portable nodes that declare <code>gpu</code>: the wire carries a live GPU texture at full precision (<code>outputTexture</code> in <code>cascade/gpu</code>), only what follows an edit cooks again, and bypass passes the…</li><li>The Viewer draws a node's <code>texture</code> output, with channel, layer and range (Auto or 0 to 1) in its bar and the stored values under the pointer.</li><li>A viewport hook reads the nodes upstream (<code>inputs</code>), and its handles, objects, rig and refine can name another node to write to.</li><li>The Editor panel takes four optional layout keys: <code>editor.tabs</code> (a tab bar; a parameter's <code>tab</code>, else its folder's), <code>editor.folders</code> (a header on/off switch bound to a parameter, one undo step per flip, other rows…</li></ul></dd>
-    <dt>0.24.0 <span>2 Dec 2026</span></dt>
-    <dd><ul><li>The sketch kit ships inside the package: import <code>@field/cascade/kit/&lt;module&gt;</code>; Cascade Commons installs from npm alone.</li><li><code>cascade run --out</code> on a single frame, and <code>cascade render</code>, write <code>live.png</code> and <code>live.json</code> beside the frames during the cook, refreshed every 3 s from node events, so a long render can be watched.</li><li><code>cascade.core.Look</code>: a table of named looks (a JSON array of objects, one per look) and the look at <code>index</code>, as a bundle.</li><li>Export Batch takes a <code>label</code> input and a <code>{label}</code> name token (the label, else <code>{name}</code>).</li></ul></dd>
-    <dt>0.23.0 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Needs Node 26 or newer.</li><li><code>cascade run --json</code> returns each node's values, and a graph that cannot run (missing file, key or WebGL2, unknown flag) is refused in milliseconds with every problem named.</li><li>Nodes inside a subnet are cached across runs: a subnet-heavy graph re-runs in 0.4 s instead of 3.1 s.</li></ul></dd>
-    <dt>0.22.0 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Studio can serve https (<code>--https</code>, <code>--tls-cert</code>, <code>--tls-key</code>), so a remote browser gets libvips in the page too.</li><li><code>cascade run --gpu-runs</code> cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run: a 4K ten-node chain takes 31 ms instead of 152 ms. Opt-in; libvips stays the default.</li></ul></dd>
-    <dt>0.21.0 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Studio now runs on libvips in the browser: an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit takes 0.2 s instead of 13 s.</li><li><code>cascade run</code> cooks independent nodes in parallel, and Noise runs on worker threads: eight 8 MP branches take 3.2 s instead of 18 s.</li><li>A cache hit is the same file as a computed output (27 MB instead of 122 MB for eight outputs), and saves run in parallel.</li><li>Node GPU code can upload pixels to a texture (<code>uploadPixels</code>); GPU stays opt-in.</li></ul></dd>
-    <dt>0.20.1 <span>28 Nov 2026</span></dt>
-    <dd><ul><li><code>ioBound?: boolean</code> on node definitions (and in the definition schema and validator): the cook waits on the network, not the CPU.</li><li>Studio: an image cook no longer hangs with an empty Viewer.</li></ul></dd>
-    <dt>0.20.0 <span>28 Nov 2026</span></dt>
-    <dd><ul><li>Resize, Composite, Transform, Blur and Feather run on libvips (<code>sharp</code> headless, <code>wasm-vips</code> in Studio), behind a <code>PixelKernels</code> interface; the JS kernels stay as the fallback and the golden reference.</li><li>Levels, Curves and Invert use 8-bit lookup tables; Crop copies rows.</li><li>JPEG export is plain by default; <code>optimise</code> is the opt-in.</li><li>Automatic per-node cache across runs, keyed on the node's inputs, capped at 20 GB per graph with least-recently-used eviction.</li></ul></dd>
-    <dt>0.19.0 <span>27 Nov 2026</span></dt>
-    <dd><ul><li><code>cascade sweep &lt;graph&gt; node.prop=a,b,c …</code>: renders every combination at preview size without editing the graph, then writes one labelled sheet and a JSON manifest (paths, timings).</li><li><code>cascade look &lt;graph&gt;</code>: cooks the graph and writes one review sheet of every image output, labelled by node id.</li><li><code>cascade.image.ContactSheet</code> takes a list of items, <code>fit</code> (contain or cover), <code>aspect</code>, <code>margin</code>, multi-line labels and JPEG output, leaves a blank cell for a missing file, and outputs its layout as <code>info</code>.</li><li><code>cascade.image.Measure</code>: per-channel mean, std, min and max, histogram, bounding box, alpha or ink area, row and column profiles, edge positions.</li></ul></dd>
-    <dt>0.18.0 <span>27 Nov 2026</span></dt>
-    <dd><ul><li>HEVC HEIC decode on macOS: when sharp's bundled libheif cannot decode a phone HEIC, the codec has <code>sips</code> write a temporary PNG and reads that, without a second orientation turn.</li><li>Node libraries: each library under <code>src/nodes/</code> has a <code>library.json</code> manifest, <code>cascade.json</code> takes a <code>libraries</code> field, and <code>check</code> fails on a node from an undeclared optional library.</li><li>Channel nodes: <code>cascade.image.SplitChannels</code> (red, green, blue, alpha and luma as opaque grey images), <code>MergeChannels</code> (a grey image per channel, a base image and a fill colour; wire a Mask into alpha to cut a base…</li><li>The HEIC-without-HEVC error no longer advises <code>sips -s format jpeg</code>: <code>sips</code> leaves the orientation 3 tag on upright pixels, so Cascade would turn the picture a second time.</li></ul></dd>
-    <dt>0.17.0 <span>26 Nov 2026</span></dt>
-    <dd><ul><li><code>cascade.core.Cache</code>: a keyed value store beside the graph.</li><li><code>cascade cache ls|clear &lt;graph&gt; [node] [--key] [--tree] [--force]</code> and the MCP <code>cache</code> tool: entries live in <code>&lt;graph&gt;.cache/&lt;node&gt;/&lt;key&gt;/</code> with a <code>manifest.json</code> (format <code>cascade.cache</code>) that records parent keys, so…</li><li><code>context.graphFile</code> on the headless host, so a node can place files beside the graph.</li><li><code>cascade return</code>: replays a lock and sends it to Cairn as a new asset version (<code>cairn assets version --graph --lock</code>).</li></ul></dd>
-    <dt>0.16.0 <span>26 Nov 2026</span></dt>
-    <dd><ul><li>Studio deep link at a node and frame: <code>cascade open &lt;graph&gt; --node &lt;id&gt; --frame &lt;n&gt;</code> (and the MCP <code>open</code> tool's <code>node</code> and <code>frame</code>) print <code>/?graph=…&amp;node=…&amp;frame=…</code>.</li><li>Shared API keys (<code>@field/cascade-kit/keys</code>, <code>python/cascade_keys.py</code>): a key resolves from the process env, then <code>&lt;project&gt;/.env</code> (an override), then the shared store <code>~/Documents/Cascade/commons/.env</code>.</li><li><code>cascade.image.Crop</code>: a rectangle (<code>rect</code>), or <code>cover</code> a size around a focus point, shrinking by block averaging so a big photo is not aliased.</li><li><code>cascade.image.Stack</code>: N images in one pass.</li></ul></dd>
-    <dt>0.15.0 <span>16 Nov 2026</span></dt>
-    <dd><ul><li>Play/Pause in exported editors. An editor section may declare <code>"playback": { "fps": 25, "frames": 100 }</code>.</li><li>Studio's Viewer shows a cook as soon as it finishes.</li></ul></dd>
-    <dt>0.14.0 <span>16 Nov 2026</span></dt>
-    <dd><ul><li>GPU nodes write images in one call.</li><li><code>cascade node move</code> (alias <code>node mv</code>, MCP <code>node_move</code>, op <code>node.move</code>).</li><li>Studio's default port moves past a taken 3030.</li></ul></dd>
-    <dt>0.13.0 <span>9 Nov 2026</span></dt>
-    <dd><ul><li>Browser player without chrome. <code>mount(…, { chrome: false })</code>, or <code>player.html?chrome=0</code> in a plain iframe, shows the output alone on a transparent page: no dark frame, Play button or frame field.</li><li>Read-only roots outside the project.</li><li>Named exports and a keyed cache for nodes.</li><li>Node files may hold immutable module-level constants.</li></ul></dd>
-    <dt>0.12.0 <span>9 Nov 2026</span></dt>
-    <dd><ul><li>GPU nodes get the whole GPU, and can say what they need.</li><li>Scrub number in the Inspector.</li><li>Scrub number on every node's vector parameters.</li><li><code>cascade check</code> warns on nodes that have grown into a pipeline.</li></ul></dd>
-    <dt>0.11.0 <span>7 Nov 2026</span></dt>
-    <dd><ul><li><code>cascade/image</code>: one node body for the browser and headless.</li><li>The sketch kit, <code>@field/cascade-kit</code> (<code>packages/kit</code>).</li><li><code>npm run verify</code>, one gate for everything.</li><li>Ladder, pick, lock. <code>cascade ladder &lt;graph&gt; &lt;node&gt; --name --vary node.prop=a,b,c | --seeds a,b,c</code> cooks three to five variants from the stored code and writes each image, a labelled contact sheet and…</li></ul></dd>
-    <dt>0.10.2 <span>6 Nov 2026</span></dt>
-    <dd><ul><li><code>cascade render</code>: an animation across worker processes.</li><li>Preview by default. An animation render also encodes <code>&lt;out&gt;/&lt;node&gt;.preview.mp4</code>, half size, H.264 yuv420p with faststart.</li><li>Progress and ETA. One line every N frames (<code>--progress N</code>, default about twenty a render), and the same as a note on a Cairn job with <code>--job &lt;id&gt;</code> or <code>CAIRN_JOB</code> (<code>cairn jobs update &lt;id&gt; --note</code>).</li></ul></dd>
-    <dt>0.10.1 <span>12 Oct 2026</span></dt>
-    <dd><ul><li>Fonts in exported editors. <code>editor.fonts</code> lists OFL-1.1 fonts that <code>cascade export</code> ships and loads in the page and the engine worker, so canvas and panel text draw with the project's font.</li><li><code>cascade export --deploy vercel --public</code> for an editor meant to be public: an anonymously readable site is reported as intended instead of failing the deploy.</li></ul></dd>
-    <dt>0.10.0 <span>12 Oct 2026</span></dt>
-    <dd><ul><li>The timeline is saved with the graph.</li><li><code>run --frames … --mp4 &lt;file&gt; [--crf N]</code> encodes the rendered sequence with ffmpeg as H.264 yuv420p at the run's fps, and reports it as <code>video</code> in the <code>--json</code> manifest.</li><li>Stage cache keys Cascade owns.</li><li>Run traces. Every <code>cascade run</code> writes <code>.cascade/runs/&lt;time&gt;-&lt;graph&gt;.json</code> with each node's time and its stage calls.</li></ul></dd>
-    <dt>0.9.2 <span>12 Oct 2026</span></dt>
-    <dd><ul><li>Exported editors work on phones.</li><li><code>editor.peek</code> and <code>editor.draft</code>. These choose the controls kept in reach at the sheet's lowest point, and the values cooked while a slider is dragged (a lower density, say).</li></ul></dd>
-    <dt>0.9.1 <span>11 Oct 2026</span></dt>
-    <dd><ul><li>Share from the Inspector. Studio's Inspector has a <code>share</code> toggle per parameter that publishes it to the exported editor, with label, group and min/max/step fields.</li><li>The exported editor cooks in a module worker (<code>editor-worker.js</code>), so a slow stage no longer freezes the page while someone drags a slider.</li></ul></dd>
-    <dt>0.9.0 <span>11 Oct 2026</span></dt>
-    <dd><ul><li>Shareable editors. <code>cascade export &lt;graph&gt; --out &lt;dir&gt;</code> builds a static editor site from a graph's new <code>editor</code> section.</li><li>Bundle ports. A node can export one <code>bundle</code> port carrying named fields instead of a dozen loose outputs.</li><li>Node previews on the canvas.</li><li>Groups own their contents. A group frame keeps an explicit <code>containedElements</code> list, separate from subnet parenting.</li></ul></dd>
-    <dt>0.8.0 <span>10 Oct 2026</span></dt>
-    <dd><ul><li>Number fields scrub. Middle-drag any numeric field (vector components, ints, a scalar's number box, colour channels) to drag its value, Houdini style.</li><li>Drag a node onto a Viewer to pin it there.</li><li>The graph stays calm until you select.</li><li>Dragging a parameter's name into the agent console is now Option-drag, because a plain drag on the name scrubs.</li></ul></dd>
-    <dt>0.7.1 <span>12 Sept 2026</span></dt>
-    <dd><ul><li>File › Open lists the graphs on the machine running the server.</li><li><code>cascade run --node &lt;id&gt;</code> renders only the outputs you name.</li></ul></dd>
-    <dt>0.7.0 <span>12 Sept 2026</span></dt>
-    <dd><ul><li>One execution path. <code>cascade run</code> no longer falls back to a second, dynamic executor.</li><li>A <code>files</code> capability for the CLI, so headless runs can read and write project files.</li><li>A stage's log output now reaches whoever is running it.</li><li><code>cascade.geo.FromRects</code> turns rectangles into geometry.</li></ul></dd>
-    <dt>0.6.0 <span>10 Sept 2026</span></dt>
-    <dd><ul><li><code>cascade.math.*</code>: arithmetic as nodes.</li><li>Connections can be made backwards.</li></ul></dd>
-    <dt>0.5.2 <span>10 Sept 2026</span></dt>
-    <dd><ul><li>The load warm-up no longer reports false errors.</li></ul></dd>
-    <dt>0.5.1 <span>9 Sept 2026</span></dt>
-    <dd><ul><li>Ready for npm, with the README and this site rewritten for the browser player.</li></ul></dd>
-    <dt>0.5.0 <span>9 Sept 2026</span></dt>
-    <dd><ul><li>The browser player. <code>cascade build</code> exports a graph as a static page with an iframe embed, no Studio server needed.</li><li>Each embed runs on its own, so several sketches can share a page.</li><li>Particle simulations render the same warm or cold, and nested Feedback loops run in the right order.</li></ul></dd>
-    <dt>0.4.0 <span>9 Sept 2026</span></dt>
-    <dd><ul><li>A camera node that works like Houdini's, and scenes with lights.</li><li>Series: one graph cooked once per parameter set.</li><li>Headless WebGPU through Dawn, for renders without a browser.</li><li>Studio can call allowlisted shell commands.</li></ul></dd>
-    <dt>0.3.1</dt>
-    <dd><ul><li>A <code>gpu</code> capability, stage one of WebGPU support.</li><li>A stored value equal to its default is no longer dropped on save.</li><li>A browser-only node is refused on the run path again.</li><li><code>cascade run</code> reports stranded <code>params</code> values.</li></ul></dd>
-    <dt>0.3.0</dt>
-    <dd><ul><li>Animation: a timeline with a dope sheet, keyframes and expressions on any parameter.</li><li>Offline rendering. <code>cascade run --frames 1-100</code> writes an image sequence.</li><li>A coding agent per sketch, working in the project folder.</li></ul></dd>
-  </dl>
+  <h2 id="versions">Versions</h2>
+  <div class="versions">
+    <section><h3>0.28.2 <span>28 Dec 2026</span></h3><ul><li>Heavy 3D graphs cook about a third faster, with identical pictures.</li><li><code>cascade run</code> starts faster: geometry, volume and layout code loads only when the graph needs it.</li><li>Studio is ready to cook images slightly sooner after a cold open.</li></ul></section>
+    <section><h3>0.28.1 <span>28 Dec 2026</span></h3><ul><li><code>cascade check</code> and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score.</li></ul></section>
+    <section><h3>0.28.0 <span>27 Dec 2026</span></h3><ul><li>Loops: <code>cascade.geo.ForEach</code> and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.</li><li>Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and <code>cascade.geo.ModelFile</code> for STL, OBJ and GLB.</li><li>Lights and materials, drawn on the graphics card in Render, Studio's 3D view, the player and web exports.</li><li><code>cascade graph layout</code> tidies a graph, and notes and frames can be added from the command line.</li></ul></section>
+  </div>
+  <details class="older">
+  <summary>41 earlier releases</summary>
+  <div class="fold">
+    <details><summary>0.27.0 <span>25 Dec 2026</span></summary><ul><li>Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.</li><li><code>cascade.geo.Boolean</code>: union, intersect and subtract for closed solids.</li><li><code>Transform</code> works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.</li><li>The <code>mesh</code> value type is retired; use <code>geometry</code>.</li></ul></details>
+    <details><summary>0.26.7 <span>21 Dec 2026</span></summary><ul><li>Studio lists graphs in subfolders.</li><li>The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.</li></ul></details>
+    <details><summary>0.26.6 <span>17 Dec 2026</span></summary><ul><li>Brand derivatives.</li><li>Library pins.</li><li>Derivative mode reaches exports, node writes and <code>cascade open</code>.</li><li>A graph's project root is the nearest folder at or above it holding <code>cascade.json</code> (the graph's own folder when there is none), for <code>run</code>, <code>check</code>, <code>look</code>, <code>sweep</code>, <code>lock</code>, <code>ladder</code>, <code>open</code>, <code>share</code> and exports.</li></ul></details>
+    <details><summary>0.26.5 <span>17 Dec 2026</span></summary><ul><li>Gallery preset tiers.</li></ul></details>
+    <details><summary>0.26.4 <span>17 Dec 2026</span></summary><ul><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></details>
+    <details><summary>0.26.3 <span>17 Dec 2026</span></summary><ul><li>Node version pins.</li><li><code>cascade.core.Thread</code>: one line of work on a canvas.</li><li><code>@cascade/canvas</code> (packages/canvas) takes node bodies by type (<code>renderers.nodes</code>, any type not listed draws as before), theme tokens (<code>theme.tokens</code>, theme.css names set on the canvas root), a <code>readOnly</code> canvas…</li></ul></details>
+    <details><summary>0.26.2 <span>17 Dec 2026</span></summary><ul><li>Line annotations carry an optional Link: <code>from</code> and <code>to</code> (node or annotation ids), a <code>label</code> drawn at the line's middle, and a <code>mark</code> of <code>open</code> (the default, left out of the file), <code>picked</code> (accent colour, heavier)…</li></ul></details>
+    <details><summary>0.26.1 <span>16 Dec 2026</span></summary><ul><li>A Studio | Editor switch at the top right of the menu bar, the current mode filled, in the same place in both modes: one click either way.</li><li>The node graph is bolder: node names 12px semibold, comments larger and darker, wires 2px and darker (2.75px in focus), node outlines a clear mid-grey, in both themes.</li></ul></details>
+    <details><summary>0.26.0 <span>16 Dec 2026</span></summary><ul><li>Gallery mode: <code>?mode=gallery</code> shows the graph's presets as a grid of pictures over Editor mode; tapping one applies it and opens Editor mode.</li><li>The Viewer has Fill and Original for a node with <code>width</code> and <code>height</code> props and a camera in its own props.</li><li>Editor sections declare <code>buttons</code> (rows that set, reset, randomise, step or copy published parameters) and <code>links</code> (one parameter drives others: mirror, offset, scale or a small expression).</li><li><code>cascade export --studio --base /volumes/</code> writes the frozen Studio for a subpath of its host: page, lazy chunks, workers and fonts all load from under the base. doc/EDITOR_EXPORT.md.</li></ul></details>
+    <details><summary>0.25.0 <span>16 Dec 2026</span></summary><ul><li><code>texture</code> ports work between portable nodes that declare <code>gpu</code>: the wire carries a live GPU texture at full precision (<code>outputTexture</code> in <code>cascade/gpu</code>), only what follows an edit cooks again, and bypass passes the…</li><li>The Viewer draws a node's <code>texture</code> output, with channel, layer and range (Auto or 0 to 1) in its bar and the stored values under the pointer.</li><li>A viewport hook reads the nodes upstream (<code>inputs</code>), and its handles, objects, rig and refine can name another node to write to.</li><li>The Editor panel takes four optional layout keys: <code>editor.tabs</code> (a tab bar; a parameter's <code>tab</code>, else its folder's), <code>editor.folders</code> (a header on/off switch bound to a parameter, one undo step per flip, other rows…</li></ul></details>
+    <details><summary>0.24.0 <span>2 Dec 2026</span></summary><ul><li>The sketch kit ships inside the package: import <code>@field/cascade/kit/&lt;module&gt;</code>; Cascade Commons installs from npm alone.</li><li><code>cascade run --out</code> on a single frame, and <code>cascade render</code>, write <code>live.png</code> and <code>live.json</code> beside the frames during the cook, refreshed every 3 s from node events, so a long render can be watched.</li><li><code>cascade.core.Look</code>: a table of named looks (a JSON array of objects, one per look) and the look at <code>index</code>, as a bundle.</li><li>Export Batch takes a <code>label</code> input and a <code>{label}</code> name token (the label, else <code>{name}</code>).</li></ul></details>
+    <details><summary>0.23.0 <span>28 Nov 2026</span></summary><ul><li>Needs Node 26 or newer.</li><li><code>cascade run --json</code> returns each node's values, and a graph that cannot run (missing file, key or WebGL2, unknown flag) is refused in milliseconds with every problem named.</li><li>Nodes inside a subnet are cached across runs: a subnet-heavy graph re-runs in 0.4 s instead of 3.1 s.</li></ul></details>
+    <details><summary>0.22.0 <span>28 Nov 2026</span></summary><ul><li>Studio can serve https (<code>--https</code>, <code>--tls-cert</code>, <code>--tls-key</code>), so a remote browser gets libvips in the page too.</li><li><code>cascade run --gpu-runs</code> cooks a chain of Levels, Invert, Curves, Blur and Composite nodes as one GPU run: a 4K ten-node chain takes 31 ms instead of 152 ms. Opt-in; libvips stays the default.</li></ul></details>
+    <details><summary>0.21.0 <span>28 Nov 2026</span></summary><ul><li>Studio now runs on libvips in the browser: an 8 MP graph settles in 1.8 s instead of 8.6 s, and a Blur edit takes 0.2 s instead of 13 s.</li><li><code>cascade run</code> cooks independent nodes in parallel, and Noise runs on worker threads: eight 8 MP branches take 3.2 s instead of 18 s.</li><li>A cache hit is the same file as a computed output (27 MB instead of 122 MB for eight outputs), and saves run in parallel.</li><li>Node GPU code can upload pixels to a texture (<code>uploadPixels</code>); GPU stays opt-in.</li></ul></details>
+    <details><summary>0.20.1 <span>28 Nov 2026</span></summary><ul><li><code>ioBound?: boolean</code> on node definitions (and in the definition schema and validator): the cook waits on the network, not the CPU.</li><li>Studio: an image cook no longer hangs with an empty Viewer.</li></ul></details>
+    <details><summary>0.20.0 <span>28 Nov 2026</span></summary><ul><li>Resize, Composite, Transform, Blur and Feather run on libvips (<code>sharp</code> headless, <code>wasm-vips</code> in Studio), behind a <code>PixelKernels</code> interface; the JS kernels stay as the fallback and the golden reference.</li><li>Levels, Curves and Invert use 8-bit lookup tables; Crop copies rows.</li><li>JPEG export is plain by default; <code>optimise</code> is the opt-in.</li><li>Automatic per-node cache across runs, keyed on the node's inputs, capped at 20 GB per graph with least-recently-used eviction.</li></ul></details>
+    <details><summary>0.19.0 <span>27 Nov 2026</span></summary><ul><li><code>cascade sweep &lt;graph&gt; node.prop=a,b,c …</code>: renders every combination at preview size without editing the graph, then writes one labelled sheet and a JSON manifest (paths, timings).</li><li><code>cascade look &lt;graph&gt;</code>: cooks the graph and writes one review sheet of every image output, labelled by node id.</li><li><code>cascade.image.ContactSheet</code> takes a list of items, <code>fit</code> (contain or cover), <code>aspect</code>, <code>margin</code>, multi-line labels and JPEG output, leaves a blank cell for a missing file, and outputs its layout as <code>info</code>.</li><li><code>cascade.image.Measure</code>: per-channel mean, std, min and max, histogram, bounding box, alpha or ink area, row and column profiles, edge positions.</li></ul></details>
+    <details><summary>0.18.0 <span>27 Nov 2026</span></summary><ul><li>HEVC HEIC decode on macOS: when sharp's bundled libheif cannot decode a phone HEIC, the codec has <code>sips</code> write a temporary PNG and reads that, without a second orientation turn.</li><li>Node libraries: each library under <code>src/nodes/</code> has a <code>library.json</code> manifest, <code>cascade.json</code> takes a <code>libraries</code> field, and <code>check</code> fails on a node from an undeclared optional library.</li><li>Channel nodes: <code>cascade.image.SplitChannels</code> (red, green, blue, alpha and luma as opaque grey images), <code>MergeChannels</code> (a grey image per channel, a base image and a fill colour; wire a Mask into alpha to cut a base…</li><li>The HEIC-without-HEVC error no longer advises <code>sips -s format jpeg</code>: <code>sips</code> leaves the orientation 3 tag on upright pixels, so Cascade would turn the picture a second time.</li></ul></details>
+    <details><summary>0.17.0 <span>26 Nov 2026</span></summary><ul><li><code>cascade.core.Cache</code>: a keyed value store beside the graph.</li><li><code>cascade cache ls|clear &lt;graph&gt; [node] [--key] [--tree] [--force]</code> and the MCP <code>cache</code> tool: entries live in <code>&lt;graph&gt;.cache/&lt;node&gt;/&lt;key&gt;/</code> with a <code>manifest.json</code> (format <code>cascade.cache</code>) that records parent keys, so…</li><li><code>context.graphFile</code> on the headless host, so a node can place files beside the graph.</li><li><code>cascade return</code>: replays a lock and sends it to Cairn as a new asset version (<code>cairn assets version --graph --lock</code>).</li></ul></details>
+    <details><summary>0.16.0 <span>26 Nov 2026</span></summary><ul><li>Studio deep link at a node and frame: <code>cascade open &lt;graph&gt; --node &lt;id&gt; --frame &lt;n&gt;</code> (and the MCP <code>open</code> tool's <code>node</code> and <code>frame</code>) print <code>/?graph=…&amp;node=…&amp;frame=…</code>.</li><li>Shared API keys (<code>@field/cascade-kit/keys</code>, <code>python/cascade_keys.py</code>): a key resolves from the process env, then <code>&lt;project&gt;/.env</code> (an override), then the shared store <code>~/Documents/Cascade/commons/.env</code>.</li><li><code>cascade.image.Crop</code>: a rectangle (<code>rect</code>), or <code>cover</code> a size around a focus point, shrinking by block averaging so a big photo is not aliased.</li><li><code>cascade.image.Stack</code>: N images in one pass.</li></ul></details>
+    <details><summary>0.15.0 <span>16 Nov 2026</span></summary><ul><li>Play/Pause in exported editors. An editor section may declare <code>"playback": { "fps": 25, "frames": 100 }</code>.</li><li>Studio's Viewer shows a cook as soon as it finishes.</li></ul></details>
+    <details><summary>0.14.0 <span>16 Nov 2026</span></summary><ul><li>GPU nodes write images in one call.</li><li><code>cascade node move</code> (alias <code>node mv</code>, MCP <code>node_move</code>, op <code>node.move</code>).</li><li>Studio's default port moves past a taken 3030.</li></ul></details>
+    <details><summary>0.13.0 <span>9 Nov 2026</span></summary><ul><li>Browser player without chrome. <code>mount(…, { chrome: false })</code>, or <code>player.html?chrome=0</code> in a plain iframe, shows the output alone on a transparent page: no dark frame, Play button or frame field.</li><li>Read-only roots outside the project.</li><li>Named exports and a keyed cache for nodes.</li><li>Node files may hold immutable module-level constants.</li></ul></details>
+    <details><summary>0.12.0 <span>9 Nov 2026</span></summary><ul><li>GPU nodes get the whole GPU, and can say what they need.</li><li>Scrub number in the Inspector.</li><li>Scrub number on every node's vector parameters.</li><li><code>cascade check</code> warns on nodes that have grown into a pipeline.</li></ul></details>
+    <details><summary>0.11.0 <span>7 Nov 2026</span></summary><ul><li><code>cascade/image</code>: one node body for the browser and headless.</li><li>The sketch kit, <code>@field/cascade-kit</code> (<code>packages/kit</code>).</li><li><code>npm run verify</code>, one gate for everything.</li><li>Ladder, pick, lock. <code>cascade ladder &lt;graph&gt; &lt;node&gt; --name --vary node.prop=a,b,c | --seeds a,b,c</code> cooks three to five variants from the stored code and writes each image, a labelled contact sheet and…</li></ul></details>
+    <details><summary>0.10.2 <span>6 Nov 2026</span></summary><ul><li><code>cascade render</code>: an animation across worker processes.</li><li>Preview by default. An animation render also encodes <code>&lt;out&gt;/&lt;node&gt;.preview.mp4</code>, half size, H.264 yuv420p with faststart.</li><li>Progress and ETA. One line every N frames (<code>--progress N</code>, default about twenty a render), and the same as a note on a Cairn job with <code>--job &lt;id&gt;</code> or <code>CAIRN_JOB</code> (<code>cairn jobs update &lt;id&gt; --note</code>).</li></ul></details>
+    <details><summary>0.10.1 <span>12 Oct 2026</span></summary><ul><li>Fonts in exported editors. <code>editor.fonts</code> lists OFL-1.1 fonts that <code>cascade export</code> ships and loads in the page and the engine worker, so canvas and panel text draw with the project's font.</li><li><code>cascade export --deploy vercel --public</code> for an editor meant to be public: an anonymously readable site is reported as intended instead of failing the deploy.</li></ul></details>
+    <details><summary>0.10.0 <span>12 Oct 2026</span></summary><ul><li>The timeline is saved with the graph.</li><li><code>run --frames … --mp4 &lt;file&gt; [--crf N]</code> encodes the rendered sequence with ffmpeg as H.264 yuv420p at the run's fps, and reports it as <code>video</code> in the <code>--json</code> manifest.</li><li>Stage cache keys Cascade owns.</li><li>Run traces. Every <code>cascade run</code> writes <code>.cascade/runs/&lt;time&gt;-&lt;graph&gt;.json</code> with each node's time and its stage calls.</li></ul></details>
+    <details><summary>0.9.2 <span>12 Oct 2026</span></summary><ul><li>Exported editors work on phones.</li><li><code>editor.peek</code> and <code>editor.draft</code>. These choose the controls kept in reach at the sheet's lowest point, and the values cooked while a slider is dragged (a lower density, say).</li></ul></details>
+    <details><summary>0.9.1 <span>11 Oct 2026</span></summary><ul><li>Share from the Inspector. Studio's Inspector has a <code>share</code> toggle per parameter that publishes it to the exported editor, with label, group and min/max/step fields.</li><li>The exported editor cooks in a module worker (<code>editor-worker.js</code>), so a slow stage no longer freezes the page while someone drags a slider.</li></ul></details>
+    <details><summary>0.9.0 <span>11 Oct 2026</span></summary><ul><li>Shareable editors. <code>cascade export &lt;graph&gt; --out &lt;dir&gt;</code> builds a static editor site from a graph's new <code>editor</code> section.</li><li>Bundle ports. A node can export one <code>bundle</code> port carrying named fields instead of a dozen loose outputs.</li><li>Node previews on the canvas.</li><li>Groups own their contents. A group frame keeps an explicit <code>containedElements</code> list, separate from subnet parenting.</li></ul></details>
+    <details><summary>0.8.0 <span>10 Oct 2026</span></summary><ul><li>Number fields scrub. Middle-drag any numeric field (vector components, ints, a scalar's number box, colour channels) to drag its value, Houdini style.</li><li>Drag a node onto a Viewer to pin it there.</li><li>The graph stays calm until you select.</li><li>Dragging a parameter's name into the agent console is now Option-drag, because a plain drag on the name scrubs.</li></ul></details>
+    <details><summary>0.7.1 <span>12 Sept 2026</span></summary><ul><li>File › Open lists the graphs on the machine running the server.</li><li><code>cascade run --node &lt;id&gt;</code> renders only the outputs you name.</li></ul></details>
+    <details><summary>0.7.0 <span>12 Sept 2026</span></summary><ul><li>One execution path. <code>cascade run</code> no longer falls back to a second, dynamic executor.</li><li>A <code>files</code> capability for the CLI, so headless runs can read and write project files.</li><li>A stage's log output now reaches whoever is running it.</li><li><code>cascade.geo.FromRects</code> turns rectangles into geometry.</li></ul></details>
+    <details><summary>0.6.0 <span>10 Sept 2026</span></summary><ul><li><code>cascade.math.*</code>: arithmetic as nodes.</li><li>Connections can be made backwards.</li></ul></details>
+    <details><summary>0.5.2 <span>10 Sept 2026</span></summary><ul><li>The load warm-up no longer reports false errors.</li></ul></details>
+    <details><summary>0.5.1 <span>9 Sept 2026</span></summary><ul><li>Ready for npm, with the README and this site rewritten for the browser player.</li></ul></details>
+    <details><summary>0.5.0 <span>9 Sept 2026</span></summary><ul><li>The browser player. <code>cascade build</code> exports a graph as a static page with an iframe embed, no Studio server needed.</li><li>Each embed runs on its own, so several sketches can share a page.</li><li>Particle simulations render the same warm or cold, and nested Feedback loops run in the right order.</li></ul></details>
+    <details><summary>0.4.0 <span>9 Sept 2026</span></summary><ul><li>A camera node that works like Houdini's, and scenes with lights.</li><li>Series: one graph cooked once per parameter set.</li><li>Headless WebGPU through Dawn, for renders without a browser.</li><li>Studio can call allowlisted shell commands.</li></ul></details>
+    <details><summary>0.3.1</summary><ul><li>A <code>gpu</code> capability, stage one of WebGPU support.</li><li>A stored value equal to its default is no longer dropped on save.</li><li>A browser-only node is refused on the run path again.</li><li><code>cascade run</code> reports stranded <code>params</code> values.</li></ul></details>
+    <details><summary>0.3.0</summary><ul><li>Animation: a timeline with a dope sheet, keyframes and expressions on any parameter.</li><li>Offline rendering. <code>cascade run --frames 1-100</code> writes an image sequence.</li><li>A coding agent per sketch, working in the project folder.</li></ul></details>
+  </div>
+  </details>
+  <p>Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>
 <!-- versions:end -->
 
   <h2>Going deeper</h2>
-  <ul>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/PROJECT_AUTHORING.md">Project authoring</a> — project layout, graph files, and typed nodes.</li>
+  <ul class="deeper">
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/PROJECT_AUTHORING.md">Project authoring</a>: project layout, graph files, and typed nodes.</li>
     <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/EDITOR_EXPORT.md">Shareable editors</a>: publishing parameters, the export boundary, scenes and deploying.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/WEB_PLAYER.md">Browser player</a> — embedding, controls, assets, and host limits.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/HEADLESS_GPU.md">Headless WebGPU</a> — Dawn setup, GPU runs, JSON render manifests, testing, and platform caveats.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/CLI_REFERENCE.md">CLI reference</a> — every command and flag, the cache, https Studio and isolation settings.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/MCP.md">MCP server</a> — the graph tools for coding agents, and the CLI command behind each.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/NODE_REFERENCE.md">Node reference</a> — the generated reference for core, geometry, particle, and scene nodes.</li>
-    <li><a href="https://github.com/marcuswendt/cascade/blob/main/ARCHITECTURE.md">Architecture</a> — contracts, runtime, hosts, and dependency boundaries.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/WEB_PLAYER.md">Browser player</a>: embedding, controls, assets, and host limits.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/HEADLESS_GPU.md">Headless WebGPU</a>: Dawn setup, GPU runs, JSON render manifests, testing, and platform caveats.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/CLI_REFERENCE.md">CLI reference</a>: every command and flag, the cache, https Studio and isolation settings.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/MCP.md">MCP server</a>: the graph tools for coding agents, and the CLI command behind each.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/doc/NODE_REFERENCE.md">Node reference</a>: the generated reference for core, geometry, particle, and scene nodes.</li>
+    <li><a href="https://github.com/marcuswendt/cascade/blob/main/ARCHITECTURE.md">Architecture</a>: contracts, runtime, hosts, and dependency boundaries.</li>
   </ul>
 
   <footer>
-    <p><strong>Cascade is a shared creative instrument.</strong> FIELD uses it to explore and deliver visual systems, and develops it in the open so the whole team—and anyone else—can inspect it, extend it, and build with agents. It is free and MIT licensed.</p>
+    <p><strong>Cascade is a shared creative instrument.</strong> FIELD uses it to explore and deliver visual systems, and develops it in the open so the whole team, and anyone else, can inspect it, extend it, and build with agents. It is free and MIT licensed.</p>
     <p><a href="https://github.com/marcuswendt/cascade">github.com/marcuswendt/cascade</a> &middot; <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> &middot; <a href="https://www.npmjs.com/package/@field/cascade">npm</a> &middot; MIT</p>
   </footer>
 </main>
+<dialog id="large" aria-label="Piece, shown large"></dialog>
+<script>
+  // Loops play only while on screen. With reduced motion they wait for a press.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const inView = new Set();
+  const held = new WeakSet();
+  const sync = (v) => {
+    if (inView.has(v) && !held.has(v)) v.play().catch(() => {});
+    else v.pause();
+  };
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      inView[isIntersecting ? 'add' : 'delete'](target);
+      sync(target);
+    }
+  }, { threshold: 0.2 });
+  const button = (videos, playText, pauseText) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'play';
+    const show = (on) => { b.textContent = on ? pauseText : playText; };
+    show(!still);
+    b.onclick = () => {
+      const on = held.has(videos[0]);
+      for (const v of videos) { held[on ? 'delete' : 'add'](v); sync(v); }
+      show(on);
+    };
+    return b;
+  };
+  for (const v of document.querySelectorAll('main video')) {
+    if (still) held.add(v);
+    seen.observe(v);
+  }
+  for (const box of document.querySelectorAll('.loop')) {
+    const v = box.querySelector('video');
+    const b = button([v], 'Play', 'Pause');
+    b.setAttribute('aria-label', 'Play or pause: ' + v.getAttribute('aria-label'));
+    v.onerror = () => b.remove();
+    box.append(b);
+  }
+  const tiles = [...document.querySelectorAll('.work video')];
+  if (tiles.length) document.querySelector('.made-head').append(button(tiles, 'Play all loops', 'Pause all loops'));
+
+  // A piece opens large; Escape, a tap anywhere or Close puts it away.
+  const large = document.getElementById('large');
+  for (const a of document.querySelectorAll('.work a')) a.onclick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const img = a.querySelector('img');
+    const small = a.querySelector('video');
+    const media = (small || img).cloneNode();
+    media.removeAttribute('loading');
+    media.style.setProperty('--w', img.getAttribute('width'));
+    media.style.setProperty('--r', img.getAttribute('width') / img.getAttribute('height'));
+    if (small) { media.poster = img.src; media.muted = true; }
+    const words = document.createElement('p');
+    words.append(a.querySelector('strong').cloneNode(true), ' ', a.querySelector('.line').cloneNode(true));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'play';
+    close.textContent = 'Close';
+    large.replaceChildren(media, words, close);
+    large.showModal();
+    if (small) media.play().catch(() => {});
+  };
+  large.onclick = () => large.close();
+  large.onclose = () => large.replaceChildren();
+</script>
 </body>
 </html>

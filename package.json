@@ -179,8 +179,8 @@
     "test:package": "node scripts/smoke-package.mjs",
     "test:player": "node scripts/smoke-player.mjs",
     "build:node-reference": "tsx scripts/build-node-reference.mjs",
-    "site:versions": "node site/build-versions.mjs",
-    "site:deploy": "node site/build-versions.mjs && vercel deploy --prod --yes --cwd site",
+    "site:versions": "node site/build-versions.mjs && node site/build-work.mjs",
+    "site:deploy": "npm run site:versions && vercel deploy --prod --yes --cwd site",
     "build:code-editor": "npm run build --workspace @field/cascade-code-editor"
   },
   "dependencies": {
