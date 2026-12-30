@@ -25,7 +25,7 @@ const valueNode = `
 export const definition = {
   apiVersion: 1, runsOn: 'portable',
   props: { n: { type: 'float', default: 1 } },
-  outputs: { value: { kind: 'data', type: 'json' } }
+  outputs: { value: { kind: 'data', type: 'any' } }
 } as const;
 export function execute(context) { context.outputs.value.set({ n: context.props.n }); }
 `;
@@ -106,9 +106,10 @@ describe('two writers in one process', () => {
   });
 });
 
-const CLI = ['--import', 'tsx', '--import', path.resolve('tests/fixtures/pauseRename.mjs'), path.resolve('src/cli/index.ts')];
+const repo = path.resolve(import.meta.dirname, '..');
+const CLI = ['--import', 'tsx', '--import', path.join(repo, 'tests/fixtures/pauseRename.mjs'), path.join(repo, 'src/cli/index.ts')];
 function cli(args: string[], pauseAt?: string) {
-  const child = spawn(process.execPath, [...CLI, ...args], { env: { ...process.env, PAUSE_AT: pauseAt ?? '' } });
+  const child = spawn(process.execPath, [...CLI, ...args], { cwd: repo, env: { ...process.env, PAUSE_AT: pauseAt ?? '' } });
   let output = '';
   child.stdout.on('data', (data) => { output += data; });
   child.stderr.on('data', (data) => { output += data; });
