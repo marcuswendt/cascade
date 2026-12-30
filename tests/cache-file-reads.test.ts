@@ -27,7 +27,7 @@ afterEach(() => {
 const chainOf = (...ids: string[]) => ids.slice(1).map((id, index) => [[ids[index]!, 0, 'out'], [id, 0, 'value']]);
 
 /** `read` (its body is the test's) -> `keep` (a Cache). `automatic`: `read` -> `pass`, both kept by themselves. */
-async function project(body: string, options: { imports?: string; top?: string; capabilities?: string[]; automatic?: boolean } = {}) {
+async function project(body: string, options: { imports?: string; helper?: string; capabilities?: string[]; automatic?: boolean } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-file-reads-')));
   roots.push(root);
   const log = path.join(root, 'calls.log');
@@ -36,12 +36,14 @@ async function project(body: string, options: { imports?: string; top?: string; 
     fs.mkdirSync(path.dirname(at(name)), { recursive: true });
     fs.writeFileSync(at(name), text);
   };
-  const module = (name: string, imports: string, top: string, capabilities: string[], text: string) => put(`nodes/${name}/index.ts`, `
+  // Where a node may do what its own file may not: keep state, read the environment, import by name.
+  put('lib/help.ts', `import fs from 'node:fs';\nconst root = ${JSON.stringify(root)};\n${options.helper ?? 'export const help = () => 0;'}\n`);
+  const module = (name: string, imports: string, capabilities: string[], text: string) => put(`nodes/${name}/index.ts`, `
 import { appendFileSync } from 'node:fs';
+import { help } from '../../lib/help';
 ${imports}
 export const definition = { apiVersion: 1, runsOn: 'server', capabilities: ${JSON.stringify(capabilities)}, inputs: { value: { kind: 'data', type: 'any', default: null } }, outputs: { out: { kind: 'data', type: 'any' } }, props: { file: { type: 'string', default: '' } } };
 const root = ${JSON.stringify(root)};
-${top}
 export async function execute(context) {
   const { capabilities, signal } = context;
   let out;
@@ -51,8 +53,8 @@ export async function execute(context) {
 }
 `);
   put('calls.log', '');
-  module('Read', options.imports ?? `import fs from 'node:fs';`, options.top ?? '', options.capabilities ?? [], body);
-  module('Pass', '', '', [], 'out = [context.inputs.value];');
+  module('Read', options.imports ?? `import fs from 'node:fs';`, options.capabilities ?? [], body);
+  module('Pass', '', [], 'out = [context.inputs.value];');
   const file = at('g.cascade');
   const graph = (nodes: unknown[], connections: unknown[]) => fs.writeFileSync(file, JSON.stringify({ version: '0.2', nodes, connections }));
   const read = { id: 'read', module: 'project.Read' };
@@ -139,16 +141,16 @@ describe('every door to a file', () => {
   }, 60_000);
 
   it('a file read once as the module loads', async () => {
-    const made = await project('out = text;', { automatic: true, top: `const text = fs.readFileSync(root + '/in.txt', 'utf8');` }).catch((error) => { throw error; });
+    const made = await project('out = help();', { helper: `const text = fs.readFileSync(root + '/in.txt', 'utf8');\nexport const help = () => text;` });
     made.put('in.txt', 'one');
     await made.run();
     expect(await made.run()).toEqual([]);
     made.put('in.txt', 'two');
-    expect(await made.run()).toEqual(['read', 'pass']);
+    expect(await made.run()).toEqual(['read']);
   }, 60_000);
 
   it('a file one node read and the module kept for the next', async () => {
-    const made = await project('out = (text ??= fs.readFileSync(root + "/in.txt", "utf8"));', { top: 'let text;' });
+    const made = await project('out = help();', { helper: `let text: string | undefined;\nexport const help = () => (text ??= fs.readFileSync(root + '/in.txt', 'utf8'));` });
     made.put('in.txt', 'one');
     made.graph(
       [{ id: 'first', module: 'project.Read' }, { id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache' }],
@@ -182,7 +184,7 @@ describe('what a node writes itself', () => {
 });
 
 it('a file that changes while the node cooks is not stored against', async () => {
-  const made = await project(`out = fs.readFileSync(root + '/in.txt', 'utf8'); globalThis.fileReadsMeanwhile?.();`);
+  const made = await project(`out = fs.readFileSync(root + '/in.txt', 'utf8'); help();`, { helper: 'export const help = () => (globalThis as any).fileReadsMeanwhile?.();' });
   made.put('in.txt', 'one');
   (globalThis as any).fileReadsMeanwhile = () => made.put('in.txt', 'two, later');
   try { await made.run(); } finally { delete (globalThis as any).fileReadsMeanwhile; }
@@ -192,14 +194,13 @@ it('a file that changes while the node cooks is not stored against', async () =>
 describe('what cannot be followed is named', () => {
   it.each([
     ['the shell capability', { capabilities: ['shell'] }, ''],
-    ['the python capability', { capabilities: ['python'] }, ''],
     ['node:child_process', { imports: `import { execFileSync } from 'node:child_process';` }, `if (context.props.file) execFileSync('ls');`],
     ['node:worker_threads', { imports: `import { Worker } from 'node:worker_threads';` }, `if (context.props.file) new Worker(context.props.file);`],
     ['node:https', { imports: `import https from 'node:https';` }, `if (context.props.file) https.get(context.props.file);`],
     ['the network', {}, `if (context.props.file) await fetch(context.props.file);`],
-    ['process', {}, `out = process.env.NOT_SET_ANYWHERE ?? null;`],
+    ['process', { helper: 'export const help = () => process.env.NOT_SET_ANYWHERE ?? null;' }, 'out = help();'],
     ['the package @acme/tone', { imports: `import { warm } from '@acme/tone';` }, `out = warm;`],
-    ['a dynamic import', {}, `if (context.props.file) await import(context.props.file);`],
+    ['a dynamic import', { helper: 'export const help = (file: string) => file && import(file);' }, 'await help(context.props.file);'],
     ['through every subfolder', {}, `out = fs.readdirSync(root + '/nodes', { recursive: true }).length;`],
   ])('%s', async (reason, options, body) => {
     const made = await project(body, options);
@@ -211,7 +212,7 @@ describe('what cannot be followed is named', () => {
     expect(await made.run()).toEqual([]);
   }, 60_000);
 
-  it('runStage and the gpu capability, by the store', async () => {
+  it('runStage and the gpu and python capabilities, by the store', async () => {
     const made = await project(readIt);
     const store = createNodeCacheStore(made.file);
     const reason = async (id: string, capabilities: string[], execute: object) => {
@@ -221,6 +222,7 @@ describe('what cannot be followed is named', () => {
     };
     expect(await reason('a', [], () => 1)).toBeNull();
     expect(await reason('b', ['gpu'], () => 1)).toContain('the gpu capability');
+    expect(await reason('p', ['python'], () => 1)).toContain('the python capability');
     expect(await reason('c', [], (runStage: () => void) => runStage())).toContain('runStage');
   });
 

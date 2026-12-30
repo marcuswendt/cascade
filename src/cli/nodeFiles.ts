@@ -1,3 +1,4 @@
+import { noteRead, noteWrite } from './fileReads.js';
 import fs from 'node:fs/promises';
 
 import type { CascadeAbortSignal, FileCapability } from '@cascade/contracts';

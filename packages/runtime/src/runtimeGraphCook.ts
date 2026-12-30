@@ -62,7 +62,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     try {
       const cook = () => this.cookNode(node, runId, signal, triggers, enqueue);
       const store = this.host.cache;
-      const tracked = store?.track
+      const tracked = store?.track && !this.cachePlan.auto.hits.has(node.id)
         ? () => store.track!({ id: node.id, moduleId: node.moduleId, capabilities: node.definition.capabilities ?? [], ...(node.execute ? { execute: node.execute } : {}) }, cook)
         : cook;
       return await (scope ? scope(node.id, tracked) : tracked());

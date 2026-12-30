@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- A cached result is computed again when a file behind it has changed, gone or newly appeared, also when only a node's code knows the path (`node:fs`, `files`, `assets`, folder listings) and when the reading node comes earlier in the graph. A file a node writes itself does not count. Entries stored before this are used as they were.
+- Each cache entry's `manifest.json` lists the files it was made from (`reads`), and names what could not be followed (`untracked`): shell, Python and GPU nodes, npm packages, the network, the environment. Such results are used as before. Finals still always cook.
+- A crash while a cache entry is being replaced no longer loses it.
+
 ## 0.28.4 — 2026-12-30
 
 ### Changed

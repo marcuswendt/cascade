@@ -152,7 +152,7 @@ function recordingFs(owner: ModuleReads): Fs {
 }
 
 const owners = new Map<string, Fs>();
-(globalThis as Fs)[HOOK] = (id: string): Fs => owners.get(id) ?? nodeFs;
+(globalThis as Fs)[HOOK] = (id: string): Fs => owners.get(id) ?? owners.get(id.split('?')[0]!) ?? nodeFs;
 
 /** Puts the recording copy in place of `node:fs` in a node's bundle; the bundle finds its own by its address. */
 export function fsRecorder(): Plugin {
@@ -203,6 +203,9 @@ export function watchBundle(id: string, bundle: string, metafile: Metafile, trus
   }).join('\n');
   for (const [pattern, reason] of GLOBALS) if (pattern.test(own)) untracked.add(reason);
   const reads: ModuleReads = { loose: new FileLog(), kept: HOLDER.test(own) ? new FileLog() : null, untracked: [...untracked] };
-  owners.set(id, recordingFs(reads));
+  const recording = recordingFs(reads);
+  owners.set(id, recording);
+  // A loader that drops the query (Vite's, in tests) still finds the newest.
+  owners.set(id.split('?')[0]!, recording);
   return reads;
 }
