@@ -2,7 +2,6 @@
   import { coerceImageRef, isIntegerType, normalizeType, TYPE_COMPONENTS } from '@/types/coreTypes';
   import { onDestroy } from 'svelte';
   import { isStudioSurface } from '@/nodes/definition/studioImages';
-  import GeometryPreview from './GeometryPreview.svelte';
   import StructuredValue from './StructuredValue.svelte';
   import { typeRenderer } from './typeRenderers';
   import './registerRenderers';
@@ -390,7 +389,10 @@
     <div class="texture">
       <div class="meta">{summarizeValue(value, effectiveType)}</div>    </div>
   {:else if GEOMETRY_TYPES.has(effectiveType)}
-    <GeometryPreview {value} type={effectiveType} />
+    <!-- Loaded on the first geometry shown, to keep it out of first paint. -->
+    {#await import("./GeometryPreview.svelte") then { default: GeometryPreview }}
+      <GeometryPreview {value} type={effectiveType} />
+    {/await}
     {#if !readOnly}<div class="structured"><StructuredValue {value} type={effectiveType} {onChange} /></div>{/if}
   {:else if effectiveType === 'asset' && typeof value === 'string'}
     <input aria-label="asset path" type="text" class="single" disabled={readOnly} value={value} on:change={(event) => commit(event.currentTarget.value)} />
