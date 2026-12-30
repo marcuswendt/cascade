@@ -4,6 +4,10 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Added
+
+- `cascade help node --search` (and `--category`, and MCP `node_help`) also lists matching Cascade Commons nodes the project has not added, marked as such, with the `git clone` command and the `cascade.json` key that add them. It needs no Commons checkout: the CLI carries a small index, generated from the public repository and checked at release. A new project's AGENTS.md tells agents to search before writing a node.
+
 ### Fixed
 
 - The automatic cache no longer returns old pixels after a code edit: a project node is keyed on its compiled bundle, so a change to an imported file (`lib/ripple.ts`), to a helper or constant beside `execute`, or to the body of a server node's `execute` cooks it again. Comment and type edits still hit. Project nodes cook once more after upgrading. `cascade.core.Cache` keys are unchanged.
