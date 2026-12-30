@@ -83,6 +83,7 @@ export const PREFLIGHT_WARNING_CODES: ReadonlySet<string> = new Set([
   "runtime/preflight-environment",
   "runtime/stray-params",
   "runtime/unknown-props",
+  "runtime/unchecked-type",
 ]);
 export function createRuntime(options: CreateRuntimeOptions): CascadeRuntime {
   return new Runtime(
