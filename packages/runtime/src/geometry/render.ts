@@ -106,7 +106,7 @@ export interface Occluder {
    * Add to the path the parts of a segment no surface is in front of. `part` is
    * how much of the segment there is, as shares of its length.
    */
-  line(context: DrawingContext, piece: Piece, from: number, to: number, part?: Part): void;
+  line(path: LinePath, piece: Piece, from: number, to: number, part?: Part): void;
   hidden(piece: Piece, point: number): boolean;
 }
 
@@ -145,6 +145,38 @@ export interface DrawingContext {
   fill(): void;
   getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
   putImageData(image: { data: Uint8ClampedArray }, x: number, y: number): void;
+}
+
+export type LinePath = Pick<DrawingContext, "moveTo" | "lineTo">;
+
+/** Pixels. Too short to see, long enough for every canvas library to draw the round caps, on frames up to 100,000 wide. */
+const DOT_LENGTH = 0.01;
+
+/**
+ * The path lines are added to. A line seen exactly end-on has no length, and canvas libraries disagree on whether
+ * that draws its caps or nothing (@napi-rs/canvas 1.0.8 draws them, 1.2.1 does not). Here it is always a dot.
+ */
+function linePath(context: DrawingContext): LinePath & { end(): void } {
+  let x = 0;
+  let y = 0;
+  let lined = false;
+  let long = false;
+  const end = (): void => {
+    if (lined && !long) context.lineTo(x + DOT_LENGTH, y);
+    lined = long = false;
+  };
+  return {
+    end,
+    moveTo(toX, toY) {
+      end();
+      context.moveTo((x = toX), (y = toY));
+    },
+    lineTo(toX, toY) {
+      context.lineTo(toX, toY);
+      lined = true;
+      long ||= Math.abs(toX - x) >= DOT_LENGTH || Math.abs(toY - y) >= DOT_LENGTH;
+    },
+  };
 }
 
 /**
@@ -343,6 +375,7 @@ function drawLayer(
     out[at] = pixelX(out[at]!, w);
     out[at + 1] = pixelY(out[at + 1]!, w);
   };
+  const path = linePath(context);
   const ends = [new Float64Array(3), new Float64Array(3)] as const;
   /** Add the visible part of a segment with one end behind the camera; true if the path is now at `to`. */
   const crossing = (piece: Piece, from: number, to: number, open: boolean): boolean => {
@@ -352,13 +385,13 @@ function drawLayer(
     const part = visiblePart(a, b, context.lineWidth / 2 + 2, canvas);
     if (!part) return false;
     if (solid) {
-      solid.line(context, piece, from, to, part);
+      solid.line(path, piece, from, to, part);
       return false;
     }
     const [low, high] = part;
     const mix = (i: number, t: number): number => a[i]! + (b[i]! - a[i]!) * t;
-    if (!open || low > 0) context.moveTo(pixelX(mix(0, low), mix(2, low)), pixelY(mix(1, low), mix(2, low)));
-    context.lineTo(pixelX(mix(0, high), mix(2, high)), pixelY(mix(1, high), mix(2, high)));
+    if (!open || low > 0) path.moveTo(pixelX(mix(0, low), mix(2, low)), pixelY(mix(1, low), mix(2, low)));
+    path.lineTo(pixelX(mix(0, high), mix(2, high)), pixelY(mix(1, high), mix(2, high)));
     return high === 1;
   };
 
@@ -404,13 +437,14 @@ function drawLayer(
         const ahead = !(projected[at + 2]! <= 0);
         if (last >= 0 && ahead === projected[last * 3 + 2]! <= 0) open = crossing(piece, last, point, open);
         else if (ahead && open) {
-          if (solid) solid.line(context, piece, last, point);
-          else context.lineTo(projected[at]!, projected[at + 1]!);
+          if (solid) solid.line(path, piece, last, point);
+          else path.lineTo(projected[at]!, projected[at + 1]!);
         }
-        if (ahead && !open) context.moveTo(projected[at]!, projected[at + 1]!);
+        if (ahead && !open) path.moveTo(projected[at]!, projected[at + 1]!);
         open = ahead;
         last = point;
       }
+      path.end();
       context.stroke();
     }
   });

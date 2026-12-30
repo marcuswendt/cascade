@@ -9,6 +9,11 @@
  * matches, the canvas package's PNG encoder changed, not the picture.
  *
  * Recording (`CASCADE_RECORD_GEO_REFERENCE=1`) refuses to replace a fixture.
+ *
+ * 2026-12-30: the raster hashes, and only those, were recorded again when @napi-rs/canvas went from 1.0.8 to
+ * 1.2.1 (Marcus picked the new version). Measured with the same code on both: at most 2 levels of 255 differ.
+ * `CASCADE_RECORD_GEO_PIXELS=1` does that, and refuses while a geometry table or SVG differs. For a new
+ * version of the canvas package only, after measuring it the same way.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -188,6 +193,11 @@ describe('2D geometry output is unchanged since before solid meshes', () => {
       writeFileSync(FIXTURE, `${JSON.stringify(actual)}\n`);
     }
     expected = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+    if (process.env.CASCADE_RECORD_GEO_PIXELS === '1') {
+      expect({ geometry: actual.geometry, svg: actual.svg }).toEqual({ geometry: expected.geometry, svg: expected.svg });
+      expected.pixels = actual.pixels;
+      writeFileSync(FIXTURE, `${JSON.stringify(expected)}\n`);
+    }
   });
   afterAll(() => { (globalThis as any).OffscreenCanvas = previous; });
 
