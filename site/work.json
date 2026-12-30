@@ -1,0 +1,352 @@
+{
+  "groups": [
+    {
+      "slug": "form",
+      "title": "3D form",
+      "pieces": [
+        {
+          "slug": "growth",
+          "title": "Growth",
+          "line": "A small ball, its faces pushed out and twisted twenty times.",
+          "kind": "loop",
+          "poster": "img/work/growth.webp",
+          "video": "img/work/growth.mp4",
+          "width": 800,
+          "height": 1000,
+          "alt": "A red ball opening into a large cream and orange burst of twisted blades on black"
+        },
+        {
+          "slug": "melt",
+          "title": "Melt",
+          "line": "150 spheres melted into one solid.",
+          "kind": "still",
+          "poster": "img/work/melt.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "A lumpy ring of melted-together spheres in blue, red, pink and white on pale grey"
+        },
+        {
+          "slug": "blue-spikes",
+          "title": "Blue spikes",
+          "line": "A soft form covered in thousands of fine spikes.",
+          "kind": "still",
+          "poster": "img/work/blue-spikes.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "A rounded form covered in fine blue and violet spikes on black"
+        },
+        {
+          "slug": "chrome-knot",
+          "title": "Chrome knot",
+          "line": "An interlaced knot in polished metal, slowly tilting.",
+          "kind": "loop",
+          "poster": "img/work/chrome-knot.webp",
+          "video": "img/work/chrome-knot.mp4",
+          "width": 800,
+          "height": 1000,
+          "alt": "A round interlaced chrome knot on white"
+        }
+      ]
+    },
+    {
+      "slug": "light",
+      "title": "Light and colour",
+      "pieces": [
+        {
+          "slug": "orbiting-spheres",
+          "title": "Orbiting spheres",
+          "line": "Two glowing spheres circle through each other.",
+          "kind": "loop",
+          "poster": "img/work/orbiting-spheres.webp",
+          "video": "img/work/orbiting-spheres.mp4",
+          "width": 1000,
+          "height": 563,
+          "fit": "contain",
+          "ground": "#000000",
+          "alt": "Two overlapping blue spheres with pale gold rims on black"
+        },
+        {
+          "slug": "gradient-tree-moving",
+          "title": "Gradient tree",
+          "line": "Four gradient domes stacked into a tree.",
+          "kind": "loop",
+          "poster": "img/work/gradient-tree-moving.webp",
+          "video": "img/work/gradient-tree-moving.mp4",
+          "width": 563,
+          "height": 1000,
+          "alt": "Four stacked domes in blue, red, violet and yellow gradients on white"
+        },
+        {
+          "slug": "glass-spheres",
+          "title": "Glass spheres",
+          "line": "Two joined glass spheres with rainbow edges.",
+          "kind": "still",
+          "poster": "img/work/glass-spheres.webp",
+          "width": 960,
+          "height": 540,
+          "fit": "contain",
+          "ground": "#000000",
+          "alt": "A large and a small glass sphere joined together on black, with rainbow colours along their edges"
+        },
+        {
+          "slug": "rings",
+          "title": "Rings",
+          "line": "Off-centre blue rings.",
+          "kind": "still",
+          "poster": "img/work/rings.webp",
+          "width": 512,
+          "height": 512,
+          "fit": "contain",
+          "ground": "#e7f4fd",
+          "alt": "Blue and white rings inside one another, pushed towards the right, on pale blue"
+        }
+      ]
+    },
+    {
+      "slug": "clouds",
+      "title": "Cloud Observatory",
+      "pieces": [
+        {
+          "slug": "light-field",
+          "title": "Light field",
+          "line": "Circling a clear block of fog and sky.",
+          "kind": "loop",
+          "poster": "img/work/light-field.webp",
+          "video": "img/work/light-field.mp4",
+          "width": 1000,
+          "height": 1000,
+          "fit": "contain",
+          "ground": "#030303",
+          "alt": "A glass-like cube on black holding layers of sky, fog and a dark wooded hill"
+        },
+        {
+          "slug": "smear",
+          "title": "Smear",
+          "line": "A warm glow dragged softly through blue.",
+          "kind": "loop",
+          "poster": "img/work/smear.webp",
+          "video": "img/work/smear.mp4",
+          "width": 540,
+          "height": 720,
+          "alt": "A soft orange glow in a grainy field of blue and grey"
+        },
+        {
+          "slug": "glitter-path",
+          "title": "Glitter path",
+          "line": "Sunlight breaks into sparks across grey water.",
+          "kind": "loop",
+          "poster": "img/work/glitter-path.webp",
+          "video": "img/work/glitter-path.mp4",
+          "width": 540,
+          "height": 720,
+          "alt": "Hundreds of white dots of light scattered down a grey sea under a pale sky"
+        },
+        {
+          "slug": "amber-room",
+          "title": "Amber room",
+          "line": "Low gold light in dusty haze.",
+          "kind": "loop",
+          "poster": "img/work/amber-room.webp",
+          "video": "img/work/amber-room.mp4",
+          "width": 540,
+          "height": 720,
+          "alt": "A dim amber room with a ball and a frame lit through floating dust"
+        }
+      ]
+    },
+    {
+      "slug": "design",
+      "title": "Design system and colour",
+      "pieces": [
+        {
+          "slug": "sky-scale",
+          "title": "Sky scale",
+          "line": "FIELD's first colour system: nine families, computed from how light scatters in the sky.",
+          "kind": "still",
+          "poster": "img/work/sky-scale.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "Nine columns of ten colours, from near white at the top to near black at the bottom"
+        },
+        {
+          "slug": "icon-rounds",
+          "title": "Icon rounds",
+          "line": "Six app icons drifting through 24 of their colour rounds.",
+          "kind": "loop",
+          "poster": "img/work/icon-rounds.webp",
+          "video": "img/work/icon-rounds.mp4",
+          "width": 800,
+          "height": 1000,
+          "alt": "Six soft gradient shapes on white: a sphere, a dome, a wedge, a bowl, a square and a cut sphere"
+        },
+        {
+          "slug": "three-skies",
+          "title": "Three skies",
+          "line": "One shape, lit by three sky palettes.",
+          "kind": "still",
+          "poster": "img/work/three-skies.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "Three curved horizons with a soft hollow, in pink and violet, grey blue, and rust"
+        },
+        {
+          "slug": "glass-type",
+          "title": "Glass type",
+          "line": "Glass letters bending light into long trails.",
+          "kind": "still",
+          "poster": "img/work/glass-type.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "The word think in dark glass letters, with violet, blue and orange light running down from them"
+        }
+      ]
+    },
+    {
+      "slug": "drawing",
+      "title": "Drawing",
+      "pieces": [
+        {
+          "slug": "brush-river",
+          "title": "Brush river",
+          "line": "A wide band of blue brush hairs flowing past.",
+          "kind": "loop",
+          "poster": "img/work/brush-river.webp",
+          "video": "img/work/brush-river.mp4",
+          "width": 900,
+          "height": 900,
+          "alt": "Bands of fine blue and white brush lines bending across the frame"
+        },
+        {
+          "slug": "colour-brushstroke",
+          "title": "Colour brushstroke",
+          "line": "One dry stroke in violet, orange and red.",
+          "kind": "still",
+          "poster": "img/work/colour-brushstroke.webp",
+          "width": 829,
+          "height": 1000,
+          "alt": "A curved dry brushstroke in violet, orange and red on white"
+        },
+        {
+          "slug": "crossing-ripples",
+          "title": "Crossing ripples",
+          "line": "Charcoal ripples from two centres run into each other.",
+          "kind": "loop",
+          "poster": "img/work/crossing-ripples.webp",
+          "video": "img/work/crossing-ripples.mp4",
+          "width": 540,
+          "height": 960,
+          "alt": "Short black strokes in two sets of overlapping rings on paper"
+        },
+        {
+          "slug": "pen-plot",
+          "title": "Pen plot",
+          "line": "A plotter draws a sheet of eight coloured patterns, one pen at a time.",
+          "kind": "loop",
+          "poster": "img/work/pen-plot.webp",
+          "video": "img/work/pen-plot.mp4",
+          "width": 540,
+          "height": 676,
+          "alt": "A pen plotter filling a cream sheet with eight small line patterns, each in its own colour"
+        }
+      ]
+    },
+    {
+      "slug": "print",
+      "title": "Print and type",
+      "pieces": [
+        {
+          "slug": "flying-pages",
+          "title": "Flying pages",
+          "line": "The sheets of a book lift apart in the air.",
+          "kind": "loop",
+          "poster": "img/work/flying-pages.webp",
+          "video": "img/work/flying-pages.mp4",
+          "width": 540,
+          "height": 676,
+          "alt": "Loose printed pages floating above one another on pale grey"
+        },
+        {
+          "slug": "type-strips",
+          "title": "Type strips",
+          "line": "Five strips of the same lettering, each closer than the last.",
+          "kind": "still",
+          "poster": "img/work/type-strips.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "Five vertical strips of black and grey patterned letters, enlarging left to right"
+        },
+        {
+          "slug": "page-flip",
+          "title": "Page flip",
+          "line": "A printed book turns its own pages.",
+          "kind": "loop",
+          "poster": "img/work/page-flip.webp",
+          "video": "img/work/page-flip.mp4",
+          "width": 540,
+          "height": 676,
+          "alt": "An open book with ringed patterns and bold type, seen from above"
+        },
+        {
+          "slug": "page-smear",
+          "title": "Page smear",
+          "line": "Printed spreads dragged down into streaks.",
+          "kind": "loop",
+          "poster": "img/work/page-smear.webp",
+          "video": "img/work/page-smear.mp4",
+          "width": 540,
+          "height": 960,
+          "alt": "Book pages whose lower halves run down in pixel streaks"
+        }
+      ]
+    },
+    {
+      "slug": "image",
+      "title": "Image and data",
+      "pieces": [
+        {
+          "slug": "mask-shuffle",
+          "title": "Mask shuffle",
+          "line": "Carved masks cut into tiles that change places.",
+          "kind": "loop",
+          "poster": "img/work/mask-shuffle.webp",
+          "video": "img/work/mask-shuffle.mp4",
+          "width": 720,
+          "height": 900,
+          "alt": "A carved face with wide eyes, split into shuffled square tiles"
+        },
+        {
+          "slug": "photo-stripes",
+          "title": "Photo stripes",
+          "line": "Photographs squeezed into stripes and sorted.",
+          "kind": "loop",
+          "poster": "img/work/photo-stripes.webp",
+          "video": "img/work/photo-stripes.mp4",
+          "width": 960,
+          "height": 540,
+          "alt": "Hundreds of narrow vertical stripes in blues, browns and greens"
+        },
+        {
+          "slug": "pixel-face",
+          "title": "Pixel face",
+          "line": "A face drawn in stepped outlines behind a question.",
+          "kind": "loop",
+          "poster": "img/work/pixel-face.webp",
+          "video": "img/work/pixel-face.mp4",
+          "width": 800,
+          "height": 1000,
+          "alt": "A face in thin pixel outlines on black, with the words What do we keep?"
+        },
+        {
+          "slug": "years-of-rides",
+          "title": "Years of rides",
+          "line": "2,229 bike rides and 11 races from 2017 to 2026, drawn as rings.",
+          "kind": "still",
+          "poster": "img/work/years-of-rides.webp",
+          "width": 800,
+          "height": 1000,
+          "alt": "Rings of small teal and cream ticks on black, with eleven named races as orange spikes"
+        }
+      ]
+    }
+  ]
+}

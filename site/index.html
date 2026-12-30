@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cascade</title>
-<meta name="description" content="An open-source tool for generative design that coding agents can build with and people can edit by hand, for print, motion, installations and the web. Built at FIELD.IO.">
+<meta name="description" content="Make experimental work, by hand or with an agent. Cascade is an open-source tool for generative design, for print, motion, installations and the web. Built at FIELD.IO.">
 <style>
   :root {
     color-scheme: light dark;
@@ -185,12 +185,12 @@
     <div class="words">
       <!-- The headline and the line under it. -->
       <h1>Cascade</h1>
-      <p class="tagline">An open-source tool for generative design that coding agents can build with and people can edit by hand, for print, motion, installations and the web.</p>
+      <p class="tagline">Make experimental work, by hand or with an agent.</p>
       <pre>npm install -g @field/cascade</pre>
     <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs). MIT licensed. Built at FIELD.IO and used for our own work.</p>
       <nav aria-label="On this page"><a href="#how">How it works</a> <a href="#made">Made with Cascade</a> <a href="#start">Install</a> <a href="#detail">In detail</a> <a href="#versions">Versions</a></nav>
     </div>
-    <div class="loop" style="--r:0.8"><video src="/img/loops/spikes-web.mp4" poster="/img/work/growth.webp" width="1080" height="1350" muted loop playsinline preload="none" aria-label="A small ball grows spikes that twist outwards"></video></div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/spikes-web.mp4" poster="/img/loops/spikes-web-poster.webp" width="720" height="900" muted loop playsinline preload="none" aria-label="A soft form covered in fine spikes turns slowly while its colours shift from red and cream to blue"></video></div>
   </header>
 
   <h2 id="how">How it works</h2>
@@ -215,7 +215,14 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
       <h3>Anyone can adjust it</h3>
       <p>The same file opens as a simple editor showing only the controls you choose. Export that editor as a small site and send the link: no install, no account. <a href="https://cloud-type.vercel.app">Cloud Type</a> is one you can try.</p>
     </div>
-    <figure><a href="https://cloud-type.vercel.app"><img src="/img/cloud-type.webp" srcset="/img/cloud-type.webp 1x, /img/cloud-type@2x.webp 2x" width="1000" height="625" alt="The Cloud Type editor: dotted CLOUD lettering in the viewer, with input parameters on the right" loading="lazy"></a></figure>
+    <div class="loop" style="--r:1.25"><video src="/img/loops/editor-desk.mp4" poster="/img/loops/editor-desk-poster.webp" width="1200" height="960" muted loop playsinline preload="none" aria-label="In the Cloud Type editor, someone types Made with Cascade, then drags two sliders and the dotted letters smear"></video></div>
+  </section>
+  <section class="row">
+    <div class="words">
+      <h3>On a phone too</h3>
+      <p>The same editor on a small screen: type your own words, tap Reroll and get a new version.</p>
+    </div>
+    <div class="loop" style="--r:0.5625"><video src="/img/loops/editor-phone.mp4" poster="/img/loops/editor-phone-poster.webp" width="648" height="1152" muted loop playsinline preload="none" aria-label="The Cloud Type editor at phone size: typing Made with Cascade, then tapping Reroll for new versions"></video></div>
   </section>
   <section class="row">
     <div class="words">
@@ -243,14 +250,14 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
       <h3>3D: melt</h3>
       <p>Put a sphere at every point and let them melt into one solid, as far as you set the blend to reach. Solids become volumes, and volumes turn back into closed solids.</p>
     </div>
-    <div class="loop" style="--r:0.8"><video src="/img/loops/melt-loop.mp4" poster="/img/work/melt.webp" width="800" height="1000" muted loop playsinline preload="none" aria-label="Spheres melting into one solid"></video></div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/melt-loop.mp4" poster="/img/loops/melt-loop-poster.webp" width="864" height="1080" muted loop playsinline preload="none" aria-label="Spheres melting into one solid"></video></div>
   </section>
   <section class="row">
     <div class="words">
       <h3>3D: join</h3>
       <p>Join, intersect or subtract solids, with a hard edge or a soft join of any width. Then light the scene and choose materials. Lights do not cast shadows yet; clouds and smoke are next.</p>
     </div>
-    <div class="loop" style="--r:1.7778"><video src="/img/loops/join-loop.mp4" poster="/img/work/glass-spheres.webp" width="960" height="540" muted loop playsinline preload="none" aria-label="Two solids joining"></video></div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/join-loop.mp4" poster="/img/loops/join-loop-poster.webp" width="864" height="1080" muted loop playsinline preload="none" aria-label="A red ball and a violet cube join, first with a hard edge, then softly"></video></div>
   </section>
   <section class="row">
     <div class="words">
@@ -265,78 +272,137 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
     <p>Point an agent at a graph, or open it and adjust it by hand. Tap a piece to see it whole.</p>
   </div>
 <!-- work:start -->
-  <ul class="work">
-    <li style="--r:0.8000"><a href="/img/work/growth.mp4" id="work-growth">
+  <h3 class="group" id="group-form">3D form</h3>
+  <ul class="work" aria-labelledby="group-form">
+    <li><a href="/img/work/growth.mp4" id="work-growth">
       <span class="frame"><img src="/img/work/growth.webp" width="800" height="1000" alt="A red ball opening into a large cream and orange burst of twisted blades on black" loading="lazy" decoding="async"><video src="/img/work/growth.mp4" width="800" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
       <strong>Growth</strong> <span class="line">A small ball, its faces pushed out and twisted twenty times.</span>
     </a></li>
-    <li style="--r:0.8000"><a href="/img/work/melt.webp" id="work-melt">
+    <li><a href="/img/work/melt.webp" id="work-melt">
       <span class="frame"><img src="/img/work/melt.webp" width="800" height="1000" alt="A lumpy ring of melted-together spheres in blue, red, pink and white on pale grey" loading="lazy" decoding="async"></span>
       <strong>Melt</strong> <span class="line">150 spheres melted into one solid.</span>
     </a></li>
-    <li style="--r:1.7762"><a href="/img/work/ripples.webp" id="work-ripples">
-      <span class="frame"><img src="/img/work/ripples.webp" width="1000" height="563" alt="Dark charcoal strokes in rings around an empty centre" loading="lazy" decoding="async"></span>
-      <strong>Ripples</strong> <span class="line">Charcoal strokes circling an empty centre.</span>
+    <li><a href="/img/work/blue-spikes.webp" id="work-blue-spikes">
+      <span class="frame"><img src="/img/work/blue-spikes.webp" width="800" height="1000" alt="A rounded form covered in fine blue and violet spikes on black" loading="lazy" decoding="async"></span>
+      <strong>Blue spikes</strong> <span class="line">A soft form covered in thousands of fine spikes.</span>
     </a></li>
-    <li style="--r:1.7762"><a href="/img/work/field-logo.mp4" id="work-field-logo">
-      <span class="frame"><img src="/img/work/field-logo.webp" width="1000" height="563" alt="The lower part of a large sphere in deep blue gradients on white, with the name FIELD.IO at its centre" loading="lazy" decoding="async"><video src="/img/work/field-logo.mp4" width="1000" height="563" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
-      <strong>FIELD logo</strong> <span class="line">FIELD's own animated mark: a blue gradient moving inside a sphere.</span>
+    <li><a href="/img/work/chrome-knot.mp4" id="work-chrome-knot">
+      <span class="frame"><img src="/img/work/chrome-knot.webp" width="800" height="1000" alt="A round interlaced chrome knot on white" loading="lazy" decoding="async"><video src="/img/work/chrome-knot.mp4" width="800" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Chrome knot</strong> <span class="line">An interlaced knot in polished metal, slowly tilting.</span>
     </a></li>
-    <li style="--r:0.7988"><a href="/img/work/pen-plot.mp4" id="work-pen-plot">
+  </ul>
+  <h3 class="group" id="group-light">Light and colour</h3>
+  <ul class="work" aria-labelledby="group-light">
+    <li><a href="/img/work/orbiting-spheres.mp4" id="work-orbiting-spheres">
+      <span class="frame whole" style="background:#000000"><img src="/img/work/orbiting-spheres.webp" width="1000" height="563" alt="Two overlapping blue spheres with pale gold rims on black" loading="lazy" decoding="async"><video src="/img/work/orbiting-spheres.mp4" width="1000" height="563" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Orbiting spheres</strong> <span class="line">Two glowing spheres circle through each other.</span>
+    </a></li>
+    <li><a href="/img/work/gradient-tree-moving.mp4" id="work-gradient-tree-moving">
+      <span class="frame"><img src="/img/work/gradient-tree-moving.webp" width="563" height="1000" alt="Four stacked domes in blue, red, violet and yellow gradients on white" loading="lazy" decoding="async"><video src="/img/work/gradient-tree-moving.mp4" width="563" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Gradient tree</strong> <span class="line">Four gradient domes stacked into a tree.</span>
+    </a></li>
+    <li><a href="/img/work/glass-spheres.webp" id="work-glass-spheres">
+      <span class="frame whole" style="background:#000000"><img src="/img/work/glass-spheres.webp" width="960" height="540" alt="A large and a small glass sphere joined together on black, with rainbow colours along their edges" loading="lazy" decoding="async"></span>
+      <strong>Glass spheres</strong> <span class="line">Two joined glass spheres with rainbow edges.</span>
+    </a></li>
+    <li><a href="/img/work/rings.webp" id="work-rings">
+      <span class="frame whole" style="background:#e7f4fd"><img src="/img/work/rings.webp" width="512" height="512" alt="Blue and white rings inside one another, pushed towards the right, on pale blue" loading="lazy" decoding="async"></span>
+      <strong>Rings</strong> <span class="line">Off-centre blue rings.</span>
+    </a></li>
+  </ul>
+  <h3 class="group" id="group-clouds">Cloud Observatory</h3>
+  <ul class="work" aria-labelledby="group-clouds">
+    <li><a href="/img/work/light-field.mp4" id="work-light-field">
+      <span class="frame whole" style="background:#030303"><img src="/img/work/light-field.webp" width="1000" height="1000" alt="A glass-like cube on black holding layers of sky, fog and a dark wooded hill" loading="lazy" decoding="async"><video src="/img/work/light-field.mp4" width="1000" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Light field</strong> <span class="line">Circling a clear block of fog and sky.</span>
+    </a></li>
+    <li><a href="/img/work/smear.mp4" id="work-smear">
+      <span class="frame"><img src="/img/work/smear.webp" width="540" height="720" alt="A soft orange glow in a grainy field of blue and grey" loading="lazy" decoding="async"><video src="/img/work/smear.mp4" width="540" height="720" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Smear</strong> <span class="line">A warm glow dragged softly through blue.</span>
+    </a></li>
+    <li><a href="/img/work/glitter-path.mp4" id="work-glitter-path">
+      <span class="frame"><img src="/img/work/glitter-path.webp" width="540" height="720" alt="Hundreds of white dots of light scattered down a grey sea under a pale sky" loading="lazy" decoding="async"><video src="/img/work/glitter-path.mp4" width="540" height="720" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Glitter path</strong> <span class="line">Sunlight breaks into sparks across grey water.</span>
+    </a></li>
+    <li><a href="/img/work/amber-room.mp4" id="work-amber-room">
+      <span class="frame"><img src="/img/work/amber-room.webp" width="540" height="720" alt="A dim amber room with a ball and a frame lit through floating dust" loading="lazy" decoding="async"><video src="/img/work/amber-room.mp4" width="540" height="720" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Amber room</strong> <span class="line">Low gold light in dusty haze.</span>
+    </a></li>
+  </ul>
+  <h3 class="group" id="group-design">Design system and colour</h3>
+  <ul class="work" aria-labelledby="group-design">
+    <li><a href="/img/work/sky-scale.webp" id="work-sky-scale">
+      <span class="frame"><img src="/img/work/sky-scale.webp" width="800" height="1000" alt="Nine columns of ten colours, from near white at the top to near black at the bottom" loading="lazy" decoding="async"></span>
+      <strong>Sky scale</strong> <span class="line">FIELD's first colour system: nine families, computed from how light scatters in the sky.</span>
+    </a></li>
+    <li><a href="/img/work/icon-rounds.mp4" id="work-icon-rounds">
+      <span class="frame"><img src="/img/work/icon-rounds.webp" width="800" height="1000" alt="Six soft gradient shapes on white: a sphere, a dome, a wedge, a bowl, a square and a cut sphere" loading="lazy" decoding="async"><video src="/img/work/icon-rounds.mp4" width="800" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Icon rounds</strong> <span class="line">Six app icons drifting through 24 of their colour rounds.</span>
+    </a></li>
+    <li><a href="/img/work/three-skies.webp" id="work-three-skies">
+      <span class="frame"><img src="/img/work/three-skies.webp" width="800" height="1000" alt="Three curved horizons with a soft hollow, in pink and violet, grey blue, and rust" loading="lazy" decoding="async"></span>
+      <strong>Three skies</strong> <span class="line">One shape, lit by three sky palettes.</span>
+    </a></li>
+    <li><a href="/img/work/glass-type.webp" id="work-glass-type">
+      <span class="frame"><img src="/img/work/glass-type.webp" width="800" height="1000" alt="The word think in dark glass letters, with violet, blue and orange light running down from them" loading="lazy" decoding="async"></span>
+      <strong>Glass type</strong> <span class="line">Glass letters bending light into long trails.</span>
+    </a></li>
+  </ul>
+  <h3 class="group" id="group-drawing">Drawing</h3>
+  <ul class="work" aria-labelledby="group-drawing">
+    <li><a href="/img/work/brush-river.mp4" id="work-brush-river">
+      <span class="frame"><img src="/img/work/brush-river.webp" width="900" height="900" alt="Bands of fine blue and white brush lines bending across the frame" loading="lazy" decoding="async"><video src="/img/work/brush-river.mp4" width="900" height="900" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Brush river</strong> <span class="line">A wide band of blue brush hairs flowing past.</span>
+    </a></li>
+    <li><a href="/img/work/colour-brushstroke.webp" id="work-colour-brushstroke">
+      <span class="frame"><img src="/img/work/colour-brushstroke.webp" width="829" height="1000" alt="A curved dry brushstroke in violet, orange and red on white" loading="lazy" decoding="async"></span>
+      <strong>Colour brushstroke</strong> <span class="line">One dry stroke in violet, orange and red.</span>
+    </a></li>
+    <li><a href="/img/work/crossing-ripples.mp4" id="work-crossing-ripples">
+      <span class="frame"><img src="/img/work/crossing-ripples.webp" width="540" height="960" alt="Short black strokes in two sets of overlapping rings on paper" loading="lazy" decoding="async"><video src="/img/work/crossing-ripples.mp4" width="540" height="960" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Crossing ripples</strong> <span class="line">Charcoal ripples from two centres run into each other.</span>
+    </a></li>
+    <li><a href="/img/work/pen-plot.mp4" id="work-pen-plot">
       <span class="frame"><img src="/img/work/pen-plot.webp" width="540" height="676" alt="A pen plotter filling a cream sheet with eight small line patterns, each in its own colour" loading="lazy" decoding="async"><video src="/img/work/pen-plot.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
       <strong>Pen plot</strong> <span class="line">A plotter draws a sheet of eight coloured patterns, one pen at a time.</span>
     </a></li>
-    <li style="--r:1.7778"><a href="/img/work/glass-spheres.webp" id="work-glass-spheres">
-      <span class="frame"><img src="/img/work/glass-spheres.webp" width="960" height="540" alt="A large and a small glass sphere joined together on black, with rainbow colours along their edges" loading="lazy" decoding="async"></span>
-      <strong>Glass spheres</strong> <span class="line">Two joined glass spheres with rainbow edges.</span>
+  </ul>
+  <h3 class="group" id="group-print">Print and type</h3>
+  <ul class="work" aria-labelledby="group-print">
+    <li><a href="/img/work/flying-pages.mp4" id="work-flying-pages">
+      <span class="frame"><img src="/img/work/flying-pages.webp" width="540" height="676" alt="Loose printed pages floating above one another on pale grey" loading="lazy" decoding="async"><video src="/img/work/flying-pages.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Flying pages</strong> <span class="line">The sheets of a book lift apart in the air.</span>
     </a></li>
-    <li style="--r:1.0000"><a href="/img/work/strata.webp" id="work-strata">
-      <span class="frame"><img src="/img/work/strata.webp" width="1000" height="1000" alt="A tilted teardrop in curved bands of black, white and grey on a pale ground" loading="lazy" decoding="async"></span>
-      <strong>Strata</strong> <span class="line">A banded grey teardrop.</span>
+    <li><a href="/img/work/type-strips.webp" id="work-type-strips">
+      <span class="frame"><img src="/img/work/type-strips.webp" width="800" height="1000" alt="Five vertical strips of black and grey patterned letters, enlarging left to right" loading="lazy" decoding="async"></span>
+      <strong>Type strips</strong> <span class="line">Five strips of the same lettering, each closer than the last.</span>
     </a></li>
-    <li style="--r:1.0000"><a href="/img/work/packed-boxes.webp" id="work-packed-boxes">
-      <span class="frame"><img src="/img/work/packed-boxes.webp" width="1000" height="1000" alt="Rows of small tilted boxes in purple, yellow, orange and green on black" loading="lazy" decoding="async"></span>
-      <strong>Packed boxes</strong> <span class="line">Rows of tilted coloured boxes.</span>
+    <li><a href="/img/work/page-flip.mp4" id="work-page-flip">
+      <span class="frame"><img src="/img/work/page-flip.webp" width="540" height="676" alt="An open book with ringed patterns and bold type, seen from above" loading="lazy" decoding="async"><video src="/img/work/page-flip.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Page flip</strong> <span class="line">A printed book turns its own pages.</span>
     </a></li>
-    <li style="--r:0.6990"><a href="/img/made-cloud-plots.webp" id="work-cloud-plots">
-      <span class="frame"><img src="/img/made-cloud-plots.webp" width="1398" height="2000" alt="Eight book spreads, each a different sky in stipple dots under the headline In Search of a Longer Now" loading="lazy" decoding="async"></span>
-      <strong>Cloud plots</strong> <span class="line">Eight skies, eight spreads, one graph.</span>
+    <li><a href="/img/work/page-smear.mp4" id="work-page-smear">
+      <span class="frame"><img src="/img/work/page-smear.webp" width="540" height="960" alt="Book pages whose lower halves run down in pixel streaks" loading="lazy" decoding="async"><video src="/img/work/page-smear.mp4" width="540" height="960" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Page smear</strong> <span class="line">Printed spreads dragged down into streaks.</span>
     </a></li>
-    <li style="--r:1.0000"><a href="/img/work/fold.mp4" id="work-fold">
-      <span class="frame"><img src="/img/work/fold.webp" width="384" height="384" alt="A rounded shape in blue gradients, pale at the edge and near black at its core, changing form on black" loading="lazy" decoding="async"><video src="/img/work/fold.mp4" width="384" height="384" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
-      <strong>Fold</strong> <span class="line">A round blue gradient bends out of its circle.</span>
+  </ul>
+  <h3 class="group" id="group-image">Image and data</h3>
+  <ul class="work" aria-labelledby="group-image">
+    <li><a href="/img/work/mask-shuffle.mp4" id="work-mask-shuffle">
+      <span class="frame"><img src="/img/work/mask-shuffle.webp" width="720" height="900" alt="A carved face with wide eyes, split into shuffled square tiles" loading="lazy" decoding="async"><video src="/img/work/mask-shuffle.mp4" width="720" height="900" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Mask shuffle</strong> <span class="line">Carved masks cut into tiles that change places.</span>
     </a></li>
-    <li style="--r:0.7988"><a href="/img/work/raking-light.mp4" id="work-raking-light">
-      <span class="frame"><img src="/img/work/raking-light.webp" width="540" height="676" alt="A beam of light crossing a printed sheet with a dark textured shape on it, on black" loading="lazy" decoding="async"><video src="/img/work/raking-light.mp4" width="540" height="676" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
-      <strong>Raking light</strong> <span class="line">A beam of light passes over printed pages in the dark.</span>
+    <li><a href="/img/work/photo-stripes.mp4" id="work-photo-stripes">
+      <span class="frame"><img src="/img/work/photo-stripes.webp" width="960" height="540" alt="Hundreds of narrow vertical stripes in blues, browns and greens" loading="lazy" decoding="async"><video src="/img/work/photo-stripes.mp4" width="960" height="540" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Photo stripes</strong> <span class="line">Photographs squeezed into stripes and sorted.</span>
     </a></li>
-    <li style="--r:2.9985"><a href="/img/made-winter-skies.webp" id="work-winter-skies">
-      <span class="frame"><img src="/img/made-winter-skies.webp" width="2000" height="667" alt="Four tall soft-gradient skies side by side: blue and amber, rust, grey dusk, pale dawn" loading="lazy" decoding="async"></span>
-      <strong>Winter skies</strong> <span class="line">Four skies from one sky model, one still for each look.</span>
+    <li><a href="/img/work/pixel-face.mp4" id="work-pixel-face">
+      <span class="frame"><img src="/img/work/pixel-face.webp" width="800" height="1000" alt="A face in thin pixel outlines on black, with the words What do we keep?" loading="lazy" decoding="async"><video src="/img/work/pixel-face.mp4" width="800" height="1000" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
+      <strong>Pixel face</strong> <span class="line">A face drawn in stepped outlines behind a question.</span>
     </a></li>
-    <li style="--r:0.7275"><a href="/img/work/cloud-volume.mp4" id="work-cloud-volume">
-      <span class="frame"><img src="/img/work/cloud-volume.webp" width="550" height="756" alt="A blurred cube in bands of grey, peach, blue and green, turning slowly on black, with the time 06:12 AM at its centre" loading="lazy" decoding="async"><video src="/img/work/cloud-volume.mp4" width="550" height="756" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
-      <strong>Cloud volume</strong> <span class="line">The colours of a sky at 06:12, held in a soft turning cube.</span>
-    </a></li>
-    <li style="--r:1.0000"><a href="/img/work/rings.webp" id="work-rings">
-      <span class="frame"><img src="/img/work/rings.webp" width="512" height="512" alt="Blue and white rings inside one another, pushed towards the right, on pale blue" loading="lazy" decoding="async"></span>
-      <strong>Rings</strong> <span class="line">Off-centre blue rings.</span>
-    </a></li>
-    <li style="--r:1.4925"><a href="/img/made-cloud-plot-dots.webp" id="work-cloud-plot-dots">
-      <span class="frame"><img src="/img/made-cloud-plot-dots.webp" width="2000" height="1340" alt="A cloud photograph turned into thousands of white stipple dots on black" loading="lazy" decoding="async"></span>
-      <strong>Cloud plot, dots</strong> <span class="line">A cloud photograph turned into thousands of dots for a pen plotter.</span>
-    </a></li>
-    <li style="--r:0.5630"><a href="/img/work/gradient-tree.webp" id="work-gradient-tree">
-      <span class="frame"><img src="/img/work/gradient-tree.webp" width="563" height="1000" alt="Four domes stacked from large to small in blue, red, violet and yellow gradients, like a simple tree" loading="lazy" decoding="async"></span>
-      <strong>Gradient tree</strong> <span class="line">Four gradient domes stacked into a tree: blue, red, violet and yellow.</span>
-    </a></li>
-    <li style="--r:0.6641"><a href="/img/made-sky-scale.webp" id="work-sky-scale">
-      <span class="frame"><img src="/img/made-sky-scale.webp" width="1226" height="1846" alt="Two colour charts of sky colours, eight families and two greys, each in ten grades with hex values" loading="lazy" decoding="async"></span>
-      <strong>Sky scale</strong> <span class="line">Eight colour families and two greys, ten grades each, computed from the physics of a sky.</span>
-    </a></li>
-    <li style="--r:1.7762"><a href="/img/work/pulse-lift.mp4" id="work-pulse-lift">
-      <span class="frame"><img src="/img/work/pulse-lift.webp" width="1000" height="563" alt="A deep blue gradient resting on a glowing white curve, brightening and darkening" loading="lazy" decoding="async"><video src="/img/work/pulse-lift.mp4" width="1000" height="563" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></span>
-      <strong>Pulse lift</strong> <span class="line">A blue gradient lifts and settles above a white curve.</span>
+    <li><a href="/img/work/years-of-rides.webp" id="work-years-of-rides">
+      <span class="frame"><img src="/img/work/years-of-rides.webp" width="800" height="1000" alt="Rings of small teal and cream ticks on black, with eleven named races as orange spikes" loading="lazy" decoding="async"></span>
+      <strong>Years of rides</strong> <span class="line">2,229 bike rides and 11 races from 2017 to 2026, drawn as rings.</span>
     </a></li>
   </ul>
 <!-- work:end -->
