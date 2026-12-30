@@ -111,7 +111,12 @@ beforeEach(() => {
 });
 afterEach(async () => {
   // A broken module warns when its compile ends: wait, or it warns after the test, or the whole file, is over.
-  await Promise.all(opened.splice(0).map(graph => graph.modulesArrived()));
+  // Its node then waits for a cook on a timer, which warns too: call that off.
+  const graphs = opened.splice(0);
+  await Promise.all(graphs.map(graph => graph.modulesArrived()));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  graphs.forEach(graph => graph.scheduler.dispose());
+  await Promise.all(graphs.map(graph => graph.scheduler.whenIdle()));
   setProjectModuleCompiler(null);
   vi.restoreAllMocks();
 });
