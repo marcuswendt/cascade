@@ -1,4 +1,4 @@
-import { suggestName, unknownFieldMessage } from "@cascade/contracts";
+import { CORE_TYPES, isRetiredType, suggestName, unknownFieldMessage } from "@cascade/contracts";
 import type { Diagnostic, NodeCapabilityName } from "@cascade/contracts";
 import { parseBundleFieldPath, remoteBundlePath } from "./expressions/bundlePaths.js";
 import type { RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
@@ -45,7 +45,14 @@ export function preflightDiagnostics(
   const diagnostics: Diagnostic[] = [];
   const push = (code: string, nodeId: string, message: string) =>
     diagnostics.push({ phase: "preflight", code, path: nodeId, message });
+  const unchecked = new Set<string>();
   for (const node of nodes) {
+    for (const [name, port] of Object.entries({ ...node.definition.inputs, ...node.definition.outputs, ...node.definition.props })) {
+      const type = "type" in port ? port.type : "any";
+      if (unchecked.has(type) || isRetiredType(type) || (CORE_TYPES as readonly string[]).includes(type)) continue;
+      unchecked.add(type);
+      push("runtime/unchecked-type", node.id, `${name} has the type ${type}, which Cascade does not know: a wrong value of it is not caught`);
+    }
     if (node.unknownProps.length)
       push(
         "runtime/unknown-props",

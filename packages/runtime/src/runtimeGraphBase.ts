@@ -48,6 +48,7 @@ import { cooksAlone, dataDependencies, isGated, loopLayout, nearestLoop, type Lo
 const RUN_TOLERATED_CODES: ReadonlySet<string> = new Set([
   "runtime/stray-params",
   "runtime/unknown-props",
+  "runtime/unchecked-type",
 ]);
 
 /** A data port's type; a value without a declared port may be anything. */

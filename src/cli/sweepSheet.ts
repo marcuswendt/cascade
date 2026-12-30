@@ -4,6 +4,7 @@
  * own drawing code, and read the numbers off a file with `cascade.image.Measure`'s
  * maths, so an agent gets the answer from the JSON and never opens a PNG.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ProjectRoot } from '../../server/src/project.js';
@@ -78,12 +79,13 @@ export async function writeReviewSheet(tiles: readonly SheetTile[], options: She
 }
 
 /** Numbers about one image file: size, brightness, and the box of what is not background (Measure's defaults, `auto` foreground). */
-export async function measureFile(file: string): Promise<{ size: [number, number]; mean: number; std: number; foreground: Measurement['foreground'] } | undefined> {
+export async function measureFile(file: string): Promise<{ pixels: string; size: [number, number]; mean: number; std: number; foreground: Measurement['foreground'] } | undefined> {
   try {
     const { default: sharp } = await import('sharp');
     const { data, info } = await sharp(file, { limitInputPixels: false }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const measured = measurePixels({ width: info.width, height: info.height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) }, { bins: 0 });
-    return { size: measured.size, mean: measured.channels.luma.mean, std: measured.channels.luma.std, foreground: measured.foreground };
+    const pixels = createHash('sha1').update(`${info.width}x${info.height}`).update(data).digest('hex');
+    return { pixels, size: measured.size, mean: measured.channels.luma.mean, std: measured.channels.luma.std, foreground: measured.foreground };
   } catch {
     return undefined;
   }

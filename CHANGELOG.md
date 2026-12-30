@@ -6,9 +6,12 @@ Notable changes to Cascade. Newest first.
 
 ### Fixed
 
-- A cached result is computed again when what made it changed: the order of wires into one input, the version of an npm package a node imports, and, for `cascade.core.Cache`, the code of every node before it and the Cascade version. Every existing cache entry is computed once more; old entries stay on disk. A read-only Cache node reports a miss until you store its value again with `auto` or `rebuild`.
+- A cached result is computed again when what made it changed: the order of wires into one input, the version of an npm package a node imports, and, for `cascade.core.Cache`, the code of every node before it and the Cascade version. Every existing cache entry is computed once more; old entries stay on disk. A read-only Cache node whose key changed stops with an error until you store its value again with `auto` or `rebuild`.
 - `--no-cache` also bypasses Cache nodes: they cook their input, pass it on and store nothing, read-only ones too.
 - `render --final`, `render --prores` and `sweep --final` always cook, because files a node opens by path in its code are not tracked yet. Paid results are still kept.
+- A value of the wrong kind fails and is named, instead of drawing a wrong picture. A colour typed on a list (`array`) used to pass `set`, `check`, `run` and `sweep`; now each says which node and port, what it expects and what it got. The same holds for `object`, `geometry`, `camera`, `light` and `scene`, and for what a node returns. Only the outer shape is looked at, and an empty value (`null`) still passes.
+- `check` and `run` say once when a graph uses a type Cascade does not know (a project's own), because a wrong value of it cannot be caught. It never fails.
+- `cascade sweep` warns when two or more variants are the same picture, pixel for pixel, and names them, in the text and in the manifest.
 
 ## 0.28.3 — 2026-12-30
 
