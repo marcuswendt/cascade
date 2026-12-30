@@ -19,6 +19,7 @@ import {
   type MediaContext,
   type Recipe,
 } from "../media.js";
+import { TO_BT709, rgbToFilm } from "./colour.js";
 import { checkFrames, checkPattern } from "./frameGaps.js";
 import { compile, leaves, mapLabel } from "./fuse.js";
 
@@ -29,15 +30,15 @@ interface Preset {
   readonly codec: string;
   /** Size the preset forces when the node's own size is 0. */
   readonly size?: readonly [number, number];
-  readonly alpha: boolean;
+  readonly pixels: "yuv420p" | "yuva444p10le" | "ayuv"; // what the encoder is fed; the last two keep alpha
 }
 
 const PRESETS: Readonly<Record<string, Preset>> = {
-  "social-4x5": { ext: "mp4", codec: "h264", size: [1080, 1350], alpha: false },
-  h264: { ext: "mp4", codec: "h264", alpha: false },
-  prores4444: { ext: "mov", codec: "prores_ks", alpha: true },
-  "hevc-alpha": { ext: "mov", codec: "hevc_videotoolbox", alpha: true },
-  preview: { ext: "mp4", codec: "h264_videotoolbox", alpha: false },
+  "social-4x5": { ext: "mp4", codec: "h264", size: [1080, 1350], pixels: "yuv420p" },
+  h264: { ext: "mp4", codec: "h264", pixels: "yuv420p" },
+  prores4444: { ext: "mov", codec: "prores_ks", pixels: "yuva444p10le" },
+  "hevc-alpha": { ext: "mov", codec: "hevc_videotoolbox", pixels: "ayuv" },
+  preview: { ext: "mp4", codec: "h264_videotoolbox", pixels: "yuv420p" },
 };
 
 /** The `preview` preset on a machine with no VideoToolbox: the default H.264 settings. */
@@ -50,7 +51,7 @@ function codecArgs(name: string, crf: number, withAudio: boolean): string[] {
     case "prores4444":
       return ["-c:v", "prores_ks", "-profile:v", "4", "-vendor", "apl0", "-pix_fmt", "yuva444p10le", ...(withAudio ? ["-c:a", "pcm_s16le"] : ["-an"])];
     case "hevc-alpha":
-      return ["-c:v", "hevc_videotoolbox", "-allow_sw", "1", "-alpha_quality", "0.75", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-tag:v", "hvc1", "-pix_fmt", "bgra", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
+      return ["-c:v", "hevc_videotoolbox", "-allow_sw", "1", "-alpha_quality", "0.75", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-tag:v", "hvc1", "-pix_fmt", "ayuv", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
     case "preview":
       return ["-c:v", "h264_videotoolbox", "-allow_sw", "1", "-q:v", String(Math.max(1, Math.min(100, 100 - quality * 2))), "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"])];
     default:
@@ -123,19 +124,21 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   if (propW > 0 && propH > 0) target = [propW, propH];
   else if (props.width > 0 && source) target = [props.width, Math.round((source.height * props.width) / source.width)];
   else if (preset.size) target = preset.size;
-  const half = props.preview;
   const filters: string[] = [];
   if (target) {
-    const [w, h] = half ? [Math.round(target[0] / 2), Math.round(target[1] / 2)] : target;
+    const [w, h] = props.preview ? [Math.round(target[0] / 2), Math.round(target[1] / 2)] : target;
     filters.push(conform(w, h, props.fit));
   } else if (props.width > 0) {
     filters.push(`scale=${Math.round(props.width / 2) * 2}:-2:flags=lanczos`);
-  } else if (half) {
+  } else if (props.preview) {
     filters.push("scale=trunc(iw/4)*2:trunc(ih/4)*2");
   } else {
     filters.push("pad=ceil(iw/2)*2:ceil(ih/2)*2");
   }
-  if (preset.alpha) filters.push("format=" + (props.preset === "hevc-alpha" ? "bgra" : "yuva444p10le"));
+  // Rendered frames and films stored as RGB become BT.709. A film that is YUV already keeps its pixels and its tags, or its lack of them.
+  const rgb = !source || (await Promise.all(sources.map((path) => describeClip(media, WHO, path)))).every((clip) => clip.rgb);
+  if (rgb) filters.push(rgbToFilm(preset.pixels));
+  else if (preset.pixels !== "yuv420p") filters.push(`${preset.pixels === "ayuv" ? `${TO_BT709},` : ""}format=${preset.pixels}`);
   const crf = props.preview ? 30 : props.crf;
   const withAudio = Boolean(audio) || hasOwnAudio;
 

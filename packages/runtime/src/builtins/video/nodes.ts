@@ -35,6 +35,7 @@ import {
   type Clip,
   type MediaContext,
 } from "../media.js";
+import { rgbToFilm } from "./colour.js";
 import { lazyClip, plain, realise, recipeOf, shape, tail } from "./fuse.js";
 
 /** Seconds as ffmpeg wants them: millisecond precision, no exponent. */
@@ -325,8 +326,8 @@ export async function executePerFrame(context: NodeExecutionContext<typeof perFr
   const pattern = `${match[1]}.%0${match[2]!.length}d.png`;
   const { out } = await materialise(media, {
     who: who("PerFrame"), name: "perframe", ext: "mp4", dir: VIDEO_CACHE,
-    parts: [pattern, clip.fps, frames.length, props.graph, node], sources: [frames[0]!, frames[frames.length - 1]!, props.graph],
-    build: (target) => ["-framerate", String(clip.fps), "-start_number", match[2]!, "-i", pattern, "-an", ...tail(false), target],
+    parts: [pattern, clip.fps, frames.length, props.graph, node, "bt709"], sources: [frames[0]!, frames[frames.length - 1]!, props.graph],
+    build: (target) => ["-framerate", String(clip.fps), "-start_number", match[2]!, "-i", pattern, "-an", "-vf", rgbToFilm("yuv420p"), ...tail(false), target],
   });
   context.outputs.clip.set(await describeClip(media, who("PerFrame"), out) as never);
   context.outputs.report.set({ graph: props.graph, node, frames: frames.length, fps: clip.fps, folder } as never);
