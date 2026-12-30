@@ -1,0 +1,86 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Synthetic film-grain"
+  },
+  "nodes": [
+    {
+      "id": "base",
+      "module": "cascade.image.Color",
+      "position": [
+        40,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "color": [
+          0.45,
+          0.45,
+          0.45,
+          1
+        ],
+        "resolution": [
+          320,
+          240
+        ]
+      }
+    },
+    {
+      "id": "grain",
+      "module": "cascade.image.Noise",
+      "position": [
+        300,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "seed": 7,
+        "scale": 0.3,
+        "iterations": 3,
+        "resolution": [
+          320,
+          240
+        ]
+      }
+    },
+    {
+      "id": "laid",
+      "module": "cascade.image.Composite",
+      "position": [
+        560,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "blendMode": "overlay",
+        "opacity": 0.25
+      }
+    }
+  ],
+  "connections": [
+    [
+      [
+        "base",
+        0,
+        "image"
+      ],
+      [
+        "laid",
+        0,
+        "image1"
+      ]
+    ],
+    [
+      [
+        "grain",
+        0,
+        "image"
+      ],
+      [
+        "laid",
+        0,
+        "image2"
+      ]
+    ]
+  ]
+}

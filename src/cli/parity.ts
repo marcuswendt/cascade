@@ -30,7 +30,8 @@
  * The report is per node and per port, side by side, never one number for the
  * graph: the first stage that differs is the one to look at. Exit status is 0
  * when everything agrees within `--tolerance` (a channel difference out of 255,
- * default 0), 1 otherwise. doc/PRODUCTION_READINESS.md, item 5.
+ * default 0), 1 when an output differs, is absent on one side only, or a cook
+ * failed, with or without `--json`. doc/PRODUCTION_READINESS.md, item 5.
  */
 import { digestHex } from '../../server/src/hash.js';
 import fs from 'node:fs/promises';
@@ -248,12 +249,15 @@ async function cookStudio(file: string, document: unknown, node: string | undefi
     import('../../packages/runtime/src/builtins/assert/index.js'),
   ]);
   // The definition libraries Studio's entry imports, which register on import.
+  // The anim library is optional in Studio (loaded for a project that declares it);
+  // parity loads it because its graphs use it, so an undeclared use still shows.
   await Promise.all([
     import('../nodes/core/definitions.js'),
     import('../nodes/math/index.js'),
     import('../nodes/pop/index.js'),
     import('../nodes/scene/index.js'),
     import('../nodes/geo/index.js'),
+    import('../nodes/anim/index.js'),
   ]);
   registerStandardNodes();
   const host = createProjectHost(file, []);
@@ -261,6 +265,17 @@ async function cookStudio(file: string, document: unknown, node: string | undefi
   // The image library and the assertions, on the headless host's assets
   // rather than the page's (Studio registers them in their own index files).
   registerDefinitionNodes([...imageNodeRegistrations, ...assertNodeRegistrations], host.capabilities);
+  // The geo library captured the browser's assets when Studio's geo index loaded, and
+  // `Render` writes its picture through them to the relative `/api/assets`, which Node
+  // cannot fetch. Register the geo nodes again on this host's assets, as the libraries above are.
+  const [{ geoNodeRegistrations }, { solidKernel }] = await Promise.all([
+    import('../../packages/runtime/src/builtins/geo/index.js'),
+    import('../nodes/geo/manifoldKernel.js'),
+  ]);
+  registerDefinitionNodes(geoNodeRegistrations, {
+    ...host.capabilities,
+    assets: { ...host.capabilities.assets, solids: solidKernel } as typeof host.capabilities.assets,
+  });
 
   const graph = Graph.fromJSON(structuredClone(document));
   graph.restoreConnections();
@@ -316,14 +331,15 @@ export async function parity(options: ParityOptions): Promise<ParityReport> {
     const second = await attempt('headless again', () => cookHeadless(file, document, options.node, project));
     const studio = options.studio ? await attempt('studio', () => cookStudio(file, document, options.node, project)) : null;
 
-    const keys = [...new Set([...(first?.keys() ?? []), ...(second?.keys() ?? [])])].sort();
+    // Studio's outputs count too: one that headless never made is a missing output, not a match.
+    const keys = [...new Set([first, second, studio].flatMap((cook) => [...(cook?.keys() ?? [])]))].sort();
     const ports: PortReport[] = keys.map((key) => {
       const dot = key.indexOf('.');
       const a = first?.get(key);
       return {
         node: key.slice(0, dot),
         port: key.slice(dot + 1),
-        kind: (a ?? second?.get(key))?.kind ?? 'missing',
+        kind: (a ?? second?.get(key) ?? studio?.get(key))?.kind ?? 'missing',
         repeat: compareSnapshots(a, second?.get(key), options.tolerance),
         ...(studio ? { studio: compareSnapshots(a, studio.get(key), options.tolerance) } : {}),
       };
@@ -342,6 +358,15 @@ export async function parity(options: ParityOptions): Promise<ParityReport> {
   }
 }
 
+/** One line: how many outputs differ and which cooks failed. */
+function parityVerdict(report: ParityReport): string {
+  if (report.ok) return 'all outputs agree';
+  const differs = (comparison?: Comparison) => comparison !== undefined && !['same', 'within tolerance'].includes(comparison.verdict);
+  const differing = report.ports.filter((port) => differs(port.repeat) || differs(port.studio)).length;
+  const failed = Object.entries(report.failures).map(([cook, message]) => `${cook} cook failed: ${message}`);
+  return [...failed, ...(differing || !failed.length ? [`${differing} of ${report.ports.length} outputs differ`] : [])].join('; ');
+}
+
 /** The report as a table: one row per port, the two comparisons side by side. */
 export function formatParityReport(report: ParityReport): string {
   const lines = [`parity ${report.graph}  seed ${report.seed}  tolerance ${report.tolerance}`];
@@ -354,9 +379,7 @@ export function formatParityReport(report: ParityReport): string {
   const format = (row: string[]) => `  ${row.map((text, column) => text.padEnd(widths[column]!)).join('  ')}`.trimEnd();
   lines.push(format(header));
   for (const row of rows) lines.push(format(row));
-  const differing = report.ports.filter((port) => !['same', 'within tolerance'].includes(port.repeat.verdict)
-    || (port.studio && !['same', 'within tolerance'].includes(port.studio.verdict)));
-  lines.push(report.ok ? 'all outputs agree' : `${differing.length} of ${report.ports.length} outputs differ`);
+  lines.push(parityVerdict(report));
   return lines.join('\n');
 }
 
@@ -392,24 +415,24 @@ export function parseParityArgs(args: readonly string[]): ParityOptions {
 }
 
 /**
- * The CLI entry: prints the report, returns the exit status — 1 when outputs
- * differ. Under `--json` the report is the envelope's data and `report.ok`
- * carries the verdict, so the exit status says only whether parity ran.
+ * The CLI entry: prints the report, returns the exit status — 1 when the report
+ * is not ok, also under `--json`, where the report is the envelope's data and
+ * the verdict on stderr its error message.
  */
 export async function runParityCommand(args: readonly string[]): Promise<number> {
   const options = parseParityArgs(args);
   // Stdout stays machine-readable under --json, whatever nodes log.
-  const log = console.log;
-  if (options.json) console.log = console.error;
+  const { log, error } = console;
+  if (options.json) console.log = console.error = console.warn;
   try {
     const report = await parity(options);
     if (options.json) {
       process.stdout.write(JSON.stringify(report) + '\n');
-      return 0;
-    }
-    log(formatParityReport(report));
+      if (!report.ok) error(parityVerdict(report));
+    } else log(formatParityReport(report));
     return report.ok ? 0 : 1;
   } finally {
     console.log = log;
+    console.error = error;
   }
 }

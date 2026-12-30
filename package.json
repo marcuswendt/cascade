@@ -172,6 +172,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "check:architecture": "vitest run tests/architecture-",
     "check:bundle": "node scripts/bundle-budget.mjs",
+    "compare:pictures": "node scripts/compare-pictures.mjs",
     "check:node-reference": "tsx scripts/build-node-reference.mjs --check",
     "test": "vitest",
     "test:run": "vitest run",

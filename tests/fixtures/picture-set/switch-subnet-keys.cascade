@@ -1,0 +1,275 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Synthetic switch-subnet-keys"
+  },
+  "nodes": [
+    {
+      "id": "red",
+      "module": "cascade.image.Color",
+      "position": [
+        40,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "color": [
+          0.8,
+          0.2,
+          0.1,
+          1
+        ],
+        "resolution": [
+          320,
+          180
+        ]
+      }
+    },
+    {
+      "id": "blue",
+      "module": "cascade.image.Checkers",
+      "position": [
+        300,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "color1": [
+          0.1,
+          0.3,
+          0.9,
+          1
+        ],
+        "color2": [
+          0.04,
+          0.1,
+          0.35,
+          1
+        ],
+        "size": 30,
+        "resolution": [
+          320,
+          180
+        ]
+      }
+    },
+    {
+      "id": "pick",
+      "module": "cascade.core.Switch",
+      "position": [
+        560,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "index": 1
+      }
+    },
+    {
+      "id": "net",
+      "module": "cascade.core.Subnet",
+      "position": [
+        820,
+        40
+      ],
+      "source": "stdlib"
+    },
+    {
+      "id": "in",
+      "module": "cascade.core.Input",
+      "position": [
+        40,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "inputIndex": 0,
+        "dataType": "image"
+      },
+      "parent": "net"
+    },
+    {
+      "id": "soften",
+      "module": "cascade.image.Blur",
+      "position": [
+        300,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "radius": 4
+      },
+      "parent": "net"
+    },
+    {
+      "id": "out",
+      "module": "cascade.core.Output",
+      "position": [
+        560,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "outputIndex": 0,
+        "dataType": "image"
+      },
+      "parent": "net"
+    },
+    {
+      "id": "fade",
+      "module": "cascade.anim.Keyframes",
+      "position": [
+        820,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "frame": 19,
+        "keys": [
+          {
+            "frame": 1,
+            "value": 0.1
+          },
+          {
+            "frame": 25,
+            "value": 0.9
+          }
+        ],
+        "ease": "linear"
+      }
+    },
+    {
+      "id": "word",
+      "module": "cascade.image.Text",
+      "position": [
+        40,
+        360
+      ],
+      "source": "stdlib",
+      "props": {
+        "text": "KEYS",
+        "fontSize": 60,
+        "color": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "resolution": [
+          320,
+          180
+        ]
+      }
+    },
+    {
+      "id": "top",
+      "module": "cascade.image.Composite",
+      "position": [
+        300,
+        360
+      ],
+      "source": "stdlib",
+      "props": {
+        "blendMode": "normal"
+      }
+    }
+  ],
+  "connections": [
+    [
+      [
+        "red",
+        0,
+        "image"
+      ],
+      [
+        "pick",
+        0,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "blue",
+        0,
+        "image"
+      ],
+      [
+        "pick",
+        1,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "pick",
+        0,
+        "output"
+      ],
+      [
+        "net",
+        0,
+        "input_0"
+      ]
+    ],
+    [
+      [
+        "in",
+        0,
+        "output"
+      ],
+      [
+        "soften",
+        0,
+        "image"
+      ]
+    ],
+    [
+      [
+        "soften",
+        0,
+        "image"
+      ],
+      [
+        "out",
+        0,
+        "input"
+      ]
+    ],
+    [
+      [
+        "net",
+        0,
+        "output_0"
+      ],
+      [
+        "top",
+        0,
+        "image1"
+      ]
+    ],
+    [
+      [
+        "fade",
+        0,
+        "value"
+      ],
+      [
+        "word",
+        0,
+        "fade"
+      ]
+    ],
+    [
+      [
+        "word",
+        0,
+        "image"
+      ],
+      [
+        "top",
+        0,
+        "image2"
+      ]
+    ]
+  ]
+}

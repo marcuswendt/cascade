@@ -2,6 +2,13 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- `cascade parity --json` exits 1 when outputs differ, an output is missing on one side, or a cook fails. It always exited 0 before, so a script had to read `data.ok`. The report is still in `data`, now beside `error`, and the envelope's own `ok` is false too.
+- `cascade parity` reports an output that only Studio's path made; it was left out of the comparison.
+
 ## 0.28.3 — 2026-12-30
 
 ### Added

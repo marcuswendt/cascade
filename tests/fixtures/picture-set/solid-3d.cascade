@@ -1,0 +1,182 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Synthetic solid-3d"
+  },
+  "nodes": [
+    {
+      "id": "box",
+      "module": "cascade.geo.Box",
+      "position": [
+        40,
+        40
+      ],
+      "source": "stdlib",
+      "inputs": {
+        "size": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "shade",
+      "module": "cascade.geo.Material",
+      "position": [
+        300,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "setColor": true
+      },
+      "inputs": {
+        "baseColor": [
+          0.2,
+          0.5,
+          0.8,
+          1
+        ],
+        "roughness": 0.3,
+        "metallic": 0.2
+      }
+    },
+    {
+      "id": "light",
+      "module": "cascade.scene.Light",
+      "position": [
+        560,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "type": "point"
+      },
+      "inputs": {
+        "translate": [
+          3,
+          3,
+          5
+        ],
+        "intensity": 1.5
+      }
+    },
+    {
+      "id": "scene",
+      "module": "cascade.scene.Scene",
+      "position": [
+        820,
+        40
+      ],
+      "source": "stdlib"
+    },
+    {
+      "id": "camera",
+      "module": "cascade.core.Camera",
+      "position": [
+        40,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "lookAt": true,
+        "resolution": [
+          320,
+          240
+        ]
+      },
+      "inputs": {
+        "translate": [
+          1.6,
+          1.3,
+          2.4
+        ]
+      }
+    },
+    {
+      "id": "render",
+      "module": "cascade.geo.Render",
+      "position": [
+        300,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "size": [
+          320,
+          240
+        ],
+        "background": [
+          0.05,
+          0.06,
+          0.08,
+          1
+        ],
+        "filename": "solid-3d.png"
+      }
+    }
+  ],
+  "connections": [
+    [
+      [
+        "box",
+        0,
+        "geometry"
+      ],
+      [
+        "shade",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "shade",
+        0,
+        "geometry"
+      ],
+      [
+        "scene",
+        0,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "light",
+        0,
+        "light"
+      ],
+      [
+        "scene",
+        1,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "scene",
+        0,
+        "scene"
+      ],
+      [
+        "render",
+        0,
+        "scene"
+      ]
+    ],
+    [
+      [
+        "camera",
+        0,
+        "camera"
+      ],
+      [
+        "render",
+        0,
+        "camera"
+      ]
+    ]
+  ]
+}
