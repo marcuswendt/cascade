@@ -21,7 +21,6 @@ import {
   applyPropConventions,
   type AliasTable,
 } from '../../packages/runtime/src/aliases.js';
-import { revisionOf, saveGraphFile } from '../../server/src/graphSave.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
 
 export interface ResolvedGraph {
@@ -114,6 +113,7 @@ export async function rewriteAliasedGraph(file: string, lookup: Lookup): Promise
   const resolved = await resolveGraphAliases(file, JSON.parse(original), lookup);
   if (!resolved.changed) return false;
   const indent = /^\{\n( +)"/.exec(original)?.[1].length ?? 2;
+  const { revisionOf, saveGraphFile } = await import('../../server/src/graphSave.js'); // on use: a run only reads graphs
   await saveGraphFile(file, `${JSON.stringify(resolved.document, null, indent)}${original.endsWith('\n') ? '\n' : ''}`, { base: revisionOf(original) });
   return true;
 }

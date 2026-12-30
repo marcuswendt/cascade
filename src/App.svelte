@@ -17,7 +17,8 @@
   import ColorPalette from './editor/components/ColorPalette.svelte';
   import { bumpGraphStructure } from './editor/stores/graphStructure';
   import { watchNodeSources } from './engine/nodeSourceWatch';
-  import { documentFingerprint, watchGraphDocument } from './editor/graphDocumentWatch';
+  import { canvasEdit, canvasSaved } from './editor/stores/canvasEdits';
+  import { authoredFingerprint, documentFingerprint, watchGraphDocument } from './editor/graphDocumentWatch';
   import { ProjectGraphDocument, readProjectGraph, saveProjectGraphCopy, takeTheirs, type ProjectGraph } from './editor/projectGraphApi';
   import { registerStudioDocumentBridge } from './editor/studioDocumentBridge';
   import { watchBuild } from './editor/buildWatch';
@@ -224,6 +225,19 @@
     updateWindowTitle();
   }
   let hasUnsavedChanges = false;
+  /** `authoredFingerprint` of the open graph when it was loaded or last saved. */
+  let savedFingerprint = '';
+
+  /** The open graph is what is on disk; `body` is its serialisation when that is at hand. */
+  function markSaved(body = graph ? serializeGraph(graph) : ''): void {
+    hasUnsavedChanges = false;
+    canvasSaved();
+    savedFingerprint = body && authoredFingerprint(JSON.parse(body));
+  }
+
+  /** Whether anything would be lost by replacing the open graph, including an edit that set no flag. */
+  const isEdited = (): boolean => hasUnsavedChanges || !!$canvasEdit
+    || (!!graph && authoredFingerprint(JSON.parse(serializeGraph(graph))) !== savedFingerprint);
 
   /** Name the document that is open now. `project` is null when it is not one of the project's own files. */
   function setDocument(name: string, path: string | null, project: ProjectGraphDocument | null, unsaved = false): void {
@@ -231,13 +245,14 @@
     currentFilePath = path;
     projectDocument = project;
     projectGraphFile = project?.file ?? null;
-    hasUnsavedChanges = unsaved;
+    if (unsaved) hasUnsavedChanges = true;
+    else markSaved();
     updateWindowTitle();
   }
 
   // Computed display name with dirty indicator
   // Show * for unsaved changes OR new files that haven't been saved yet
-  $: displayName = (hasUnsavedChanges || currentFilePath === null) ? `${documentName} *` : documentName;
+  $: displayName = (hasUnsavedChanges || $canvasEdit || currentFilePath === null) ? `${documentName} *` : documentName;
 
   function togglePresentationMode() {
     presentationMode = !presentationMode;
@@ -613,7 +628,7 @@
     if (!currentFilePath) return handleSaveAs();
     if (projectDocument) return saveProjectDocument(projectDocument);
     if (!await saveGraphWithPicker(graph, currentFilePath)) return false;
-    hasUnsavedChanges = false;
+    markSaved();
     updateWindowTitle();
     return true;
   }
@@ -634,7 +649,7 @@
       const result = await document.save(() => {
         if (!graph || !isOpen()) return null;
         const body = serializeGraph(graph);
-        hasUnsavedChanges = false;
+        markSaved(body);
         return body;
       });
       if (result.status === 'saved') {
@@ -670,11 +685,11 @@
     }
     const body = serialize();
     if (body === null) throw new Error('Another graph is open now.');
-    hasUnsavedChanges = false; // as in a save: an edit from here on sets it again
+    markSaved(body); // as in a save: an edit from here on sets it again
     try {
       const { file, revision } = await saveProjectGraphCopy(copyName, body);
       if (projectDocument !== document) return { copy: file, problem: 'Another graph was opened in the meantime.' };
-      setDocument(removeExtension(file), file, new ProjectGraphDocument(file, revision), hasUnsavedChanges);
+      setDocument(removeExtension(file), file, new ProjectGraphDocument(file, revision), isEdited());
       conflict.settled = true;
       return { copy: file };
     } catch (error) {
@@ -764,10 +779,10 @@
       node.position.y += 50;
     });
     
-    const original = graph;
+    const original = graph, unsaved = isEdited();
     graph = newGraph;
     void tick().then(() => original.closeTextures());
-    setDocument(documentName + ' Copy', null, null, hasUnsavedChanges);
+    setDocument(documentName + ' Copy', null, null, unsaved);
     
     // Execute all nodes to initialize them
     newGraph.nodes.forEach(node => {
@@ -792,7 +807,7 @@
 
   function updateWindowTitle() {
     if (typeof document !== 'undefined') {
-      const dirtyIndicator = hasUnsavedChanges ? ' *' : '';
+      const dirtyIndicator = hasUnsavedChanges || $canvasEdit ? ' *' : '';
 
       /**
        * The project's name comes first, because that is what a tab is being
@@ -844,6 +859,7 @@
     if (!graph) return;
     const snapshot = popUndo(graph, selectedNode?.id || null, selectedAnnotation);
     if (snapshot) {
+      hasUnsavedChanges = true;
       await restoreFromSnapshot(snapshot);
     }
   }
@@ -855,6 +871,7 @@
     if (!graph) return;
     const snapshot = popRedo(graph, selectedNode?.id || null, selectedAnnotation);
     if (snapshot) {
+      hasUnsavedChanges = true;
       await restoreFromSnapshot(snapshot);
     }
   }
@@ -875,7 +892,7 @@
   }
 
   // Update window title when unsaved changes state changes
-  $: if (typeof hasUnsavedChanges !== 'undefined') {
+  $: if (typeof hasUnsavedChanges !== 'undefined' || $canvasEdit) {
     updateWindowTitle();
   }
 
@@ -1082,12 +1099,12 @@
       document.revision = theirs.revision;
       return;
     }
-    if (hasUnsavedChanges) {
+    if (isEdited()) {
       console.warn(`[graph watch] ${document.file} changed on disk and this document has unsaved changes — not reloading. Saving will ask which version to keep.`);
       return;
     }
     const open = graph;
-    if (!await loadFromDisk(document, theirs, () => projectDocument === document && graph === open && !hasUnsavedChanges && !document.saving)) return;
+    if (!await loadFromDisk(document, theirs, () => projectDocument === document && graph === open && !isEdited() && !document.saving)) return;
     await cookGraph().catch(err => console.warn('Graph execution failed:', err));
     console.log(`[graph watch] reloaded ${document.file} from disk`);
   }
@@ -1102,11 +1119,11 @@
       destroyGraph(candidate);
       return false;
     }
-    const before = { revision: document.revision, unsaved: hasUnsavedChanges };
+    const before = { revision: document.revision, unsaved: isEdited() };
     const replaced = replaceGraph(candidate, resetHistory);
     // The graph is swapped by now, so its revision and flag change in the same step.
     document.revision = theirs.revision;
-    hasUnsavedChanges = false;
+    markSaved();
     try {
       await replaced;
     } catch (error) {
@@ -1302,7 +1319,7 @@
     const unsubDocumentBridge = registerStudioDocumentBridge({
       file: () => projectGraphFile,
       // A save under way can still be refused, so it does not count as clean yet.
-      isDirty: () => hasUnsavedChanges || !!projectDocument?.saving,
+      isDirty: () => isEdited() || !!projectDocument?.saving,
       save: handleSave,
     });
 

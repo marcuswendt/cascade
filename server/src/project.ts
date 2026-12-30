@@ -19,7 +19,6 @@ import path from 'path';
 import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './pathSafety.js';
 import { readProjectManifest } from './projectConfig.js';
 import { nodeModuleDir } from './nodeVersions.js';
-import { saveGraphFile } from './graphSave.js';
 import { describeSource, importedSourceOf, projectNodeLayers } from './nodeSources.js';
 import { derivativeOfGraph, listDerivatives, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
 import { ShellService } from './shell/service.js';
@@ -304,6 +303,7 @@ export class ProjectRoot {
       throw new PathSafetyError(`not a .cascade file: ${filename}`);
     }
     // Through a symlink to its target (resolve() has already confined the target to the root).
+    const { saveGraphFile } = await import('./graphSave.js'); // on use: a run only reads graphs
     return saveGraphFile(full, content, { base });
   }
 
