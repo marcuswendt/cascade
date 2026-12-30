@@ -7,7 +7,8 @@
  * capabilities, and each input, prop and output with type, default, range and
  * description. A `project.<Name>` (or a bare `<Name>` with a file under
  * `nodes/`) is read statically from the project, as `cascade check` reads it.
- * Without a type it lists every node it knows.
+ * Without a type it lists every node it knows; a filtered list also names the
+ * matching Cascade Commons nodes the project has not added (commonsNodes.ts).
  *
  * Studio's class-based libraries (`cascade.core.*` routing and friends) have no
  * static definition to print; for those it says so and points at the
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NODE_CATEGORIES, type NodeDefinition } from '../../packages/contracts/src/index.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
+import { COMMONS_URL, commonsAdd, commonsAddText, commonsListings } from './commonsNodes.js';
 import { describeSource, nodeSourcesOf, type NodeSource } from '../../server/src/nodeSources.js';
 
 export const HELP_NODE_USAGE = 'cascade help node [<type>] [--category <c>] [--search "<words>"] [--all] [--project <dir>] [--json]';
@@ -60,7 +62,7 @@ const isProjectNode = (node: NodeListing): boolean => node.category === 'project
  * description or tags. `project` nodes are left out unless `--all` or
  * `--category project`; `hidden` counts what that left out.
  */
-export function filterNodes(nodes: readonly NodeListing[], { category, search, all }: NodeListFilter): { nodes: NodeListing[]; hidden: number } {
+export function filterNodes<Node extends NodeListing>(nodes: readonly Node[], { category, search, all }: NodeListFilter): { nodes: Node[]; hidden: number } {
   if (category && !(NODE_CATEGORIES as readonly string[]).includes(category)) {
     throw new Error(`Unknown category "${category}". Categories: ${NODE_CATEGORIES.join(', ')}.`);
   }
@@ -101,13 +103,22 @@ export async function runHelpCommand(args: string[]): Promise<void> {
   }
 
   if (!type) {
-    const { nodes, hidden } = filterNodes(await listNodes(project), { category: valueOf('--category'), search: valueOf('--search'), all });
-    if (json) print({ nodes, hidden });
+    const filter = { category: valueOf('--category'), search: valueOf('--search'), all };
+    const { nodes, hidden } = filterNodes(await listNodes(project), filter);
+    const shared = commonsListings(project);
+    const matching = filter.category || filter.search ? filterNodes(shared, filter).nodes : [];
+    const add = commonsAdd(project);
+    if (json) print({ nodes, hidden, ...(matching.length ? { commons: { status: 'not added to this project', nodes: matching, add, instructions: commonsAddText(add, matching.some((node) => node.python)).join('\n') } } : {}) });
     else {
-      const rows = nodes.map((node) => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`);
+      const row = (node: NodeListing): string => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`;
+      const rows = nodes.map(row);
+      const commons = matching.length
+        ? [`In Cascade Commons, NOT ADDED to this project yet (${COMMONS_URL}). Add these rather than writing your own:`, ...matching.map(row), ...commonsAddText(add, matching.some((node) => node.python)), '']
+        : shared.length && !filter.category && !filter.search ? [`Cascade Commons has ${shared.length} more shared nodes, not added to this project: --search "<words>" finds them.`] : [];
+      const none = matching.length ? '  No built-in or project node matches.' : `  No node matches.${filter.search?.trim().includes(' ') ? ' Every word must match: try one word.' : ''}`;
       const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
       const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video, gen (declare in cascade.json "libraries").';
-      console.log([...(rows.length ? rows : ['  No node matches.']), '', ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node goes").', HELP_NODE_USAGE].join('\n'));
+      console.log([...(rows.length ? rows : [none]), '', ...commons, ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node goes").', HELP_NODE_USAGE].join('\n'));
     }
     return;
   }
@@ -125,6 +136,8 @@ export async function runHelpCommand(args: string[]): Promise<void> {
     else console.log(message);
     return;
   }
+  const shared = commonsListings(project).find((node) => [node.module, node.module.replace('project.', '')].includes(type));
+  if (shared) throw new Error([`${shared.module} is in Cascade Commons (${COMMONS_URL}), NOT ADDED to this project yet: ${shared.summary}`, ...commonsAddText(commonsAdd(project), Boolean(shared.python))].join('\n'));
   const near = (await listNodes(project)).map((node) => node.module)
     .filter((id) => id.toLowerCase().includes(type.toLowerCase().replace(/^.*\./, ''))).slice(0, 6);
   throw new Error(`No node type "${type}".${near.length ? ` Did you mean ${near.join(', ')}?` : ''} cascade help node lists them all.`);

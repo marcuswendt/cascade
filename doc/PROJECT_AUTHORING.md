@@ -331,7 +331,7 @@ Before writing one, check whether you need one. A parameter can hold an expressi
 
 ### Where a node goes: project, commons, core
 
-- **Search first:** core, then commons, then your project (`cascade help node --search "<words>"`).
+- **Search first:** core, then commons, then your project (`cascade help node --search "<words>"`). A project that has not added commons still sees its matching nodes, marked NOT ADDED, with the command and the `cascade.json` key that add them.
 - **Project (default).** A new node goes in your project's `nodes/<Name>/`. Anything used once lives there: client, pitch and one-off nodes, the project's look and data shapes. The project imports commons' nodes (`"nodes": { "from": ["../commons"] }`, below) so it can use what is already there.
 - **Commons (earned).** Only an operation two or more projects use, with a general name (no client or project prefix), full metadata (see "Describe the node"), an example graph and a golden, and no project defaults. Promote by moving the node, not copying it, and leave a node map (`aliases` in `cascade.json`, see "Rename or fold a node"). Commons is an essential library of high quality, not a dump for every project's nodes. The full bar is in the commons repo's `AGENTS.md`, "What belongs in commons".
 - **Core (essential).** Only fundamental datatypes and operations nearly every graph needs; never project, client or look-specific code. Core stays lean.
