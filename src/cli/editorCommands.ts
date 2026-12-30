@@ -5,6 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { digestHex } from '../../server/src/hash.js';
+import { revisionOf, saveGraphFile } from '../../server/src/graphSave.js';
 import type {
   CascadeDocument,
   EditorDeclaration,
@@ -94,14 +95,14 @@ async function exportCommand(graph: string, flags: Flags): Promise<void> {
   if (result.url) console.log(`Deployed: ${result.url}`);
 }
 
-async function readGraph(file: string): Promise<CascadeDocument> {
-  return JSON.parse(await fs.readFile(file, 'utf8'));
+async function readGraph(file: string): Promise<{ document: CascadeDocument; base: string }> {
+  const text = await fs.readFile(file, 'utf8');
+  return { document: JSON.parse(text), base: revisionOf(text) };
 }
 
-/** Write a graph back with the editor section replaced and everything else untouched. */
-async function writeEditor(file: string, document: CascadeDocument, editor: EditorDeclaration): Promise<void> {
-  const next = { ...document, editor };
-  await fs.writeFile(file, `${JSON.stringify(next, null, 2)}\n`);
+/** Write a graph back with the editor section replaced; refused if the file is no longer at `base`. */
+async function writeEditor(file: string, document: CascadeDocument, base: string, editor: EditorDeclaration): Promise<void> {
+  await saveGraphFile(file, `${JSON.stringify({ ...document, editor }, null, 2)}\n`, { base });
 }
 
 async function publishCommand(graph: string, flags: Flags): Promise<void> {
@@ -109,7 +110,7 @@ async function publishCommand(graph: string, flags: Flags): Promise<void> {
   const match = target ? /^([^.]+)\.(.+)$/.exec(target) : null;
   if (!match) throw new Error('cascade publish needs <node>.<prop>');
   const [, node, prop] = match;
-  const document = await readGraph(graph);
+  const { document, base } = await readGraph(graph);
   if (!document.nodes.some((item) => item.id === node)) throw new Error(`No node ${node} in ${graph}`);
   const editor: EditorDeclaration = document.editor ?? { id: path.basename(graph).replace(/\.cascade$/, '') };
   const parameters = [...(editor.parameters ?? [])];
@@ -118,7 +119,7 @@ async function publishCommand(graph: string, flags: Flags): Promise<void> {
   if (flags.switches.has('--remove')) {
     if (existing < 0) throw new Error(`${node}.${prop} is not published`);
     parameters.splice(existing, 1);
-    await writeEditor(graph, document, { ...editor, parameters });
+    await writeEditor(graph, document, base, { ...editor, parameters });
     console.log(`Unpublished ${node}.${prop}`);
     return;
   }
@@ -150,7 +151,7 @@ async function publishCommand(graph: string, flags: Flags): Promise<void> {
     if (parameters.some((item) => item.id === parameter.id)) throw new Error(`Parameter id ${parameter.id} is taken; pass --id`);
     parameters.push(parameter);
   }
-  await writeEditor(graph, document, { ...editor, parameters });
+  await writeEditor(graph, document, base, { ...editor, parameters });
   console.log(`${existing >= 0 ? 'Updated' : 'Published'} ${node}.${prop} as "${parameter.id}"`);
 }
 
@@ -165,13 +166,13 @@ async function freezeCommand(graph: string, flags: Flags): Promise<void> {
   const fields = (one(flags, '--fields') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   if (!fields.length) throw new Error('cascade freeze needs --fields: name exactly the values to keep');
   const personal = (one(flags, '--personal') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  const document = await readGraph(graph);
-  if (!document.nodes.some((item) => item.id === node)) throw new Error(`No node ${node} in ${graph}`);
+  const { document: cooked } = await readGraph(graph);
+  if (!cooked.nodes.some((item) => item.id === node)) throw new Error(`No node ${node} in ${graph}`);
   const graphFile = path.resolve(graph);
   const project = ProjectRoot.forGraph(graphFile);
   await installHeadlessCanvas().catch(() => undefined);
   const removeIo = installProjectIo(project);
-  const { outputs } = await cookProjectGraph(graphFile, document, node).finally(removeIo);
+  const { outputs } = await cookProjectGraph(graphFile, cooked, node).finally(removeIo);
   const produced = outputs.get(node);
   if (!produced) throw new Error(`${node} produced nothing`);
   const output = one(flags, '--output') ?? [...produced.keys()][0];
@@ -214,10 +215,13 @@ async function freezeCommand(graph: string, flags: Flags): Promise<void> {
   };
   const snapshotFile = `${directory}.json`;
   await fs.writeFile(project.resolve(snapshotFile), `${JSON.stringify(snapshot, null, 2)}\n`);
+  // The cook can take minutes: add the snapshot to the graph as it is now, not as it was.
+  const { document, base } = await readGraph(graph);
+  if (!document.nodes.some((item) => item.id === node)) throw new Error(`${node} was removed from ${graph} while it was cooking; the graph was not changed`);
   const editor: EditorDeclaration = document.editor ?? { id: path.basename(graph).replace(/\.cascade$/, '') };
   const freeze = (editor.freeze ?? []).filter((item) => item.node !== node);
   freeze.push({ node, output, snapshot: snapshotFile });
-  await writeEditor(graph, document, { ...editor, freeze });
+  await writeEditor(graph, document, base, { ...editor, freeze });
   console.log(`Froze ${node}.${output}: ${fields.join(', ')} → ${snapshotFile}${files.length ? ` (+${files.length} file${files.length > 1 ? 's' : ''})` : ''}`);
 }
 
@@ -239,7 +243,7 @@ async function sceneCommand(graph: string, flags: Flags): Promise<void> {
  * by hash against files of the same name under `assets/`.
  */
 export async function sceneDocument(graph: string, sceneFile: string): Promise<{ document: CascadeDocument; warnings: readonly string[] }> {
-  const document = await readGraph(graph);
+  const { document } = await readGraph(graph);
   const scene = parseScene(await fs.readFile(sceneFile, 'utf8'));
   const project = ProjectRoot.forGraph(graph);
   const located = new Map<string, JsonValue>();
@@ -287,7 +291,7 @@ async function filesNamed(root: string, name: string): Promise<string[]> {
 /** `cascade run <graph> --scene s.json --write node.port=file`: cook with a scene and keep chosen outputs. */
 async function runWithScene(graph: string, flags: Flags): Promise<void> {
   const graphFile = path.resolve(graph);
-  let document: CascadeDocument = await readGraph(graph);
+  let { document }: { document: CascadeDocument } = await readGraph(graph);
   const scene = one(flags, '--scene');
   if (scene) {
     const applied = await sceneDocument(graph, scene);

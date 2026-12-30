@@ -19,7 +19,6 @@ import path from 'path';
 import { canonicalPath, isWithin, resolveWithinRoot, PathSafetyError } from './pathSafety.js';
 import { readProjectManifest } from './projectConfig.js';
 import { nodeModuleDir } from './nodeVersions.js';
-import { writeTargetOf } from './atomicWrite.js';
 import { describeSource, importedSourceOf, projectNodeLayers } from './nodeSources.js';
 import { derivativeOfGraph, listDerivatives, projectRootOf, readDerivative, DERIVATIVE_FILE, type Derivative } from './derivatives.js';
 import { ShellService } from './shell/service.js';
@@ -109,10 +108,14 @@ export class ProjectRoot {
    * then `index.cascade` by convention, then the sole `.cascade` file if
    * there is exactly one. With several files and no `index.cascade` this
    * returns null rather than guessing — the app opens empty and File >
-   * Open picks. */
+   * Open picks. Copies Studio keeps when a save conflicts
+   * (`copyNameOf` in src/editor/saveConflict.ts) do not count, or the
+   * first conflict would make a one-graph project open empty. */
   async resolveDefaultGraph(): Promise<string | null> {
     if (this.explicitGraph) return this.explicitGraph;
-    const graphs = (await this.listGraphFiles()).filter((g) => !g.includes('/'));
+    const all = (await this.listGraphFiles()).filter((g) => !g.includes('/'));
+    const originals = all.filter((g) => !/\.copy-\d{8}-\d{6}(-\d+)?\.cascade$/.test(g));
+    const graphs = originals.length ? originals : all;
     if (graphs.includes('index.cascade')) return 'index.cascade';
     if (graphs.length === 1) return graphs[0];
     return null;
@@ -293,13 +296,15 @@ export class ProjectRoot {
     return fs.readFile(full, 'utf-8');
   }
 
-  async writeGraph(filename: string, content: string): Promise<void> {
+  /** Save over revision `base` (null: a new file); throws GraphConflictError otherwise. */
+  async writeGraph(filename: string, content: string, base: string | null): Promise<{ revision: string }> {
     const full = this.resolve(filename);
     if (!filename.endsWith('.cascade')) {
       throw new PathSafetyError(`not a .cascade file: ${filename}`);
     }
     // Through a symlink to its target (resolve() has already confined the target to the root).
-    await fs.writeFile(writeTargetOf(full), content, 'utf-8');
+    const { saveGraphFile } = await import('./graphSave.js'); // on use: a run only reads graphs
+    return saveGraphFile(full, content, { base });
   }
 
   /** `nodes/<moduleName>/` folders — one per custom node type. */

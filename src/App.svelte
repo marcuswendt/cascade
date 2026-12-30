@@ -14,13 +14,13 @@
   import { setCurrentFrame } from './editor/stores/frameStore';
   import { settingsDialogRequest, clearSettingsDialogRequest } from './editor/stores/uiEventStore';
   import { loadExecutionLocus } from './editor/stores/executionLocus';
-  import ColorPalette from './editor/components/ColorPalette.svelte';
   import { bumpGraphStructure } from './editor/stores/graphStructure';
   import { watchNodeSources } from './engine/nodeSourceWatch';
-  import { documentFingerprint, watchGraphDocument } from './editor/graphDocumentWatch';
+  import { canvasEdit, canvasSaved } from './editor/stores/canvasEdits';
+  import { authoredFingerprint, documentFingerprint, watchGraphDocument } from './editor/graphDocumentWatch';
+  import { ProjectGraphDocument, readProjectGraph, type ProjectGraph } from './editor/projectGraphApi';
   import { registerStudioDocumentBridge } from './editor/studioDocumentBridge';
   import { watchBuild } from './editor/buildWatch';
-  import { launchHint, missingProjectModules } from './editor/projectMismatch';
   import CookStatusStrip from './editor/CookStatusStrip.svelte';
   import type { CookStatus } from '@/nodes/CookScheduler';
   import { paintViewedFirst, pointerParameterGesture } from './editor/stores/viewedFirstCook';
@@ -28,6 +28,8 @@
   // Lazy-loaded dialog components
   let SettingsDialog: any = null;
   let VersionHistoryDialog: any = null;
+  let SaveConflictDialog: any = null;
+  let ColorPalette: any = null;
   let OpenGraphDialog: any = null;
   let openGraphOpen = false;
   let ProjectSettings: any = null;
@@ -44,6 +46,10 @@
       const module = await import('./editor/VersionHistoryDialog.svelte');
       VersionHistoryDialog = module.default;
     }
+  }
+
+  async function loadColorPalette() {
+    ColorPalette ??= (await import('./editor/components/ColorPalette.svelte')).default;
   }
 
   async function loadSettingsDialog() {
@@ -193,11 +199,12 @@
   // .cascade file). Save writes back to it through the API; cleared the moment
   // the editor moves to any other document, so an unrelated graph can never
   // overwrite the project file.
-  let projectGraphFile: string | null = null;
+  let projectDocument: ProjectGraphDocument | null = null;
+  let projectGraphFile: string | null = null; // projectDocument's file, assigned with it: event handlers read it at once
   let versionHistoryOpen = false;
   let buildIsStale = false;
   /** Set when a loaded graph needs project nodes this server cannot compile. */
-  let projectMismatch: { missing: string[]; root: string } | null = null;
+  let projectMismatch: { missing: string[]; root: string; hint: string } | null = null;
   let missingProjectCredentials: string[] = [];
   let projectManifestName = '';
   let colorPaletteOpen = false;
@@ -221,10 +228,34 @@
     updateWindowTitle();
   }
   let hasUnsavedChanges = false;
+  /** `authoredFingerprint` of the open graph when it was loaded or last saved. */
+  let savedFingerprint = '';
+
+  /** The open graph is what is on disk; `body` is its serialisation when that is at hand. */
+  function markSaved(body = graph ? serializeGraph(graph) : ''): void {
+    hasUnsavedChanges = false;
+    canvasSaved();
+    savedFingerprint = body && authoredFingerprint(JSON.parse(body));
+  }
+
+  /** Whether anything would be lost by replacing the open graph, including an edit that set no flag. */
+  const isEdited = (): boolean => hasUnsavedChanges || !!$canvasEdit
+    || (!!graph && authoredFingerprint(JSON.parse(serializeGraph(graph))) !== savedFingerprint);
+
+  /** Name the document that is open now. `project` is null when it is not one of the project's own files. */
+  function setDocument(name: string, path: string | null, project: ProjectGraphDocument | null, unsaved = false): void {
+    documentName = name;
+    currentFilePath = path;
+    projectDocument = project;
+    projectGraphFile = project?.file ?? null;
+    if (unsaved) hasUnsavedChanges = true;
+    else markSaved();
+    updateWindowTitle();
+  }
 
   // Computed display name with dirty indicator
   // Show * for unsaved changes OR new files that haven't been saved yet
-  $: displayName = (hasUnsavedChanges || currentFilePath === null) ? `${documentName} *` : documentName;
+  $: displayName = (hasUnsavedChanges || $canvasEdit || currentFilePath === null) ? `${documentName} *` : documentName;
 
   function togglePresentationMode() {
     presentationMode = !presentationMode;
@@ -514,11 +545,7 @@
       const json = await response.json();
       const candidate = await prepareGraphCandidate(json);
       await replaceGraph(candidate, true);
-      documentName = 'Untitled';
-      currentFilePath = null;
-      projectGraphFile = null;
-      hasUnsavedChanges = false;
-      updateWindowTitle();
+      setDocument('Untitled', null, null);
 
       // Cook the graph in dependency order. Two reasons this is no longer a
       // parallel map: `n.code` is empty for project-source nodes (their module is
@@ -538,11 +565,7 @@
       console.error('Failed to load default graph:', error);
       if (!graph) {
         graph = GraphEditorAdapter.create().getGraph();
-        documentName = 'Untitled';
-        currentFilePath = null;
-        projectGraphFile = null;
-        hasUnsavedChanges = false;
-        updateWindowTitle();
+        setDocument('Untitled', null, null);
       }
     }
   }
@@ -559,16 +582,10 @@
   async function handleOpenProjectGraph(filename: string) {
     openGraphOpen = false;
     try {
-      const response = await fetch(`/api/graph/${encodeURIComponent(filename)}`);
-      if (!response.ok) throw new Error(await response.text());
-      const json = await response.json();
+      const { json, revision } = await readProjectGraph(filename);
       const candidate = await prepareGraphCandidate(json);
       await replaceGraph(candidate, true);
-      documentName = removeExtension(filename);
-      currentFilePath = filename;
-      projectGraphFile = filename;
-      hasUnsavedChanges = false;
-      updateWindowTitle();
+      setDocument(removeExtension(filename), filename, new ProjectGraphDocument(filename, revision));
       await cookGraph().catch(err => console.warn('Graph execution failed:', err));
       setTimeout(() => dockviewContainerRef?.centerOnNodes?.(), 100);
     } catch (error) {
@@ -584,11 +601,7 @@
       const json = await loadGraphFromFile(file);
       const candidate = await prepareGraphCandidate(json);
       await replaceGraph(candidate, true);
-      documentName = removeExtension(file.name);
-      currentFilePath = file.name;
-      projectGraphFile = null;
-      hasUnsavedChanges = false;
-      updateWindowTitle();
+      setDocument(removeExtension(file.name), file.name, null);
       // The common way to hit this: opening one project's graph in another
       // project's Studio.
       await checkProjectMismatch(json);
@@ -612,33 +625,80 @@
     }
   }
 
-  async function handleSave() {
-    if (!graph) return;
+  /** Returns whether the graph was saved. */
+  async function handleSave(): Promise<boolean> {
+    if (!graph) return false;
+    if (!currentFilePath) return handleSaveAs();
+    if (projectDocument) return saveProjectDocument(projectDocument);
+    if (!await saveGraphWithPicker(graph, currentFilePath)) return false;
+    markSaved();
+    updateWindowTitle();
+    return true;
+  }
 
-    if (currentFilePath) {
-      if (projectGraphFile) {
-        // Served by the `cascade` CLI: write back to the project file itself
-        // rather than through a download picker. The server commits the file
-        // on every save, which is what File > Version History reads.
-        const response = await fetch(`/api/graph/${encodeURIComponent(projectGraphFile)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: serializeGraph(graph)
-        });
-        if (!response.ok) {
-          const detail = await response.text();
-          alert(`Failed to save ${projectGraphFile}: ${detail}`);
-          return;
-        }
-      } else {
-        const savedFilename = await saveGraphWithPicker(graph, currentFilePath);
-        if (!savedFilename) return;
+  /**
+   * Served by the `cascade` CLI: write back to the project file itself rather
+   * than through a download picker. The server commits the file on every save,
+   * which is what File > Version History reads.
+   *
+   * The unsaved flag is cleared as the graph is sent, not when the answer
+   * comes: an edit made in between sets it again and must keep it.
+   */
+  async function saveProjectDocument(document: ProjectGraphDocument): Promise<boolean> {
+    const undecided = () => saveConflict?.document === document && !saveConflict.settled;
+    if (undecided()) return false;
+    const isOpen = () => projectDocument === document;
+    try {
+      const result = await document.save(() => {
+        if (!graph || !isOpen()) return null;
+        const body = serializeGraph(graph);
+        markSaved(body);
+        return body;
+      });
+      if (result.status === 'saved') {
+        // Said once, not on every save: a broken git repository stays broken.
+        if (result.warning && result.warning !== saveWarning) alert(saveWarning = result.warning);
+        return true;
       }
-      hasUnsavedChanges = false;
-      updateWindowTitle();
-    } else {
-      // No file path - prompt for name
-      handleSaveAs();
+      if (result.status === 'conflict' && isOpen()) {
+        hasUnsavedChanges = true;
+        SaveConflictDialog ??= (await import('./editor/SaveConflictDialog.svelte')).default;
+        if (isOpen() && !undecided()) saveConflict = { document, deleted: !result.theirs, settled: false };
+      }
+    } catch (error) {
+      if (isOpen()) hasUnsavedChanges = true;
+      alert(`Failed to save ${document.file}: ${(error as Error).message}`);
+    }
+    return false;
+  }
+
+  let saveWarning = '';
+  /** The refused save the dialog asks about; `settled` once a choice went through. */
+  let saveConflict: { document: ProjectGraphDocument; deleted: boolean; settled: boolean } | null = null;
+
+  async function resolveSaveConflict(conflict: NonNullable<typeof saveConflict>, choice: 'theirs' | 'copy', copyName: string): Promise<{ copy: string; problem?: string }> {
+    const { document } = conflict;
+    const { saveProjectGraphCopy, takeTheirs } = await import('./editor/saveConflict');
+    const serialize = () => graph && projectDocument === document ? serializeGraph(graph) : null;
+    if (choice === 'theirs') {
+      // History goes too: undoing into my version would save it over theirs.
+      const outcome = await takeTheirs(document.file, copyName, serialize, (theirs, unchanged) => loadFromDisk(document, theirs, unchanged, true));
+      conflict.settled = !outcome.problem;
+      if (conflict.settled) void cookGraph().catch(err => console.warn('Graph execution failed:', err));
+      return outcome;
+    }
+    const body = serialize();
+    if (body === null) throw new Error('Another graph is open now.');
+    markSaved(body); // as in a save: an edit from here on sets it again
+    try {
+      const { file, revision } = await saveProjectGraphCopy(copyName, body);
+      if (projectDocument !== document) return { copy: file, problem: 'Another graph is open now.' };
+      setDocument(removeExtension(file), file, new ProjectGraphDocument(file, revision), isEdited());
+      conflict.settled = true;
+      return { copy: file };
+    } catch (error) {
+      if (projectDocument === document) hasUnsavedChanges = true;
+      throw error;
     }
   }
 
@@ -698,19 +758,15 @@
     }
   }
 
-  async function handleSaveAs() {
-    if (!graph) return;
+  async function handleSaveAs(): Promise<boolean> {
+    if (!graph) return false;
 
     const suggestedName = documentName === 'Untitled' ? 'my-project.cascade' : `${documentName}.cascade`;
     const savedFilename = await saveGraphWithPicker(graph, suggestedName);
-    if (!savedFilename) return;
+    if (!savedFilename) return false;
 
-    documentName = savedFilename.replace(/\.cascade$/, '');
-    currentFilePath = savedFilename;
-    projectGraphFile = null;
-
-    hasUnsavedChanges = false;
-    updateWindowTitle();
+    setDocument(savedFilename.replace(/\.cascade$/, ''), savedFilename, null);
+    return true;
   }
 
   function handleDuplicate() {
@@ -727,13 +783,10 @@
       node.position.y += 50;
     });
     
-    const original = graph;
+    const original = graph, unsaved = isEdited();
     graph = newGraph;
     void tick().then(() => original.closeTextures());
-    documentName = documentName + ' Copy';
-    currentFilePath = null;
-    projectGraphFile = null;
-    updateWindowTitle();
+    setDocument(documentName + ' Copy', null, null, unsaved);
     
     // Execute all nodes to initialize them
     newGraph.nodes.forEach(node => {
@@ -758,7 +811,7 @@
 
   function updateWindowTitle() {
     if (typeof document !== 'undefined') {
-      const dirtyIndicator = hasUnsavedChanges ? ' *' : '';
+      const dirtyIndicator = hasUnsavedChanges || $canvasEdit ? ' *' : '';
 
       /**
        * The project's name comes first, because that is what a tab is being
@@ -807,27 +860,13 @@
     cookGraph().catch(err => console.warn('Graph execution failed:', err));
   }
 
-  /**
-   * Handle undo action
-   */
-  async function handleUndo() {
-    if (!graph) return;
-    const snapshot = popUndo(graph, selectedNode?.id || null, selectedAnnotation);
-    if (snapshot) {
-      await restoreFromSnapshot(snapshot);
-    }
+  async function stepHistory(pop: typeof popUndo) {
+    const snapshot = graph && pop(graph, selectedNode?.id || null, selectedAnnotation);
+    if (!snapshot) return;
+    await restoreFromSnapshot(snapshot);
   }
-
-  /**
-   * Handle redo action
-   */
-  async function handleRedo() {
-    if (!graph) return;
-    const snapshot = popRedo(graph, selectedNode?.id || null, selectedAnnotation);
-    if (snapshot) {
-      await restoreFromSnapshot(snapshot);
-    }
-  }
+  const handleUndo = () => stepHistory(popUndo);
+  const handleRedo = () => stepHistory(popRedo);
 
   /**
    * Record current state to history (called before edits)
@@ -845,9 +884,7 @@
   }
 
   // Update window title when unsaved changes state changes
-  $: if (typeof hasUnsavedChanges !== 'undefined') {
-    updateWindowTitle();
-  }
+  $: hasUnsavedChanges, $canvasEdit, updateWindowTitle();
 
   /**
    * Cook the whole graph, repeatedly, until it stops producing anything new.
@@ -918,7 +955,7 @@
    * Returns null when the app isn't served by the CLI or when the project has
    * no unambiguous default; startup then falls through to the bundled graph.
    */
-  async function loadProjectGraph(): Promise<{ filename: string; json: any } | null> {
+  async function loadProjectGraph(): Promise<({ filename: string } & ProjectGraph) | null> {
     try {
       const listing = await fetch('/api/graph');
       if (!listing.ok) return null;
@@ -939,9 +976,7 @@
       const filename = requested && listed.includes(requested) ? requested : (derivative?.graph ?? defaultFile);
       if (!filename) return null;
 
-      const response = await fetch(`/api/graph/${encodeURIComponent(filename)}`);
-      if (!response.ok) return null;
-      return { filename, json: await response.json() };
+      return { filename, ...await readProjectGraph(filename) };
     } catch (err) {
       console.warn('[Startup] No project graph available from the server:', err);
       return null;
@@ -1026,33 +1061,68 @@
    * so and leaves the document alone, which is the same rule the build watcher
    * follows.
    */
-  let documentReloadInFlight = false;
+  let reloading = false;
+  let reloadWanted = false;
 
-  async function reloadDocumentFromDisk(file: string): Promise<void> {
-    if (documentReloadInFlight || !graph) return;
-    documentReloadInFlight = true;
+  async function reloadDocumentFromDisk(): Promise<void> {
+    reloadWanted = true;
+    if (reloading) return;
+    reloading = true;
     try {
-      const response = await fetch(`/api/graph/${encodeURIComponent(file)}`, { cache: 'no-store' });
-      if (!response.ok) return;
-      const json = await response.json();
-      const incoming = documentFingerprint(json);
-      if (incoming === documentFingerprint(JSON.parse(serializeGraph(graph)))) return;
-      if (hasUnsavedChanges) {
-        console.warn(`[graph watch] ${file} changed on disk and this document has unsaved changes — not reloading. Save or discard to pick the new version up.`);
-        return;
+      // Again when it changed during the reload: agents write several edits in a row.
+      while (reloadWanted) {
+        reloadWanted = false;
+        await reloadOnce();
       }
-      const candidate = await prepareGraphCandidate(json);
-      await replaceGraph(candidate);
-      hasUnsavedChanges = false;
-      updateWindowTitle();
-      await checkProjectMismatch(json);
-      await cookGraph().catch(err => console.warn('Graph execution failed:', err));
-      console.log(`[graph watch] reloaded ${file} from disk`);
     } catch (error) {
-      console.warn('[graph watch] could not reload the document:', error);
+      console.warn('[graph watch] reload failed:', error);
     } finally {
-      documentReloadInFlight = false;
+      reloading = false;
     }
+  }
+
+  async function reloadOnce(): Promise<void> {
+    const document = projectDocument;
+    const theirs = await document?.readChange();
+    if (!document || !theirs || !graph || projectDocument !== document) return;
+    if (documentFingerprint(theirs.json) === documentFingerprint(JSON.parse(serializeGraph(graph)))) {
+      document.revision = theirs.revision;
+      return;
+    }
+    if (isEdited()) {
+      console.warn(`[graph watch] ${document.file} changed on disk; not reloading over unsaved changes.`);
+      return;
+    }
+    const open = graph;
+    if (!await loadFromDisk(document, theirs, () => projectDocument === document && graph === open && !isEdited() && !document.saving)) return;
+    await cookGraph().catch(err => console.warn('Graph execution failed:', err));
+    console.log(`[graph watch] reloaded ${document.file} from disk`);
+  }
+
+  /**
+   * Replace the open graph with what is on disk, unless `mayReplace` says no
+   * once it is ready: preparing takes time, and an edit or a save can start in it.
+   */
+  async function loadFromDisk(document: ProjectGraphDocument, theirs: ProjectGraph, mayReplace: () => boolean, resetHistory = false): Promise<boolean> {
+    const candidate = await prepareGraphCandidate(theirs.json);
+    if (!mayReplace()) {
+      destroyGraph(candidate);
+      return false;
+    }
+    const before = { revision: document.revision, unsaved: isEdited() };
+    const replaced = replaceGraph(candidate, resetHistory);
+    // The graph is swapped by now, so its revision and flag change in the same step.
+    document.revision = theirs.revision;
+    markSaved();
+    try {
+      await replaced;
+    } catch (error) {
+      document.revision = before.revision;
+      hasUnsavedChanges = before.unsaved;
+      throw error;
+    }
+    await checkProjectMismatch(theirs.json);
+    return true;
   }
 
   /**
@@ -1067,7 +1137,8 @@
   async function checkProjectMismatch(document: unknown): Promise<void> {
     projectMismatch = null;
     try {
-      const [nodesResponse, graphResponse] = await Promise.all([
+      const [{ launchHint, missingProjectModules }, nodesResponse, graphResponse] = await Promise.all([
+        import('./editor/projectMismatch'), // rarely has something to say: not on first paint
         fetch(withDerivative('/api/nodes')),
         fetch('/api/graph'),
       ]);
@@ -1076,7 +1147,7 @@
       const missing = missingProjectModules(document, available);
       if (!missing.length) return;
       const root = graphResponse.ok ? ((await graphResponse.json())?.root ?? '') : '';
-      projectMismatch = { missing, root };
+      projectMismatch = { missing, root, hint: launchHint('') };
     } catch {
       // No server, or one too old to have /api/nodes. Nothing the reader can
       // act on, so stay quiet rather than guess.
@@ -1091,13 +1162,10 @@
    */
   async function handleRestoreVersion(event: CustomEvent<{ json: any; version: { shortSha: string } }>) {
     const { json, version } = event.detail;
-    const restoredFile = projectGraphFile;
     const candidate = await prepareGraphCandidate(json);
     await replaceGraph(candidate, true);
     versionHistoryOpen = false;
     // Still the same project file — saving writes the restored graph forward.
-    projectGraphFile = restoredFile;
-    currentFilePath = restoredFile;
     hasUnsavedChanges = true;
     updateWindowTitle();
 
@@ -1110,7 +1178,7 @@
     // the engine already computes.
     cookGraph().catch(err => console.warn('Graph execution failed:', err));
 
-    console.log(`[Version] Restored ${restoredFile} at ${version.shortSha} — unsaved until you save`);
+    console.log(`[Version] Restored ${projectGraphFile} at ${version.shortSha} — unsaved until you save`);
   }
 
   /**
@@ -1233,7 +1301,7 @@
     // reloads just the graph rather than the whole app.
     const unsubGraphDocument = watchGraphDocument({
       getFile: () => projectGraphFile,
-      onChanged: (file) => reloadDocumentFromDisk(file),
+      onChanged: reloadDocumentFromDisk,
     });
 
     // What the agent console needs to know before it hands a prompt over: which
@@ -1241,11 +1309,9 @@
     // the agent's rewrite would silently destroy, and how to save them first.
     const unsubDocumentBridge = registerStudioDocumentBridge({
       file: () => projectGraphFile,
-      isDirty: () => hasUnsavedChanges,
-      save: async () => {
-        await handleSave();
-        return !hasUnsavedChanges;
-      },
+      // A save under way can still be refused, so it does not count as clean yet.
+      isDirty: () => isEdited() || !!projectDocument?.saving,
+      save: handleSave,
     });
 
     const unsubBuild = watchBuild(() => { buildIsStale = true; });
@@ -1263,9 +1329,6 @@
     if (!graph) {
       try {
         let json: any;
-        let nextDocumentName = 'Untitled';
-        let nextFilePath: string | null = null;
-        let nextProjectGraphFile: string | null = null;
 
         // Served by the `cascade` CLI: open the project's own graph. The
         // server resolves which one — the file named on the command line
@@ -1275,9 +1338,6 @@
         if (projectGraph) {
           console.log('[Startup] Loading project graph from server:', projectGraph.filename);
           json = projectGraph.json;
-          nextFilePath = projectGraph.filename;
-          nextDocumentName = projectGraph.filename;
-          nextProjectGraphFile = projectGraph.filename;
         }
 
         // Fall back to default graph
@@ -1291,11 +1351,8 @@
 
         const candidate = await prepareGraphCandidate(json);
         await replaceGraph(candidate);
-        documentName = nextDocumentName;
-        currentFilePath = nextFilePath;
-        projectGraphFile = nextProjectGraphFile;
-        hasUnsavedChanges = false;
-        updateWindowTitle();
+        const file = projectGraph?.filename ?? null;
+        setDocument(file ?? 'Untitled', file, projectGraph && new ProjectGraphDocument(projectGraph.filename, projectGraph.revision));
         await checkProjectMismatch(json);
         if (projectGraphFile) {
           try {
@@ -1329,10 +1386,7 @@
         // Fallback: create empty graph
         const adapter = GraphEditorAdapter.create();
         graph = adapter.getGraph();
-        documentName = 'Untitled';
-        currentFilePath = null;
-        projectGraphFile = null;
-        updateWindowTitle();
+        setDocument('Untitled', null, null, hasUnsavedChanges);
       }
     }
     isGraphLoading = false;
@@ -1355,6 +1409,7 @@
       if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA' && !target.isContentEditable) {
         e.preventDefault();
         colorPaletteOpen = !colorPaletteOpen;
+        void loadColorPalette();
         return;
       }
     }
@@ -1696,7 +1751,7 @@
           : ''}), so they cannot cook here. This server serves
         {projectMismatch.root || 'another project'}. Launch the graph's own project from the CLI:
       </span>
-      <code>{launchHint('')}</code>
+      <code>{projectMismatch.hint}</code>
       <button on:click={() => (projectMismatch = null)}>Dismiss</button>
     </div>
   {/if}
@@ -1789,12 +1844,15 @@
     />
   {/if}
 
-  <ColorPalette
-    open={colorPaletteOpen}
-    selectionCount={selectedNodesOf(graph, $selectedNodeIds, selectedNode).length}
-    on:choose={(e) => { applyNodeColor(e.detail); colorPaletteOpen = false; }}
-    on:close={() => (colorPaletteOpen = false)}
-  />
+  {#if ColorPalette}
+    <svelte:component
+      this={ColorPalette}
+      open={colorPaletteOpen}
+      selectionCount={selectedNodesOf(graph, $selectedNodeIds, selectedNode).length}
+      on:choose={(e: CustomEvent<string | null>) => { applyNodeColor(e.detail); colorPaletteOpen = false; }}
+      on:close={() => (colorPaletteOpen = false)}
+    />
+  {/if}
 
   {#if OpenGraphDialog}
     <svelte:component
@@ -1805,6 +1863,19 @@
       on:local={() => { openGraphOpen = false; handleOpenProject(); }}
       on:close={() => openGraphOpen = false}
     />
+  {/if}
+
+  {#if saveConflict}
+    {#key saveConflict}
+      {@const conflict = saveConflict}
+      <svelte:component
+        this={SaveConflictDialog}
+        file={conflict.document.file}
+        deleted={conflict.deleted}
+        choose={(choice: 'theirs' | 'copy', copyName: string) => resolveSaveConflict(conflict, choice, copyName)}
+        on:close={() => (saveConflict = null)}
+      />
+    {/key}
   {/if}
 
   {#if VersionHistoryDialog}

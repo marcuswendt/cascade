@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeFileAtomic, writeFileAtomicSync } from '../server/src/atomicWrite';
+import { revisionOf } from '../server/src/graphSave';
 import { ProjectRoot } from '../server/src/project';
 
 const roots: string[] = [];
@@ -41,7 +42,7 @@ describe('saving a symlinked graph writes through the link', () => {
 
   it("Studio's graph save (ProjectRoot.writeGraph) keeps the link", async () => {
     const { root, target, link } = linkedProject();
-    await new ProjectRoot(root).writeGraph(path.basename(link), '{"seed":3}\n');
+    await new ProjectRoot(root).writeGraph(path.basename(link), '{"seed":3}\n', revisionOf(fs.readFileSync(target, 'utf8')));
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(target, 'utf8')).toBe('{"seed":3}\n');
   });

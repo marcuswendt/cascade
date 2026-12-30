@@ -25,6 +25,18 @@ export function documentFingerprint(json: unknown): string {
   return canonical(strippedMetadata(json));
 }
 
+/**
+ * What only an author changes: which nodes and annotations there are, where,
+ * and how they are marked. Cooking an untouched graph adds wires, inputs and
+ * props to its document as modules declare their ports, so `documentFingerprint`
+ * cannot tell an edit from a cook; those edits set the unsaved flag themselves.
+ */
+export function authoredFingerprint(json: any): string {
+  const keys = 'id,module,type,position,parent,comment,captionSide,color,bypass,cook,promotions,content'.split(',');
+  const authored = (element: any) => canonical(keys.map((key) => element[key]));
+  return [...(json.nodes ?? []), ...(json.annotations ?? [])].map(authored).sort().join('\n');
+}
+
 function strippedMetadata(json: unknown): unknown {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return json;
   const record = json as Record<string, unknown>;

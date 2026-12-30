@@ -18,7 +18,6 @@
   import CanvasGrid from './canvas/CanvasGrid.svelte';
   import RefusalNote from './canvas/RefusalNote.svelte';
   import { isFileDrag } from './dragKind';
-  import NodeContextMenu from './NodeContextMenu.svelte';
   import { countLabel, type NodeContextMenuItem } from './nodeContextMenu';
 
   const dispatch = createEventDispatcher();
@@ -3341,15 +3340,19 @@
 
 <!--
   Node right-click menu. Position-fixed, so it lives outside the transformed
-  canvas content and its coordinates stay in viewport space.
+  canvas content and its coordinates stay in viewport space. Loaded on the first
+  right-click.
 -->
 {#if nodeMenu}
-  <NodeContextMenu
-    x={nodeMenu.x}
-    y={nodeMenu.y}
-    items={nodeMenu.items}
-    on:close={closeNodeMenu}
-  />
+  {#await import('./NodeContextMenu.svelte') then menu}
+    <svelte:component
+      this={menu.default}
+      x={nodeMenu.x}
+      y={nodeMenu.y}
+      items={nodeMenu.items}
+      on:close={closeNodeMenu}
+    />
+  {/await}
 {/if}
 
 

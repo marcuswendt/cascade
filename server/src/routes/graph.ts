@@ -10,9 +10,14 @@ import type { ProjectRoot } from '../project.js';
 import { PathSafetyError } from '../pathSafety.js';
 import { formatCompactJSON } from '@cascade/contracts';
 import { writeFileAtomic } from '../atomicWrite.js';
+import { GraphConflictError, revisionOf } from '../graphSave.js';
 import { autoCommit, listFileVersions, isFileDirty, readFileAtVersion } from '../git.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+
+// Headers, not a digest made in the page: crypto.subtle is missing on plain-http tailnet addresses.
+const REVISION_HEADER = 'X-Cascade-Revision';
+const BASE_HEADER = 'X-Cascade-Base-Revision';
 
 function handleError(res: import('express').Response, err: unknown) {
   if (err instanceof PathSafetyError) {
@@ -50,26 +55,44 @@ export function createGraphRouter(project: ProjectRoot): Router {
   router.get('/:filename', async (req, res) => {
     try {
       const content = await project.readGraph(req.params.filename);
-      res.type('application/json').send(content);
+      res.set(REVISION_HEADER, revisionOf(content)).type('application/json').send(content);
     } catch (err) {
       handleError(res, err);
     }
   });
 
+  // A save names the revision it was made from. One that names none comes from
+  // a tab opened before Studio did this: it may create a file, but it cannot
+  // know whether it would overwrite someone, so it never replaces one.
   router.put('/:filename', async (req, res) => {
+    const base = req.get(BASE_HEADER) || null;
     try {
       const graphData = req.body;
       graphData.metadata = graphData.metadata || {};
       graphData.metadata.modified = new Date().toISOString();
       const compact = formatCompactJSON(JSON.stringify(graphData, null, 2), 2);
-      await project.writeGraph(req.params.filename, compact);
-      const { committed, sha } = await autoCommit(
-        project.root,
-        saveCommitMessage(req.params.filename),
-        [req.params.filename]
-      );
-      res.json({ ok: true, committed, sha });
+      const { revision } = await project.writeGraph(req.params.filename, compact, base);
+      try {
+        const { committed, sha } = await autoCommit(
+          project.root,
+          saveCommitMessage(req.params.filename),
+          [req.params.filename]
+        );
+        res.json({ ok: true, revision, committed, sha });
+      } catch (err) {
+        // The file is saved. An error here would leave Studio on the old
+        // revision, and its next save would conflict with this one.
+        console.error('[graph route] saved but not committed:', err);
+        res.json({ ok: true, revision, committed: false, warning: `Saved, but not added to the version history: ${err instanceof Error ? err.message : err}` });
+      }
     } catch (err) {
+      if (err instanceof GraphConflictError) {
+        const name = req.params.filename;
+        res.status(409).json({ error: base
+          ? `${name} changed on disk since it was opened; nothing was written.`
+          : `${name} already exists, and this Studio tab cannot tell whether it changed; nothing was written. Use File > Save As to keep your work, then reload the tab.` });
+        return;
+      }
       handleError(res, err);
     }
   });

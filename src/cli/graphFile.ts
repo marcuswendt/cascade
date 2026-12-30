@@ -26,7 +26,7 @@ import {
   type GraphEditOperation,
 } from '../../packages/runtime/src/edit/index.js';
 import { formatCompactJSON } from '../../packages/contracts/src/documentFormat.js';
-import { writeFileAtomic } from '../../server/src/atomicWrite.js';
+import { GraphConflictError, revisionOf, saveGraphFile } from '../../server/src/graphSave.js';
 import { builtinModuleIds, diagnoseGraph, moduleDefinitions } from './projectRuntime.js';
 import { nearest } from './nearest.js';
 import { mergeLines } from './lineMerge.js';
@@ -149,9 +149,9 @@ export class GraphFile {
     };
     await fs.mkdir(path.dirname(resolved), { recursive: true });
     try {
-      await fs.writeFile(resolved, serializeGraph(document, STYLES[1]!), { flag: 'wx' });
+      await saveGraphFile(resolved, serializeGraph(document, STYLES[1]!), { base: null });
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new GraphEditError(`${resolved} already exists`);
+      if (error instanceof GraphConflictError) throw new GraphEditError(`${resolved} already exists`);
       throw error;
     }
     return resolved;
@@ -210,7 +210,7 @@ export class GraphFile {
         const warning = layoutWarning(original.layoutScore(), this.editor.layoutScore(), path.relative(process.cwd(), this.file));
         if (warning) this.warnings.push(warning);
       }
-      if (!options.dryRun) await this.writeAtomically(text);
+      if (!options.dryRun) await saveGraphFile(this.file, text, { base: revisionOf(this.original) });
     }
     return { results: this.results, warnings: [...new Set(this.warnings)], changed };
   }
@@ -221,15 +221,6 @@ export class GraphFile {
     const before = serializeGraph(JSON.parse(this.original), this.mode.style).split('\n');
     const merged = mergeLines(this.original.split('\n'), before, text.split('\n'));
     return merged ? merged.join('\n') : text;
-  }
-
-  private async writeAtomically(text: string): Promise<void> {
-    const current = await fs.readFile(this.file, 'utf8');
-    if (current !== this.original) {
-      throw new GraphEditError(`${this.file} changed on disk while it was being edited; nothing was written. Run the command again.`);
-    }
-    const { mode } = await fs.stat(this.file);
-    await writeFileAtomic(this.file, text, { mode });
   }
 
   private async loadDefinitions(ids: readonly string[]): Promise<void> {
