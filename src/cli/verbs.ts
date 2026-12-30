@@ -447,7 +447,8 @@ export const VERBS: readonly Verb[] = [
     }],
   },
   {
-    ...graphVerb, name: 'edit', usage: '<graph> <operations.json | ->      apply a batch, all or nothing', summary: 'Apply a batch of operations, all or nothing',
+    ...graphVerb, name: 'edit', usage: '<graph> [operations.json | -] [--look <id>[,<id>]]      apply a batch, all or nothing; --look cooks those nodes onto one small JPEG', summary: 'Apply a batch of operations, all or nothing',
+    options: { look: 'value' },
     mcp: [{
       name: 'edit',
       description: 'Apply several operations at once, all or nothing. Each is { "op": "node.add" | "node.remove" | "node.move" | "node.color" | "node.caption" | "annotation.add" | "annotation.set" | "annotation.remove" | "connect" | "disconnect" | "set" | "subnet.create" | "subnet.move" | "subnet.dissolve" | "layout", ... } with the fields of the matching tool (node.add takes `module` and `in`).',

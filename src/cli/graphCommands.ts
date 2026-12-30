@@ -59,6 +59,11 @@ export async function runGraphCommand(args: readonly string[], options: { json: 
   const twoWords = command === 'node' || command === 'subnet' || command === 'annotation';
   const [file, ...operands] = twoWords ? rest.slice(1) : rest;
   const graphFile = required(file, `cascade ${command} <graph> ...`);
+  if (command === 'edit' && parsed.values.look !== undefined) {
+    if (parsed.flags.has('dry-run')) throw new Error('--look cooks the saved graph, so it does not go with --dry-run');
+    const { runEditLook } = await import('./editLook.js');
+    return runEditLook(graphFile, operands[0] ? await readOperations(operands[0]) : undefined, parsed.values.look, options.json);
+  }
   const operations = command === 'edit'
     ? await readOperations(required(operands[0], 'cascade edit <graph> <operations.json | ->'))
     : [operationFor(twoWords ? `${command} ${rest[0]}` : command!, operands, parsed)];

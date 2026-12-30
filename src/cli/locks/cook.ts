@@ -118,7 +118,7 @@ export async function cookCells(
   document: any,
   nodeId: string,
   options: CookOptions = {},
-): Promise<{ cook(set: Record<string, unknown>): Promise<CookResult>; close(): Promise<void> }> {
+): Promise<{ cook(set: Record<string, unknown>, target?: string): Promise<CookResult>; failedNode(): string | undefined; close(): Promise<void> }> {
   const host = installCookHost(graphFile, document, options);
   await host.ready;
   let open: OpenProjectGraph | undefined;
@@ -130,14 +130,16 @@ export async function cookCells(
     return open;
   };
   return {
-    async cook(set) {
+    /** `target`: cook this node instead of `nodeId`, in the same runtime. */
+    async cook(set, target = nodeId) {
       const started = performance.now();
       let graph = open;
       if (!graph || !(await graph.setProps(set))) graph = await opened(set);
-      const { outputs } = await graph.cook(nodeId || undefined, { reuse: true, ...(options.frame === undefined ? {} : { frame: options.frame }) });
+      const { outputs } = await graph.cook(target || undefined, { reuse: true, ...(options.frame === undefined ? {} : { frame: options.frame }) });
       cooked = true;
-      return finish(host, outputs, nodeId, started, options, false);
+      return finish(host, outputs, target, started, options, false);
     },
+    failedNode: () => host.trace.unfinished(),
     async close() {
       try {
         await open?.dispose();

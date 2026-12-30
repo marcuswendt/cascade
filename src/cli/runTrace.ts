@@ -120,6 +120,7 @@ export class RunTrace {
     return graph.subscribe((event) => {
       if (event.type === 'run:start') {
         this.runs.push({ runId: event.runId, frame: graph.getFrame(), nodes: [] });
+        this.cooking.clear();
         this.runStarted = performance.now();
       } else if (event.type === 'run:complete') {
         const run = this.runs[this.runs.length - 1];
@@ -144,6 +145,11 @@ export class RunTrace {
   }
 
   private runStarted: number | null = null;
+
+  /** The node the latest run started and never completed: after a failed serial run, the one that failed. */
+  unfinished(): string | undefined {
+    return [...this.cooking.keys()].pop();
+  }
 
   /**
    * The latest run's whole frame took `frameMs`, its outputs saved: what is

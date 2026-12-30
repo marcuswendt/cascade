@@ -35,6 +35,7 @@ Everything an agent needs to build or change a `.cascade` graph without hand-edi
 | `cascade subnet move <graph> <node>... --to <subnet\|root>` | Move sibling nodes into a subnet or out to the top level, rewiring at each boundary. |
 | `cascade subnet dissolve <graph> <subnet>` | Lift the nodes back out and remove the subnet. The inverse of `create`. |
 | `cascade edit <graph> <operations.json \| ->` | A batch, all or nothing. Each operation is the JSON below. |
+| `cascade edit <graph> [operations.json \| -] --look <id>[,<id>]` | The same batch, then cook only those nodes and write their images on one labelled JPEG of at most 40 KB (`.cascade/looks/<graph>.jpg`). Prints at most 5 lines. Without operations it only cooks and looks. |
 
 Every edit takes `--dry-run` (check, write nothing) and `--json`.
 

@@ -171,7 +171,7 @@ export class GraphFile {
   }
 
   /** Apply a batch. All or nothing: a failing operation leaves the file untouched. */
-  async applyAll(operations: readonly GraphEditOperation[], options: { dryRun?: boolean } = {}): Promise<EditOutcome> {
+  async applyAll(operations: readonly GraphEditOperation[], options: { dryRun?: boolean; requireNodes?: readonly string[] } = {}): Promise<EditOutcome> {
     for (const [index, operation] of operations.entries()) {
       try {
         await this.apply(operation);
@@ -180,7 +180,18 @@ export class GraphFile {
         throw new GraphEditError(operations.length > 1 ? `Operation ${index + 1} (${operation.op}): ${message}` : message);
       }
     }
+    if (options.requireNodes) this.requireNodes(options.requireNodes);
     return this.save(options);
+  }
+
+  /** Refuse node ids the (edited) graph does not have. */
+  requireNodes(ids: readonly string[]): void {
+    const known = this.document.nodes.map((node) => String(node.id));
+    for (const id of ids) {
+      if (known.includes(id)) continue;
+      const near = nearest(id, known, 3);
+      throw new GraphEditError(`No node "${id}" in ${path.basename(this.file)}${near.length ? `. Did you mean ${near.join(', ')}?` : ''}`);
+    }
   }
 
   /**
