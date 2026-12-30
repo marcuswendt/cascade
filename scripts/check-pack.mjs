@@ -40,7 +40,7 @@ const ALLOWED_UNLISTED = new Map([
 ]);
 
 /** What cascadeRuntimePlugin (server/src/compile.ts) resolves for shipped runtime .ts. */
-const COMPILE_RESOLVED = /^(?:cascade\/(?:io|image|gpu|shell|net|config|stage|contracts)|@cascade\/contracts)$/;
+const COMPILE_RESOLVED = /^(?:cascade\/(?:io|image|gpu|piece|shell|net|config|stage|contracts)|@cascade\/contracts)$/;
 
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const declared = new Set([

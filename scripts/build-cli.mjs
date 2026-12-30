@@ -119,6 +119,7 @@ execFileSync(
     'server/src/runtime/image.ts',
     'server/src/runtime/net.ts',
     'server/src/runtime/gpu.ts',
+    'server/src/runtime/piece.ts',
     '--declaration',
     '--emitDeclarationOnly',
     '--outDir', resolve(DIST),
@@ -131,7 +132,7 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
-for (const shim of ['io', 'image', 'net', 'gpu']) {
+for (const shim of ['io', 'image', 'net', 'gpu', 'piece']) {
   await build({
     entryPoints: [`server/src/runtime/${shim}.ts`],
     outfile: resolve(DIST, `${shim}.js`),

@@ -37,7 +37,7 @@ function cascadeRuntimePlugin(project: ProjectRoot): esbuild.Plugin {
     name: 'cascade-runtime',
     setup(build) {
       // `cascade/gpu` too: a project's older installed copy would read every picture back.
-      build.onResolve({ filter: /^cascade\/(?:io|image|gpu|shell|net|config|stage)$/ }, (args) => ({
+      build.onResolve({ filter: /^cascade\/(?:io|image|gpu|piece|shell|net|config|stage)$/ }, (args) => ({
         path: args.path,
         namespace: 'cascade-runtime',
       }));
@@ -148,6 +148,20 @@ function toResult(result: esbuild.BuildResult): CompileResult {
 
 async function compileEntry(project: ProjectRoot, entryPath: string): Promise<CompileResult> {
   return toResult(await esbuild.build({ ...commonOptions(project), entryPoints: [entryPath] }));
+}
+
+/** The same bundle with its source map, and errors that name file and line: what `cascade piece` loads a piece file with. */
+export async function compileWithMap(project: ProjectRoot, entry: string): Promise<{ code: string; map: string }> {
+  try {
+    const { outputFiles = [] } = await esbuild.build({ ...commonOptions(project), absWorkingDir: project.root, entryPoints: [entry], sourcemap: "external", outfile: path.join(project.root, "piece-bundle.js") });
+    const text = (end: string) => outputFiles.find((file) => file.path.endsWith(end))?.text ?? "";
+    return { code: text(".js"), map: text(".map") };
+  } catch (error) {
+    const first = (error as esbuild.BuildFailure).errors?.[0];
+    if (!first) throw error;
+    const at = first.location;
+    throw new Error(at ? `${at.file}:${at.line}: ${first.text} | ${at.lineText.trim()}` : first.text);
+  }
 }
 
 function configRuntimeSource(settings: Readonly<Record<string, unknown>>): string {

@@ -112,6 +112,11 @@ const HANDLERS: Record<Handler, (args: string[], help: boolean) => Promise<void>
     if (help) console.log(`Usage: ${LOOK_USAGE}`);
     else await reported(1, () => runLookCommand(args.slice(1)))();
   },
+  async piece(args, help) {
+    const { runPieceCommand, PIECE_USAGE } = await import('./piece.js');
+    if (help) console.log(PIECE_USAGE);
+    else await reported(1, () => runPieceCommand(args.slice(1)))();
+  },
   async doctor(args, help) {
     const { runDoctorCommand, DOCTOR_USAGE } = await import('./doctorCommand.js');
     if (help) console.log(`Usage: ${DOCTOR_USAGE}`);

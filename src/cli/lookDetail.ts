@@ -1,5 +1,5 @@
 /**
- * The one sheet `cascade edit --look` prints: every looked-at picture whole, a
+ * The one sheet `cascade piece` prints: every looked-at picture whole, a
  * 1:1 crop of the last one, and `ref.png` from the graph's folder when there is
  * one, so judging the composition, the marks and the match takes one image.
  */
@@ -47,7 +47,8 @@ export async function detailBox(file: string, size: { width: number; height: num
   return { left: best.left, top: best.top, width, height };
 }
 
-export async function writeDetailSheet(whole: readonly SheetTile[], reference: string, out: string): Promise<{ file: string; size: [number, number]; bytes: number }> {
+/** `centre`: cut the crop around this pixel of the last picture instead of its busiest part. */
+export async function writeDetailSheet(whole: readonly SheetTile[], reference: string, out: string, centre?: readonly [number, number]): Promise<{ file: string; size: [number, number]; bytes: number }> {
   const { default: sharp } = await import('sharp');
   const sizeOf = async (file: string) => {
     const { width = 1, height = 1 } = await sharp(file, { limitInputPixels: false }).metadata();
@@ -74,7 +75,12 @@ export async function writeDetailSheet(whole: readonly SheetTile[], reference: s
       const tiles = [...whole];
       // Cut at the cell's own size, so the sheet draws it pixel for pixel. A picture already shown at full size needs no crop.
       if (mainSize.width > cell) {
-        const box = await detailBox(main, { width: cell, height: Math.max(1, Math.round(cell * Math.min(tallest, 1.25))) });
+        const size = { width: cell, height: Math.max(1, Math.round(cell * Math.min(tallest, 1.25))) };
+        const within = (at: number, length: number, full: number) => Math.max(0, Math.min(full - length, Math.round(at - length / 2)));
+        const height = Math.min(size.height, mainSize.height);
+        const box = centre
+          ? { left: within(centre[0], cell, mainSize.width), top: within(centre[1], height, mainSize.height), width: cell, height }
+          : await detailBox(main, size);
         const crop = path.join(scratch, 'detail.png');
         await sharp(main, { limitInputPixels: false }).extract(box).png().toFile(crop);
         tiles.push({ file: crop, label: `detail 1:1 at ${box.left},${box.top}` });

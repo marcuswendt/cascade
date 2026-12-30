@@ -127,6 +127,10 @@
       "types": "./dist/image.d.ts",
       "default": "./dist/image.js"
     },
+    "./piece": {
+      "types": "./dist/piece.d.ts",
+      "default": "./dist/piece.js"
+    },
     "./gpu": {
       "types": "./dist/gpu.d.ts",
       "default": "./dist/gpu.js"
