@@ -15,6 +15,7 @@ import { rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { rgbToFilm } from '../../packages/runtime/src/builtins/video/colour.js';
 import { writeTargetOf } from '../../server/src/atomicWrite.js';
 import type { FrameSpec } from './frames.js';
 
@@ -183,7 +184,7 @@ export async function encodeSequence(options: {
       '-start_number', String(frames[0]),
       '-i', pattern,
       '-frames:v', String(frames.length),
-      '-vf', size,
+      '-vf', `${size},${rgbToFilm(pixelFormat)}`,
       ...codecArgs,
       '-r', String(options.fps),
       temporary,
