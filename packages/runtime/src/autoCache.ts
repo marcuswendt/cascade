@@ -155,6 +155,7 @@ export class AutoWriter {
       await this.store.write(write.id, write.info.key, {
         value: { outputs: write.outputs },
         protect: false,
+        cone: write.info.cone,
         manifest: {
           format: "cascade.cache",
           version: 1,

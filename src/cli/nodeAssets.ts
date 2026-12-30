@@ -28,6 +28,7 @@ import type { AssetCapability, AssetRef } from '../../packages/contracts/src/ind
 import type { ProjectRoot } from '../../server/src/project.js';
 import { createIoBridge, settleProjectImages } from './headlessIo.js';
 import { resolveCairnAddress, type RunCairn } from './cairnAssets.js';
+import { noteRead, noteUntracked } from './fileReads.js';
 import { createImageCodec } from './imageCodec.js';
 import { solidKernel } from '../nodes/geo/manifoldKernel.js';
 
@@ -82,6 +83,7 @@ function createAssets(project: ProjectRoot, io: ReturnType<typeof createIoBridge
         `^${base.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`,
         'i',
       );
+      noteRead('list', folder);
       const entries = await fs.readdir(folder, { withFileTypes: true });
       return entries
         .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && !entry.name.endsWith('.partial') && match.test(entry.name))
@@ -96,6 +98,7 @@ function createAssets(project: ProjectRoot, io: ReturnType<typeof createIoBridge
     // the node reads that copy by its project-relative path. No `reads` entry
     // is needed and no new path rule is opened.
     async resolve(address) {
+      noteUntracked('a Cairn address, which can point at a newer version');
       const found = await resolveCairnAddress(address, options.runCairn);
       const ext = path.extname(found.source);
       const name = assetFileName(`${path.basename(found.source, ext)}-v${found.version}${ext}`);
@@ -107,6 +110,7 @@ function createAssets(project: ProjectRoot, io: ReturnType<typeof createIoBridge
       // A URL is read as a file, so an image still being written behind is waited for.
       await settleProjectImages(project);
       const full = project.resolveMedia(String(ref.path).replace(/^\.?\//, ''));
+      noteRead('content', full);
       return { value: pathToFileURL(full).href, release: () => {} };
     },
   };

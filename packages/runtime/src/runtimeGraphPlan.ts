@@ -186,6 +186,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       const written = await this.host.cache!.write(node.id, info.key, {
         value: pending.get("value"),
         protect,
+        cone: info.cone,
         manifest: {
           format: "cascade.cache",
           version: 1,

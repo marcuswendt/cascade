@@ -6,6 +6,7 @@
  *
  *   manifest.json   format cascade.cache v1: key, input files and hashes, modules, cost, parents
  *   value.json      the cached value; a file it refers to is a path under `files/`
+ *                   and `reads`: every file the node and all before it read (`fileReads.ts`), checked on each hit
  *   files/          copies of the files the value points at (clone on APFS)
  *
  * File refs are COPIED, not linked: a later run rewrites `renders/x.png` in
@@ -14,14 +15,16 @@
 import { createHash } from 'node:crypto';
 import { projectRootOf } from '../../server/src/derivatives.js';
 import { digestHex } from '../../server/src/hash.js';
-import { createReadStream, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RuntimeCacheHit, RuntimeCacheStore, RuntimeCacheWrite } from '../../packages/runtime/src/types.js';
 import { noteCachedCopy, settleProjectImages } from './headlessIo.js';
+import { fileStamp } from './fileReads.js';
 import { cascadeVersion } from '../../server/src/stageCache.js';
 import { cacheRoot } from './locks/graphCache.js';
+import { createReadLog } from './readLog.js';
 
 /** Automatic entries per graph beyond which the least recently used are removed: 20 GB. */
 const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
@@ -121,11 +124,13 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
       return null;
     }
     if (!stat.isFile()) return null;
-    const stamp = `${file}:${stat.size}:${stat.mtimeMs}`;
+    const stamp = fileStamp(file, stat);
     let hash = known.get(stamp);
     if (!hash) known.set(stamp, (hash = await sha256File(file)));
     return hash;
   }
+
+  const log = createReadLog({ base, root, resolve, hashFile });
 
   /** Copies the files a value points at into `files/` and returns the value with those paths made relative. */
   async function detach(value: unknown, directory: string, files: { ref: string; from: string }[], at = ''): Promise<unknown> {
@@ -183,8 +188,14 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     return value;
   }
 
+  /** Puts back an entry whose replacement was cut off between the two renames. */
+  async function restore(directory: string): Promise<void> {
+    if (!existsSync(directory) && existsSync(`${directory}.old`)) await fs.rename(`${directory}.old`, directory).catch(() => {});
+  }
+
   return {
     engine: engineStamp(),
+    track: log.track,
     touch(nodeId, key) {
       const now = new Date();
       fs.utimes(path.join(entryDirectory(nodeId, key), 'manifest.json'), now, now).catch(() => {});
@@ -206,6 +217,8 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     hashFile,
     async read(nodeId, key): Promise<RuntimeCacheHit | null> {
       const directory = entryDirectory(nodeId, key);
+      log.forget(nodeId);
+      await restore(directory);
       let manifest: Record<string, unknown>;
       let value: unknown;
       try {
@@ -221,11 +234,14 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
         if ((await hashFile(watched.ref)) !== watched.hash) return null;
       // An entry whose copied file went missing is a miss, not a broken value.
       for (const ref of refs) if (!(await fs.stat(path.join(directory, ref)).catch(() => null))) return null;
+      if (!(await log.holds(manifest))) return null;
+      log.hit(nodeId, manifest);
       return { value: attach(value, directory, refs), manifest, path: directory, bytes: await bytesIn(directory) };
     },
     async write(nodeId, key, entry: RuntimeCacheWrite) {
       // Copied before the first await: a trusted value is shared with the next node, which may mutate it while this write runs behind.
       entry = { ...entry, value: plainCopy(entry.value) };
+      const cooked = log.collect(nodeId, entry.cone ?? [], entry.manifest.engine !== 'auto');
       const directory = entryDirectory(nodeId, key);
       const staging = `${directory}.tmp-${process.pid}`;
       // An image the run holds in memory is still being written behind: until it is a file the value
@@ -236,6 +252,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
       try {
         const files: { ref: string; from: string }[] = [];
         const value = await detach(entry.value, staging, files);
+        const record = await cooked();
         const watch: { ref: string; hash: string }[] = [];
         await watching(value, watch);
         for (const file of files) await fs.copyFile(file.from, path.join(staging, file.ref), fs.constants.COPYFILE_FICLONE);
@@ -251,11 +268,16 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
           created,
           files: files.map((file) => ({ ref: file.ref, from: path.relative(base, file.from) })),
           ...(watch.length ? { watch } : {}),
+          ...record,
           protected: entry.protect,
         };
         await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2));
-        await fs.rm(directory, { recursive: true, force: true });
+        // The old entry steps aside until the new one is in place: a crash between leaves one of them (`restore`).
+        await restore(directory);
+        await fs.rm(`${directory}.old`, { recursive: true, force: true });
+        await fs.rename(directory, `${directory}.old`).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; });
         await fs.rename(staging, directory);
+        await fs.rm(`${directory}.old`, { recursive: true, force: true });
         for (const file of files) if (/\.png$/i.test(file.ref)) await noteCachedCopy(file.from, path.join(directory, file.ref));
         // The value handed on is the stored one, so a miss and a hit give downstream identical paths
         // (and a node that records where its input lives sees this entry as its parent either way).

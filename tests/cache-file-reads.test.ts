@@ -1,0 +1,257 @@
+/**
+ * A cached result is a miss once a file behind it has changed, gone or newly
+ * appeared: read by the node or by anything before it, by a path only its code
+ * knows. What cannot be followed is named on the entry (`untracked`).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runGraph } from '@/cli/runner';
+import { createNodeCacheStore } from '@/cli/nodeCacheStore';
+import { untrackedIn } from '@/cli/readLog';
+
+const roots: string[] = [];
+beforeEach(() => {
+  vi.stubEnv('CASCADE_CACHE_MIN_MS', '1000000000');
+  vi.stubEnv('CASCADE_NO_CACHE', '');
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
+
+const chainOf = (...ids: string[]) => ids.slice(1).map((id, index) => [[ids[index]!, 0, 'out'], [id, 0, 'value']]);
+
+/** `read` (its body is the test's) -> `keep` (a Cache). `automatic`: `read` -> `pass`, both kept by themselves. */
+async function project(body: string, options: { imports?: string; top?: string; capabilities?: string[]; automatic?: boolean } = {}) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-file-reads-')));
+  roots.push(root);
+  const log = path.join(root, 'calls.log');
+  const at = (name: string) => path.join(root, name);
+  const put = (name: string, text: string) => {
+    fs.mkdirSync(path.dirname(at(name)), { recursive: true });
+    fs.writeFileSync(at(name), text);
+  };
+  const module = (name: string, imports: string, top: string, capabilities: string[], text: string) => put(`nodes/${name}/index.ts`, `
+import { appendFileSync } from 'node:fs';
+${imports}
+export const definition = { apiVersion: 1, runsOn: 'server', capabilities: ${JSON.stringify(capabilities)}, inputs: { value: { kind: 'data', type: 'any', default: null } }, outputs: { out: { kind: 'data', type: 'any' } }, props: { file: { type: 'string', default: '' } } };
+const root = ${JSON.stringify(root)};
+${top}
+export async function execute(context) {
+  const { capabilities, signal } = context;
+  let out;
+  ${text}
+  appendFileSync(${JSON.stringify(log)}, context.nodeId + '\\n');
+  context.outputs.out.set(out ?? null);
+}
+`);
+  put('calls.log', '');
+  module('Read', options.imports ?? `import fs from 'node:fs';`, options.top ?? '', options.capabilities ?? [], body);
+  module('Pass', '', '', [], 'out = [context.inputs.value];');
+  const file = at('g.cascade');
+  const graph = (nodes: unknown[], connections: unknown[]) => fs.writeFileSync(file, JSON.stringify({ version: '0.2', nodes, connections }));
+  const read = { id: 'read', module: 'project.Read' };
+  if (options.automatic) {
+    vi.stubEnv('CASCADE_CACHE_MIN_MS', '0');
+    graph([read, { id: 'pass', module: 'project.Pass' }], chainOf('read', 'pass'));
+  } else graph([read, { id: 'keep', module: 'cascade.core.Cache' }], chainOf('read', 'keep'));
+  /** Runs, and says which nodes cooked. */
+  const run = async () => {
+    fs.writeFileSync(log, '');
+    await runGraph({ file, json: true });
+    return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean);
+  };
+  const entry = (node: string) => {
+    const [key] = fs.readdirSync(path.join(`${file}.cache`, node));
+    return path.join(`${file}.cache`, node, key!);
+  };
+  return { root, at, put, file, graph, run, entry, manifest: (node = 'keep') => JSON.parse(fs.readFileSync(path.join(entry(node), 'manifest.json'), 'utf8')) };
+}
+
+const readIt = `out = fs.existsSync(root + '/in.txt') ? fs.readFileSync(root + '/in.txt', 'utf8') : 'none';`;
+
+describe.each([['a Cache node', false], ['the automatic cache', true]] as const)('a file read by its path, %s', (_, automatic) => {
+  const all = automatic ? ['read', 'pass'] : ['read'];
+
+  it('is used again while unchanged, and cooks when changed, deleted and created', async () => {
+    const made = await project(readIt, { automatic });
+    made.put('in.txt', 'one');
+    expect(await made.run()).toEqual(all);
+    expect(await made.run()).toEqual([]);
+    made.put('in.txt', 'two');
+    expect(await made.run()).toEqual(all);
+    expect(await made.run()).toEqual([]);
+    fs.unlinkSync(made.at('in.txt'));
+    expect(await made.run()).toEqual(all);
+    expect(await made.run()).toEqual([]);
+    made.put('in.txt', 'three');
+    expect(await made.run()).toEqual(all);
+  }, 60_000);
+
+  it('a changed folder listing', async () => {
+    const made = await project(`out = fs.readdirSync(root + '/shots');`, { automatic });
+    made.put('shots/a.txt', 'a');
+    expect(await made.run()).toEqual(all);
+    made.put('shots/a.txt', 'changed, but not read');
+    expect(await made.run()).toEqual([]);
+    made.put('shots/b.txt', 'b');
+    expect(await made.run()).toEqual(all);
+  }, 60_000);
+});
+
+it('a file read before a node that was itself a hit', async () => {
+  const made = await project(readIt, { automatic: true });
+  made.put('in.txt', 'one');
+  await made.run();
+  const read = { id: 'read', module: 'project.Read' };
+  const pass = { id: 'pass', module: 'project.Pass' };
+  // `read` and `pass` are hits here; only the new Cache's own entry is written.
+  made.graph([read, pass, { id: 'keep', module: 'cascade.core.Cache' }], chainOf('read', 'pass', 'keep'));
+  expect(await made.run()).toEqual([]);
+  expect(made.manifest().reads).toEqual(expect.arrayContaining([expect.objectContaining({ ref: 'in.txt', kind: 'content' })]));
+  expect(untrackedIn(made.manifest())).toBeNull();
+  made.put('in.txt', 'two');
+  expect(await made.run()).toEqual(['read', 'pass']);
+}, 60_000);
+
+describe('every door to a file', () => {
+  it.each([
+    ['promises', `import { readFile } from 'node:fs/promises';`, `out = await readFile(root + '/in.txt', 'utf8');`, []],
+    ['fs.promises', `import { promises as files } from 'fs';`, `out = await files.readFile(root + '/in.txt', 'utf8');`, []],
+    ['a callback', `import * as fs from 'node:fs';`, `out = await new Promise((done) => fs.readFile(root + '/in.txt', 'utf8', (_, text) => done(text)));`, []],
+    ['a stream', `import { createReadStream } from 'node:fs';`, `out = ''; for await (const part of createReadStream(root + '/in.txt')) out += part;`, []],
+    ['an open file', `import { open } from 'node:fs/promises';`, `const handle = await open(root + '/in.txt'); out = await handle.readFile('utf8'); await handle.close();`, []],
+    ['the files capability', '', `out = [...await capabilities.files.read('in.txt', { signal })];`, ['files']],
+    ['the assets capability', '', `out = [...await capabilities.assets.read({ path: 'in.txt' }, { signal })];`, ['assets']],
+  ])('%s', async (_, imports, body, capabilities) => {
+    const made = await project(body, { imports, capabilities });
+    made.put('in.txt', 'one');
+    await made.run();
+    expect(await made.run()).toEqual([]);
+    expect(untrackedIn(made.manifest())).toBeNull();
+    made.put('in.txt', 'two');
+    expect(await made.run()).toEqual(['read']);
+  }, 60_000);
+
+  it('a file read once as the module loads', async () => {
+    const made = await project('out = text;', { automatic: true, top: `const text = fs.readFileSync(root + '/in.txt', 'utf8');` }).catch((error) => { throw error; });
+    made.put('in.txt', 'one');
+    await made.run();
+    expect(await made.run()).toEqual([]);
+    made.put('in.txt', 'two');
+    expect(await made.run()).toEqual(['read', 'pass']);
+  }, 60_000);
+
+  it('a file one node read and the module kept for the next', async () => {
+    const made = await project('out = (text ??= fs.readFileSync(root + "/in.txt", "utf8"));', { top: 'let text;' });
+    made.put('in.txt', 'one');
+    made.graph(
+      [{ id: 'first', module: 'project.Read' }, { id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache' }],
+      [[['first', 0, 'out'], ['read', 0, 'value']], ...chainOf('read', 'keep')],
+    );
+    await made.run();
+    expect(await made.run()).toEqual([]);
+    made.put('in.txt', 'two');
+    expect(await made.run()).toEqual(['first', 'read']);
+  }, 60_000);
+});
+
+describe('what a node writes itself', () => {
+  it('is no input: a file it makes when missing, and a folder it fills and lists', async () => {
+    const made = await project(`
+      fs.mkdirSync(root + '/made', { recursive: true });
+      if (!fs.existsSync(root + '/made/a.txt')) fs.writeFileSync(root + '/made/a.txt', 'a');
+      out = [fs.readFileSync(root + '/made/a.txt', 'utf8'), fs.readdirSync(root + '/made')];`);
+    await made.run();
+    expect(await made.run()).toEqual([]);
+    expect(made.manifest().reads).toEqual([]);
+  }, 60_000);
+
+  it('a folder it only makes sure of still counts', async () => {
+    const made = await project(`fs.mkdirSync(root + '/data', { recursive: true }); out = fs.readFileSync(root + '/data/in.txt', 'utf8');`);
+    made.put('data/in.txt', 'one');
+    await made.run();
+    made.put('data/in.txt', 'two');
+    expect(await made.run()).toEqual(['read']);
+  }, 60_000);
+});
+
+it('a file that changes while the node cooks is not stored against', async () => {
+  const made = await project(`out = fs.readFileSync(root + '/in.txt', 'utf8'); globalThis.fileReadsMeanwhile?.();`);
+  made.put('in.txt', 'one');
+  (globalThis as any).fileReadsMeanwhile = () => made.put('in.txt', 'two, later');
+  try { await made.run(); } finally { delete (globalThis as any).fileReadsMeanwhile; }
+  expect(await made.run()).toEqual(['read']);
+}, 60_000);
+
+describe('what cannot be followed is named', () => {
+  it.each([
+    ['the shell capability', { capabilities: ['shell'] }, ''],
+    ['the python capability', { capabilities: ['python'] }, ''],
+    ['node:child_process', { imports: `import { execFileSync } from 'node:child_process';` }, `if (context.props.file) execFileSync('ls');`],
+    ['node:worker_threads', { imports: `import { Worker } from 'node:worker_threads';` }, `if (context.props.file) new Worker(context.props.file);`],
+    ['node:https', { imports: `import https from 'node:https';` }, `if (context.props.file) https.get(context.props.file);`],
+    ['the network', {}, `if (context.props.file) await fetch(context.props.file);`],
+    ['process', {}, `out = process.env.NOT_SET_ANYWHERE ?? null;`],
+    ['the package @acme/tone', { imports: `import { warm } from '@acme/tone';` }, `out = warm;`],
+    ['a dynamic import', {}, `if (context.props.file) await import(context.props.file);`],
+    ['through every subfolder', {}, `out = fs.readdirSync(root + '/nodes', { recursive: true }).length;`],
+  ])('%s', async (reason, options, body) => {
+    const made = await project(body, options);
+    made.put('node_modules/@acme/tone/package.json', JSON.stringify({ name: '@acme/tone', version: '1.0.0', type: 'module', exports: './index.js' }));
+    made.put('node_modules/@acme/tone/index.js', 'export const warm = 2;\n');
+    await made.run();
+    expect(untrackedIn(made.manifest())).toContain(reason);
+    // Outside finals such an entry is used as before.
+    expect(await made.run()).toEqual([]);
+  }, 60_000);
+
+  it('runStage and the gpu capability, by the store', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const reason = async (id: string, capabilities: string[], execute: object) => {
+      store.track!({ id, moduleId: `m.${id}`, capabilities, execute }, () => 0);
+      const { path: at } = await store.write(id, 'k', { value: 1, protect: false, manifest: { engine: 'auto' }, cone: [] });
+      return untrackedIn(JSON.parse(fs.readFileSync(path.join(at, 'manifest.json'), 'utf8')));
+    };
+    expect(await reason('a', [], () => 1)).toBeNull();
+    expect(await reason('b', ['gpu'], () => 1)).toContain('the gpu capability');
+    expect(await reason('c', [], (runStage: () => void) => runStage())).toContain('runStage');
+  });
+
+  it('an entry from before reads were recorded is used, and counts as unknown', async () => {
+    const made = await project(readIt);
+    made.put('in.txt', 'one');
+    await made.run();
+    const { reads: _reads, untracked: _untracked, covers: _covers, ...old } = made.manifest();
+    fs.writeFileSync(path.join(made.entry('keep'), 'manifest.json'), JSON.stringify(old));
+    made.put('in.txt', 'two');
+    expect(await made.run()).toEqual([]);
+    expect(untrackedIn(old)).toContain('before file reads were recorded');
+  }, 60_000);
+});
+
+describe('an entry being replaced', () => {
+  const entry = (value: unknown) => ({ value, protect: false, manifest: { engine: 'auto' } });
+  it('is whole again after a crash between the old and the new', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const { path: at } = await store.write('n', 'k', entry(1));
+    fs.renameSync(at, `${at}.old`);
+    expect((await createNodeCacheStore(made.file).read('n', 'k'))?.value).toBe(1);
+    expect(fs.existsSync(`${at}.old`)).toBe(false);
+  });
+  it('leaves only the new one', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    await store.write('n', 'k', entry(1));
+    const { path: at } = await store.write('n', 'k', entry(2));
+    expect((await store.read('n', 'k'))?.value).toBe(2);
+    expect(fs.readdirSync(path.dirname(at))).toEqual(['k']);
+  });
+});

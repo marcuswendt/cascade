@@ -127,12 +127,16 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
   return {
     async read(relative, options) {
       live(options);
-      return new Uint8Array(await fs.readFile(within(relative, 'reading')));
+      const full = within(relative, 'reading');
+      noteRead('content', full);
+      return new Uint8Array(await fs.readFile(full));
     },
 
     async write(relative, data, options) {
       live(options);
-      await writeWhole(writable(relative), data);
+      const full = writable(relative);
+      noteWrite(full);
+      await writeWhole(full, data);
     },
 
     cache: {
@@ -154,6 +158,7 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
     async list(relative, options) {
       live(options);
       const full = within(relative, 'listing');
+      noteRead('list', full);
       try {
         const entries = await fs.readdir(full, { withFileTypes: true });
         // Names, sorted, directories marked with a trailing slash so a caller
@@ -173,7 +178,9 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
     async stat(relative, options) {
       live(options);
       try {
-        const stats = await fs.stat(within(relative, 'reading'));
+        const full = within(relative, 'reading');
+        noteRead('stat', full);
+        const stats = await fs.stat(full);
         return { size: stats.size, modifiedAt: stats.mtimeMs };
       } catch (error) {
         // `null` for absent, which is what the contract's `| null` is for — a

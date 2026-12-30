@@ -66,6 +66,8 @@ export interface RuntimeCacheWrite {
   readonly manifest: Readonly<Record<string, unknown>>;
   /** Kept by `cascade cache clear` unless forced. */
   readonly protect: boolean;
+  /** Every node upstream: the host adds the files they read, and checks them on each hit. */
+  readonly cone?: readonly string[];
 }
 /**
  * The host's side of `cascade.core.Cache`: content hashing and the entries
@@ -79,6 +81,8 @@ export interface RuntimeCacheStore {
   hashFile(ref: string): Promise<string | null>;
   /** Names the code that makes values (engine version, source stamp); part of every automatic key, so an upgrade or an edit to a node never hits an old entry. */
   readonly engine?: string;
+  /** Wraps one node's cook, so the host knows which files it reads. */
+  track?<T>(node: { readonly id: string; readonly moduleId: string; readonly capabilities: readonly string[]; readonly execute?: object }, run: () => T): T;
   /** Called after a hit, so the store can keep the entries in use (eviction is least recently used). */
   touch?(nodeId: string, key: string): void;
   /** Called once a run has written, so the store can keep itself under its size cap. */
