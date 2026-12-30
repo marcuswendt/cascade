@@ -1,4 +1,10 @@
 {
+  "0.28.4": [
+    "The drawing libraries are fixed to exact versions, and text in an installed font gets the weight it asks for, so some text looks different from before.",
+    "New films have the colours of their frames, and say so to the player.",
+    "A value of the wrong kind fails and is named, instead of drawing a wrong picture.",
+    "Cached results are computed again when wires, npm packages or code before a Cache node change; final renders always cook."
+  ],
   "0.28.3": [
     "Studio keeps your work: saving and undo keep everything in the file, and a save asks first when an agent changed the graph on disk.",
     "A stopped or failed film export leaves the last finished film alone, and a missing frame is named instead of skipped.",
