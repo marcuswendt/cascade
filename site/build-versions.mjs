@@ -72,16 +72,28 @@ const fmtDate = (d) => {
   return t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
 
+// The latest few are open; everything older is one fold, with a fold per release inside.
+const OPEN = 3;
+const shown = versions.filter((x) => x.items.length);
+const name = (x) => `${x.version}${x.date ? ` <span>${fmtDate(x.date)}</span>` : ''}`;
+const list = (x) => `<ul>${(overrides[x.version] ?? pick(x.items)).map((s) => `<li>${inline(s)}</li>`).join('')}</ul>`;
+const older = shown.slice(OPEN);
+
 const html = [
   START,
-  '  <h2>Versions</h2>',
-  '  <p>Notable changes, newest first. Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>',
-  '  <dl class="versions">',
-  ...versions.filter((x) => x.items.length).flatMap((x) => [
-    `    <dt>${x.version}${x.date ? ` <span>${fmtDate(x.date)}</span>` : ''}</dt>`,
-    `    <dd><ul>${(overrides[x.version] ?? pick(x.items)).map((s) => `<li>${inline(s)}</li>`).join('')}</ul></dd>`,
-  ]),
-  '  </dl>',
+  '  <h2 id="versions">Versions</h2>',
+  '  <div class="versions">',
+  ...shown.slice(0, OPEN).map((x) => `    <section><h3>${name(x)}</h3>${list(x)}</section>`),
+  '  </div>',
+  ...(older.length ? [
+    '  <details class="older">',
+    `  <summary>${older.length} earlier releases</summary>`,
+    '  <div class="fold">',
+    ...older.map((x) => `    <details><summary>${name(x)}</summary>${list(x)}</details>`),
+    '  </div>',
+    '  </details>',
+  ] : []),
+  '  <p>Every release, in full, is in the <a href="https://github.com/marcuswendt/cascade/blob/main/CHANGELOG.md">changelog</a> and on <a href="https://github.com/marcuswendt/cascade/releases">GitHub releases</a>.</p>',
   END,
 ].join('\n');
 

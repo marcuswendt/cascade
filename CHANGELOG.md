@@ -9,6 +9,9 @@ Notable changes to Cascade. Newest first.
 - Studio asks before it overwrites. When an agent, the command line or another window changed the open graph on disk, a save writes nothing and offers two choices: take theirs (yours is kept as a dated copy) or save yours as a copy. Every writer of a `.cascade` file, Studio and CLI, goes through the same check.
 - `cascade check` names node files that were deleted from disk but are still in git, with the command that restores them.
 - A shell run takes an optional `output`: the file is put in place only when the command succeeds.
+- `cascade.geo.Render` can draw a soft shadow on the ground: `groundShadow` (0 to 1, 0 is off and the default) and `groundShadowSoftness`. The floor is at the lowest point of the shaded faces, and the shadow falls along the first distant light that points down, else straight down. It is the same on a graphics card and in software. Studio's live 3D view and the web player do not show it.
+- `cascade.core.Camera` can fit a part in the picture: wire geometry or a scene to its new `frame` input, and set the space around it with `frameMargin`. The camera keeps its angle and moves; an orthographic one also gets its width. It fits each frame on its own, so a turntable seems to zoom.
+- `cascade help node --search` (and `--category`, and MCP `node_help`) also lists matching Cascade Commons nodes the project has not added, marked as such, with the `git clone` command and the `cascade.json` key that add them. It needs no Commons checkout: the CLI carries a small index, generated from the public repository and checked at release. A new project's AGENTS.md tells agents to search before writing a node.
 
 ### Fixed
 

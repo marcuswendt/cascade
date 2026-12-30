@@ -51,6 +51,8 @@ describe('project templates', () => {
     const agentGuide = fs.readFileSync(path.join(directory, 'AGENTS.md'), 'utf8');
     expect(agentGuide).toContain('--host KURO --port 3030');
     expect(agentGuide).toContain('Do not start another Cascade process on an occupied port');
+    expect(agentGuide).toContain('cascade help node --search "stl"');
+    expect(agentGuide).toContain('Cascade Commons');
   });
 
   it('rejects path traversal and invalid project names', () => {

@@ -301,6 +301,8 @@ export const renderDefinition = {
      *  thousands of vertices and a dot on every one buries the strokes. */
     drawPoints: { type: "bool", default: false, label: "Draw Loose Points", description: "Draw points that no primitive uses; off by default so trails stay clean." },
     pointRadius: { type: "float", default: 1.5, min: 0, max: 50, step: 0.1, description: "Radius of loose points in pixels." },
+    groundShadow: { type: "float", default: 0, min: 0, max: 1, step: 0.01, label: "Ground Shadow", description: "Darkness of the shadow that shaded faces throw on a level floor at their lowest point; 0 is none. It falls along the first distant light that points down, else straight down. Nothing is drawn with the camera below the floor. Only in this picture: the 3D view and the web player do not show it." },
+    groundShadowSoftness: { type: "float", default: 0.5, min: 0, max: 1, step: 0.01, label: "Shadow Softness", description: "How much the ground shadow blurs with height above the floor; 0 is a hard edge." },
   },
 } as const satisfies NodeDefinition;
 

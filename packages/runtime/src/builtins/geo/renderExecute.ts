@@ -87,10 +87,13 @@ export async function executeRender(
     throw new Error(`cascade.geo.Render takes at most ${MAX_LIGHTS} lights; this scene has ${scene.lights.length}.`);
   }
 
+  // Drawn with no background, which then goes in behind the shadow.
+  const ground = props.groundShadow > 0 ? await import("../../geometry/groundShadow.js") : undefined;
+  const shadow = ground?.groundShadow(scene, camera, props.groundShadowSoftness);
   const options = {
     camera,
     size: [props.size[0], props.size[1]] as [number, number],
-    ...(props.background[3] > 0 ? { background: props.background } : {}),
+    ...(props.background[3] > 0 && !shadow ? { background: props.background } : {}),
     stroke: props.stroke,
     strokeWidth: props.strokeWidth,
     opacity: props.opacity,
@@ -117,6 +120,9 @@ export async function executeRender(
     const { packedLayer, solidShader } = await import("../../geometry/shade.js");
     surface = renderScene(scene.geometry, { ...options, shade: solidShader(props.fill), copies: packedLayer });
   }
+
+  if (ground && shadow)
+    ground.layShadow(surface, camera, shadow, { amount: props.groundShadow * props.opacity, background: props.background });
 
   const bytes = await renderToPng(surface);
   const asset = await context.capabilities.assets.write(

@@ -159,6 +159,8 @@ Split a node when it does two of load, generate, style, render and export, or wh
 
 ## Before writing a node, check whether you need one
 
+**Search first, by what the node should do:** \`npx --no-install cascade help node --search "stl"\` (MCP \`node_help\` with \`search\`). Use one or two words; every word must match. It covers the built-in nodes, this project's own and Cascade Commons, the shared library (3D print files, upscaling, contact sheets, video, plotting and more). Commons nodes this project has not added are listed as NOT ADDED, with the command and the \`cascade.json\` key that add them: add one rather than writing your own version.
+
 **Parameters can hold expressions**, and this is usually the answer to anything time-based. The variables are Houdini's:
 
 | | |
