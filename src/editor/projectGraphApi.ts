@@ -46,11 +46,11 @@ const put = (file: string, body: string, base: string | null) => fetch(urlOf(fil
  * time. `resolveDefaultGraph` in server/src/project.ts knows this pattern, so
  * a copy never becomes the graph a project opens with.
  */
-export function copyNameOf(file: string, date: Date, n = 1): string {
+export function copyNameOf(file: string, date: Date): string {
   const two = (value: number) => String(value).padStart(2, '0');
   const day = `${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}`;
   const time = `${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}`;
-  return `${file.replace(/\.cascade$/, '')}.copy-${day}-${time}${n > 1 ? `-${n}` : ''}.cascade`;
+  return `${file.replace(/\.cascade$/, '')}.copy-${day}-${time}.cascade`;
 }
 
 /** Saves `body` as a new file, `<name>-2` and so on when the name is taken. Never overwrites. */
