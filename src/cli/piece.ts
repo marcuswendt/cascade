@@ -55,14 +55,18 @@ function parse(args: readonly string[]) {
 }
 
 /** `piece.ts:14: message | the line`, for the first stack position inside the project's own files. */
-function located(error: unknown, bundle: { map: string }, root: string): Error {
+function located(error: unknown, root: string, loaded?: { map: string }): Error {
   const message = (error instanceof Error ? error.message : String(error)).split('\n')[0]!;
-  const map = new SourceMap(JSON.parse(bundle.map));
   const stack = error instanceof Error ? error.stack ?? '' : '';
-  for (const [, line, column] of stack.matchAll(/data:text\/javascript;base64,[^\s:)]*:(\d+):(\d+)/g)) {
-    const entry = map.findEntry(Number(line) - 1, Number(column) - 1);
-    if (!('originalSource' in entry) || /cascade-runtime:|node_modules|^nodes\//.test(entry.originalSource)) continue;
-    const file = path.resolve(root, entry.originalSource);
+  for (const [, url, line, column] of stack.matchAll(/((?:data|file):[^\s:)]*):(\d+):(\d+)/g)) {
+    // The cook runs a bundle in .cascade-cache with its map inside; the settings are read from one in memory.
+    const bundle = url!.startsWith('file:') ? fileURLToPath(url!.replace(/\?.*/, '')) : root;
+    const inline = bundle === root ? undefined : /sourceMappingURL=data:[^,]*,(\S+)\s*$/.exec(readFileSync(bundle, 'utf8'))?.[1];
+    const json = inline ? Buffer.from(inline, 'base64').toString() : bundle === root ? loaded?.map : undefined;
+    if (!json) continue;
+    const entry = new SourceMap(JSON.parse(json)).findEntry(Number(line) - 1, Number(column) - 1);
+    if (!('originalSource' in entry) || /cascade-runtime:|node_modules|(?:^|\/)nodes\//.test(entry.originalSource)) continue;
+    const file = path.resolve(bundle === root ? root : path.dirname(bundle), entry.originalSource);
     if (!existsSync(file)) continue;
     const text = readFileSync(file, 'utf8').split('\n')[entry.originalLine]?.trim() ?? '';
     return new Error(`${path.relative(root, file)}:${entry.originalLine + 1}: ${message} | ${text.slice(0, 120)}`);
@@ -75,7 +79,7 @@ async function loadPiece(project: ProjectRoot, file: string): Promise<{ piece: P
   const bundle = await compileWithMap(project, file);
   let piece: Piece;
   try { piece = await import(`data:text/javascript;base64,${Buffer.from(bundle.code).toString('base64')}`); }
-  catch (error) { throw located(error, bundle, project.root); }
+  catch (error) { throw located(error, project.root, bundle); }
   if (typeof piece.draw !== 'function') throw new Error(`${name}: no draw function; add: export async function draw({ g, w, h, s, t }) { ... }`);
   if (!piece.settings || typeof piece.settings !== 'object') throw new Error(`${name}: no settings; add: export const settings = { form: { size: 0.3 } }`);
   if (piece.film && !(piece.film.seconds > 0 && (piece.film.fps ?? 24) > 0)) throw new Error(`${name}: film needs seconds and fps above 0: export const film = { seconds: 4, fps: 24 }`);
@@ -209,7 +213,7 @@ async function makePiece(args: readonly string[], render: Pick<RenderOptions, 'w
         tiles.push({ file: image.file, label: frames ? `frame ${frame}` : version ?? id });
       }
     } catch (error) {
-      throw failure ? located(failure, await compileWithMap(project, nodeFile), project.root) : error;
+      throw failure ? located(failure, project.root) : error;
     } finally { await session.close(); }
   } finally {
     process.chdir(cwd);
