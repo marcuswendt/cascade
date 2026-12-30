@@ -50,10 +50,14 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     }
     // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
     const codeOf = new Map<string, { source: string; stage: boolean }>();
-    if (automatic)
-      for (const node of ordered)
-        if (node.execute && !codeOf.has(node.moduleId))
-          codeOf.set(node.moduleId, { source: (await node.registration.loadCode?.()) ?? node.execute.toString(), stage: callsStage(node.execute) });
+    // What a Cache node's key says of the code upstream of it: the engine and each module's own code.
+    const stamps = new Map<string, string>();
+    for (const node of ordered)
+      if (node.execute && !codeOf.has(node.moduleId)) {
+        const source = (await node.registration.loadCode?.()) ?? node.execute.toString();
+        codeOf.set(node.moduleId, { source, stage: callsStage(node.execute) });
+        stamps.set(node.moduleId, await store.digest(`${store.engine ?? ""}\n${source}`));
+      }
     const candidates = automatic
       ? ordered.map((node) => {
           // The code and its runStage scan are per module, not per node.
@@ -109,6 +113,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         inputs,
         seed: nodeSeed(this.seed, node.id),
         sources,
+        code: stamps.get(node.moduleId) ?? store.engine ?? "",
         ...(drawn.has(node.id) ? { drawn: drawn.get(node.id) } : {}),
         stateful: isLoopContainer(node) || insideLoop.has(node.id) || triggerPort(node),
       });

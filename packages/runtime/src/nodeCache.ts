@@ -111,7 +111,7 @@ export async function keyCaches(
     if (UNSUPPORTED.has(node.moduleId) || node.stateful)
       entry.unsupported = `${id} (${node.moduleId}) is a container boundary or has trigger ports`;
     const wires: unknown[] = [];
-    for (const source of [...node.sources].sort((a, b) => (a.input + a.nodeId + a.output).localeCompare(b.input + b.nodeId + b.output))) {
+    for (const source of [...node.sources].sort((a, b) => a.input < b.input ? -1 : a.input > b.input ? 1 : 0)) {
       const upstream = await visit(source.nodeId);
       entry.unsupported ??= upstream.unsupported;
       entry.cone.add(source.nodeId);

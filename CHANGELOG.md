@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- A cached result is computed again when what made it changed: the order of wires into one input, the version of an npm package a node imports, and, for `cascade.core.Cache`, the code of every node before it and the Cascade version. Every existing cache entry is computed once more; old entries stay on disk. A read-only Cache node reports a miss until you store its value again with `auto` or `rebuild`.
+- `--no-cache` also bypasses Cache nodes: they cook their input, pass it on and store nothing, read-only ones too.
+- `render --final`, `render --prores` and `sweep --final` always cook, because files a node opens by path in its code are not tracked yet. Paid results are still kept.
+
 ## 0.28.3 — 2026-12-30
 
 ### Added

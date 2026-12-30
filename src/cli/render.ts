@@ -427,7 +427,8 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
       execArgv: entry.execArgv,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       cwd: process.cwd(),
-      env: { ...process.env, ...options.env },
+      // Files a node opens by path are not in a cache key yet, so a final cooks everything.
+      env: { ...process.env, ...options.env, ...(options.final || options.prores ? { CASCADE_NO_CACHE: '1' } : {}) },
     });
     children.push(child);
     let stderr = '';

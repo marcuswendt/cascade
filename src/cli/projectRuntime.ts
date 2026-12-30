@@ -23,6 +23,7 @@ import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
+import { codeIdentity } from './codeIdentity.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
@@ -133,7 +134,7 @@ export function createProjectHost(file: string, registrations: DefinitionNodeReg
     files: createNodeFileCapability(project),
     gpu: createDawnGpuHost(),
   });
-  return Object.assign(host, { graphFile: path.resolve(file), cache: createNodeCacheStore(file), ...(autoCacheEnabled() ? { autoCache: { minMs: autoCacheMinMs() } } : {}) });
+  return Object.assign(host, { graphFile: path.resolve(file), ...(autoCacheEnabled() ? { cache: createNodeCacheStore(file), autoCache: { minMs: autoCacheMinMs() } } : {}) });
 }
 
 /**
@@ -972,14 +973,14 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     target: 'node20',
     format: 'esm',
     sourcemap: 'inline',
+    metafile: true,
     plugins: [libPinsPlugin(projectRoot), cliImageModule()],
   });
   await writeFileAtomic(output, built.outputFiles[0].contents);
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
-  // Without the source map: a comment or a type edited is the same code.
-  return { execute: loaded.execute, code: built.outputFiles[0].text.replace(/^\/\/# sourceMappingURL=.*$/m, '') };
+  return { execute: loaded.execute, code: await codeIdentity(built.outputFiles[0].text, built.metafile, output) };
 }
 
 /**

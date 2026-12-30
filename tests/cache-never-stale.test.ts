@@ -71,7 +71,7 @@ async function project(cache: Record<string, unknown> = {}) {
     [[['make', 0, 'out'], ['keep', 0, 'value']], [['keep', 0, 'value'], ['show', 0, 'value']]],
   );
   chain(cache);
-  const kept = path.join(root, 'g.cache', 'keep');
+  const kept = path.join(`${file}.cache`, 'keep');
   return {
     root, file, graph, chain, put, tone,
     run: () => runGraph({ file, json: true }),
@@ -99,9 +99,9 @@ const sweep = async (made: Project, ...flags: string[]) => {
 };
 
 /** Stores an entry, falsifies it, then checks that `act` neither read nor wrote it. */
-async function bypasses(act: (made: Project) => Promise<unknown>) {
+async function bypasses(act: (made: Project) => Promise<unknown>, seed: (made: Project) => Promise<unknown> = (made) => made.run()) {
   const made = await project();
-  await made.run();
+  await seed(made);
   expect(made.said()).toEqual(COOKED);
   made.poison();
   await act(made);
@@ -115,7 +115,7 @@ describe('--no-cache and Cache nodes', () => {
 
   it('sweep', () => bypasses((made) => sweep(made, '--no-cache')), 60_000);
 
-  it('render: the workers inherit it', () => bypasses((made) => render(made, '--no-cache')), 60_000);
+  it('render: the workers inherit it', () => bypasses((made) => render(made, '--no-cache'), render), 60_000);
 
   it('a read-only Cache with nothing stored cooks its input, a rebuild one writes nothing', async () => {
     for (const mode of ['read-only', 'rebuild']) {
@@ -128,15 +128,15 @@ describe('--no-cache and Cache nodes', () => {
 });
 
 describe('finals', () => {
-  it('render --final cooks', () => bypasses((made) => render(made, '--final')), 60_000);
-  it('render --prores cooks', () => bypasses((made) => render(made, '--prores')), 60_000);
+  it('render --final cooks', () => bypasses((made) => render(made, '--final'), render), 60_000);
+  it('render --prores cooks', () => bypasses((made) => render(made, '--prores'), render), 60_000);
   it('sweep --final cooks, and leaves the switch as it was', () => bypasses(async (made) => {
     await sweep(made, '--final');
     expect(process.env.CASCADE_NO_CACHE).toBe('');
   }), 60_000);
   it('a render that is not a final still uses the cache', async () => {
     const made = await project();
-    await made.run();
+    await render(made);
     made.said();
     await render(made);
     expect(made.said()).toEqual(['show 8']);

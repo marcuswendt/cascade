@@ -271,8 +271,15 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
   const outputBase = process.cwd();
   process.chdir(projectRootOf(graphFile));
+  // A final cooks everything, as `render --final` does.
+  const before = process.env.CASCADE_NO_CACHE;
+  if (options.final) process.env.CASCADE_NO_CACHE = '1';
   try { return await sweepIn({ ...options, ...(options.out ? { out: path.resolve(options.out) } : {}) }, graphFile, startupMs, started); }
-  finally { process.chdir(outputBase); }
+  finally {
+    process.chdir(outputBase);
+    if (before === undefined) delete process.env.CASCADE_NO_CACHE;
+    else process.env.CASCADE_NO_CACHE = before;
+  }
 }
 
 async function sweepIn(options: SweepOptions, graphFile: string, startupMs: number, started: number): Promise<SweepResult> {
