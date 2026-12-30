@@ -31,6 +31,7 @@ import { bundleSchemasCompatible, unknownFieldMessage } from '../../packages/con
 import { pickLink } from '../../packages/contracts/src/link.js';
 import { parseBundleFieldPath, remoteBundlePath } from '../../packages/runtime/src/expressions/bundlePaths.js';
 import { CookScheduler } from './CookScheduler.js';
+import { LoadedFile, renameWireNode, wireEnd } from './loadedFile.js';
 import { changedHands, loopMembers, loopOwner, orderedNeighbours, readBlocks } from './loopBoxes.js';
 
 // Current file format version
@@ -102,7 +103,11 @@ export class Graph implements GraphHost<Node> {
   private _connectionMap: Map<string, Connection> = new Map(); // O(1) connection lookup
   private connectionIdCounter: number = 0;
   /** Connection entries of a loaded file that are already bound. */
-  private readonly restored = new WeakSet<object>();
+  private readonly restored = new WeakMap<object, Connection>();
+  /** Every connection entry of the loaded file, in its order. */
+  private fileWires: any[] = [];
+  /** What the loaded file said, for a save to say again. */
+  private file?: LoadedFile;
   loopBlocks: LoopBlocks<Node> | null = null;
   packageManager: PackageManager;
   assetManager: AssetManager;
@@ -422,14 +427,7 @@ export class Graph implements GraphHost<Node> {
       .filter(connection => removedIds.has(connection.from.nodeId) || removedIds.has(connection.to.nodeId))
       .forEach(connection => this.disconnect(connection.id));
 
-    const pending = (this as any)._connectionsToRestore;
-    if (Array.isArray(pending)) {
-      (this as any)._connectionsToRestore = pending.filter((connection: any) => {
-        const fromId = Array.isArray(connection?.[0]) ? connection[0][0] : undefined;
-        const toId = Array.isArray(connection?.[1]) ? connection[1][0] : undefined;
-        return !removedIds.has(fromId) && !removedIds.has(toId);
-      });
-    }
+    this.dropPending(wire => removedIds.has(wireEnd(wire, 'from').nodeId as string) || removedIds.has(wireEnd(wire, 'to').nodeId as string));
 
     this._elements = this._elements.filter(candidate => !removedIds.has(candidate.id));
     for (const candidate of removed) {
@@ -455,6 +453,19 @@ export class Graph implements GraphHost<Node> {
     for (const candidate of removed) candidate.onDestroy?.();
     loop?.markDirty();
     this.textures?.collect();
+  }
+
+  private dropPending(overtaken: (wire: any) => boolean): void {
+    const pending = (this as any)._connectionsToRestore;
+    if (Array.isArray(pending)) (this as any)._connectionsToRestore = pending.filter(wire => !overtaken(wire));
+  }
+
+  /** The user decided about this port, so a file's wire still waiting for it must not come back. */
+  dropPendingWires(nodeId: string, side: 'from' | 'to', name: string | undefined, index: number): void {
+    this.dropPending(wire => {
+      const end = wireEnd(wire, side);
+      return end.nodeId === nodeId && (typeof end.name === 'string' ? end.name === name : end.index === index);
+    });
   }
 
   private isGroupAnnotation(element: Node | null): element is GroupAnnotation {
@@ -513,11 +524,7 @@ export class Graph implements GraphHost<Node> {
 
     const pending = (this as any)._connectionsToRestore;
     if (Array.isArray(pending)) {
-      for (const connection of pending) {
-        for (const endpoint of Array.isArray(connection) ? connection : []) {
-          if (Array.isArray(endpoint) && endpoint[0] === oldId) endpoint[0] = newId;
-        }
-      }
+      for (const wire of pending) renameWireNode(wire, oldId, newId);
     }
     for (const annotation of this.annotations) {
       if (Array.isArray(annotation.containedElements)) {
@@ -642,6 +649,7 @@ export class Graph implements GraphHost<Node> {
 
     (node as any).modulePath = modulePath;
     (node as any).sourceType = source;
+    this.file?.retarget(node, preserve);
     // A Loop End made into a copy of itself ends no block.
     this.invalidateTopologicalOrder();
     if (source === 'embedded' && code !== undefined) node.code = code;
@@ -787,6 +795,13 @@ export class Graph implements GraphHost<Node> {
   }
 
   connect(fromPort: any, toPort: any): Connection {
+    const connection = this.bind(fromPort, toPort);
+    const index = this.getElement(connection.to.nodeId)?.inputs?.findIndex(port => port.id === toPort.id) ?? -1;
+    this.dropPendingWires(connection.to.nodeId, 'to', toPort.name, index);
+    return connection;
+  }
+
+  private bind(fromPort: any, toPort: any): Connection {
     // Validate connection first
     const validation = this.validateConnection(fromPort, toPort);
     if (!validation.valid) {
@@ -1382,66 +1397,25 @@ export class Graph implements GraphHost<Node> {
 
     // Only include annotations if not empty
     if (annotations.length > 0) {
-      result.annotations = annotations.map(ann => {
-        const serialized: any = {
-          id: ann.id,
-          type: ann.type,
-          position: [ann.position.x, ann.position.y]
-        };
-        const annAny = ann as any; // Type assertion for accessing specific properties
-        if (annAny.content !== undefined) serialized.content = annAny.content;
-        if (annAny.src !== undefined) serialized.src = annAny.src;
-        if (ann.size) serialized.size = ann.size;
-        if (annAny.points) serialized.points = annAny.points.map((p: { x: number; y: number }) => [p.x, p.y]);
-        if (annAny.endPosition) serialized.endPosition = [annAny.endPosition.x, annAny.endPosition.y];
-        if (ann instanceof LineAnnotation) Object.assign(serialized, pickLink(annAny));
-        if (ann.style) serialized.style = ann.style;
-        if (ann.caption !== undefined) serialized.caption = ann.caption;
-        if (ann.containedElements) serialized.containedElements = [...ann.containedElements];
-        // Positions are relative to the parent subnet when this field is present.
-        if (ann.parent) serialized.parent = ann.parent.id;
-        return serialized;
-      });
+      result.annotations = annotations.map(ann => this.annotationToJSON(ann));
     }
 
     result.nodes = nodes.map(n => this.nodeToJSON(n));
 
     // Only include connections if not empty
-    const connections = this.connections.map(conn => {
-      // Parse port IDs to get element IDs and indices
-      try {
-        const fromParsed = parsePortId(conn.from.portId);
-        const toParsed = parsePortId(conn.to.portId);
-
-        const fromElement = this.getElement(fromParsed.elementId);
-        const toElement = this.getElement(toParsed.elementId);
-
-        if (!fromElement || !toElement) return null;
-
-        // Verify port indices match - access ports directly from arrays (works for both computations and annotations)
-        const fromPort = fromElement.outputs?.[fromParsed.index];
-        const toPort = toElement.inputs?.[toParsed.index];
-
-        if (!fromPort || !toPort) return null;
-
-        // [[elementId, portIndex, portName], [elementId, portIndex, portName]].
-        // The NAME is what a reader should use; the index stays as a fallback
-        // for files and readers that predate it. Index alone was fragile: a
-        // node's ports are created in the order its code calls in()/out(), so
-        // any input pre-seeded in the file takes an earlier index and shifts
-        // every connection after it — silently rewiring the graph.
-        return [
-          [fromParsed.elementId, fromParsed.index, fromPort.name],
-          [toParsed.elementId, toParsed.index, toPort.name],
-        ];
-      } catch (err) {
-        console.warn(`Failed to parse port ID in connection: ${err}`);
-        return null;
-      }
-    }).filter((conn): conn is [[string, number, string], [string, number, string]] => conn !== null);
-    if (connections.length > 0) {
-      result.connections = connections;
+    const live = new Set(this.connections);
+    const pending = new Set<unknown>((this as any)._connectionsToRestore ?? []);
+    const connections: unknown[] = [];
+    // A file's wires keep the file's order. One still waiting for its port is
+    // written as the file had it, and as a copy: a rename edits the waiting one.
+    for (const wire of this.fileWires) {
+      const bound = this.restored.get(wire);
+      if (bound && live.delete(bound)) connections.push(this.wireToJSON(bound));
+      else if (!bound && pending.has(wire)) connections.push(structuredClone(wire));
     }
+    connections.push(...[...live].map(connection => this.wireToJSON(connection)));
+    result.connections = connections.filter(wire => wire !== null);
+    if (result.connections.length === 0) delete result.connections;
 
     // The shareable editor declaration. Studio does not edit it yet, so it is
     // carried through untouched; dropping it on save would unpublish a graph.
@@ -1449,7 +1423,48 @@ export class Graph implements GraphHost<Node> {
     if (this.seed !== undefined) result.seed = this.seed;
     if (this.timeline) result.timeline = this.timeline;
 
-    return result;
+    return this.file?.writeDocument(result) ?? result;
+  }
+
+  private wireToJSON(conn: Connection): unknown {
+    const from = this.getElement(conn.from.nodeId);
+    const to = this.getElement(conn.to.nodeId);
+    // By id: a pin taken away moves the ports after it, and their ids stay.
+    const fromIndex = from?.outputs?.findIndex(port => port.id === conn.from.portId) ?? -1;
+    const toIndex = to?.inputs?.findIndex(port => port.id === conn.to.portId) ?? -1;
+    if (!from || !to || fromIndex < 0 || toIndex < 0) return null;
+
+    // [[elementId, portIndex, portName], [elementId, portIndex, portName]].
+    // The NAME is what a reader should use; the index stays as a fallback
+    // for files and readers that predate it. Index alone was fragile: a
+    // node's ports are created in the order its code calls in()/out(), so
+    // any input pre-seeded in the file takes an earlier index and shifts
+    // every connection after it — silently rewiring the graph.
+    return [
+      [from.id, fromIndex, from.outputs[fromIndex].name],
+      [to.id, toIndex, to.inputs[toIndex].name],
+    ];
+  }
+
+  private annotationToJSON(ann: Annotation): any {
+    const serialized: any = {
+      id: ann.id,
+      type: ann.type,
+      position: [ann.position.x, ann.position.y]
+    };
+    const annAny = ann as any; // Type assertion for accessing specific properties
+    if (annAny.content !== undefined) serialized.content = annAny.content;
+    if (annAny.src !== undefined) serialized.src = annAny.src;
+    if (ann.size) serialized.size = ann.size;
+    if (annAny.points) serialized.points = annAny.points.map((p: { x: number; y: number }) => [p.x, p.y]);
+    if (annAny.endPosition) serialized.endPosition = [annAny.endPosition.x, annAny.endPosition.y];
+    if (ann instanceof LineAnnotation) Object.assign(serialized, pickLink(annAny));
+    if (ann.style) serialized.style = ann.style;
+    if (ann.caption !== undefined) serialized.caption = ann.caption;
+    if (ann.containedElements) serialized.containedElements = [...ann.containedElements];
+    // Positions are relative to the parent subnet when this field is present.
+    if (ann.parent) serialized.parent = ann.parent.id;
+    return this.file?.writeAnnotation(ann, serialized) ?? serialized;
   }
 
   /**
@@ -1526,7 +1541,8 @@ export class Graph implements GraphHost<Node> {
         JSON.stringify(rawParameterValue(p)) !== JSON.stringify(p.defaultValue)
       );
     const parameters = changedParameters
-      .filter(p => p.documentField !== 'props')
+      // A definition's setting is written under props, but only params can say it is a pin.
+      .filter(p => p.promoted || p.documentField !== 'props')
       .map(p => (p.promoted
         ? { name: p.name, value: rawParameterValue(p), promoted: true }
         : { name: p.name, value: rawParameterValue(p) }));
@@ -1640,7 +1656,7 @@ export class Graph implements GraphHost<Node> {
       }
     }
 
-    return result;
+    return this.file?.writeNode(node, result) ?? result;
   }
 
   static fromJSON(json: any, assetManager?: AssetManager, packageManager?: PackageManager): Graph {
@@ -1700,6 +1716,8 @@ export class Graph implements GraphHost<Node> {
       // We could preload them here, but it's better to load on-demand
     }
 
+    const authored: [Node, any][] = [];
+    const skipped: any[] = [];
     // Create nodes
     json.nodes.forEach((nodeData: any) => {
       // Use the saved ID directly, or generate a unique one if not present
@@ -1723,6 +1741,7 @@ export class Graph implements GraphHost<Node> {
       const nodeType = nodeData.module || nodeData.type;
       if (!nodeType || !nodeType.includes('.')) {
         console.warn(`Invalid node type format: ${nodeType}. Expected package path (e.g., "cascade.image.Color"). Skipping node.`);
+        skipped.push(nodeData);
         return;
       }
 
@@ -1820,6 +1839,7 @@ export class Graph implements GraphHost<Node> {
       }
 
       graph.addElement(node);
+      authored.push([node, nodeData]);
 
       // Runtime documents accept either the legacy port array or the compact
       // name/value record. A class node's declared schema remains authoritative:
@@ -2026,8 +2046,11 @@ export class Graph implements GraphHost<Node> {
     
     // Restore connections (ports may not exist yet if nodes haven't executed)
     // Connections will be fully validated after nodes execute
-    const connectionsToRestore = json.connections || [];
-    
+    // The graph's own copies: a rename edits the ones still waiting, and this
+    // document may be an undo snapshot.
+    const connectionsToRestore = structuredClone(json.connections || []);
+    graph.fileWires = connectionsToRestore;
+
     // Restore annotations
     if (json.annotations && Array.isArray(json.annotations)) {
       const annotations: Annotation[] = json.annotations.map((annData: any) => {
@@ -2080,6 +2103,7 @@ export class Graph implements GraphHost<Node> {
         if (annData.style) annotation.style = { ...annData.style };
         if (annData.caption !== undefined) annotation.caption = annData.caption;
         if (annData.containedElements) annotation.containedElements = annData.containedElements;
+        authored.push([annotation, annData]);
 
         return annotation;
       });
@@ -2171,6 +2195,12 @@ export class Graph implements GraphHost<Node> {
       graph.tryRestoreConnection(connData, false);
     });
 
+    const live = graph.toJSON();
+    const file = new LoadedFile(json, live, skipped);
+    const written = new Map<string, any>([...live.nodes, ...(live.annotations ?? [])].map(element => [element.id, element]));
+    for (const [element, data] of authored) file.keepElement(element, data, written.get(element.id) ?? {});
+    graph.file = file;
+
     return graph;
   }
   
@@ -2234,18 +2264,20 @@ export class Graph implements GraphHost<Node> {
     if (!fromPort || !toPort) return false;
 
     if (checkDuplicates) {
-      const exists = this.connections.some(c =>
+      const exists = this.connections.find(c =>
         c.from.nodeId === fromNodeId &&
         c.from.portId === fromPort.id &&
         c.to.nodeId === toNodeId &&
         c.to.portId === toPort.id
       );
-      if (exists) return true;
+      if (exists) {
+        this.restored.set(connData, exists);
+        return true;
+      }
     }
 
     try {
-      this.connect(fromPort, toPort);
-      this.restored.add(connData);
+      this.restored.set(connData, this.bind(fromPort, toPort));
       return true;
     } catch (err) {
       // A rejection here IS a fault — both ports exist and the graph still

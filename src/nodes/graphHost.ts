@@ -78,6 +78,8 @@ export interface GraphHost<N> extends NodeLookup<N> {
   nodeByPath(path: string): N | null;
   renameElement(oldId: string, newId: string): boolean;
   disconnect(connectionId: string): unknown;
+  /** Forget a loaded file's wires still waiting for this port. */
+  dropPendingWires?(nodeId: string, side: 'from' | 'to', name: string | undefined, index: number): void;
   getTopologicalOrder(): string[];
   isDownstreamOfCooking(node: N): boolean;
   pendingConnectionTargets(): ReadonlySet<string>;

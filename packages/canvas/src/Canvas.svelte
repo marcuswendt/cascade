@@ -2,7 +2,6 @@
   import { captureGroupDrag, moveGroupDrag, findDropGroup, type GroupDrag } from './groupDrag';
   import { canStartConnection, resolveConnection } from './connectionDirection';
   import { focusInTextField, collectClipboardSelection, buildClipboardPayload, pasteClipboardData } from './canvas/clipboardOps';
-  import { collapseNodesIntoSubnet, extractSubnetContents } from './canvas/subnetOps';
   import { autoConnectSelectedNodes, placeNewNode, initializeNewNode } from './canvas/nodeCreation';
   import { createPortLocator } from './canvas/portLocator';
   import { pickDropPort, connectDroppedWire } from './canvas/connectionDrop';
@@ -393,7 +392,9 @@
   }
 
   // Collapse selected nodes into a new subnet (Cmd+G)
-  function collapseIntoSubnet() {
+  async function collapseIntoSubnet() {
+    // Loaded on use, to stay out of first paint; before anything reads the selection.
+    const { collapseNodesIntoSubnet } = await import('./canvas/subnetOps');
     if (selectedNodes.length === 0) return;
 
     recordHistory();
@@ -410,7 +411,8 @@
   }
 
   // Extract subnet contents and delete the subnet (inverse of collapseIntoSubnet)
-  function extractAndDelete() {
+  async function extractAndDelete() {
+    const { extractSubnetContents } = await import('./canvas/subnetOps');
     if (selectedNodes.length !== 1) return;
 
     const subnetNode = graph.getNode(selectedNodes[0]);
