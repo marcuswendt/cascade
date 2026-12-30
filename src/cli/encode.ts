@@ -15,7 +15,6 @@ import { rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { rgbToFilm } from '../../packages/runtime/src/builtins/video/colour.js';
 import { writeTargetOf } from '../../server/src/atomicWrite.js';
 import type { FrameSpec } from './frames.js';
 
@@ -151,6 +150,7 @@ export async function encodeSequence(options: {
   const size = scale === 1
     ? 'pad=ceil(iw/2)*2:ceil(ih/2)*2'
     : `scale=trunc(iw*${scale}/2)*2:trunc(ih*${scale}/2)*2:flags=lanczos`;
+  const { rgbToFilm } = await import('../../packages/runtime/src/builtins/video/colour.js');
   const crf = options.crf ?? DEFAULT_CRF;
   let pixelFormat: string;
   let codecArgs: string[];
