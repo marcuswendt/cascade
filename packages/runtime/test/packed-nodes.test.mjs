@@ -75,8 +75,10 @@ const close = (actual, wanted) => {
   a.forEach((value, index) => assert.ok(Math.abs(value - b[index]) < 1e-9, `${index}: ${value}, not ${b[index]}`));
 };
 
+// Reads bounds only, to frame a picture.
+const MEASURES = ["core.Camera"];
 test("every node that could be handed packed copies has been decided", () => {
-  const decided = [...Object.keys(CARRIES), ...Object.keys(CONVERTS), ...DRAWS, ...REFUSES, ...UNGATED];
+  const decided = [...Object.keys(CARRIES), ...Object.keys(CONVERTS), ...DRAWS, ...REFUSES, ...UNGATED, ...MEASURES];
   const found = takers.map(shortName);
   assert.deepEqual(found.filter((name) => !decided.includes(name)), [], "new nodes: see the comment at the top of this test");
   assert.deepEqual(decided.filter((name) => !found.includes(name)), [], "names no node has any more");

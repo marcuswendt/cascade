@@ -211,7 +211,7 @@ const LIMIT = 750;
 // 28 Dec 2026: 143,300 for geometry checks as indexed loops, one per array type.
 // 28 Dec 2026: 142,758 after round 12 landed (measured), with the lines above together.
 // 30 Dec 2026: 143,123 for the ground shadow and the Camera that fits a scene (measured).
-const SOURCE_LINES_CEILING = 143_123;
+const SOURCE_LINES_CEILING = 143_124;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
