@@ -98,18 +98,20 @@
   .windows dt { font-weight: 600; }
   .windows dd { margin: 0; color: var(--ink-soft); }
 
-  /* Made with Cascade: two columns on a phone, rows of equal height above that */
-  .made-head { margin-bottom: 1.5rem; }
+  /* Made with Cascade: groups of equal 4:5 tiles, two across on a phone and four above that */
+  .made-head { margin-bottom: 2rem; }
   .made-head p { max-width: 46rem; }
-  .work { list-style: none; margin: 0 0 1rem; padding: 0; columns: 2; column-gap: 0.9rem; }
-  .work li { break-inside: avoid; margin: 0; padding-bottom: 1.4rem; font-size: 0.85rem; line-height: 1.4; }
+  .group { font-size: 1rem; margin: 0 0 0.75rem; }
+  .work { list-style: none; margin: 0 0 2.5rem; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0.9rem; }
+  .work li { margin: 0; font-size: 0.85rem; line-height: 1.4; }
   .work a { display: block; color: inherit; }
   .work a:hover { text-decoration: none; }
   .work a:hover strong { text-decoration: underline; }
   .work strong { display: block; font-weight: 600; margin-top: 0.5rem; }
   .line { color: var(--ink-soft); }
-  .frame { position: relative; display: block; }
-  .frame video { position: absolute; inset: 0; height: 100%; }
+  .frame { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 6px; background: var(--code-ground); }
+  .frame img, .frame video { position: absolute; inset: 0; height: 100%; object-fit: cover; border-radius: 0; }
+  .whole img, .whole video { object-fit: contain; }
 
   dialog {
     border: 0; padding: 0; max-width: 94vw; max-height: 94vh; overflow: visible;
@@ -169,9 +171,7 @@
     .hero .loop { width: min(100%, 82vh * var(--r)); justify-self: end; }
     .row { grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; margin-bottom: 4rem; }
     .row:nth-of-type(even) .words { order: 1; }
-    .work { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.6rem 1.25rem; }
-    .work li { flex: var(--r) 1 calc(var(--r) * 15rem); min-width: 0; padding: 0; }
-    .work::after { content: ""; flex: 1000 1 0; }
+    .work { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; margin-bottom: 3rem; }
     .pair { grid-template-columns: 1fr 1fr; gap: 4rem; }
     .versions { grid-template-columns: repeat(3, 1fr); }
     .deeper { columns: 2; column-gap: 4rem; }
@@ -229,7 +229,7 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
         <dt>Log</dt><dd>what each cook reports</dd>
       </dl>
     </div>
-    <div class="loop" style="--r:1.4851"><video src="/img/loops/studio-loop.mp4" poster="/img/graph-stages.webp" width="995" height="670" muted loop playsinline preload="none" aria-label="Cascade Studio in use"></video></div>
+    <div class="loop" style="--r:0.8"><video src="/img/loops/studio-loop.mp4" poster="/img/loops/studio-loop-poster.webp" width="864" height="1080" muted loop playsinline preload="none" aria-label="Cascade Studio in use"></video></div>
   </section>
   <section class="row">
     <div class="words">
@@ -262,7 +262,7 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
 
   <h2 id="made">Made with Cascade</h2>
   <div class="made-head">
-    <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. Everything here is a Cascade graph. Tap a piece to see it large.</p>
+    <p>Point an agent at a graph, or open it and adjust it by hand. Tap a piece to see it whole.</p>
   </div>
 <!-- work:start -->
   <ul class="work">
@@ -341,7 +341,7 @@ cascade run index.cascade --frames 1-48 --fps 24 --out renders --json --timeout 
   </ul>
 <!-- work:end -->
   <details>
-  <summary>How some of these were made</summary>
+  <summary>Some earlier pieces, and how they were made</summary>
   <div class="fold">
   <ul>
     <li><strong>The FIELD logo as a procedural asset.</strong> The orb is one eccentric radial gradient whose focus sits exactly on its circumference. Rebuilt from the Illustrator file as a node, it renders at any size, a mean 0.89 levels out of 255 from the original.</li>
