@@ -8,7 +8,8 @@ import path from 'node:path';
 import express from 'express';
 import { createGraphRouter } from '../server/src/routes/graph.js';
 import { ProjectRoot } from '../server/src/project.js';
-import { copyNameOf, ProjectGraphDocument, readProjectGraph, saveProjectGraphCopy, takeTheirs } from '../src/editor/projectGraphApi';
+import { ProjectGraphDocument, readProjectGraph } from '../src/editor/projectGraphApi';
+import { copyNameOf, saveProjectGraphCopy, takeTheirs } from '../src/editor/saveConflict';
 
 const graph = (value: number) => ({ version: '0.2', metadata: { name: 'Art' }, nodes: [{ id: 'a', module: 'x', position: [0, 0], props: { value } }], connections: [] });
 const text = (value: number) => JSON.stringify(graph(value));

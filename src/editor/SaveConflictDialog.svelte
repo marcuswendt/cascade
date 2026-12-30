@@ -5,7 +5,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import DialogFrame from './DialogFrame.svelte';
-  import { copyNameOf } from './projectGraphApi';
+  import { copyNameOf } from './saveConflict';
 
   type Choice = 'theirs' | 'copy';
 

@@ -32,8 +32,8 @@ export function documentFingerprint(json: unknown): string {
  * cannot tell an edit from a cook; those edits set the unsaved flag themselves.
  */
 export function authoredFingerprint(json: any): string {
-  const authored = ({ id, module, type, position, parent, comment, captionSide, color, bypass, cook, promotions, content }: any) =>
-    canonical({ id, module, type, position, parent, comment, captionSide, color, bypass, cook, promotions, content });
+  const keys = 'id,module,type,position,parent,comment,captionSide,color,bypass,cook,promotions,content'.split(',');
+  const authored = (element: any) => canonical(keys.map((key) => element[key]));
   return [...(json.nodes ?? []), ...(json.annotations ?? [])].map(authored).sort().join('\n');
 }
 

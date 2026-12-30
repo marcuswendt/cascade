@@ -19,7 +19,7 @@
   import { watchNodeSources } from './engine/nodeSourceWatch';
   import { canvasEdit, canvasSaved } from './editor/stores/canvasEdits';
   import { authoredFingerprint, documentFingerprint, watchGraphDocument } from './editor/graphDocumentWatch';
-  import { ProjectGraphDocument, readProjectGraph, saveProjectGraphCopy, takeTheirs, type ProjectGraph } from './editor/projectGraphApi';
+  import { ProjectGraphDocument, readProjectGraph, type ProjectGraph } from './editor/projectGraphApi';
   import { registerStudioDocumentBridge } from './editor/studioDocumentBridge';
   import { watchBuild } from './editor/buildWatch';
   import { launchHint, missingProjectModules } from './editor/projectMismatch';
@@ -675,6 +675,7 @@
 
   async function resolveSaveConflict(conflict: NonNullable<typeof saveConflict>, choice: 'theirs' | 'copy', copyName: string): Promise<{ copy: string; problem?: string }> {
     const { document } = conflict;
+    const { saveProjectGraphCopy, takeTheirs } = await import('./editor/saveConflict');
     const serialize = () => graph && projectDocument === document ? serializeGraph(graph) : null;
     if (choice === 'theirs') {
       // History goes too: undoing into my version would save it over theirs.
@@ -688,7 +689,7 @@
     markSaved(body); // as in a save: an edit from here on sets it again
     try {
       const { file, revision } = await saveProjectGraphCopy(copyName, body);
-      if (projectDocument !== document) return { copy: file, problem: 'Another graph was opened in the meantime.' };
+      if (projectDocument !== document) return { copy: file, problem: 'Another graph is open now.' };
       setDocument(removeExtension(file), file, new ProjectGraphDocument(file, revision), isEdited());
       conflict.settled = true;
       return { copy: file };
@@ -852,29 +853,14 @@
     cookGraph().catch(err => console.warn('Graph execution failed:', err));
   }
 
-  /**
-   * Handle undo action
-   */
-  async function handleUndo() {
-    if (!graph) return;
-    const snapshot = popUndo(graph, selectedNode?.id || null, selectedAnnotation);
-    if (snapshot) {
-      hasUnsavedChanges = true;
-      await restoreFromSnapshot(snapshot);
-    }
+  async function stepHistory(pop: typeof popUndo) {
+    const snapshot = graph && pop(graph, selectedNode?.id || null, selectedAnnotation);
+    if (!snapshot) return;
+    hasUnsavedChanges = true;
+    await restoreFromSnapshot(snapshot);
   }
-
-  /**
-   * Handle redo action
-   */
-  async function handleRedo() {
-    if (!graph) return;
-    const snapshot = popRedo(graph, selectedNode?.id || null, selectedAnnotation);
-    if (snapshot) {
-      hasUnsavedChanges = true;
-      await restoreFromSnapshot(snapshot);
-    }
-  }
+  const handleUndo = () => stepHistory(popUndo);
+  const handleRedo = () => stepHistory(popRedo);
 
   /**
    * Record current state to history (called before edits)
@@ -892,9 +878,7 @@
   }
 
   // Update window title when unsaved changes state changes
-  $: if (typeof hasUnsavedChanges !== 'undefined' || $canvasEdit) {
-    updateWindowTitle();
-  }
+  $: hasUnsavedChanges, $canvasEdit, updateWindowTitle();
 
   /**
    * Cook the whole graph, repeatedly, until it stops producing anything new.
@@ -1085,7 +1069,7 @@
         await reloadOnce();
       }
     } catch (error) {
-      console.warn('[graph watch] could not reload the document:', error);
+      console.warn('[graph watch] reload failed:', error);
     } finally {
       reloading = false;
     }
@@ -1100,7 +1084,7 @@
       return;
     }
     if (isEdited()) {
-      console.warn(`[graph watch] ${document.file} changed on disk and this document has unsaved changes — not reloading. Saving will ask which version to keep.`);
+      console.warn(`[graph watch] ${document.file} changed on disk; not reloading over unsaved changes.`);
       return;
     }
     const open = graph;

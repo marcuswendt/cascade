@@ -68,8 +68,11 @@
 
   onMount(() => {
     const handleMouseUp = () => resetHistoryTracking();
+    // A shortcut such as Alt+S ends the edit too: what is typed after a save is a new, unsaved one.
+    const handleKey = (event: KeyboardEvent) => { if (event.altKey || event.metaKey || event.ctrlKey) resetHistoryTracking(); };
     window.addEventListener('mouseup', handleMouseUp);
-    return () => window.removeEventListener('mouseup', handleMouseUp);
+    window.addEventListener('keydown', handleKey, true);
+    return () => { window.removeEventListener('mouseup', handleMouseUp); window.removeEventListener('keydown', handleKey, true); };
   });
   
   /**

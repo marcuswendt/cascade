@@ -109,7 +109,7 @@ export class ProjectRoot {
    * there is exactly one. With several files and no `index.cascade` this
    * returns null rather than guessing — the app opens empty and File >
    * Open picks. Copies Studio keeps when a save conflicts
-   * (`copyNameOf` in src/editor/projectGraphApi.ts) do not count, or the
+   * (`copyNameOf` in src/editor/saveConflict.ts) do not count, or the
    * first conflict would make a one-graph project open empty. */
   async resolveDefaultGraph(): Promise<string | null> {
     if (this.explicitGraph) return this.explicitGraph;
