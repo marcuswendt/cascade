@@ -17,6 +17,7 @@ import {
   artefactPath,
   asClip,
   atempoChain,
+  bytesToText,
   conform,
   contentKey,
   describeClip,
@@ -30,6 +31,7 @@ import {
   probe,
   runFfmpeg,
   safe,
+  textToBytes,
   type Clip,
   type MediaContext,
 } from "../media.js";
@@ -92,15 +94,19 @@ export async function executeSource(context: NodeExecutionContext<typeof sourceD
   context.outputs.frames.set(props.extractFrames ? await extractFrames(media, await realise(media, who("Source"), clip)) : []);
 }
 
-/** Every frame of a clip as numbered PNGs in the cache; the list of paths. */
+/** Every frame of a clip as numbered PNGs in the cache; the list of paths. `clip.frames` can be an estimate above what ffmpeg wrote. */
 async function extractFrames(media: MediaContext, clip: Clip): Promise<string[]> {
+  const { files } = media.capabilities;
   const dir = artefactPath(VIDEO_CACHE, "frames", contentKey(clip.path, await fingerprint(media, clip.path)));
-  const first = `${dir}/f00000.png`;
-  const paths = Array.from({ length: clip.frames }, (_, index) => `${dir}/f${String(index).padStart(5, "0")}.png`);
-  if (await media.capabilities.files.stat(first, { signal: media.signal })) return paths;
+  // Holds the number of frames, written after the last one: a stopped extraction leaves a folder without it, and runs again.
+  const done = `${dir}/.done`;
+  const paths = (written: number) => Array.from({ length: Math.min(clip.frames, written) }, (_, index) => `${dir}/f${String(index).padStart(5, "0")}.png`);
+  if (await files.stat(done, { signal: media.signal })) return paths(Number(bytesToText(await files.read(done, { signal: media.signal }))));
   await ensureFolder(media, dir);
   await runFfmpeg(media, who("Source"), ["-i", clip.path, "-start_number", "0", `${dir}/f%05d.png`]);
-  return paths;
+  const written = (await files.list(dir, { signal: media.signal })).filter((name) => /^f\d+\.png$/.test(name)).length;
+  await files.write(done, textToBytes(String(written)), { signal: media.signal });
+  return paths(written);
 }
 
 export async function executeFrame(context: NodeExecutionContext<typeof frameDefinition>): Promise<void> {
@@ -262,7 +268,7 @@ export async function executeGif(context: NodeExecutionContext<typeof gifDefinit
   if (props.out.trim()) {
     file = props.out.trim();
     await ensureFolderOf(media, who("Gif"), file);
-    await runFfmpeg(media, who("Gif"), args(file));
+    await runFfmpeg(media, who("Gif"), args(file), file);
   } else {
     file = (await materialise(media, { who: who("Gif"), name: "gif", ext: "gif", dir: VIDEO_CACHE, parts: [props.fps, props.width, props.colors, props.dither, props.loop], sources: [clip.path], build: args })).out;
   }

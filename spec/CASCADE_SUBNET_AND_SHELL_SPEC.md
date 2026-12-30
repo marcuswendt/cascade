@@ -257,6 +257,11 @@ Rules:
   hard ceiling — an unbounded subprocess from a browser page is the one failure
   here that needs no attacker.
 - `maxBuffer` 64 MB, matching `exec.ts`.
+- `output` (optional) names the file the command writes, spelled as in `args`.
+  The host runs the command on a temporary file beside it and renames that into
+  place when the command exits 0, so a stopped or failed run leaves the old file
+  whole and no temporary file. It widens nothing: a path outside the project, a
+  write-protected file, or a path that appears twice in `args` runs as given.
 - Environment: inherit the server's, then apply `env` from the config, then
   `env` from the request. Credentials stay where the tool keeps them; Cascade
   does not become a secret store.
