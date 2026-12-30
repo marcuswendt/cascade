@@ -4,6 +4,13 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Changed
+
+- Films have the colours of their frames. `run --mp4`, `render` (preview, `--final`, `--prores`) and `cascade.video.Encode` made films with the older BT.601 colour conversion and did not say so, so players that assume BT.709, as most do for HD, showed reds too orange and greens too dark. They now use the BT.709 conversion and tag the film as BT.709, video range, with the sRGB tone curve the frames have. New films look different from films made before; the frames are the same.
+- `cascade.video.PerFrame` makes its clip the same way, and makes it once more after upgrading.
+- The `hevc-alpha` preset is tagged too; its colours were already right. It now needs an ffmpeg whose `hevc_videotoolbox` accepts the `ayuv` pixel format (tested with ffmpeg 9.1).
+- A film that is already video (YUV) keeps its own pixels and tags when `cascade.video.Encode` writes it as H.264 or ProRes. One without tags stays without: Cascade does not guess.
+
 ### Fixed
 
 - A cached result is computed again when what made it changed: the order of wires into one input, the version of an npm package a node imports, and, for `cascade.core.Cache`, the code of every node before it and the Cascade version. Every existing cache entry is computed once more; old entries stay on disk. A read-only Cache node whose key changed stops with an error until you store its value again with `auto` or `rebuild`.
@@ -12,6 +19,7 @@ Notable changes to Cascade. Newest first.
 - A value of the wrong kind fails and is named, instead of drawing a wrong picture. A colour typed on a list (`array`) used to pass `set`, `check`, `run` and `sweep`; now each says which node and port, what it expects and what it got. The same holds for `object`, `geometry`, `camera`, `light` and `scene`, and for what a node returns. Only the outer shape is looked at, and an empty value (`null`) still passes.
 - `check` and `run` say once when a graph uses a type Cascade does not know (a project's own), because a wrong value of it cannot be caught. It never fails.
 - `cascade sweep` warns when two or more variants are the same picture, pixel for pixel, and names them, in the text and in the manifest.
+- `cascade render` on several workers no longer refuses two identical frames that come from the node cache ("wrote frames 0 and 1 to the same file"). A node that writes every frame to one fixed file is still refused.
 - `cascade parity --json` exits 1 when outputs differ, an output is missing on one side, or a cook fails. It always exited 0 before, so a script had to read `data.ok`. The report is still in `data`, now beside `error`, and the envelope's own `ok` is false too.
 - `cascade parity` reports an output that only Studio's path made; it was left out of the comparison.
 
