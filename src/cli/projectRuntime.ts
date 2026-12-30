@@ -797,13 +797,14 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
     // Instances load executors concurrently. Share this preparation's build so
     // they cannot import the .mjs while another instance is rewriting it.
     let executor: ReturnType<typeof compileExecute> | undefined;
+    const compiled = () => executor ??= compileExecute(projectRoot, moduleFile);
     deterministic.add(id);
     registrations.push({
       kind: 'definition-v1',
       moduleId: id,
       definition: extracted.definition,
       loadExecute: compileExecutors
-        ? () => executor ??= compileExecute(projectRoot, moduleFile).then((execute) =>
+        ? () => compiled().then(({ execute }) =>
           // A server node may read an image input with `node:fs`, the one
           // reader the host cannot make wait, so it starts once every image
           // written behind is on disk. Portable and browser nodes cannot
@@ -815,6 +816,7 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
             }
             : execute)
         : async () => { throw new Error('Static validation never loads execute'); },
+      ...(compileExecutors ? { loadCode: () => compiled().then(({ code }) => code) } : {}),
     });
   }
   return { registrations, deterministic, unresolved, retired: retiredTypeWarnings(document, registrations), shape };
@@ -942,6 +944,8 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   // starts several processes that compile the same node at once, and one of
   // them importing another's half-written bundle fails as a syntax error.
   const built = await build({
+    // The bundle names its files in comments: relative to the project, not to wherever the command ran.
+    absWorkingDir: await fs.realpath(projectRoot),
     entryPoints: [moduleFile],
     outfile: output,
     write: false,
@@ -957,7 +961,8 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
-  return loaded.execute;
+  // Without the source map: a comment or a type edited is the same code.
+  return { execute: loaded.execute, code: built.outputFiles[0].text.replace(/^\/\/# sourceMappingURL=.*$/m, '') };
 }
 
 /**

@@ -50,14 +50,14 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     }
     // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
     const codeOf = new Map<string, { source: string; stage: boolean }>();
+    if (automatic)
+      for (const node of ordered)
+        if (node.execute && !codeOf.has(node.moduleId))
+          codeOf.set(node.moduleId, { source: (await node.registration.loadCode?.()) ?? node.execute.toString(), stage: callsStage(node.execute) });
     const candidates = automatic
       ? ordered.map((node) => {
-          // The executor's text and its runStage scan are per module, not per node.
-          let code = codeOf.get(node.moduleId);
-          if (!code && node.execute) {
-            code = { source: node.execute.toString(), stage: callsStage(node.execute) };
-            codeOf.set(node.moduleId, code);
-          }
+          // The code and its runStage scan are per module, not per node.
+          const code = codeOf.get(node.moduleId);
           const pure = !!code && !this.isRemote(node) && pureCapabilities(node.definition.capabilities) && !readsBundleFields(node) && !code.stage;
           const outputs = Object.values(node.definition.outputs ?? {});
           return {

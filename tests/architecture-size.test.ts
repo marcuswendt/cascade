@@ -210,7 +210,7 @@ const LIMIT = 750;
 // Lowered 143,250 → 142,693 on 28 Dec 2026: theme colours written once, legacy-dynamic and five old colour helpers out.
 // 28 Dec 2026: 143,300 for geometry checks as indexed loops, one per array type.
 // 28 Dec 2026: 142,758 after round 12 landed (measured), with the lines above together.
-const SOURCE_LINES_CEILING = 142_758;
+const SOURCE_LINES_CEILING = 142_765;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

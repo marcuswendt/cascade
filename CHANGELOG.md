@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- The automatic cache no longer returns old pixels after a code edit: a project node is keyed on its compiled bundle, so a change to an imported file (`lib/ripple.ts`), to a helper or constant beside `execute`, or to the body of a server node's `execute` cooks it again. Comment and type edits still hit. Project nodes cook once more after upgrading. `cascade.core.Cache` keys are unchanged.
+
 ## 0.28.2 — 2026-12-28
 
 ### Removed
