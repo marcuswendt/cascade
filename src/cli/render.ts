@@ -208,10 +208,13 @@ export function sharedOutputPaths(a: RenderedFrame, b: RenderedFrame): { nodeId:
   return shared;
 }
 
-/** A path `contentAddressed`/`pixelAddressed` (./headlessIo.ts) made: `<stem>.<12 hex>[.<ext>]` under `.cascade-cache/`. */
+/**
+ * A path `contentAddressed`/`pixelAddressed` (./headlessIo.ts) made: `<stem>.<12 hex>[.<ext>]` under `.cascade-cache/`,
+ * or the node cache's copy of one (`<graph>.cache/<node>/<key>/files/<n>-<name>`, ./nodeCacheStore.ts).
+ */
 function isContentNamed(source: string): boolean {
   const clean = source.split('\\').join('/');
-  return /(?:^|\/)\.cascade-cache\//.test(clean) && /^[^.]*\.[0-9a-f]{12}(?:\.[^/]*)?$/.test(path.posix.basename(clean));
+  return /(?:^|\/)(?:\.cascade-cache\/|[^/]+\.cache\/[^/]+\/[0-9a-f]{16}\/files\/)/.test(clean) && /^[^.]*\.[0-9a-f]{12}(?:\.[^/]*)?$/.test(path.posix.basename(clean));
 }
 
 function fixedPathMessage(shared: { nodeId: string; source: string }[], a: number, b: number): string {
