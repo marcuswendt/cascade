@@ -78,7 +78,7 @@ export async function buildPlayer(file: string, options: PlayerBuildOptions): Pr
   const assets = new Set(options.assets ?? []);
   try {
     const graph = await runtime.load(document);
-    const diagnostics = graph.preflight();
+    const diagnostics = graph.preflight().filter((item) => item.code !== 'runtime/unchecked-type');
     if (diagnostics.length) throw new Error(`This graph cannot be exported to the browser player:\n${diagnostics.map(d => `${d.path ?? ''} ${d.code}: ${d.message}`).join('\n')}`);
     for (const node of graph.inspect().nodes) {
       for (const port of [...Object.values(node.inputs), ...Object.values(node.props)]) {

@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- A value of the wrong kind fails and is named, instead of drawing a wrong picture. A colour typed on a list (`array`) used to pass `set`, `check`, `run` and `sweep`; now each says which node and port, what it expects and what it got. The same holds for `object`, `geometry`, `camera`, `light` and `scene`, and for what a node returns. Only the outer shape is looked at, and an empty value (`null`) still passes.
+- `check` and `run` say once when a graph uses a type Cascade does not know (a project's own), because a wrong value of it cannot be caught. It never fails.
+- `cascade sweep` warns when two or more variants are the same picture, pixel for pixel, and names them, in the text and in the manifest.
+
 ## 0.28.3 — 2026-12-30
 
 ### Added

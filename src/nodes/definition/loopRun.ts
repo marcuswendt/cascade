@@ -170,7 +170,7 @@ export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop
       version: '0.2', nodes: plan.nodes, connections: plan.wires, ...(plan.seed === undefined ? {} : { seed: plan.seed }),
     } as unknown as CascadeDocument);
     // Asked before the run, so the node that cannot cook here is the one that says so.
-    const blocked = loaded.preflight()[0];
+    const blocked = loaded.preflight().find(item => item.code !== 'runtime/unchecked-type');
     if (blocked) throw new LoopFault(blocked.message, memberAt(blocked.path));
     const ports = new Map(plan.outputs.map(node => [node.id, node.ports]));
     const chosen = new Map(plan.chosen);

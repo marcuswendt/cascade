@@ -192,7 +192,6 @@ export function outputValue(
   return runtimeValue(value, "bundle", false, path, adopt);
 }
 
-
 /** A value for a data input, saved or set: its own type, or one it also accepts. */
 export function inputValue(
   value: unknown,

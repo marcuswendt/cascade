@@ -212,7 +212,8 @@ const LIMIT = 750;
 // 28 Dec 2026: 142,758 after round 12 landed (measured), with the lines above together.
 // 30 Dec 2026: 143,916 for step 1, work cannot be lost: whole films, missing-frame checks, restore hints, saves and undo that keep the file, one checked save path (measured).
 // 30 Dec 2026: 143,231 for the ground shadow, the Camera that fits a scene and Commons nodes in node search.
-const SOURCE_LINES_CEILING = 144_389;
+// 30 Dec 2026: 144,396 for wrong values that fail and the sweep's identical-picture warning (measured; 23 lines of growth, 16 of them inside the old ceiling).
+const SOURCE_LINES_CEILING = 144_396;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
