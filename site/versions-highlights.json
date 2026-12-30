@@ -1,4 +1,10 @@
 {
+  "0.28.3": [
+    "Studio keeps your work: saving and undo keep everything in the file, and a save asks first when an agent changed the graph on disk.",
+    "A stopped or failed film export leaves the last finished film alone, and a missing frame is named instead of skipped.",
+    "Render can draw a soft ground shadow, and a Camera can fit a part in the picture.",
+    "Node search in the command line also finds Cascade Commons nodes a project has not added."
+  ],
   "0.28.2": [
     "Heavy 3D graphs cook about a third faster, with identical pictures.",
     "`cascade run` starts faster: geometry, volume and layout code loads only when the graph needs it.",
