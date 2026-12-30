@@ -64,6 +64,12 @@ export const cameraDefinition = {
       default: 0,
       description: "Degrees added to the Y rotation, after Look At. For turntables.",
     },
+    // Last, so that the ports before it keep their numbers.
+    frame: {
+      kind: "data",
+      type: "scene",
+      description: "Geometry or a scene to fit in the frame. The camera keeps its angle and moves (orthographic: also sets its width) until all of it is in view. Worked out afresh at each frame, so a turntable or a moving subject seems to zoom; leave it unwired for a steady camera.",
+    },
   },
   outputs: {
     camera: { kind: "data", type: "camera" },
@@ -117,13 +123,22 @@ export const cameraDefinition = {
     },
     near: { type: "float", default: 0.001, min: 0, label: "Near Clip", description: "Nearest distance drawn, in world units." },
     far: { type: "float", default: 10000, min: 0, label: "Far Clip", description: "Farthest distance drawn, in world units." },
+    frameMargin: {
+      type: "float",
+      default: 0.1,
+      min: 0,
+      max: 0.45,
+      step: 0.01,
+      label: "Frame Margin",
+      description: "With Frame wired: how much of the picture to leave clear on each side, as a share of its width and height.",
+    },
   },
 } as const satisfies NodeDefinition;
 
 export function executeCamera(
   context: NodeExecutionContext<typeof cameraDefinition>,
-): void {
-  const { translate, rotate, focal, lookat, up, spin } = context.inputs;
+): void | Promise<void> {
+  const { translate, rotate, focal, lookat, up, spin, frame } = context.inputs;
   const props = context.props;
 
   const aimed = props.lookAt
@@ -151,7 +166,13 @@ export function executeCamera(
     far: props.far,
   };
 
-  context.outputs.camera.set(camera);
+  if (frame === undefined || frame === null) {
+    context.outputs.camera.set(camera);
+    return;
+  }
+  // Loaded only where it is wired, to keep geometry code out of Studio's first paint.
+  return import("../../geometry/frame.js").then(({ frameScene }) =>
+    context.outputs.camera.set(frameScene(camera, frame, props.frameMargin)));
 }
 
 export const cameraRegistration = {

@@ -349,6 +349,7 @@ Runs on `portable`. Category `data`. Tags: view, projection, perspective, orthog
 | `lookat` | `vec3` | `[0,0,0]` |  | Point to aim at. Used only when Look At is on, and it replaces Rotate. |
 | `up` | `vec3` | `[0,1,0]` |  | Up vector for Look At. |
 | `spin` | `float` | `0` |  | Degrees added to the Y rotation, after Look At. For turntables. |
+| `frame` | `scene` |  |  | Geometry or a scene to fit in the frame. The camera keeps its angle and moves (orthographic: also sets its width) until all of it is in view. Worked out afresh at each frame, so a turntable or a moving subject seems to zoom; leave it unwired for a steady camera. |
 
 **Props**
 
@@ -362,6 +363,7 @@ Runs on `portable`. Category `data`. Tags: view, projection, perspective, orthog
 | `orthowidth` | `float` | `2` |  | Width of the orthographic frame in world units. |
 | `near` | `float` | `0.001` |  | Nearest distance drawn, in world units. |
 | `far` | `float` | `10000` |  | Farthest distance drawn, in world units. |
+| `frameMargin` | `float` | `0.1` | 0…0.45 | With Frame wired: how much of the picture to leave clear on each side, as a share of its width and height. |
 
 **Outputs**
 
@@ -1890,6 +1892,8 @@ Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, prev
 | `fill` | `color` | `[0.72,0.72,0.74,1]` |  | Colour of shaded faces with no Cd. |
 | `drawPoints` | `bool` | `false` |  | Draw points that no primitive uses; off by default so trails stay clean. |
 | `pointRadius` | `float` | `1.5` | 0…50 | Radius of loose points in pixels. |
+| `groundShadow` | `float` | `0` | 0…1 | Darkness of the shadow that shaded faces throw on a level floor at their lowest point; 0 is none. It falls along the first distant light that points down, else straight down. Nothing is drawn with the camera below the floor. Only in this picture: the 3D view and the web player do not show it. |
+| `groundShadowSoftness` | `float` | `0.5` | 0…1 | How much the ground shadow blurs with height above the floor; 0 is a hard edge. |
 
 **Outputs**
 
