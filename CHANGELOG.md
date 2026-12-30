@@ -2,6 +2,24 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- Studio asks before it overwrites. When an agent, the command line or another window changed the open graph on disk, a save writes nothing and offers two choices: take theirs (yours is kept as a dated copy) or save yours as a copy. Every writer of a `.cascade` file, Studio and CLI, goes through the same check.
+- `cascade check` names node files that were deleted from disk but are still in git, with the command that restores them.
+- A shell run takes an optional `output`: the file is put in place only when the command succeeds.
+
+### Fixed
+
+- Saving or undoing in Studio keeps every wire and field of the file, also around a node whose code is missing or broken, and fields Studio does not know.
+- A film is replaced only by a finished one: a stopped or failed `--mp4`, `render` or `cascade.video.*` encode leaves the previous film as it was, and a half-written cache file is never reused.
+- An encode refuses a missing or unreadable frame and names it, instead of making a shorter film. `cascade.video.Source` lists only extracted frames that exist.
+- A stopped image sequence leaves a `<node>.partial` marker beside its frames.
+- Dragging a node, and undo, count as unsaved work, so a change on disk no longer reloads over them.
+- Cmd+G, and a wire dropped on a Subnet, make a working Subnet again.
+- The automatic cache no longer returns old pixels after a code edit: a project node is keyed on its compiled bundle, so a change to an imported file (`lib/ripple.ts`), to a helper or constant beside `execute`, or to the body of a server node's `execute` cooks it again. Comment and type edits still hit. Project nodes cook once more after upgrading. `cascade.core.Cache` keys are unchanged.
+
 ## 0.28.2 — 2026-12-28
 
 ### Removed

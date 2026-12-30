@@ -40,6 +40,8 @@ export interface DefinitionNodeRegistration<
   readonly loadExecute: (
     environment: "browser" | "server",
   ) => Promise<NodeExecute<D>>;
+  /** All the code behind the executor, imports included, for the automatic cache key; without it the executor's own text stands in. */
+  readonly loadCode?: () => Promise<string>;
 }
 export type NodeRegistration = DefinitionNodeRegistration;
 

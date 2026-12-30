@@ -210,8 +210,8 @@ const LIMIT = 750;
 // Lowered 143,250 → 142,693 on 28 Dec 2026: theme colours written once, legacy-dynamic and five old colour helpers out.
 // 28 Dec 2026: 143,300 for geometry checks as indexed loops, one per array type.
 // 28 Dec 2026: 142,758 after round 12 landed (measured), with the lines above together.
-// 30 Dec 2026: 143,909 for step 1, work cannot be lost: whole films, missing-frame checks, restore hints, saves and undo that keep the file, one checked save path (measured).
-const SOURCE_LINES_CEILING = 143_909;
+// 30 Dec 2026: 143,916 for step 1, work cannot be lost: whole films, missing-frame checks, restore hints, saves and undo that keep the file, one checked save path (measured).
+const SOURCE_LINES_CEILING = 143_916;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

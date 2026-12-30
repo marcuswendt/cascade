@@ -40,7 +40,7 @@ export interface AutoCandidate {
   /** The node's own outputs are worth storing: pure, with a data output, not a Cache. */
   readonly stores: boolean;
   readonly moduleId: string;
-  /** Identifies the node's code: its executor's source text. */
+  /** Identifies the node's code: its compiled bundle, or else its executor's source text. */
   readonly source: string;
 }
 
