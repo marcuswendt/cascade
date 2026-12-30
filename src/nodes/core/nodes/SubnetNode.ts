@@ -59,6 +59,13 @@ export class SubnetNode extends Node {
       node.parent = null;
       // Sync ports when Input/Output nodes are removed
       if (wasInputOutput) {
+        const at = (child: Node): number => (child as any)[node.type === 'Input' ? 'inputIndex' : 'outputIndex'] ?? 0;
+        const index = at(node);
+        // Before the port goes: a file's wire still waiting for it must not come back.
+        if (!this._children.some(child => child.type === node.type && at(child) === index)) {
+          const ports = node.type === 'Input' ? this.inputs : this.outputs;
+          this.graph?.dropPendingWires?.(this.id, node.type === 'Input' ? 'to' : 'from', ports[index]?.name, index);
+        }
         this.syncPorts();
       }
     }

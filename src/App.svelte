@@ -786,6 +786,10 @@
    */
   async function restoreFromSnapshot(snapshot: GraphSnapshot) {
     if (!graph) return;
+    // Before the first await: the file watcher reloads a document with no
+    // unsaved changes, and would put the saved file back over the undo.
+    hasUnsavedChanges = true;
+    updateWindowTitle();
     const candidate = await prepareGraphCandidate(snapshot.json);
     await replaceGraph(candidate);
 

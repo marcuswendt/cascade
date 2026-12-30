@@ -50,7 +50,7 @@ export function collapseNodesIntoSubnet(ctx: SubnetContext, nodesToCollapse: Nod
   });
 
   // The subnet sits at the centre of the selection, in the current network
-  const subnet = graph.addNode('Subnet', {
+  const subnet = graph.addNode('cascade.core.Subnet', {
     x: (bounds.minX + bounds.maxX) / 2,
     y: (bounds.minY + bounds.maxY) / 2
   });
@@ -67,7 +67,7 @@ export function collapseNodesIntoSubnet(ctx: SubnetContext, nodesToCollapse: Nod
 
   // Incoming connections: an Input node inside the subnet each
   incomingConnections.forEach((incoming, index) => {
-    const inputNode = graph.addNode('Input', {
+    const inputNode = graph.addNode('cascade.core.Input', {
       x: bounds.minX - subnet.position.x - 150,
       y: bounds.minY - subnet.position.y + (index * 80)
     });

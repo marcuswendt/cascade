@@ -1415,6 +1415,7 @@ export class Node {
         // Drop the wires first: a pin that no longer exists must not leave
         // dangling connections behind it.
         [...this.inputs[index].connections].forEach(conn => this.graph?.disconnect(conn.id));
+        this.graph?.dropPendingWires?.(this.id, 'to', name, index);
         this.inputs.splice(index, 1);
       }
     }

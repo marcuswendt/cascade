@@ -38,7 +38,7 @@ export function connectDroppedWire(
 ): void {
   if (toElement.isNetwork?.() && !['feedback', 'foreach'].includes(toElement.declaredContainer)) {
     const inputsOf = () => toElement.children().filter((n: Node) => n.type === 'Input');
-    const inputNode = graph.addNode('Input', {
+    const inputNode = graph.addNode('cascade.core.Input', {
       x: -200,
       y: (toElement.children().length - inputsOf().length) * 80,
     });
