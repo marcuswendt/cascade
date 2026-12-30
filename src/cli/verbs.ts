@@ -36,9 +36,7 @@ export type Handler =
   | 'view' // viewCommands.ts: params, open
   | 'help' // helpCommand.ts: help node
   | 'doctor' // doctorCommand.ts
-  | 'sweep' // sweep.ts
-  | 'look' // look.ts
-  | 'piece'; // piece.ts
+  | 'sweep' | 'look' | 'piece'; // sweep.ts, look.ts, piece.ts
 
 /**
  * `--json`:
@@ -629,11 +627,9 @@ export const VERBS: readonly Verb[] = [
       },
     }],
   },
-  {
-    name: 'piece', usage: '<piece.ts> [v1] [--detail x,y]',
+  { name: 'piece', usage: '<piece.ts> [v1] [--detail x,y]',
     summary: 'One file of settings and a draw function: make or update its graph, cook, show one sheet, write out/v1',
-    section: 'run', handler: 'piece', json: 'envelope', help: 'own', version: 'handler',
-  },
+    section: 'run', handler: 'piece', json: 'envelope', help: 'own', version: 'handler' },
   {
     name: 'look', usage: '<graph-file> [--out <png>] [--frame N] [--cell px] [--max N]',
     summary: 'Cook once and write one review sheet of every image output, labelled by node id',

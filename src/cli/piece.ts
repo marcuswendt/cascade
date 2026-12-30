@@ -54,22 +54,32 @@ function parse(args: readonly string[]) {
   return { file: path.resolve(file), version, detail };
 }
 
+/** Where a stack position was written. A loader that applies source maps (tsx) already says; a bundle carries its map, and the one read from memory comes with it. */
+function original(at: string, line: number, column: number, root: string, loaded?: string): { file: string; line: number } | undefined {
+  const memory = at.startsWith('data:');
+  const bundle = memory ? '' : at.startsWith('file:') ? fileURLToPath(at.replace(/\?.*/, '')) : at.replace(/\?.*/, '');
+  if (!memory && !bundle.endsWith('.mjs')) return { file: bundle, line };
+  const inline = memory || !existsSync(bundle) ? undefined : /sourceMappingURL=data:[^,]*,(\S+)\s*$/.exec(readFileSync(bundle, 'utf8'))?.[1];
+  const json = inline ? Buffer.from(inline, 'base64').toString() : memory ? loaded : undefined;
+  if (!json) return undefined;
+  const entry = new SourceMap(JSON.parse(json)).findEntry(line - 1, column - 1);
+  if (!('originalSource' in entry) || entry.originalSource.includes('cascade-runtime:')) return undefined;
+  return { file: path.resolve(memory ? root : path.dirname(bundle), entry.originalSource), line: entry.originalLine + 1 };
+}
+
 /** `piece.ts:14: message | the line`, for the first stack position inside the project's own files. */
 function located(error: unknown, root: string, loaded?: { map: string }): Error {
   const message = (error instanceof Error ? error.message : String(error)).split('\n')[0]!;
   const stack = error instanceof Error ? error.stack ?? '' : '';
-  for (const [, url, line, column] of stack.matchAll(/((?:data|file):[^\s:)]*):(\d+):(\d+)/g)) {
-    // The cook runs a bundle in .cascade-cache with its map inside; the settings are read from one in memory.
-    const bundle = url!.startsWith('file:') ? fileURLToPath(url!.replace(/\?.*/, '')) : root;
-    const inline = bundle === root ? undefined : /sourceMappingURL=data:[^,]*,(\S+)\s*$/.exec(readFileSync(bundle, 'utf8'))?.[1];
-    const json = inline ? Buffer.from(inline, 'base64').toString() : bundle === root ? loaded?.map : undefined;
-    if (!json) continue;
-    const entry = new SourceMap(JSON.parse(json)).findEntry(Number(line) - 1, Number(column) - 1);
-    if (!('originalSource' in entry) || /cascade-runtime:|node_modules|(?:^|\/)nodes\//.test(entry.originalSource)) continue;
-    const file = path.resolve(bundle === root ? root : path.dirname(bundle), entry.originalSource);
-    if (!existsSync(file)) continue;
-    const text = readFileSync(file, 'utf8').split('\n')[entry.originalLine]?.trim() ?? '';
-    return new Error(`${path.relative(root, file)}:${entry.originalLine + 1}: ${message} | ${text.slice(0, 120)}`);
+  for (const [, at, line, column] of stack.matchAll(/(?:\(|at |async )((?:data:|file:|\/)[^\n]*?):(\d+):(\d+)\)?$/gm)) {
+    const place = original(at!, Number(line), Number(column), root, loaded?.map);
+    const own = place && path.relative(root, place.file);
+    if (!own || /^(?:\.\.|nodes|node_modules|\.cascade-cache)\//.test(own) || !existsSync(place.file)) continue;
+    const lines = readFileSync(place.file, 'utf8').split('\n').map((text) => text.trim());
+    // A shader error knows its own line of text, which the stack cannot.
+    const shader = lines.indexOf((error as { source?: string }).source || '\n') + 1;
+    if (shader) return new Error(`${own}:${shader}: ${message}`);
+    return new Error(`${own}:${place.line}: ${message} | ${(lines[place.line - 1] ?? '').slice(0, 120)}`);
   }
   return new Error(message);
 }

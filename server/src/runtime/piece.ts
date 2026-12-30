@@ -184,9 +184,16 @@ struct U { ${entries.map(({ name, numbers }) => `${name}: ${type(numbers.length)
   return color(at.xy, U(${entries.map(({ numbers }, index) => `piece_raw[${index}].${'xyzw'.slice(0, numbers.length)}`).join(', ')}));
 }`;
   const { device } = gpu;
+  // In an error scope: outside one the renderer also prints the whole shader.
+  device.pushErrorScope('validation');
   const module = device.createShaderModule({ code });
   const problem = (await module.getCompilationInfo()).messages.find((message) => message.type === 'error');
-  if (problem) throw new Error(`WGSL line ${problem.lineNum}: ${problem.message.split('\n')[0]} | ${code.split('\n')[problem.lineNum - 1]?.trim() ?? ''}`);
+  await device.popErrorScope();
+  if (problem) {
+    const text = code.split('\n')[problem.lineNum - 1]?.trim() ?? '';
+    // `source` lets the command name the line in the piece file rather than the call.
+    throw Object.assign(new Error(`WGSL: ${problem.message.split('\n')[0]} | ${text}`), { source: text });
+  }
   const target = renderTarget(context, size[0], size[1], { key: 'piece.shade' });
   const pipeline = await device.createRenderPipelineAsync({
     layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: 'rgba8unorm' }] },

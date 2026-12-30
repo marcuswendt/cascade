@@ -66,6 +66,11 @@ describe('cascade piece', () => {
 
     await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace('g.fillRect(', 'g.fillRekt('));
     await expect(runPieceCommand([file])).rejects.toThrow(/^piece\.ts:4: g\.fillRekt is not a function \| g\.fillRekt/);
+    // What `shade` throws: the shader's own line, found in the file (no GPU needed to check it).
+    await fs.writeFile(file, 'const wgsl = `\n  return mxi(a);\n`;\nexport const settings = { form: { size: 1 } };\nexport function draw() {\n  throw Object.assign(new Error("WGSL: no mxi | return mxi(a);"), { source: wgsl.trim() });\n}\n');
+    await expect(runPieceCommand([file])).rejects.toThrow(/^piece\.ts:2: WGSL: no mxi \| return mxi\(a\);$/);
+    await fs.writeFile(file, 'const size = {};\nexport const settings = { form: { size: size.a.b } };\nexport function draw() {}\n');
+    await expect(runPieceCommand([file])).rejects.toThrow(/^piece\.ts:2: Cannot read .* \| export const settings/);
   }, 60_000);
 
   it.skipIf(!hasFfmpeg)('puts only the film in out/', async () => {
