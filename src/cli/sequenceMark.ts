@@ -10,9 +10,6 @@ import type { FrameSpec } from './frames.js';
 
 const markerFor = (frameFile: string) => frameFile.replace(/\.\d+\.[^./]+$/, '.partial');
 
-/** For anything that lists a folder of frames. */
-export const isPartialMark = (name: string) => name.endsWith('.partial');
-
 async function recorded(marker: string): Promise<FrameSpec | null> {
   try { return JSON.parse(await fs.readFile(marker, 'utf8')); } catch { return null; }
 }

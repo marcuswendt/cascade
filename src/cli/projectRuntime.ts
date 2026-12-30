@@ -22,7 +22,6 @@ import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
-import { clearPartial, markPartial } from './sequenceMark.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
@@ -601,6 +600,7 @@ export async function renderDeterministicProjectFrames(
   const frames: number[] = [];
   const files: string[] = [];
   let aborted = false;
+  const { clearPartial, markPartial } = await import('./sequenceMark.js');
   const marked = new Set<string>();
   let gpu: DeterministicFrameRenderResult['gpu'];
   const started = performance.now();
@@ -776,10 +776,18 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
       registrations.push(headless);
       continue;
     }
-    const resolved = await projectModuleFile(projectRoot, node, id, nodeLayers);
+    // Where git may still have it: an imported layer is not in `tried`, and a pin may be its node's current version.
+    const names = id.startsWith('project.') ? [...new Set([id.slice(8), id.slice(8).replace(/@\d+$/, '')])] : [];
+    const places = names.flatMap((name) => nodeLayers.map((layer) => path.resolve(projectRoot, layer, name, 'index.ts')));
+    const deletedHint = async (files: readonly string[]) => (await import('./deletedSource.js')).deletedSourceHint(files);
+    const resolved = await projectModuleFile(projectRoot, node, id, nodeLayers).catch(async (error: Error) => {
+      const hint = (error as { code?: string }).code === 'node/missing-version' && await deletedHint(places);
+      if (hint) error.message += ` ${hint}`;
+      throw error;
+    });
     const moduleFile = resolved.file;
     if (!moduleFile) {
-      unresolved.push(unresolvedModule(id, node, resolved.tried, projectRoot));
+      unresolved.push(unresolvedModule(id, node, resolved.tried, projectRoot, await deletedHint([...resolved.tried, ...places])));
       registrations.push(savedRegistration(id, node));
       continue;
     }
@@ -930,7 +938,7 @@ function reExportedDefinition(source: string): ((file: string) => Diagnostic) | 
  * hardcoded set in core. Both go; the whole warning goes when the dynamic path
  * does.
  */
-function unresolvedModule(id: string, node: ProjectNode, tried: readonly string[], root: string): Diagnostic {
+function unresolvedModule(id: string, node: ProjectNode, tried: readonly string[], root: string, hint: string | null): Diagnostic {
   const relative = tried.map((candidate) => path.relative(root, candidate) || candidate);
   const where = relative.length
     ? `looked for ${relative.join(' and ')}`
@@ -939,7 +947,7 @@ function unresolvedModule(id: string, node: ProjectNode, tried: readonly string[
     phase: 'prepare',
     code: 'project/module-not-found',
     path: node.id,
-    message: `${id} has no module file — ${where}. Only known legacy modules can use saved-port compatibility, for inspection only; unknown and explicit project modules are rejected`,
+    message: `${id} has no module file — ${where}. Only known legacy modules can use saved-port compatibility, for inspection only; unknown and explicit project modules are rejected${hint ? `. ${hint}` : ''}`,
   };
 }
 
