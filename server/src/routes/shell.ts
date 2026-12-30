@@ -47,7 +47,7 @@ export function createShellRouter(shell: ShellService, options: ServerSecurityOp
 function parseBody(body: any) {
   if (!body || typeof body !== 'object' || typeof body.command !== 'string') throw new ShellRequestError('INVALID_REQUEST', 'body must include { command: string }');
   if (body.args !== undefined && !Array.isArray(body.args)) throw new ShellRequestError('INVALID_REQUEST', 'args must be an array');
-  return { command: body.command, args: body.args ?? [], options: { cwd: body.cwd, timeout: body.timeout, stdin: body.stdin, env: body.env } };
+  return { command: body.command, args: body.args ?? [], options: { cwd: body.cwd, timeout: body.timeout, stdin: body.stdin, env: body.env, output: body.output } };
 }
 
 function errorPayload(error: ShellProcessError): { ok: false; error: string; kind: string } & ShellRunResult {

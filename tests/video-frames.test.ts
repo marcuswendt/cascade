@@ -76,3 +76,42 @@ withVideo('cascade.video.Frames into ContactSheet', () => {
     expect((await cookNode(file, document, 'frames')).outputs.get('list')).toBeUndefined();
   }, 60_000);
 });
+
+withVideo('cascade.video.Source with extractFrames', () => {
+  /** Ten frames; in Matroska there is no stored count, and the longer sound makes duration x fps say 20. */
+  function project(name: string) {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-extract-')));
+    roots.push(root);
+    fs.writeFileSync(path.join(root, 'cascade.json'), JSON.stringify({ name: 'extract', libraries: ['video'], writes: ['out'], commands: { ffmpeg, ffprobe } }));
+    execFileSync(ffmpeg!, [
+      '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=10:duration=1',
+      '-f', 'lavfi', '-i', 'sine=duration=2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-c:a', 'aac', path.join(root, name),
+    ]);
+    const document = {
+      version: '0.2',
+      nodes: [
+        { id: 's', module: 'cascade.video.Source', props: { file: name, extractFrames: true } },
+        { id: 'e', module: 'cascade.video.Encode', props: { preset: 'h264', out: 'out/film.mp4', fps: 10 } },
+      ],
+      connections: [[['s', 2, 'frames'], ['e', 1, 'frames']]],
+    };
+    const file = path.join(root, 'index.cascade');
+    fs.writeFileSync(file, JSON.stringify(document));
+    return { root, file, document };
+  }
+
+  for (const [name, counted] of [['long.mkv', 20], ['exact.mp4', 10]] as const) {
+    it(`lists only the frames ffmpeg wrote, first run and cached, and they encode (${name})`, async () => {
+      const { root, file, document } = project(name);
+      for (let pass = 0; pass < 2; pass++) {
+        const { outputs } = await cookNode(file, document, 's');
+        expect((outputs.get('info') as { frames: number }).frames).toBe(counted);
+        const list = outputs.get('frames') as string[];
+        expect(list.map((entry) => path.basename(entry))).toEqual(Array.from({ length: 10 }, (_, index) => `f0000${index}.png`));
+        expect(list.every((entry) => fs.existsSync(path.join(root, entry)))).toBe(true);
+      }
+      await cookNode(file, document, 'e');
+      expect(fs.statSync(path.join(root, 'out/film.mp4')).size).toBeGreaterThan(0);
+    }, 60_000);
+  }
+});

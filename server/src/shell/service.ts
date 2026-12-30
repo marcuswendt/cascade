@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { ProjectRoot } from '../project.js';
 import { CredentialStore } from '../credentials.js';
 import { readProjectManifest } from '../projectConfig.js';
+import type { StagedOutput } from './wholeOutput.js';
 import { ShellProcessError, ShellRequestError, type ShellAuditRecord, type ShellCapability, type ShellRunOptions, type ShellRunResult } from './types.js';
 
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -55,18 +56,22 @@ export class ShellService implements ShellCapability {
     let cwd = '.';
     let result: ShellRunResult = emptyResult();
     let errorKind: ShellAuditRecord['errorKind'];
+    let staged: StagedOutput | null = null;
     try {
       this.reloadConfig();
       const executable = this.resolveCommand(command);
       const validated = this.validate(args, options);
       cwd = validated.relativeCwd;
-      result = await execute(executable, validated.args, {
+      if (options.output !== undefined) staged = (await import('./wholeOutput.js')).stageOutput(this.project.root, validated.cwd, validated.args, options.output);
+      result = await execute(executable, staged?.args ?? validated.args, {
         cwd: validated.cwd,
         timeout: validated.timeout,
         stdin: validated.stdin,
         env: validated.env,
         signal: options.signal,
+        onStop: staged?.onStop,
       });
+      if (result.code === 0) staged?.commit();
       return result;
     } catch (error) {
       if (error instanceof ShellProcessError) {
@@ -77,6 +82,7 @@ export class ShellService implements ShellCapability {
       }
       throw error;
     } finally {
+      staged?.close();
       this.auditSink({ id, command, cwd, durationMs: Date.now() - started, code: result.code, errorKind,
         timedOut: result.timedOut, cancelled: result.cancelled, outputLimited: result.outputLimited });
     }
@@ -124,6 +130,7 @@ export class ShellService implements ShellCapability {
     if (options.stdin !== undefined && (typeof options.stdin !== 'string' || Buffer.byteLength(options.stdin) > MAX_STDIN_BYTES || options.stdin.includes('\0'))) {
       throw new ShellRequestError('INVALID_REQUEST', 'stdin exceeds the 16 MiB limit or is invalid');
     }
+    if (options.output !== undefined && typeof options.output !== 'string') throw new ShellRequestError('INVALID_REQUEST', 'output must be a path');
     const { cwd, relativeCwd } = resolveCwd(this.project.root, options.cwd ?? '.');
     const requestEnv = options.env ?? {};
     const entries = Object.entries(requestEnv);
@@ -234,7 +241,7 @@ function emptyResult(): ShellRunResult {
   return { stdout: '', stderr: '', code: null, timedOut: false, cancelled: false, outputLimited: false };
 }
 
-function execute(executable: string, args: string[], options: { cwd: string; timeout: number; stdin?: string; env: NodeJS.ProcessEnv; signal?: AbortSignal }): Promise<ShellRunResult> {
+function execute(executable: string, args: string[], options: { cwd: string; timeout: number; stdin?: string; env: NodeJS.ProcessEnv; signal?: AbortSignal; onStop?: (kill: () => void) => void }): Promise<ShellRunResult> {
   return new Promise((resolve, reject) => {
     type TerminalCause = 'exit' | 'signal' | 'spawn' | 'timeout' | 'cancelled' | 'output-limit';
     let terminal: TerminalCause | null = null;
@@ -251,6 +258,7 @@ function execute(executable: string, args: string[], options: { cwd: string; tim
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
+    options.onStop?.(() => forceKillTree(child));
     const finishCause = (cause: TerminalCause) => {
       if (terminal) return;
       terminal = cause;

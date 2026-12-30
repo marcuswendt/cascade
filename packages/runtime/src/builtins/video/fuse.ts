@@ -124,7 +124,7 @@ export async function realise(media: MediaContext, who: string, clip: Clip): Pro
     await runFfmpeg(media, who, [
       ...graph.inputs.flatMap((path) => ["-i", path]), "-filter_complex", graph.filters,
       "-map", mapLabel(graph.video), ...(graph.audio ? ["-map", mapLabel(graph.audio)] : []), ...tail(graph.audio !== null), clip.path,
-    ]);
+    ], clip.path);
   }
   return describeClip(media, who, clip.path);
 }

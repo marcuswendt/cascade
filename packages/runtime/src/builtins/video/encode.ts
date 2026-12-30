@@ -19,6 +19,7 @@ import {
   type MediaContext,
   type Recipe,
 } from "../media.js";
+import { checkFrames, checkPattern } from "./frameGaps.js";
 import { compile, leaves, mapLabel } from "./fuse.js";
 
 const WHO = "cascade.video.Encode";
@@ -68,9 +69,9 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
   if (!preset) throw new Error(`${WHO}: unknown preset "${props.preset}". Use one of ${Object.keys(PRESETS).join(", ")}.`);
 
   const wiredClip = context.inputs.clip as unknown;
-  const wiredFrames = (context.inputs.frames as unknown[] | undefined)?.map((value) => pathOf(value)).filter((value): value is string => Boolean(value)) ?? [];
-  const wiredAny = Array.isArray(context.inputs.frames) && (context.inputs.frames as unknown[]).length > 0;
-  if (wiredAny && wiredFrames.length === 0) {
+  const wiredPaths = (context.inputs.frames as unknown[] | undefined)?.map((value) => pathOf(value)) ?? [];
+  const wiredFrames = wiredPaths.filter((value): value is string => Boolean(value));
+  if (wiredPaths.length > 0 && wiredFrames.length === 0) {
     throw new Error(`${WHO}: the wired frames carry no file path. Write them first (cascade.image.Folder or a render with --out) and wire that list, or set "pattern".`);
   }
   const audio = context.inputs.audio ? asTrack(context.inputs.audio, WHO) : null;
@@ -93,15 +94,17 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     input = recipe ? [] : ["-i", source.path]; sources = recipe ? leaves(recipe) : [source.path];
     sourceFps = props.fps > 0 ? props.fps : source.fps; duration = source.duration; hasOwnAudio = source.hasAudio;
   } else if (wiredFrames.length) {
+    const strict = await checkFrames(media, WHO, wiredPaths) ? [] : ["-xerror"];
     frameCount = wiredFrames.length;
     sourceFps = props.fps > 0 ? props.fps : 25;
     duration = frameCount / sourceFps;
     const step = (1 / sourceFps).toFixed(6);
     listText = wiredFrames.map((path) => `file '${fromListFile(path).replace(/'/g, "'\\''")}'\nduration ${step}`).join("\n") + `\nfile '${fromListFile(wiredFrames[wiredFrames.length - 1]!).replace(/'/g, "'\\''")}'\n`;
     listFile = artefactPath(VIDEO_CACHE, "frames", hashText(listText), "txt");
-    input = ["-f", "concat", "-safe", "0", "-i", listFile];
+    input = [...strict, "-f", "concat", "-safe", "0", "-i", listFile];
     sources = [wiredFrames[0]!, wiredFrames[wiredFrames.length - 1]!];
   } else if (props.pattern.trim()) {
+    await checkPattern(media, WHO, props.pattern.trim(), props.startNumber);
     sourceFps = props.fps > 0 ? props.fps : 25;
     input = ["-framerate", String(sourceFps), "-start_number", String(props.startNumber), "-i", props.pattern.trim()];
     sources = [props.pattern.trim().replace(/%0?\d*d/, String(props.startNumber).padStart(4, "0"))];
@@ -168,7 +171,7 @@ export async function executeEncode(context: NodeExecutionContext<typeof encodeD
     const encode = (name: string) => runFfmpeg(media, WHO, [
       ...(graph ? graph.inputs.flatMap((path) => ["-i", path]) : input), ...audioInput, ...maps,
       ...picture, "-r", String(sourceFps), ...codecArgs(name, crf, withAudio), ...cap, out,
-    ]);
+    ], out);
     try {
       await encode(props.preset);
     } catch (error) {

@@ -253,6 +253,13 @@ export interface ShellRunOptions {
   readonly stdin?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly signal?: CascadeAbortSignal;
+  /**
+   * The file this command writes, spelled exactly as in `args`. The host may
+   * run the command on a temporary file beside it and put that in place only
+   * when the command exits 0, so a stopped or failed run leaves the old file
+   * whole. A host without this runs the command as given.
+   */
+  readonly output?: string;
 }
 export interface ShellCapability {
   run(

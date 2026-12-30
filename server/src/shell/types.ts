@@ -23,6 +23,8 @@ export interface ShellRunOptions {
   readonly stdin?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly signal?: AbortSignal;
+  /** The file the command writes, as in `args`: replaced whole when it exits 0 (wholeOutput.ts). */
+  readonly output?: string;
 }
 
 export interface ShellCapability {

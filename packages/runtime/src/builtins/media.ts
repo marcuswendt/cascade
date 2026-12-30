@@ -134,15 +134,19 @@ export async function ensureFolder(context: MediaContext, folder: string): Promi
   await context.capabilities.files.write(`${folder}/.keep`, new Uint8Array(), { signal: context.signal });
 }
 
-/** ffmpeg with the flags every call here wants: no stdin, overwrite, errors only. */
-export const runFfmpeg = (context: MediaContext, who: string, args: readonly string[]) =>
-  runTool(context, who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args]);
+/**
+ * ffmpeg with the flags every call here wants: no stdin, overwrite, errors only.
+ * `output` is the one file it writes: it appears whole when ffmpeg succeeds, and
+ * a stopped or failed run leaves the file that was there.
+ */
+export const runFfmpeg = (context: MediaContext, who: string, args: readonly string[], output?: string) =>
+  runTool(context, who, "ffmpeg", ["-nostdin", "-y", "-loglevel", "error", ...args], output);
 
 /** Run a command through the shell capability; a non-zero exit or a missing command is an error that names the fix. */
-export async function runTool(context: MediaContext, who: string, command: "ffmpeg" | "ffprobe", args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
+export async function runTool(context: MediaContext, who: string, command: "ffmpeg" | "ffprobe", args: readonly string[], output?: string): Promise<{ stdout: string; stderr: string }> {
   let result;
   try {
-    result = await context.capabilities.shell.run(command, args, { timeout: 30 * 60_000, signal: context.signal });
+    result = await context.capabilities.shell.run(command, args, { timeout: 30 * 60_000, signal: context.signal, ...(output ? { output } : {}) });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (isCommandRefused(message)) throw new Error(`${who}: ${message}. ${FIX}`);
@@ -237,7 +241,7 @@ export async function materialise(
   const { files, } = context.capabilities;
   if (await files.stat(out, { signal: context.signal })) return { out, cached: true };
   await ensureFolder(context, options.dir);
-  await runFfmpeg(context, options.who, await options.build(out));
+  await runFfmpeg(context, options.who, await options.build(out), out);
   return { out, cached: false };
 }
 

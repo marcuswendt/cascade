@@ -24,7 +24,7 @@ export async function run(command: string, args: readonly string[] = [], options
   const response = await fetch('/api/shell', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Cascade-Shell-Capability': capability },
-    body: JSON.stringify({ command, args, cwd: options.cwd, timeout: options.timeout, stdin: options.stdin, env: options.env }),
+    body: JSON.stringify({ command, args, cwd: options.cwd, timeout: options.timeout, stdin: options.stdin, env: options.env, output: options.output }),
     signal: options.signal as AbortSignal | undefined,
   });
   const payload = await response.json() as ({ ok: true } & ShellRunResult) | ({ ok: false; error: string; kind?: ShellProcessErrorKind } & Partial<ShellRunResult>);
