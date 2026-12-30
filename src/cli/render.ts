@@ -32,6 +32,7 @@ import { DEFAULT_FPS } from '../../packages/runtime/src/expressions/time.js';
 import { parseFrameSpec } from './frames.js';
 import { encodeSequence, frameSequences, hasFfmpeg, timelineFrameSpec, type EncodedSequence } from './encode.js';
 import { runGraph } from './runner.js';
+import { clearPartial } from './sequenceMark.js';
 import { parseEnvArgs } from './runEnv.js';
 import type { RenderedFrame } from './projectRuntime.js';
 import type { LiveProgress } from './liveStill.js';
@@ -472,6 +473,8 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
   await live?.finish('done', rendered.size, newest);
   const frames = [...all];
   const files = frames.flatMap((frame) => rendered.get(frame)!.outputs.map((output) => output.file));
+
+  await clearPartial(files.map((item) => path.resolve(root, item)), spec);
 
   const videos: EncodedSequence[] = [];
   if (video) {

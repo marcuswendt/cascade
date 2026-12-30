@@ -175,6 +175,12 @@ Opened in Studio, the top level reads `motif → transform → render`, with the
 
 `cascade run <graph> --json` puts what each node produced in `data.outputs`: `{ "<node>": { "<port>": value } }`, only nodes that produced something (`--node` limits it to those nodes). Scalars, strings, arrays and objects (a Measure, a Diff, an analyst's report) come through whole, so read them there instead of opening `<graph>.cache/<node>/<key>/value.json`. What would swamp the answer is replaced by a marker that says what it was: pixel and byte buffers are `{ "$bytes": n }`, other typed arrays `{ "$array": "Float32Array", "length": n }`, an image is its file (the asset's `path`), and a value over 64 KB of JSON, a string over 20,000 characters or an array over 1,000 entries is `{ "$truncated": true, ... }` (with `length` or `bytes`, and a short `head`). Circular references are `"[circular]"`; nothing here makes the run fail. `run --frames --json` does not list outputs yet; use the frame manifest.
 
+## Stopped sequences and films (`run --frames`, `render`)
+
+A sequence is marked while it is unfinished: `<out>/<node>.partial` is written before its first frame and removed when a run covering its range completes. A run that is stopped or fails leaves it, so a folder of new and old frames is not mistaken for a finished one; render the range again to clear it. It holds the range (`{"start":1,"end":240,"step":1}`), and a later run of only part of that range keeps it. A node that lists a folder by pattern (`shots/*`) does not see it. Frames an Export Batch node writes itself are not marked.
+
+A film (`run --frames … --mp4`, and the videos `render` makes) is encoded to a hidden temporary file beside the target and takes its place only when the encode finishes, so a stopped or failed encode leaves the previous film as it was. A frame that is missing, empty or does not decode is refused by number instead of shortening the film. A process killed outright (`SIGKILL`, a power cut) can leave the temporary file, `.<film>.<pid>.partial.<ext>`; it is safe to delete.
+
 ## Preflight (`check` and the start of `run`)
 
 `cascade check` and `cascade run` read the graph and the node definitions and report what cannot work before anything cooks, so a missing file costs milliseconds, not the 25 seconds of nodes upstream of it. Errors stop the run, with one message listing all of them (nothing was cooked); warnings are printed and the run goes on.

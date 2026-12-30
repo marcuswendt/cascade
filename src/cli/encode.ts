@@ -11,9 +11,11 @@
  * a scale (its preview is half size) and ProRes for a master.
  */
 import { execFile } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { writeTargetOf } from '../../server/src/atomicWrite.js';
 import type { FrameSpec } from './frames.js';
 
 const run = promisify(execFile);
@@ -139,6 +141,8 @@ export async function encodeSequence(options: {
   // ffmpeg for `<project>/Users/…`.
   const pattern = path.resolve(options.root, `${prefix}.%0${width}d${extension}`);
   const output = path.resolve(options.root, options.file);
+  const frameFile = (frame: number) => path.resolve(options.root, `${prefix}.${String(frame).padStart(width, '0')}${extension}`);
+  await assertFramesPresent(frames, frameFile);
   await fs.mkdir(path.dirname(output), { recursive: true });
 
   // yuv420p needs even dimensions; pad by one pixel rather than scale. A
@@ -150,17 +154,31 @@ export async function encodeSequence(options: {
   let pixelFormat: string;
   let codecArgs: string[];
   if (options.codec === 'prores') {
-    const first = path.resolve(options.root, `${prefix}.${String(frames[0]).padStart(width, '0')}${extension}`);
-    const alpha = await hasTransparency(first);
+    // A first frame that does not decode is ffmpeg's to refuse, and named below.
+    const alpha = await hasTransparency(frameFile(frames[0]!)).catch(() => false);
     pixelFormat = alpha ? 'yuva444p10le' : 'yuv422p10le';
     codecArgs = ['-c:v', 'prores_ks', '-profile:v', alpha ? '4' : '3', '-vendor', 'apl0', '-pix_fmt', pixelFormat];
   } else {
     pixelFormat = 'yuv420p';
     codecArgs = ['-c:v', 'libx264', '-pix_fmt', pixelFormat, '-crf', String(crf), '-movflags', '+faststart'];
   }
+  // ffmpeg writes beside the film, under a name it reads the format from; only a finished encode takes its place.
+  const target = writeTargetOf(output);
+  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.partial${path.extname(target)}`);
+  const stop = new AbortController();
+  const interrupted = (signal: NodeJS.Signals) => {
+    stop.abort();
+    rmSync(temporary, { force: true });
+    for (const name of STOP_SIGNALS) process.off(name, interrupted);
+    if (!process.listenerCount(signal)) process.kill(process.pid, signal);
+  };
+  // First in line, so a `once` handler of the host still counts as one and gets to finish its own shutdown.
+  for (const name of STOP_SIGNALS) process.prependListener(name, interrupted);
   try {
     await run('ffmpeg', [
-      '-nostdin', '-y', '-loglevel', 'error',
+      // Without these ffmpeg skips (or, for JPEG, half draws) a frame that does not decode, and still succeeds.
+      '-nostdin', '-y', '-loglevel', 'error', '-xerror',
+      ...(/^\.jpe?g$/i.test(extension) ? ['-err_detect', 'explode'] : []),
       '-framerate', String(options.fps),
       '-start_number', String(frames[0]),
       '-i', pattern,
@@ -168,12 +186,20 @@ export async function encodeSequence(options: {
       '-vf', size,
       ...codecArgs,
       '-r', String(options.fps),
-      output,
-    ], { maxBuffer: 16 * 1024 * 1024 });
+      temporary,
+    ], { maxBuffer: 16 * 1024 * 1024, signal: stop.signal, killSignal: 'SIGKILL' });
+    stop.signal.throwIfAborted();
+    await fs.rename(temporary, target);
   } catch (error) {
+    if (stop.signal.aborted) throw new Error(`Encoding ${options.file} was stopped; no film was written`);
     const err = error as NodeJS.ErrnoException & { stderr?: string };
-    if (err.code === 'ENOENT') throw new Error('Encoding needs ffmpeg on the PATH (brew install ffmpeg)');
+    if (err.code === 'ENOENT' && err.syscall?.startsWith('spawn')) throw new Error('Encoding needs ffmpeg on the PATH (brew install ffmpeg)');
+    const bad = await firstUnreadable(frames, frameFile);
+    if (bad) throw new Error(`Not encoding: ${bad}. Render it again first.`);
     throw new Error(`ffmpeg failed: ${(err.stderr || err.message).trim()}`);
+  } finally {
+    for (const name of STOP_SIGNALS) process.off(name, interrupted);
+    await fs.rm(temporary, { force: true });
   }
   return {
     file: path.relative(options.root, output).split(path.sep).join('/'),
@@ -184,6 +210,30 @@ export async function encodeSequence(options: {
     frames: frames.length,
     scale,
   };
+}
+
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** ffmpeg ends the film at a missing or empty frame without failing. A stat each: decoding them all took 7 times the preview encode. */
+async function assertFramesPresent(frames: readonly number[], fileOf: (frame: number) => string): Promise<void> {
+  for (const frame of frames) {
+    const size = await fs.stat(fileOf(frame)).then((stats) => stats.size, () => null);
+    if (!size) throw new Error(`Not encoding: frame ${frame} is ${size === null ? 'missing' : 'empty'}: ${fileOf(frame)}. Render it again first.`);
+  }
+}
+
+/** After a failed encode: which frame it was, if it was a frame. Null for a format sharp does not read. */
+async function firstUnreadable(frames: readonly number[], fileOf: (frame: number) => string): Promise<string | null> {
+  const sharp = (await import('sharp')).default;
+  for (const frame of frames) {
+    try {
+      await sharp(fileOf(frame)).stats();
+    } catch (error) {
+      const reason = (error as Error).message.trim();
+      return /unsupported image format/i.test(reason) && frame === frames[0] ? null : `frame ${frame} is unreadable: ${fileOf(frame)} (${reason})`;
+    }
+  }
+  return null;
 }
 
 async function hasTransparency(file: string): Promise<boolean> {

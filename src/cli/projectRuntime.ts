@@ -22,6 +22,7 @@ import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
+import { clearPartial, markPartial } from './sequenceMark.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
@@ -600,6 +601,7 @@ export async function renderDeterministicProjectFrames(
   const frames: number[] = [];
   const files: string[] = [];
   let aborted = false;
+  const marked = new Set<string>();
   let gpu: DeterministicFrameRenderResult['gpu'];
   const started = performance.now();
 
@@ -688,6 +690,11 @@ export async function renderDeterministicProjectFrames(
         files.push(out.spell(name));
         written.push({ nodeId: output.nodeId, port: output.port, source: relative, file: out.spell(name) });
       }
+      for (const { nodeId, port, file } of written) {
+        if (marked.has(nodeId + port)) continue;
+        marked.add(nodeId + port);
+        await markPartial(path.resolve(project.root, file), options);
+      }
       await runBounded(saves, SAVE_LANES);
       frames.push(frame);
       await options.onFrame?.({ frame, outputs: written, durationMs: performance.now() - frameStarted });
@@ -696,6 +703,8 @@ export async function renderDeterministicProjectFrames(
     // Intermediates are written behind the frames; the run ends with them and the cache entries on disk.
     await graph.settleCacheWrites();
     await settleProjectImages(project);
+    // A render worker holds only part of the range: cascade render clears the mark.
+    if (!aborted && !options.frameSource) await clearPartial(files.map((file) => path.resolve(project.root, file)), options);
     // CPU graphs never initialize the lazy optional GPU host.
     try { gpu = { renderer: 'dawn', adapter: host.capabilities.gpu!.adapterInfo }; }
     catch { /* No GPU node was executed. */ }

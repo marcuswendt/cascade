@@ -27,6 +27,7 @@ import { pathToFileURL } from 'node:url';
 import type { AssetCapability, AssetRef } from '../../packages/contracts/src/index.js';
 import type { ProjectRoot } from '../../server/src/project.js';
 import { createIoBridge, settleProjectImages } from './headlessIo.js';
+import { isPartialMark } from './sequenceMark.js';
 import { resolveCairnAddress, type RunCairn } from './cairnAssets.js';
 import { createImageCodec } from './imageCodec.js';
 import { solidKernel } from '../nodes/geo/manifoldKernel.js';
@@ -84,7 +85,7 @@ function createAssets(project: ProjectRoot, io: ReturnType<typeof createIoBridge
       );
       const entries = await fs.readdir(folder, { withFileTypes: true });
       return entries
-        .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && match.test(entry.name))
+        .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && !isPartialMark(entry.name) && match.test(entry.name))
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
         .map((name) => (dir ? `${dir}/${name}` : name));
