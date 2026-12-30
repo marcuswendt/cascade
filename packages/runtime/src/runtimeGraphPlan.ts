@@ -45,7 +45,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     if (!caches.length && !automatic) return plan;
     const store = this.host.cache;
     if (!store) {
-      for (const cache of caches) plan.off.set(cache.id, "this host has no cache store");
+      for (const cache of caches) plan.off.set(cache.id, "this run uses no cache (--no-cache, a final render, or a host without a store)");
       return plan;
     }
     // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
@@ -134,7 +134,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
         plan.hits.set(cache.id, hit);
         hitInfo.set(cache.id, info);
       } else if (mode === "read-only")
-        misuse("runtime/cache-miss", `${cache.id} is read-only and nothing is stored for key ${info.key}`);
+        misuse("runtime/cache-miss", `${cache.id} is read-only and nothing is stored for key ${info.key}. Something before it, or Cascade itself, may have changed since it was stored: set mode to auto or rebuild to store it again`);
     }
     const consumers = new Map<string, string[]>();
     for (const connection of this.connections) {

@@ -23,7 +23,6 @@ import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
 import { createNodeFileCapability } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
-import { codeIdentity } from './codeIdentity.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
@@ -980,6 +979,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
+  const { codeIdentity } = await import('./codeIdentity.js');
   return { execute: loaded.execute, code: await codeIdentity(built.outputFiles[0].text, built.metafile, output) };
 }
 

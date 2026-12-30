@@ -102,7 +102,7 @@ Options:
                       alone first, and a node writing both to one fixed file
                       stops the render: parallel workers would overwrite it
   --final             Full-size H.264 <node>.mp4 instead of the half-size
-                      <node>.preview.mp4
+                      <node>.preview.mp4. Always cooks, as with --no-cache
   --prores            Also a full-size ProRes master <node>.mov (4444 when the
                       frames have alpha, else 422 HQ); implies --final
   --no-video          Frames only
@@ -111,7 +111,7 @@ Options:
   --fps <number>      Frame rate to evaluate at and play at
   --seed <n>          Cook with this graph seed
   --fresh             Cook every node on every frame
-  --no-cache          Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild)
+  --no-cache          Cook every node, Cache nodes included: do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild)
   --progress <n>      A progress line every n frames (default: about 20 lines)
   --job <id>          Note progress on this Cairn job (default: $CAIRN_JOB),
                       with cairn jobs update <id> --note

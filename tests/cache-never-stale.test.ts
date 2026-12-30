@@ -134,6 +134,18 @@ describe('finals', () => {
     await sweep(made, '--final');
     expect(process.env.CASCADE_NO_CACHE).toBe('');
   }), 60_000);
+  it('a paid result is still kept: the second final does not make the call again', async () => {
+    const made = await project();
+    made.put('cascade.json', JSON.stringify({ libraries: ['gen'], writes: ['.cascade-cache'] }));
+    made.graph(
+      [{ id: 'call', module: 'cascade.gen.Model', props: { provider: 'mock', model: 'echo', inputs: { prompt: 'a cube' } } }, { id: 'show', module: 'project.Show' }],
+      [[['call', 0, 'report'], ['show', 0, 'value']]],
+    );
+    await sweep(made, '--final');
+    await sweep(made, '--final');
+    const [first, second, ...rest] = made.said();
+    expect([first, second, rest]).toEqual([expect.stringContaining('computed locally'), expect.stringContaining('cached result reused'), []]);
+  }, 60_000);
   it('a render that is not a final still uses the cache', async () => {
     const made = await project();
     await render(made);
@@ -218,6 +230,15 @@ it('a Cache node key holds the Cascade version', async () => {
   // The old entry stays on disk; it only stops matching.
   expect(made.entries()).toEqual(expect.arrayContaining(stored));
   expect(made.entries()).toHaveLength(2);
+}, 60_000);
+
+it('a read-only Cache whose key has changed says why and how to store it again', async () => {
+  const made = await project();
+  await made.run();
+  made.chain({ mode: 'read-only' });
+  await made.run();
+  made.put('lib/lift.ts', 'export const lift = (x: number) => x + 2;\n');
+  await expect(made.run()).rejects.toThrow(/keep is read-only.*may have changed.*auto or rebuild/);
 }, 60_000);
 
 it('wires into different inputs are keyed by input name, not by the order they were drawn', async () => {
