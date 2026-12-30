@@ -15,7 +15,10 @@ import { unpack } from "./unpack.js";
 
 /** Cells along each side of the shadow map. */
 const CELLS = 512;
-const DIRECTIONS = 32;
+/** Enough that the edge of any one does not show as a step; fewer above `MANY_FACES`, to save time. */
+const DIRECTIONS = 128;
+const FEWEST_DIRECTIONS = 32;
+const MANY_FACES = 100_000;
 /** How far the light directions spread at full softness, as sideways travel per unit of height. */
 const SPREAD = 0.8;
 /** The most a shadow leans, so that a light near the horizon does not throw it out of reach. */
@@ -52,7 +55,7 @@ function casterOf(source: Geometry): Caster | undefined {
 }
 
 /** Sideways travel (x, z) per unit of height, for each light direction. */
-function leans(lights: readonly Light[], softness: number): [number, number][] {
+function leans(lights: readonly Light[], softness: number, faces: number): [number, number][] {
   const sun = lights.find((light) => light.type === "distant" && light.direction[1] < 0);
   let x = sun ? sun.direction[0] / -sun.direction[1] : 0;
   let z = sun ? sun.direction[2] / -sun.direction[1] : 0;
@@ -62,8 +65,9 @@ function leans(lights: readonly Light[], softness: number): [number, number][] {
     z *= MAX_LEAN / lean;
   }
   if (softness <= 0) return [[x, z]];
-  return Array.from({ length: DIRECTIONS }, (_, index) => {
-    const radius = SPREAD * softness * Math.sqrt((index + 0.5) / DIRECTIONS);
+  const count = Math.max(FEWEST_DIRECTIONS, Math.round(DIRECTIONS * Math.min(1, MANY_FACES / faces)));
+  return Array.from({ length: count }, (_, index) => {
+    const radius = SPREAD * softness * Math.sqrt((index + 0.5) / count);
     return [x + radius * Math.cos(index * GOLDEN_ANGLE), z + radius * Math.sin(index * GOLDEN_ANGLE)];
   });
 }
@@ -88,7 +92,7 @@ export function groundShadow(scene: Scene, camera: Camera, softness: number): Gr
   corners((_, y) => { if (y < ground) ground = y; });
   if (!Number.isFinite(ground) || !seesFloor(camera, ground)) return undefined;
 
-  const directions = leans(scene.lights, softness);
+  const directions = leans(scene.lights, softness, casters.reduce((sum, { faces }) => sum + faces.length, 0));
   let left = Infinity;
   let right = -Infinity;
   let back = Infinity;

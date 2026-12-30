@@ -4,6 +4,11 @@ Notable changes to Cascade. Newest first.
 
 ## Unreleased
 
+### Added
+
+- `cascade.geo.Render` can draw a soft shadow on the ground: `groundShadow` (0 to 1, 0 is off and the default) and `groundShadowSoftness`. The floor is at the lowest point of the shaded faces, and the shadow falls along the first distant light that points down, else straight down. It is the same on a graphics card and in software. Studio's live 3D view and the web player do not show it.
+- `cascade.core.Camera` can fit a part in the picture: wire geometry or a scene to its new `frame` input, and set the space around it with `frameMargin`. The camera keeps its angle and moves; an orthographic one also gets its width. It fits each frame on its own, so a turntable seems to zoom.
+
 ### Fixed
 
 - The automatic cache no longer returns old pixels after a code edit: a project node is keyed on its compiled bundle, so a change to an imported file (`lib/ripple.ts`), to a helper or constant beside `execute`, or to the body of a server node's `execute` cooks it again. Comment and type edits still hit. Project nodes cook once more after upgrading. `cascade.core.Cache` keys are unchanged.
