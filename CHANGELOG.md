@@ -6,7 +6,7 @@ Notable changes to Cascade. Newest first.
 
 ### Changed
 
-- Films have the colours of their frames. `run --mp4`, `render` (preview, `--final`, `--prores`) and `cascade.video.Encode` made films with the older BT.601 colour conversion and did not say so, so players that assume BT.709, as most do for HD, showed reds too orange and greens too dark. They now use BT.709 and tag the film as BT.709, video range. New films look different from films made before; the frames are the same.
+- Films have the colours of their frames. `run --mp4`, `render` (preview, `--final`, `--prores`) and `cascade.video.Encode` made films with the older BT.601 colour conversion and did not say so, so players that assume BT.709, as most do for HD, showed reds too orange and greens too dark. They now use the BT.709 conversion and tag the film as BT.709, video range, with the sRGB tone curve the frames have. New films look different from films made before; the frames are the same.
 - `cascade.video.PerFrame` makes its clip the same way, and makes it once more after upgrading.
 - The `hevc-alpha` preset is tagged too; its colours were already right. It now needs an ffmpeg whose `hevc_videotoolbox` accepts the `ayuv` pixel format (tested with ffmpeg 9.1).
 - A film that is already video (YUV) keeps its own pixels and tags when `cascade.video.Encode` writes it as H.264 or ProRes. One without tags stays without: Cascade does not guess.

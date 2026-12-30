@@ -97,7 +97,7 @@ export async function execute(context) {
 
     // The frames go into the clip as BT.709 and say so, so Encode passes them on right.
     const clip = path.join(fixture.root, (outputs.get('clip') as { path: string }).path);
-    expect(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_range,color_space,color_transfer,color_primaries', '-of', 'csv=p=0', clip], { encoding: 'utf8' }).trim()).toBe('tv,bt709,bt709,bt709');
+    expect(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_range,color_space,color_transfer,color_primaries', '-of', 'csv=p=0', clip], { encoding: 'utf8' }).trim()).toBe('tv,bt709,iec61966-2-1,bt709');
 
     // The serial path writes the same pictures.
     execFileSync(process.execPath, ['--import', loader, tsx, 'run', 'inner.cascade', '--frames', '1-8', '--out', 'serial', '--out-node', 'ramp'], { cwd: fixture.root, stdio: 'pipe' });

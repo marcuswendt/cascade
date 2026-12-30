@@ -22,7 +22,7 @@ const encoders = ffmpeg ? execFileSync(ffmpeg, ['-hide_banner', '-encoders'], { 
 
 const SWATCHES = [[230, 40, 40], [0, 180, 80], [40, 70, 230]];
 const [W, H, FRAMES, FPS] = [192, 64, 3, 10];
-const BT709 = { color_range: 'tv', color_space: 'bt709', color_transfer: 'bt709', color_primaries: 'bt709' };
+const BT709 = { color_range: 'tv', color_space: 'bt709', color_transfer: 'iec61966-2-1', color_primaries: 'bt709' };
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-colour-'));
 const at = (name: string) => path.join(root, name);
 const run = (...args: string[]) => execFileSync(ffmpeg!, ['-nostdin', '-y', '-loglevel', 'error', ...args]);
