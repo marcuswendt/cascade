@@ -108,11 +108,11 @@
   <header>
     <h1>Cascade</h1>
     <p class="tagline">An open-source node-graph runtime with a visual Studio, for building generative design systems that move between print, motion, installations, and the web. Built at FIELD.IO and used for our own work.</p>
-    <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and real job graphs).</p>
+    <p class="release">Current release: 0.28.2, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs).</p>
   </header>
 
   <h2>Made with Cascade</h2>
-  <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. A few things from the last three months, all of them graphs you can open in <a href="#commons">Cascade Commons</a> or the projects linked below.</p>
+  <p>Think of it as Houdini with Claude at the controls: one graph for generative editors, 3D scenes, video cuts, print-resolution stills and AI models, cooked headless or tweaked live in Studio. A few things from the last three months, all of them made as Cascade graphs.</p>
   <div class="made">
     <figure>
       <img src="/img/made-field-orb.webp" width="1024" height="1024" alt="The FIELD.IO orb: a deep blue sphere fading to pale cyan on a light ground" loading="lazy">
@@ -198,12 +198,12 @@ cascade my-sketch</pre>
   </div>
 
   <h2 id="commons">Cascade Commons</h2>
-  <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is the shared project we work in: 87 custom nodes (pen plotter, paper, social layouts, upscaling, Street View, video, app icons) and over a hundred real job graphs. Clone it to see how a graph is built, or to borrow a node for your own sketch.</p>
+  <p><a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> is a small library of nodes from our own projects: 19 so far, for upscaling, image and video models, contact sheets, film grain, pen strokes, app icons, TIFFs for print and 3D printing, with example graphs. Clone it to see how a node is built, or to borrow one for your own sketch.</p>
   <pre>git clone https://github.com/marcuswendt/cascade-commons ~/Documents/Cascade/commons
 cd ~/Documents/Cascade/commons
 npm install
 cascade .</pre>
-  <p>Some nodes call paid services (fal, Magnific, Topaz) or tools like Blender and ffmpeg. They read keys from <code>commons/.env</code>, which is never committed; a graph without its key tells you which one is missing.</p>
+  <p>Some nodes call paid services (fal, Magnific, Topaz) or tools like ffmpeg and PrusaSlicer. They read keys from <code>commons/.env</code>, which is never committed; a graph without its key tells you which one is missing.</p>
 
   <h2>Working in Studio</h2>
   <p>Studio is dockable: a graph canvas, an inspector, a viewer, a code editor, logs, and panels a project defines itself. Tab adds a node, and the graph is a plain <code>.cascade</code> file you can commit and diff.</p>
