@@ -1,0 +1,290 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Synthetic loop-solid"
+  },
+  "nodes": [
+    {
+      "id": "box",
+      "module": "cascade.geo.Box",
+      "position": [
+        40,
+        40
+      ],
+      "source": "stdlib",
+      "inputs": {
+        "size": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "loop",
+      "module": "cascade.geo.Loop",
+      "position": [
+        300,
+        40
+      ],
+      "source": "stdlib"
+    },
+    {
+      "id": "last",
+      "module": "cascade.geo.LoopPiece",
+      "position": [
+        560,
+        40
+      ],
+      "source": "stdlib"
+    },
+    {
+      "id": "spin",
+      "module": "cascade.geo.Transform",
+      "position": [
+        820,
+        40
+      ],
+      "source": "stdlib",
+      "inputs": {
+        "rotate": [
+          0,
+          0,
+          20
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "module": "cascade.geo.LoopEnd",
+      "position": [
+        40,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "mode": "feedback"
+      },
+      "inputs": {
+        "passes": 3
+      }
+    },
+    {
+      "id": "shade",
+      "module": "cascade.geo.Material",
+      "position": [
+        300,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "setColor": true
+      },
+      "inputs": {
+        "baseColor": [
+          0.8,
+          0.3,
+          0.2,
+          1
+        ],
+        "roughness": 0.4
+      }
+    },
+    {
+      "id": "light",
+      "module": "cascade.scene.Light",
+      "position": [
+        560,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "type": "point"
+      },
+      "inputs": {
+        "translate": [
+          2,
+          3,
+          4
+        ],
+        "intensity": 1.2
+      }
+    },
+    {
+      "id": "scene",
+      "module": "cascade.scene.Scene",
+      "position": [
+        820,
+        200
+      ],
+      "source": "stdlib"
+    },
+    {
+      "id": "camera",
+      "module": "cascade.core.Camera",
+      "position": [
+        40,
+        360
+      ],
+      "source": "stdlib",
+      "props": {
+        "lookAt": true,
+        "resolution": [
+          320,
+          240
+        ]
+      },
+      "inputs": {
+        "translate": [
+          2,
+          1.6,
+          3
+        ]
+      }
+    },
+    {
+      "id": "render",
+      "module": "cascade.geo.Render",
+      "position": [
+        300,
+        360
+      ],
+      "source": "stdlib",
+      "props": {
+        "size": [
+          320,
+          240
+        ],
+        "background": [
+          0.05,
+          0.06,
+          0.08,
+          1
+        ],
+        "filename": "loop-solid.png"
+      }
+    }
+  ],
+  "connections": [
+    [
+      [
+        "box",
+        0,
+        "geometry"
+      ],
+      [
+        "loop",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "loop",
+        0,
+        "loop"
+      ],
+      [
+        "last",
+        0,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "last",
+        0,
+        "geometry"
+      ],
+      [
+        "spin",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "spin",
+        0,
+        "geometry"
+      ],
+      [
+        "end",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "loop",
+        0,
+        "loop"
+      ],
+      [
+        "end",
+        1,
+        "loop"
+      ]
+    ],
+    [
+      [
+        "end",
+        0,
+        "geometry"
+      ],
+      [
+        "shade",
+        0,
+        "geometry"
+      ]
+    ],
+    [
+      [
+        "shade",
+        0,
+        "geometry"
+      ],
+      [
+        "scene",
+        0,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "light",
+        0,
+        "light"
+      ],
+      [
+        "scene",
+        1,
+        "inputs"
+      ]
+    ],
+    [
+      [
+        "scene",
+        0,
+        "scene"
+      ],
+      [
+        "render",
+        0,
+        "scene"
+      ]
+    ],
+    [
+      [
+        "camera",
+        0,
+        "camera"
+      ],
+      [
+        "render",
+        0,
+        "camera"
+      ]
+    ]
+  ]
+}

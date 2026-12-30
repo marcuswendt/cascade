@@ -1,0 +1,153 @@
+{
+  "version": "0.2",
+  "metadata": {
+    "name": "Synthetic text-glow"
+  },
+  "nodes": [
+    {
+      "id": "ground",
+      "module": "cascade.image.Color",
+      "position": [
+        40,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "color": [
+          0.02,
+          0.03,
+          0.08,
+          1
+        ],
+        "resolution": [
+          480,
+          270
+        ]
+      }
+    },
+    {
+      "id": "headline",
+      "module": "cascade.image.Text",
+      "position": [
+        300,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "text": "SYNTHETIC\nGLOW",
+        "fontSize": 54,
+        "fontWeight": "bold",
+        "color": [
+          1,
+          0.85,
+          0.5,
+          1
+        ],
+        "resolution": [
+          480,
+          270
+        ]
+      }
+    },
+    {
+      "id": "halo",
+      "module": "cascade.image.Blur",
+      "position": [
+        560,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "method": "gaussian",
+        "radius": 10
+      }
+    },
+    {
+      "id": "glow",
+      "module": "cascade.image.Composite",
+      "position": [
+        820,
+        40
+      ],
+      "source": "stdlib",
+      "props": {
+        "blendMode": "screen",
+        "opacity": 0.9
+      }
+    },
+    {
+      "id": "sharp",
+      "module": "cascade.image.Composite",
+      "position": [
+        40,
+        200
+      ],
+      "source": "stdlib",
+      "props": {
+        "blendMode": "normal"
+      }
+    }
+  ],
+  "connections": [
+    [
+      [
+        "headline",
+        0,
+        "image"
+      ],
+      [
+        "halo",
+        0,
+        "image"
+      ]
+    ],
+    [
+      [
+        "ground",
+        0,
+        "image"
+      ],
+      [
+        "glow",
+        0,
+        "image1"
+      ]
+    ],
+    [
+      [
+        "halo",
+        0,
+        "image"
+      ],
+      [
+        "glow",
+        0,
+        "image2"
+      ]
+    ],
+    [
+      [
+        "glow",
+        0,
+        "image"
+      ],
+      [
+        "sharp",
+        0,
+        "image1"
+      ]
+    ],
+    [
+      [
+        "headline",
+        0,
+        "image"
+      ],
+      [
+        "sharp",
+        0,
+        "image2"
+      ]
+    ]
+  ]
+}

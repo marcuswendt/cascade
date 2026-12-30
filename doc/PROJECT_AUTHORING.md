@@ -1223,7 +1223,9 @@ through Studio's own executor (the compatibility graph and its definition
 adapter) run headlessly with the same Dawn GPU and project capabilities. It
 prints one row per node output with both comparisons side by side (`same`,
 `within tolerance`, or the difference: pixels and the largest channel delta
-for an image, both values for a number) and exits 1 when anything differs.
+for an image, both values for a number) and exits 1 when anything differs, an
+output is missing on one side, or a cook fails. `--json` exits the same way and
+still prints the whole report.
 See [Headless GPU](HEADLESS_GPU.md#determinism) for what makes a GPU stage
 repeatable.
 
