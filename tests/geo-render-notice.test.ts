@@ -79,6 +79,30 @@ describe('Render in software', () => {
   });
 });
 
+describe('Render on the console', () => {
+  const camera = { ...CAMERA_DEFAULTS, translate: [0, 0, 5] };
+  /** The console lines of one Render, from a fresh module: it says its line once per process. */
+  async function lines(environment: 'browser' | 'server', warns: boolean) {
+    vi.resetModules();
+    const { renderRegistration } = await import('../packages/runtime/src/builtins/geo/render.js');
+    const execute = await renderRegistration.loadExecute(environment);
+    const props = Object.fromEntries(Object.entries(renderDefinition.props).map(([name, prop]) => [name, (prop as { default: unknown }).default]));
+    vi.mocked(console.warn).mockClear();
+    await execute({
+      nodeId: 'render', inputs: { scene: { ...sceneFromGeometry(plain), lights: [SUN] }, camera }, props: { ...props, size: [32, 32] },
+      capabilities: { assets: { write: async () => ({ path: 'a.png' }) } }, outputs: { asset: { set() {} }, image: { set() {} } },
+      ...(warns ? { warn() {} } : {}),
+    } as never);
+    return vi.mocked(console.warn).mock.calls.length;
+  }
+
+  it('is quiet where the command line listens, and still speaks in Studio, its loops and the web player', async () => {
+    expect(await lines('server', true)).toBe(0);
+    expect(await lines('browser', true)).toBe(1);
+    expect(await lines('browser', false)).toBe(1);
+  });
+});
+
 describe('Render on a graphics card', () => {
   it('says nothing when the lights and materials were drawn', async () => {
     expect((await render(made('rough'), { lights: [SUN], gpu: true })).said).toEqual([]);

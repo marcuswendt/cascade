@@ -34,6 +34,7 @@ import { encodeSequence, frameSequences, hasFfmpeg, timelineFrameSpec, type Enco
 import { runGraph } from './runner.js';
 import { clearPartial } from './sequenceMark.js';
 import { finalCookLine, onFinalCook } from './nodeCacheStore.js';
+import { onNotice, sayNotice } from './runTrace.js';
 import { parseEnvArgs } from './runEnv.js';
 import type { RenderedFrame } from './projectRuntime.js';
 import type { LiveProgress } from './liveStill.js';
@@ -189,6 +190,7 @@ type FromWorker =
   | { type: 'next' }
   | ({ type: 'frame' } & RenderedFrame)
   | { type: 'final-cook'; node: string; why: string }
+  | { type: 'notice'; node: string; message: string }
   | { type: 'error'; message: string };
 
 /**
@@ -452,7 +454,8 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
       else if (message.type === 'final-cook') {
         if (!cookedForFinal.has(message.node)) log(finalCookLine(message.node, message.why));
         cookedForFinal.add(message.node);
-      } else if (message.type === 'error') fail(new Error(message.message));
+      } else if (message.type === 'notice') sayNotice({ node: message.node, message: message.message });
+      else if (message.type === 'error') fail(new Error(message.message));
       else if (message.type === 'next') {
         if (index === 0 && first && probeFrames.length) {
           first = false;
@@ -529,6 +532,7 @@ export async function runRenderWorker(argument: string | undefined): Promise<voi
     process.send!(message, undefined, {}, (error) => error ? reject(error) : resolve());
   });
   onFinalCook((node, why) => { void send({ type: 'final-cook', node, why }).catch(() => {}); });
+  onNotice((notice) => { void send({ type: 'notice', ...notice }).catch(() => {}); });
   const request = () => new Promise<number[]>((resolve) => {
     const listener = (message: ToWorker) => {
       if (message?.type !== 'frames') return;
