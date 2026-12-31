@@ -189,14 +189,20 @@ describe('finals', () => {
       return result.files.map((file) => fs.readFileSync(path.resolve(made.root, file)).toString('base64'));
     };
     const all = [1, 2, 3, 4, 5, 6].map((n) => `make ${n}`);
-    await frames('preview');
+    const preview = await frames('preview');
     expect(made.said().sort()).toEqual(all);
+    expect(await frames('again')).toEqual(preview);
     const reused = await frames('final', '--final');
     expect(made.said()).toEqual([]);
     const cooked = await frames('cooked', '--final', '--no-cache');
     expect(made.said().sort()).toEqual(all);
     expect(new Set(cooked).size).toBe(6);
     expect(reused).toEqual(cooked);
+    vi.stubEnv('CASCADE_NO_CACHE', '');
+    // Hits and cooked frames in turn, on one worker: each frame is still its own.
+    for (const name of fs.readdirSync(`${made.file}.cache/keep`).slice(0, 3)) fs.rmSync(`${made.file}.cache/keep/${name}`, { recursive: true });
+    expect(await frames('mixed', '--final', '--workers', '1')).toEqual(cooked);
+    expect(made.said()).toHaveLength(3);
     made.put('in.txt', '91');
     expect(await frames('changed', '--final')).not.toEqual(cooked);
     expect(made.said().sort()).toEqual(all);

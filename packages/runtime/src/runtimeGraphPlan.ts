@@ -257,11 +257,20 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       for (const child of this.nodes) if (child.parent === node.id && cooked.has(child.id)) return true;
     return false;
   }
+  /** Remembers what a node's outputs were made from, for `reusable` in the next run. */
+  protected noteCook(node: RuntimeNode): void {
+    const { hits, info, auto } = this.cachePlan;
+    node.lastCook = { ...this.cookKey(node), key: (info.get(node.id) ?? auto.keys.get(node.id))?.key, hit: hits.has(node.id) || auto.hits.has(node.id) };
+  }
   protected reusable(node: RuntimeNode): boolean {
     const last = node.lastCook;
     if (!last || this.isRemote(node) || isLoopContainer(node)) return false;
     if (Object.values(node.definition.inputs ?? {}).some((input) => input.kind === "trigger")) return false;
     if (Object.values(node.definition.outputs ?? {}).some((output) => output.kind === "trigger")) return false;
+    // Nothing before a hit cooks, so its inputs say nothing: only the key tells whether it holds this value.
+    const { hits, info, auto } = this.cachePlan;
+    if (hits.has(node.id) || auto.hits.has(node.id)) return last.key !== undefined && last.key === (info.get(node.id) ?? auto.keys.get(node.id))?.key;
+    if (last.hit) return false;
     // A lost device took the pixels: the maker has to cook again.
     if (this.textures)
       for (const value of this.wiredTextures(node))
