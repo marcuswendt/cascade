@@ -40,7 +40,7 @@ export const SWEEP_USAGE = `cascade sweep <graph> <node>.<prop>=<a,b,c> [<node>.
   --out <dir>      Where the sheet, the cell images and manifest.json go
                    (default <project>/.cascade/sweeps/<graph>-<time>)
   --frame <n>      Cook a timeline graph at this frame
-  --final          Full size: leave the node's size alone (default: preview, see --size). Always cooks, as with --no-cache
+  --final          Full size: leave the node's size alone (default: preview, see --size). A cached result is used only when everything it was made from is known and unchanged
   --no-cache       Cook every node, Cache nodes included: do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild;
                    not the Python stage cache: CASCADE_STAGE_CACHE=off)
   --size <px>      Preview: scale the node's size so its long edge is this (default ${DEFAULT_PREVIEW})
@@ -274,14 +274,14 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
   const outputBase = process.cwd();
   process.chdir(projectRootOf(graphFile));
-  // A final cooks everything, as `render --final` does.
-  const before = process.env.CASCADE_NO_CACHE;
-  if (options.final) process.env.CASCADE_NO_CACHE = '1';
+  // A final uses a cached result only when everything behind it is known, as `render --final` does.
+  const before = process.env.CASCADE_FINAL;
+  if (options.final) process.env.CASCADE_FINAL = '1';
   try { return await sweepIn({ ...options, ...(options.out ? { out: path.resolve(options.out) } : {}) }, graphFile, startupMs, started); }
   finally {
     process.chdir(outputBase);
-    if (before === undefined) delete process.env.CASCADE_NO_CACHE;
-    else process.env.CASCADE_NO_CACHE = before;
+    if (before === undefined) delete process.env.CASCADE_FINAL;
+    else process.env.CASCADE_FINAL = before;
   }
 }
 

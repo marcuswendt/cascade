@@ -34,6 +34,18 @@ const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
 export const autoCacheEnabled = (): boolean => process.env.CASCADE_NO_CACHE !== '1';
 
 /**
+ * `--final` (render, sweep) and `--prores` set this: a stored result is used, and
+ * a new one stored, only when every file behind it is known (`untrackedIn`).
+ * `CASCADE_NO_CACHE` wins over it: then there is no store at all.
+ */
+const isFinal = (): boolean => process.env.CASCADE_FINAL === '1';
+
+let tellFinal = (nodeId: string, why: string): void => console.error(finalCookLine(nodeId, why));
+export const finalCookLine = (nodeId: string, why: string): string => `Cache "${nodeId}" cooked for this final: ${why}`;
+/** Where a final says why it cooked a Cache node; a render worker sends it to its parent. */
+export function onFinalCook(tell: (nodeId: string, why: string) => void): void { tellFinal = tell; }
+
+/**
  * A node that cooked faster than this (ms) is cheaper to cook again than to keep.
  * 10, not 25: a node left out of the cache next to cached ones re-cooks on every
  * later run and first decodes its input from the cache's PNG (about 150 ms at 8 MP),
@@ -179,15 +191,16 @@ function createReadLog({ base, root, resolve, hashFile }: { base: string; root: 
       } });
     },
 
-    /** Every file the entry was made from is as it was. */
-    async holds(manifest: Readonly<Record<string, unknown>>): Promise<boolean> {
-      const same = await Promise.all(((manifest.reads as StoredRead[] | undefined) ?? []).map(async (read) => {
+    /** The first file the entry was made from that is not as it was; null when all are. */
+    async changed(manifest: Readonly<Record<string, unknown>>): Promise<string | null> {
+      const reads = (manifest.reads as StoredRead[] | undefined) ?? [];
+      const same = await Promise.all(reads.map(async (read) => {
         const file = resolve(read.ref);
         if (read.kind === 'content' && read.hash) return (await hashFile(file)) === read.hash;
         const now = look(read.kind, file);
         return !!now && (now.names ? listHash(now.names, read.skip) : now.stamp ? '' : now.hash) === read.hash;
       }));
-      return same.every(Boolean);
+      return reads[same.indexOf(false)]?.ref ?? null;
     },
 
     /**
@@ -275,6 +288,18 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
   const base = projectRootOf(graph);
   const root = cacheRoot(graph);
   const known = new Map<string, string>();
+  const final = isFinal();
+  /** Why a final did not use a node's entry, from its latest read; and the Cache nodes it has told of. */
+  const refused = new Map<string, string>();
+  const told = new Set<string>();
+  /** Cache nodes with nothing stored: the reason is known once the store has tried to keep the new result. */
+  const unstored = new Set<string>();
+  const tell = (nodeId: string, why: string): void => {
+    unstored.delete(nodeId);
+    if (told.has(nodeId)) return;
+    told.add(nodeId);
+    tellFinal(nodeId, why);
+  };
   /** Bytes of automatic entries on disk: counted once, then kept by write and trim. */
   let held: number | undefined;
   const entryDirectory = (nodeId: string, key: string): string => path.join(root, safeName(nodeId), key);
@@ -364,8 +389,8 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     }
   }
 
-  /** The entry as its files say, or null when one is missing or a file behind it changed. */
-  async function readEntry(directory: string): Promise<RuntimeCacheHit | null> {
+  /** The entry as its files say, or null when one is missing or a file behind it changed. `refuse` hears why, and in a final also turns down an entry with an unknown. */
+  async function readEntry(directory: string, refuse?: (why: string) => void): Promise<RuntimeCacheHit | null> {
     let manifest: Record<string, unknown>;
     let value: unknown;
     try {
@@ -374,20 +399,58 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     } catch {
       return null;
     }
+    const unknown = refuse && final ? untrackedIn(manifest) : null;
+    if (unknown) {
+      refuse!(`its stored result cannot be checked (${unknown})`);
+      return null;
+    }
     const refs = new Set(((manifest.files as { ref: string }[] | undefined) ?? []).map((file) => file.ref));
     // A file the value names but the entry does not hold (a transient intermediate, a path in the project)
     // must still be the file it was.
     for (const watched of (manifest.watch as { ref: string; hash: string }[] | undefined) ?? [])
-      if ((await hashFile(watched.ref)) !== watched.hash) return null;
+      if ((await hashFile(watched.ref)) !== watched.hash) {
+        refuse?.(`${watched.ref} changed`);
+        return null;
+      }
     // An entry whose copied file went missing is a miss, not a broken value.
     for (const ref of refs) if (!(await fs.stat(path.join(directory, ref)).catch(() => null))) return null;
-    if (!(await log.holds(manifest))) return null;
+    const changed = await log.changed(manifest);
+    if (changed !== null) {
+      refuse?.(`${changed} changed`);
+      return null;
+    }
     const bytes = await bytesIn(directory).catch(() => null);
     return bytes === null ? null : { value: attach(value, directory, refs), manifest, path: directory, bytes };
   }
 
+  /**
+   * The entry in place, when it is what would be written now: same value, same
+   * files, same record, and still valid. A reader may hold paths into it.
+   */
+  async function sameEntry(directory: string, value: unknown, files: readonly { ref: string; from: string }[], record: FileRecord, protect: boolean): Promise<RuntimeCacheHit | null> {
+    const hit = await readEntry(directory);
+    if (!hit) return null;
+    const { tracking, reads, untracked, covers } = hit.manifest;
+    if (JSON.stringify([{ tracking, reads, untracked, covers }, hit.manifest.protected]) !== JSON.stringify([record, protect])) return null;
+    if ((await fs.readFile(path.join(directory, 'value.json'), 'utf8').catch(() => null)) !== JSON.stringify(value)) return null;
+    for (const file of files) {
+      const hash = await hashFile(file.from);
+      if (!hash || hash !== (await hashFile(path.join(directory, file.ref)))) return null;
+    }
+    return hit;
+  }
+
   return {
-    engine: engineStamp(),
+    // Fused GPU runs may be a level or two off the ordinary kernels: other pixels, other keys.
+    engine: engineStamp() + (process.env.CASCADE_GPU_RUNS === '1' ? ':gpu-runs' : ''),
+    ...(final ? {
+      finalCooks(nodeId: string, why?: string): string {
+        const reason = why ?? refused.get(nodeId);
+        if (reason) tell(nodeId, reason);
+        else unstored.add(nodeId);
+        return reason ?? 'nothing is stored for it';
+      },
+    } : {}),
     track: log.track,
     touch(nodeId, key) {
       const now = new Date();
@@ -411,11 +474,12 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     async read(nodeId, key): Promise<RuntimeCacheHit | null> {
       const directory = entryDirectory(nodeId, key);
       log.forget(nodeId);
+      refused.delete(nodeId);
       // Replaced while it was read: its files may be from two entries, so it is read again.
       for (let turn = 0; turn < 20; turn += 1) {
         await restoreEntry(directory);
         const before = await folderAt(directory);
-        const hit = before && (await readEntry(directory));
+        const hit = before && (await readEntry(directory, (why) => refused.set(nodeId, why)));
         if ((await folderAt(directory)) !== before) continue;
         if (hit) log.hit(nodeId, hit.manifest);
         return hit || null;
@@ -436,6 +500,16 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
         const files: { ref: string; from: string }[] = [];
         const value = await detach(entry.value, staging, files);
         const record = await cooked();
+        // What stands there stays: it may serve runs that are not finals.
+        const unknown = final ? untrackedIn({ ...record }) : null;
+        if (unknown) throw unstorable(`a final keeps no result it cannot check later (${unknown})`);
+        const same = await sameEntry(directory, value, files, record, entry.protect);
+        if (same) {
+          await fs.rm(staging, { recursive: true, force: true });
+          for (const file of files) if (/\.png$/i.test(file.ref)) await noteCachedCopy(file.from, path.join(directory, file.ref));
+          if (unstored.has(nodeId)) tell(nodeId, 'nothing was stored for it yet');
+          return { path: directory, bytes: same.bytes, created: String(same.manifest.created), value: same.value };
+        }
         const watch: { ref: string; hash: string }[] = [];
         await watching(value, watch);
         for (const file of files) await fs.copyFile(file.from, path.join(staging, file.ref), fs.constants.COPYFILE_FICLONE);
@@ -464,8 +538,10 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
         // (and a node that records where its input lives sees this entry as its parent either way).
         const stored = attach(value, directory, new Set(files.map((file) => file.ref)));
         if (entry.manifest.engine === 'auto' && held !== undefined) held += bytes;
+        if (unstored.has(nodeId)) tell(nodeId, 'nothing was stored for it yet');
         return { path: directory, bytes, created, value: stored };
       } catch (error) {
+        if (unstored.has(nodeId)) tell(nodeId, (error as Error).message);
         await fs.rm(staging, { recursive: true, force: true });
         throw error;
       }

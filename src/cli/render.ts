@@ -33,6 +33,7 @@ import { parseFrameSpec } from './frames.js';
 import { encodeSequence, frameSequences, hasFfmpeg, timelineFrameSpec, type EncodedSequence } from './encode.js';
 import { runGraph } from './runner.js';
 import { clearPartial } from './sequenceMark.js';
+import { finalCookLine, onFinalCook } from './nodeCacheStore.js';
 import { parseEnvArgs } from './runEnv.js';
 import type { RenderedFrame } from './projectRuntime.js';
 import type { LiveProgress } from './liveStill.js';
@@ -102,7 +103,9 @@ Options:
                       alone first, and a node writing both to one fixed file
                       stops the render: parallel workers would overwrite it
   --final             Full-size H.264 <node>.mp4 instead of the half-size
-                      <node>.preview.mp4. Always cooks, as with --no-cache
+                      <node>.preview.mp4. A cached result
+                      is used only when everything it was made from is known and
+                      unchanged; --no-cache cooks everything
   --prores            Also a full-size ProRes master <node>.mov (4444 when the
                       frames have alpha, else 422 HQ); implies --final
   --no-video          Frames only
@@ -185,6 +188,7 @@ type ToWorker = { type: 'frames'; frames: number[] };
 type FromWorker =
   | { type: 'next' }
   | ({ type: 'frame' } & RenderedFrame)
+  | { type: 'final-cook'; node: string; why: string }
   | { type: 'error'; message: string };
 
 /**
@@ -425,13 +429,14 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
     }
   };
 
+  const cookedForFinal = new Set<string>();
   const runWorker = (index: number) => new Promise<void>((resolve) => {
     const child = fork(entry.script, ['__render-worker', JSON.stringify(workerSpec)], {
       execArgv: entry.execArgv,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       cwd: process.cwd(),
-      // Files a node opens by path are not in a cache key yet, so a final cooks everything.
-      env: { ...process.env, ...options.env, ...(options.final || options.prores ? { CASCADE_NO_CACHE: '1' } : {}) },
+      // A final uses a cached result only when everything behind it is known and unchanged.
+      env: { ...process.env, ...options.env, ...(options.final || options.prores ? { CASCADE_FINAL: '1' } : {}) },
     });
     children.push(child);
     let stderr = '';
@@ -444,7 +449,10 @@ export async function renderGraph(options: RenderOptions): Promise<RenderResult>
     const send = (message: ToWorker) => { if (child.connected) child.send(message); };
     child.on('message', async (message: FromWorker) => {
       if (message.type === 'frame') onFrame(message);
-      else if (message.type === 'error') fail(new Error(message.message));
+      else if (message.type === 'final-cook') {
+        if (!cookedForFinal.has(message.node)) log(finalCookLine(message.node, message.why));
+        cookedForFinal.add(message.node);
+      } else if (message.type === 'error') fail(new Error(message.message));
       else if (message.type === 'next') {
         if (index === 0 && first && probeFrames.length) {
           first = false;
@@ -520,6 +528,7 @@ export async function runRenderWorker(argument: string | undefined): Promise<voi
   const send = (message: FromWorker) => new Promise<void>((resolve, reject) => {
     process.send!(message, undefined, {}, (error) => error ? reject(error) : resolve());
   });
+  onFinalCook((node, why) => { void send({ type: 'final-cook', node, why }).catch(() => {}); });
   const request = () => new Promise<number[]>((resolve) => {
     const listener = (message: ToWorker) => {
       if (message?.type !== 'frames') return;

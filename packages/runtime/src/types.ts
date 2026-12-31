@@ -88,6 +88,11 @@ export interface RuntimeCacheStore {
   /** Called once a run has written, so the store can keep itself under its size cap. */
   trim?(): Promise<void>;
   read(nodeId: string, key: string): Promise<RuntimeCacheHit | null>;
+  /**
+   * Only on a store for a final, which reuses a result only when everything behind it is known.
+   * Called when a Cache node will cook (`why` when the plan decided it); returns the reason, and tells the user.
+   */
+  finalCooks?(nodeId: string, why?: string): string;
   write(nodeId: string, key: string, entry: RuntimeCacheWrite): Promise<{ readonly path: string; readonly bytes: number; readonly created: string; /** The stored value, with file refs pointing into the entry; handed downstream in place of the incoming one. */ readonly value?: unknown }>;
 }
 export interface RuntimeHost {

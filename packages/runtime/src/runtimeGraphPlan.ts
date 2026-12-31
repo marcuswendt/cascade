@@ -36,7 +36,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
   /**
    * Keys every `cascade.core.Cache` in the run, probes the host's store, and
    * decides which upstream nodes a hit makes unnecessary. Runs before anything
-   * cooks, so a read-only miss fails the run before any work is spent.
+   * cooks, so a read-only miss fails the run before any work is spent (a final cooks it instead).
    */
   protected async planCaches(ordered: readonly RuntimeNode[]): Promise<CachePlan> {
     const plan = noCachePlan();
@@ -45,7 +45,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     if (!caches.length && !automatic) return plan;
     const store = this.host.cache;
     if (!store) {
-      for (const cache of caches) plan.off.set(cache.id, "this run uses no cache (--no-cache, a final render, or a host without a store)");
+      for (const cache of caches) plan.off.set(cache.id, "this run uses no cache (--no-cache, or a host without a store)");
       return plan;
     }
     // Cheap decisions first, no hashing: which nodes could ever be stored (module capability, per module).
@@ -124,16 +124,28 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       const info = keys.get(cache.id)!;
       if (info.unsupported) {
         plan.off.set(cache.id, `cannot key the upstream graph: ${info.unsupported}`);
+        store.finalCooks?.(cache.id, `its input cannot be keyed: ${info.unsupported}`);
         continue;
       }
       plan.info.set(cache.id, info);
       const mode = String(cache.props.mode ?? "auto");
-      if (mode === "rebuild") continue;
+      if (mode === "rebuild") {
+        store.finalCooks?.(cache.id, "its mode is rebuild");
+        continue;
+      }
       const hit = await store.read(cache.id, info.key);
       if (hit) {
         plan.hits.set(cache.id, hit);
         hitInfo.set(cache.id, info);
-      } else if (mode === "read-only")
+        continue;
+      }
+      const why = store.finalCooks?.(cache.id);
+      if (mode !== "read-only") continue;
+      // A final cooks what it cannot vouch for, and a read-only node still stores nothing.
+      if (why !== undefined) {
+        store.finalCooks?.(cache.id, why);
+        plan.off.set(cache.id, `this final cooked it: ${why}`);
+      } else
         misuse("runtime/cache-miss", `${cache.id} is read-only and nothing is stored for key ${info.key}. Something before it, or Cascade itself, may have changed since it was stored: set mode to auto or rebuild to store it again`);
     }
     const consumers = new Map<string, string[]>();
@@ -173,10 +185,12 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
     const off = plan.off.get(node.id) ?? (!info ? "it is inside a loop, which runs it once per pass"
       : this.offKey(node.id, info.cone) ? "a node upstream did not draw as the key says (the graphics card failed or changed)" : undefined);
     if (off !== undefined || !info) {
+      if (off) this.host.cache?.finalCooks?.(node.id, off);
       pending.set("cache", status({ state: "off", cached: false, mode, reason: off }));
       return;
     }
     if (texturesIn(pending.get("value")).length) {
+      this.host.cache?.finalCooks?.(node.id, "its value is a GPU texture");
       pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: "a GPU texture is never written to disk; cache the image made from it" }));
       return;
     }
