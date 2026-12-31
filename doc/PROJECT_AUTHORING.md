@@ -440,6 +440,25 @@ export const definition = {
 
 `cascade help node` lists nodes with their category, filters with `--category <c>` and `--search "<words>"`, and leaves out nodes whose `category` is `project` unless you add `--all` (or ask for `--category project`). In this repository `tests/builtin-metadata.test.ts` fails when a built-in lacks a description, a category or a prop description.
 
+#### Say when a result is not what was asked
+
+Call `context.warn?.(message)` when the result can be used but is not all that was asked for. `cascade.geo.Render` does this when it could not draw a scene's lights. If there is no usable result, throw an error instead. Keep the `?.`, because an older or custom host may not give `warn`.
+
+```ts
+if (lights.length && !lit) context.warn?.('The lights were not drawn.');
+```
+
+Write whole sentences that say what is missing and what to do about it. Keep the text the same from frame to frame, or an animation says it once per frame.
+
+The message belongs to the result. It is stored in the cache with it and said again when the cached result is used. Results stored by a version older than this feature stay silent until the node cooks again.
+
+Where it appears:
+
+- **Studio:** over the picture in the viewer, for the viewed node and the nodes behind it. When you view a node inside a container, messages from nodes outside that feed it only through the container's own inputs are not shown.
+- **Command line:** `<node>: <message>` on the console, once per command. `cascade run --json` lists them in `notices`. `cascade render --json` has them only in `warnings`.
+- **Web player and exported editor:** `<node>: <message>` on the browser's console, once.
+- **Your own app on `cascade/runtime`:** nowhere, until you listen. Each one is a `diagnostic` event from `graph.subscribe`, with the code `NOTICE_CODE` and the node in `path`.
+
 #### Rename or fold a node
 
 Never delete a module id that graphs may name. Leave an alias, so old graphs keep loading with a warning (`node/deprecated-alias`, naming the keeper) and the old id disappears from `cascade help node`, where the keeper lists it under "Replaces".

@@ -2,6 +2,21 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Added
+
+- Nodes can say that a result is usable but not what was asked for, with `context.warn?.(message)`. The message is kept with the cached result and said again when that is used. Results stored by older versions stay silent. Pictures do not change.
+- `cascade.geo.Render` uses it to say that a scene's lights or materials were not drawn, and why.
+- Studio shows these messages over the picture in the viewer, for the viewed node and the nodes behind it, loops included.
+- The command line prints each as `<node>: <message>`, once per command however many frames, cells or workers say it. `cascade run --json` lists them in `notices`; `cascade render --json` has them only in `warnings`.
+- The web player and the exported editor print each once on the browser's console.
+- `cascade/runtime` exports `NOTICE_CODE`, the code of the `diagnostic` event that carries a message.
+
+### Changed
+
+- `cascade.geo.Render` no longer writes its own console line about lights and materials. An app that embeds `cascade/runtime` hears nothing about them until it listens for `NOTICE_CODE` with `graph.subscribe`.
+
 ## 0.28.6 — 2026-12-31
 
 ### Added
