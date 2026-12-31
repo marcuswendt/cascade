@@ -118,6 +118,11 @@ describe('Expression time variables', () => {
       ['fframe * 2', true],
       ['fps / 2', true],
       ['ch("./amplitude") * 2', false],
+      ['chs("./$F")', false],
+      ['chs("./frame")', false],
+      ['`frame_$F`', false],
+      ['`frame_${padzero(4, $F)}.png`', true],
+      ['self.frame', false],
       ['1 + 2', false]
     ];
 
@@ -151,6 +156,21 @@ describe('Expression time variables', () => {
 
     it('does not rewrite inside string literals', () => {
       expect(preprocessExpression('chs("./$F") + $F')).toBe('chs("./$F") + frame');
+    });
+
+    it('rewrites $ tokens inside template literal interpolations but not literal text', () => {
+      expect(preprocessExpression('`render_${padzero(4, $F)}_$F.png`')).toBe(
+        '`render_${padzero(4, frame)}_$F.png`'
+      );
+      expect(preprocessExpression('`nested_${`inner_${$T}`}`')).toBe(
+        '`nested_${`inner_${time}`}`'
+      );
+      expect(preprocessExpression('`escaped_\\${$F}`')).toBe('`escaped_\\${$F}`');
+    });
+
+    it('evaluates $F inside template literal expressions', () => {
+      engine.setFrame(7);
+      expect(evalExpr('`render_${padzero(4, $F)}.png`')).toBe('render_0007.png');
     });
 
     it('does not rewrite longer $ identifiers', () => {

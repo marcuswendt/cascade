@@ -69,7 +69,10 @@ export function random(seed: number): number {
 
 /** Zero-pad a number to a given number of digits. */
 export function padzero(digits: number, value: number): string {
-  return String(Math.floor(value)).padStart(digits, "0");
+  const n = Math.floor(value);
+  if (!Number.isFinite(n)) return String(n);
+  if (n < 0) return `-${String(Math.abs(n)).padStart(digits, "0")}`;
+  return String(n).padStart(digits, "0");
 }
 
 // ============ Bare maths, as Houdini exposes it ============
