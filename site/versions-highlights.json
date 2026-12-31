@@ -1,4 +1,9 @@
 {
+  "0.28.5": [
+    "An animation rendered again from cached results has the right picture in every frame; with a Cache node, frames could repeat. Films made that way should be rendered again.",
+    "Final renders use cached results again when every file behind them is known and unchanged, and name each Cache node they compute and why.",
+    "A cached result is computed again when a file its nodes read has changed, gone or newly appeared."
+  ],
   "0.28.4": [
     "The drawing libraries are fixed to exact versions, and text in an installed font gets the weight it asks for, so some text looks different from before.",
     "New films have the colours of their frames, and say so to the player.",
