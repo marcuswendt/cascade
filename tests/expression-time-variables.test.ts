@@ -122,6 +122,13 @@ describe('Expression time variables', () => {
       ['chs("./frame")', false],
       ['`frame_$F`', false],
       ['`frame_${padzero(4, $F)}.png`', true],
+      ['(/"/.test(self.name) ? 1 : 2) * frame', true],
+      ['/[/"\']/.test(self.name) ? $F : 0', true],
+      ['(a / b) + (c / frame)', true],
+      ['/* don\'t */ frame', true],
+      ['// don\'t\n$F', true],
+      ['/* frame */ 42', false],
+      ['/frame/.test(self.name)', false],
       ['self.frame', false],
       ['1 + 2', false]
     ];
@@ -171,6 +178,18 @@ describe('Expression time variables', () => {
     it('evaluates $F inside template literal expressions', () => {
       engine.setFrame(7);
       expect(evalExpr('`render_${padzero(4, $F)}.png`')).toBe('render_0007.png');
+    });
+
+    it('preserves $ rewriting after regex literals and comments', () => {
+      expect(preprocessExpression('(/"/.test(self.name) ? 1 : 2) * $F')).toBe(
+        '(/"/.test(self.name) ? 1 : 2) * frame'
+      );
+      expect(preprocessExpression('/[/"\']/.test(self.name) ? $F : 0')).toBe(
+        '/[/"\']/.test(self.name) ? frame : 0'
+      );
+      expect(preprocessExpression('/* don\'t */ $F + (1 / $FPS)')).toBe(
+        '/* don\'t */ frame + (1 / fps)'
+      );
     });
 
     it('does not rewrite longer $ identifiers', () => {
