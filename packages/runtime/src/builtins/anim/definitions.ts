@@ -68,7 +68,7 @@ export const wiggleDefinition = {
   label: "Wiggle",
   description: "Seeded smooth random motion around a centre value: jitter, drift, handheld shake or flicker. The same seed and frame always give the same number.",
   category: "data",
-  tags: ["wiggle", "noise", "jitter", "shake", "random", "drift", "flicker", "seed", "handheld", "shaky", "random movement"],
+  tags: ["wiggle", "noise", "jitter", "shake", "random", "drift", "flicker", "seed", "handheld", "shaky", "movement"],
   icon: "Activity",
   runsOn: "portable",
   inputs: {},

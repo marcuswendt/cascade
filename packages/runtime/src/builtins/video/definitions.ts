@@ -112,7 +112,7 @@ export const concatDefinition = {
   apiVersion: 1,
   label: "Video Concat",
   category: "video",
-  tags: ["video", "concat", "concatenate", "join", "append", "sequence", "edit", "cut together", "stitch", "one after another"],
+  tags: ["video", "concat", "concatenate", "join", "append", "sequence", "edit", "cut together", "stitch"],
   description:
     "Play clips one after another (hard cuts). Every clip is fitted to the first clip's size and frame rate, or to the size and rate given. Audio is kept only when every clip has it.",
   icon: "Film",
@@ -253,7 +253,7 @@ export const encodeDefinition = {
   apiVersion: 1,
   label: "Video Encode",
   category: "export",
-  tags: ["encode", "export", "render", "mp4", "h264", "prores", "hevc", "alpha", "social", "instagram", "4x5", "video", "frames to video", "mov", "preview", "film", "movie", "save", "images to video"],
+  tags: ["encode", "export", "render", "mp4", "h264", "prores", "hevc", "alpha", "social", "instagram", "4x5", "video", "frames to video", "mov", "preview", "film", "movie", "save", "images"],
   description:
     "Write the finished video. Takes a clip (with its audio, or a wired audio track), a list of frame images, a frame pattern such as renders/foil.%04d.png, or a video file to re-encode. Presets: social-4x5 (1080x1350 H.264 for Instagram), h264, prores4444 (.mov with alpha), hevc-alpha (.mov, Apple), preview (hardware H.264 on a Mac, about twice as fast, falls back to software). Skips the work when the output is already current.",
   icon: "Download",

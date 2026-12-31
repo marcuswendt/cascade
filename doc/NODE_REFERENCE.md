@@ -157,7 +157,7 @@ Runs on `portable`. Category `type`. Tags: text, type, typewriter, decode, scram
 
 Wiggle — Seeded smooth random motion around a centre value: jitter, drift, handheld shake or flicker. The same seed and frame always give the same number.
 
-Runs on `portable`. Category `data`. Tags: wiggle, noise, jitter, shake, random, drift, flicker, seed, handheld, shaky, random movement.
+Runs on `portable`. Category `data`. Tags: wiggle, noise, jitter, shake, random, drift, flicker, seed, handheld, shaky, movement.
 
 **Props**
 
@@ -1145,7 +1145,7 @@ Runs on `portable`. Category `adjust`. Tags: convert vdb, vdb, sdf, sdf to fog, 
 
 Copy to Points — Instance one geometry onto every point of another.
 
-Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, stamp, repeat, duplicate, clone, pattern.
+Runs on `portable`. Category `generate`. Tags: instance, scatter, copy, points, stamp, pattern.
 
 **Inputs**
 
@@ -1484,7 +1484,7 @@ Runs on `portable`. Category `adjust`. Tags: area, perimeter, volume, size, leng
 
 Merge — Concatenate geometries, taking the union of their attributes.
 
-Runs on `portable`. Category `composite`. Tags: combine, concatenate, union, geometry, join, together.
+Runs on `portable`. Category `composite`. Tags: combine, concatenate, union, geometry.
 
 **Inputs**
 
@@ -1870,7 +1870,7 @@ Runs on `portable`. Category `adjust`. Tags: retopology, isotropic, triangulate,
 
 Render — Draw a scene through a camera, as a raster; 3D faces that share edges are shaded.
 
-Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, preview, image, picture of a 3d scene.
+Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, preview, image, 3d.
 
 **Inputs**
 
@@ -1906,7 +1906,7 @@ Runs on `portable`. Category `generate`. Tags: raster, draw, camera, scene, prev
 
 Resample — Rebuild lines and curves as polylines with evenly spaced points.
 
-Runs on `portable`. Category `adjust`. Tags: curve, polyline, bezier, subdivide, even, spacing, geometry, evenly spaced.
+Runs on `portable`. Category `adjust`. Tags: curve, polyline, bezier, subdivide, even, spacing, geometry.
 
 **Inputs**
 
@@ -2050,7 +2050,7 @@ Runs on `portable`. Category `adjust`. Tags: smooth, catmull-clark, refine, crea
 
 SVG Export — Write geometry as an SVG document, one group element per group.
 
-Runs on `portable`. Category `export`. Tags: vector, plotter, svg, write, file, save, line drawing, pen plotter.
+Runs on `portable`. Category `export`. Tags: vector, plotter, svg, write, file, line drawing, pen.
 
 **Inputs**
 
@@ -2558,7 +2558,7 @@ Runs on `portable`. Category `layout`. Tags: contact sheet, side by side, compar
 
 Crop — Cut a rectangle out of an image (rect), or scale to cover a size and cut it around a focus point (cover).
 
-Runs on `portable`. Category `adjust`. Tags: cut, trim, frame, aspect, reframe, focus, square, part of a picture.
+Runs on `portable`. Category `adjust`. Tags: cut, trim, frame, aspect, reframe, focus, square, part.
 
 **Inputs**
 
@@ -2614,7 +2614,7 @@ Runs on `portable`. Category `adjust`. Tags: curves, tone, contrast, spline, cha
 
 Diff — Compare two images (a and b) or, with a list of frames, find which frames changed from the one before. Scores: mean absolute difference, PSNR and SSIM on brightness; a heatmap image shows where the difference is. Identical images score 0 and 100 dB.
 
-Runs on `portable`. Category `analysis`. Tags: diff, difference, compare, side by side, score, psnr, ssim, heatmap, changed frames, regression, same pixels, assert, changed, before and after.
+Runs on `portable`. Category `analysis`. Tags: diff, difference, compare, side by side, score, psnr, ssim, heatmap, changed frames, regression, same pixels, assert, before and after.
 
 **Inputs**
 
@@ -2705,7 +2705,7 @@ Runs on `portable`. Category `mask`. Tags: feather, soften, blur, mask, edge, al
 
 Folder — Every file in a project folder that matches a pattern, in natural order (frame2 before frame10). Wire `list` into Stack or Contact Sheet.
 
-Runs on `portable`. Category `load`. Tags: directory, glob, batch, frames, files, list, all pictures, many files.
+Runs on `portable`. Category `load`. Tags: directory, glob, batch, frames, files, list, all pictures.
 
 **Props**
 
@@ -2862,7 +2862,7 @@ Runs on `portable`. Category `adjust`. Tags: levels, tone, gamma, black point, w
 
 Mask — Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.
 
-Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, colour key, rect, ellipse, feather, cutout, cut out, remove background, green screen, select a colour.
+Runs on `portable`. Category `mask`. Tags: mask, matte, luminance, chroma key, colour key, rect, ellipse, feather, cutout, cut out, remove background, green screen, select.
 
 **Inputs**
 
@@ -3008,7 +3008,7 @@ Runs on `portable`. Category `adjust`. Tags: height, bump, relief, shading, text
 
 Ramp — A colour ramp: horizontal, vertical, radial or concentric.
 
-Runs on `portable`. Category `generate`. Tags: gradient, background, radial, colour stops, fade between colours, sky.
+Runs on `portable`. Category `generate`. Tags: gradient, background, radial, colour stops, fade, sky.
 
 **Props**
 
@@ -3378,7 +3378,7 @@ Runs on `portable`. Category `generate`. Tags: particles, turbulence, flow, wind
 
 POP Separate — Push neighbours apart within a radius.
 
-Runs on `portable`. Category `generate`. Tags: particles, spacing, repel, neighbours, keep apart, avoid overlap.
+Runs on `portable`. Category `generate`. Tags: particles, spacing, repel, neighbours, keep apart, overlap.
 
 **Inputs**
 
@@ -3404,7 +3404,7 @@ Runs on `portable`. Category `generate`. Tags: particles, spacing, repel, neighb
 
 POP Simulate — Re-simulate a particle system from frame zero to this frame.
 
-Runs on `portable`. Category `generate`. Tags: particles, forces, flow, trails, simulation, reference, swarm, flock.
+Runs on `portable`. Category `generate`. Tags: particles, forces, flow, trails, simulation, reference, swarm.
 
 **Inputs**
 
@@ -3516,7 +3516,7 @@ Runs on `portable`. Category `generate`. Tags: particles, birth, emit, points.
 
 POP Trail — Build trails from a Feedback container's history.
 
-Runs on `portable`. Category `generate`. Tags: particles, lines, history, polylines, streaks, tail.
+Runs on `portable`. Category `generate`. Tags: particles, lines, history, polylines, streaks.
 
 **Inputs**
 
@@ -3591,7 +3591,7 @@ Runs on `portable`. Category `layout`. Tags: assemble, 3d, camera, lights, geome
 
 Video Concat — Play clips one after another (hard cuts). Every clip is fitted to the first clip's size and frame rate, or to the size and rate given. Audio is kept only when every clip has it.
 
-Runs on `server`. Category `video`. Tags: video, concat, concatenate, join, append, sequence, edit, cut together, stitch, one after another.
+Runs on `server`. Category `video`. Tags: video, concat, concatenate, join, append, sequence, edit, cut together, stitch.
 
 **Inputs**
 
@@ -3644,7 +3644,7 @@ Runs on `server`. Category `video`. Tags: video, crossfade, cross dissolve, diss
 
 Video Encode — Write the finished video. Takes a clip (with its audio, or a wired audio track), a list of frame images, a frame pattern such as renders/foil.%04d.png, or a video file to re-encode. Presets: social-4x5 (1080x1350 H.264 for Instagram), h264, prores4444 (.mov with alpha), hevc-alpha (.mov, Apple), preview (hardware H.264 on a Mac, about twice as fast, falls back to software). Skips the work when the output is already current.
 
-Runs on `server`. Category `export`. Tags: encode, export, render, mp4, h264, prores, hevc, alpha, social, instagram, 4x5, video, frames to video, mov, preview, film, movie, save, images to video.
+Runs on `server`. Category `export`. Tags: encode, export, render, mp4, h264, prores, hevc, alpha, social, instagram, 4x5, video, frames to video, mov, preview, film, movie, save, images.
 
 **Inputs**
 

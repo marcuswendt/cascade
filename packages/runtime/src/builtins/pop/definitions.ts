@@ -100,7 +100,7 @@ export const separateDefinition = {
   label: "POP Separate",
   description: "Push neighbours apart within a radius.",
   category: "generate",
-  tags: ["particles", "spacing", "repel", "neighbours", "keep apart", "avoid overlap"],
+  tags: ["particles", "spacing", "repel", "neighbours", "keep apart", "overlap"],
   icon: "Move3d",
   runsOn: "portable",
   inputs: { particles: { kind: "data", type: "geometry" } },
@@ -204,7 +204,7 @@ export const trailDefinition = {
   label: "POP Trail",
   description: "Build trails from a Feedback container's history.",
   category: "generate",
-  tags: ["particles", "lines", "history", "polylines", "streaks", "tail"],
+  tags: ["particles", "lines", "history", "polylines", "streaks"],
   icon: "Activity",
   runsOn: "portable",
   inputs: {
@@ -237,7 +237,7 @@ export const simulateDefinition = {
   label: "POP Simulate",
   description: "Re-simulate a particle system from frame zero to this frame.",
   category: "generate",
-  tags: ["particles", "forces", "flow", "trails", "simulation", "reference", "swarm", "flock"],
+  tags: ["particles", "forces", "flow", "trails", "simulation", "reference", "swarm"],
   icon: "Rewind",
   runsOn: "portable",
   inputs: {

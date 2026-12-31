@@ -56,7 +56,7 @@ export const diffDefinition = {
   apiVersion: 1,
   label: "Diff",
   category: "analysis",
-  tags: ["diff", "difference", "compare", "side by side", "score", "psnr", "ssim", "heatmap", "changed frames", "regression", "same pixels", "assert", "changed", "before and after"],
+  tags: ["diff", "difference", "compare", "side by side", "score", "psnr", "ssim", "heatmap", "changed frames", "regression", "same pixels", "assert", "before and after"],
   description:
     "Compare two images (a and b) or, with a list of frames, find which frames changed from the one before. Scores: mean absolute difference, PSNR and SSIM on brightness; a heatmap image shows where the difference is. Identical images score 0 and 100 dB.",
   icon: "Diff",

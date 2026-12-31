@@ -115,7 +115,7 @@ export const maskDefinition = {
   apiVersion: 1,
   label: "Mask",
   category: "mask",
-  tags: ["mask", "matte", "luminance", "chroma key", "colour key", "rect", "ellipse", "feather", "cutout", "cut out", "remove background", "green screen", "select a colour"],
+  tags: ["mask", "matte", "luminance", "chroma key", "colour key", "rect", "ellipse", "feather", "cutout", "cut out", "remove background", "green screen", "select"],
   description:
     "Make a mask from luminance, a colour key, or a rectangle or ellipse, with a feather. Output is a grey image (white shows) to wire into Composite's mask, or, with cutout, the input with the mask as its alpha.",
   icon: "VenetianMask",

@@ -177,7 +177,7 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
   )
     add("invalid-tags", "tags must be an array of non-empty strings", "tags");
   if (value.why !== undefined && (typeof value.why !== "string" || !value.why.trim()))
-    add("invalid-why", "why must be one line of text: why existing nodes don't do", "why");
+    add("invalid-why", "why must be text", "why");
   if (value.shape !== undefined && !(NODE_SHAPES as readonly unknown[]).includes(value.shape))
     add("invalid-shape", `shape must be one of ${NODE_SHAPES.join(", ")}`, "shape");
   if (value.version !== undefined && !(Number.isInteger(value.version) && (value.version as number) >= 1))

@@ -235,7 +235,7 @@ export const resampleDefinition = {
   label: "Resample",
   description: "Rebuild lines and curves as polylines with evenly spaced points.",
   category: "adjust",
-  tags: ["curve", "polyline", "bezier", "subdivide", "even", "spacing", "geometry", "evenly spaced"],
+  tags: ["curve", "polyline", "bezier", "subdivide", "even", "spacing", "geometry"],
   icon: "Spline",
   runsOn: "portable",
   inputs: {
