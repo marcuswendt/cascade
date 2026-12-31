@@ -337,7 +337,14 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
   }
 
   /** Which folder is at the entry's path now: another one once the entry is replaced. */
-  const folderAt = (directory: string): Promise<string | null> => fs.stat(directory).then((stat) => `${stat.ino}:${stat.birthtimeMs}`, () => null);
+  async function folderAt(directory: string): Promise<string | null> {
+    try {
+      const stat = await fs.stat(directory);
+      return `${stat.ino}:${stat.birthtimeMs}`;
+    } catch {
+      return null;
+    }
+  }
 
   /** The entry as its files say, or null when one is missing or a file behind it changed. */
   async function readEntry(directory: string): Promise<RuntimeCacheHit | null> {

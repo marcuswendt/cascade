@@ -252,7 +252,7 @@ export const setModuleReads = (execute: object, reads: ModuleReads): void => { m
 export const moduleReads = (execute: object): ModuleReads | undefined => modules.get(execute);
 
 export const noteRead = (kind: ReadKind, file: string): void => current.getStore()?.read(kind, path.resolve(file));
-export const noteWrite = (file: string): void => current.getStore()?.write(path.resolve(file));
+const noteWrite = (file: string): void => current.getStore()?.write(path.resolve(file));
 export const noteUntracked = (reason: string): void => { current.getStore()?.untracked.add(reason); };
 
 export const fileStamp = (file: string, stat: Stats): string => `${file}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
