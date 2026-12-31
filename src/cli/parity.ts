@@ -259,6 +259,7 @@ async function cookStudio(file: string, document: unknown, node: string | undefi
     import('../nodes/geo/index.js'),
     import('../nodes/anim/index.js'),
   ]);
+  (await import('../../packages/runtime/src/builtins/geo/renderExecute.js')).unlitSaid();
   registerStandardNodes();
   const host = createProjectHost(file, []);
   Object.assign(studioCapabilities, host.capabilities);

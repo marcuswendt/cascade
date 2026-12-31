@@ -73,6 +73,11 @@ function warnUnlit(): void {
   warn("cascade.geo.Render ignored the scene's lights and materials: only solid faces drawn on a graphics card are lit.");
 }
 
+/** For `parity`, whose headless cooks have said it before its Studio cook. */
+export function unlitSaid(): void {
+  warnedUnlit = true;
+}
+
 function warn(message: string): void {
   (globalThis as { console?: { warn(message: string): void } }).console?.warn(message);
 }

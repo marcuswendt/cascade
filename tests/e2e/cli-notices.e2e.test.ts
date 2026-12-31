@@ -102,4 +102,22 @@ describe('notices on the command line', () => {
     const { stdout, stderr } = cascade('sweep', file, 'pic.level=1,2,3', '--out', path.join(path.dirname(file), 'out'));
     expect(times(stdout + stderr)).toBe(1);
   }, 60_000);
+
+  it("are printed once by parity, whose Studio cook also has Render's own line", () => {
+    const file = project();
+    fs.writeFileSync(file, JSON.stringify({
+      version: '0.2',
+      nodes: [
+        { id: 'circle', module: 'cascade.geo.Circle' }, { id: 'sun', module: 'cascade.scene.Light' },
+        { id: 'camera', module: 'cascade.core.Camera' }, { id: 'scene', module: 'cascade.scene.Scene' },
+        { id: 'render', module: 'cascade.geo.Render', props: { size: [32, 24] } },
+      ],
+      connections: [
+        [['circle', 0, 'geometry'], ['scene', 0, 'inputs']], [['sun', 0, 'light'], ['scene', 0, 'inputs']],
+        [['scene', 0, 'scene'], ['render', 0, 'scene']], [['camera', 0, 'camera'], ['render', 0, 'camera']],
+      ],
+    }));
+    const { stdout, stderr } = cascade('parity', file);
+    expect((stdout + stderr).split('\n').filter((line) => /scene's lights/.test(line))).toEqual([expect.stringMatching(/^render: /)]);
+  }, 60_000);
 });
