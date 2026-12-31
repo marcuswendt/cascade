@@ -8,6 +8,7 @@
  */
 import { builtinNodeRegistration } from '../../../packages/runtime/src/builtins/index.js';
 import { Crossing, loopMove, type LoopStays } from '../../../packages/runtime/src/loopWorker/index.js';
+import type { NodeNotice } from '../../../packages/runtime/src/pieceMemory.js';
 import type { GraphHost } from '../graphHost.js';
 import type { Node } from '../Node.js';
 import type { PreparedLoop } from './loopPlan.js';
@@ -63,7 +64,7 @@ export function mayMove(box: Node, { plan, registrations }: PreparedLoop): 'yes'
 
 /** What a run gave: each node's outputs, and what they were in the chosen pass; or how it failed. */
 export type LoopResult =
-  | { readonly kind: 'done'; readonly values: ReadonlyMap<string, Values>; readonly last: Kept['passes']; readonly shown: Kept }
+  | { readonly kind: 'done'; readonly values: ReadonlyMap<string, Values>; readonly last: Kept['passes']; readonly shown: Kept; readonly notices: readonly NodeNotice[] }
   | Extract<LoopOutcome, { kind: 'fault' | 'error' }>;
 
 /** How long a worker may take to answer a cancel before it is ended, in ms. */
@@ -161,7 +162,7 @@ class LoopThread {
     let at = 0;
     const values = new Map((plan.look ? [] : plan.outputs).map(({ id, ports }) => [id, Object.fromEntries(ports.map(([name]) => [name, results[at++]]))]));
     const kept = new Map(outcome.kept.map(id => [id, results[at++] as Values]));
-    return { kind: 'done', values, last: outcome.last, shown: { passes: outcome.shown, values: kept } };
+    return { kind: 'done', values, last: outcome.last, shown: { passes: outcome.shown, values: kept }, notices: outcome.notices };
   }
 
   private start(): LoopWorkerPort {

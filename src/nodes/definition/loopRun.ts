@@ -4,7 +4,7 @@
  */
 import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { createBrowserRuntimeHost } from '../../../packages/runtime/src/browser.js';
-import type { PieceMemory } from '../../../packages/runtime/src/pieceMemory.js';
+import { addNotices, NOTICE_CODE, type NodeNotice, type PieceMemory } from '../../../packages/runtime/src/pieceMemory.js';
 import { createRuntime } from '../../../packages/runtime/src/runtime.js';
 import type { CascadeDocument, CreateRuntimeOptions, DefinitionNodeRegistration, LoadedCascadeGraph, LoopPass, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import type { PlanLoop } from './loopFollow.js';
@@ -144,6 +144,8 @@ export interface LoopHost {
 }
 
 export interface OpenLoop {
+  /** What the nodes have said of their results so far. */
+  readonly notices: readonly NodeNotice[];
   /** A node's outputs as they are now, by Studio's names. */
   valuesOf(nodeId: string): Record<string, unknown>;
   /** Runs the loop once. A loop that failed or was stopped gives its fault; a node past its limit throws one. */
@@ -175,7 +177,13 @@ export async function openLoop(plan: LoopPlan, host: LoopHost): Promise<OpenLoop
     const ports = new Map(plan.outputs.map(node => [node.id, node.ports]));
     const chosen = new Map(plan.chosen);
     const showsPiece = (loopId: string, index: number, count: number): boolean => index === Math.min(chosen.get(loopId) ?? count - 1, count - 1);
+    const notices: NodeNotice[] = [];
+    loaded.subscribe(event => {
+      if (event.type !== 'diagnostic' || event.diagnostic.code !== NOTICE_CODE) return;
+      addNotices(notices, [{ node: event.diagnostic.path ?? plan.boxId, message: event.diagnostic.message }]);
+    });
     return {
+      notices,
       valuesOf(nodeId) {
         const cooked = loaded.getOutputs(nodeId);
         return Object.fromEntries((ports.get(nodeId) ?? []).map(([name, port]) => [name, cooked.get(port)]));

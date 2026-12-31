@@ -8,6 +8,7 @@
  */
 import type { NodeDefinition } from '../../../packages/contracts/src/index.js';
 import { hasTexturePorts } from '../../../packages/runtime/src/textures.js';
+import type { NodeNotice } from '../../../packages/runtime/src/pieceMemory.js';
 import type { DefinitionNodeRegistration, RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { unpackError } from '../../../packages/runtime/src/loopWorker/index.js';
 import type { GraphHost } from '../graphHost.js';
@@ -49,11 +50,12 @@ function blame(error: unknown, inside: PreparedLoop['inside']): unknown {
   return member ? new LoopMemberError(member, new Error(error.message)) : new Error(error.message);
 }
 
-/** Puts a loop's outputs on its box, and gives back its members' for `Node.execute` to publish. */
+/** Puts a loop's outputs on its box, and gives back its members', and what they said, for `Node.execute` to publish. */
 function publishLoop(
   box: Node,
-  { members }: PreparedLoop,
+  { members, inside }: PreparedLoop,
   valuesOf: (nodeId: string) => Values,
+  notices: readonly NodeNotice[],
   dispose: LoopCook<Node>['dispose'],
   published: LoopCook<Node>['published'],
 ): LoopCook<Node> {
@@ -61,7 +63,12 @@ function publishLoop(
   for (const [name, value] of Object.entries(valuesOf(box.id))) {
     box.outputs.find(port => port.name === name)?.setValue(value);
   }
-  return new LoopCook(cooked, dispose, published);
+  const said = new Map<Node, Set<string>>();
+  for (const { node: id, message } of notices) {
+    const node = inside.get(id) ?? box;
+    said.set(node, (said.get(node) ?? new Set()).add(message));
+  }
+  return new LoopCook(cooked, dispose, published, said);
 }
 
 export async function cookLoopBox(
@@ -100,7 +107,7 @@ async function cookInWorker(box: Node, graph: GraphHost<Node>, prepared: Prepare
   if (result.kind === 'fault') throw blame(new LoopFault(result.text, result.nodeId), prepared.inside);
   const publish: LoopCook<Node>['published'] = counts => showPasses(box, prepared, counts ?? result.last, result.shown);
   if (look) return new LoopCook(new Map(), () => {}, publish);
-  return publishLoop(box, prepared, id => result.values.get(id) ?? {}, () => {}, publish);
+  return publishLoop(box, prepared, id => result.values.get(id) ?? {}, result.notices, () => {}, publish);
 }
 
 async function cookOnPage(
@@ -150,7 +157,7 @@ async function cookOnPage(
     if (look && passes.found) return new LoopCook(new Map(), dispose, publish);
     if (fault) throw fault;
     if (look) return new LoopCook(new Map(), dispose, publish);
-    return publishLoop(box, prepared, opened.valuesOf, dispose, publish);
+    return publishLoop(box, prepared, opened.valuesOf, opened.notices, dispose, publish);
   } catch (error) {
     watch?.drop();
     unroot?.();
