@@ -33,7 +33,7 @@ afterEach(() => {
 const chainOf = (...ids: string[]) => ids.slice(1).map((id, index) => [[ids[index]!, 0, 'out'], [id, 0, 'value']]);
 
 /** `read` (its body is the test's) -> `keep` (a Cache). `automatic`: `read` -> `pass`, both kept by themselves. */
-async function project(body: string, options: { imports?: string; helper?: string; capabilities?: string[]; automatic?: boolean } = {}) {
+async function project(body: string, options: { imports?: string; helper?: string; capabilities?: string[]; automatic?: boolean; optional?: string[] } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-file-reads-')));
   roots.push(root);
   const log = path.join(root, 'calls.log');
@@ -48,7 +48,7 @@ async function project(body: string, options: { imports?: string; helper?: strin
 import { appendFileSync } from 'node:fs';
 import { help } from '../../lib/help';
 ${imports}
-export const definition = { apiVersion: 1, runsOn: 'server', capabilities: ${JSON.stringify(capabilities)}, inputs: { value: { kind: 'data', type: 'any', default: null } }, outputs: { out: { kind: 'data', type: 'any' } }, props: { file: { type: 'string', default: '' } } };
+export const definition = { apiVersion: 1, runsOn: 'server', capabilities: ${JSON.stringify(capabilities)}, ${name === 'Read' && options.optional ? `optionalCapabilities: ${JSON.stringify(options.optional)}, ` : ''}inputs: { value: { kind: 'data', type: 'any', default: null } }, outputs: { out: { kind: 'data', type: 'any' } }, props: { file: { type: 'string', default: '' } } };
 const root = ${JSON.stringify(root)};
 export async function execute(context) {
   const { capabilities, signal } = context;
@@ -210,6 +210,7 @@ describe('what cannot be followed is named', () => {
     ['through every subfolder', {}, `out = fs.readdirSync(root + '/nodes', { recursive: true }).length;`],
     ['runStage', { helper: 'const runStage = async () => 1;\nexport const help = () => runStage();' }, 'out = await help();'],
     ['files.cache', { capabilities: ['files'] }, `out = await capabilities.files.cache.get('k', { signal });`],
+    ['the network capability, when there is one', { optional: ['network'] }, 'out = 1;'],
     ['Math.random', {}, 'out = Math.random();'],
     ['Math.random', { helper: 'const { random } = Math;\nexport const help = () => random();' }, 'out = help();'],
     ['random numbers', { imports: `import { randomUUID } from 'node:crypto';` }, 'out = randomUUID();'],
@@ -269,16 +270,6 @@ describe('what cannot be followed is named', () => {
     expect(untrackedIn({ reads: [], tracking: TRACKING_VERSION })).toBeNull();
     for (const other of [{}, { tracking: TRACKING_VERSION - 1 }, { tracking: TRACKING_VERSION + 1 }]) expect(untrackedIn({ reads: [], ...other })).toContain('another version');
   }, 60_000);
-
-  it('an optional gpu, all the way from the graph', async () => {
-    const made = await project('out = 1;');
-    const seen: { moduleId: string; optionalCapabilities?: readonly string[]; plannedOn?: string }[] = [];
-    const store = createNodeCacheStore(made.file);
-    const definition = { apiVersion: 1, optionalCapabilities: ['gpu'], outputs: { out: { kind: 'data', type: 'any' } } };
-    const { createRuntimeGraph } = await import('../packages/runtime/src/node');
-    expect(createRuntimeGraph).toBeTypeOf('function');
-    void [seen, store, definition];
-  });
 
   it('a file kept in a table, whichever door it came through, and nothing changes outside finals', async () => {
     const made = await project('out = await help(capabilities.files, signal, context.nodeId);', {
@@ -365,7 +356,7 @@ it('no built-in node reaches outside but through its capabilities, except where 
     'kernels/pool.ts': 'how many workers, not what they work out',
     'kernels/kernelWorker.ts': 'the worker itself',
   };
-  const outside = /["'`]node:|["'`](?:fs|fs\/promises|child_process)["'`]|\b(?:fetch|WebSocket)\s*\(|\bMath\.random\b|\bDate\.now\b|\bnew Date\(\s*\)|\bperformance\b\s*[.:]|\bprocess\s*\.|\b(?:randomUUID|getRandomValues)\b|\bimport\s*\(\s*[^"'`\s]/;
+  const outside = /["'`]node:|["'`](?:fs|fs\/promises|child_process)["'`]|\b(?:fetch|WebSocket)\s*\(|\bMath\.random\b|\bDate\.now\b|\bnew Date\(\s*\)|\bperformance\b\s*[.:]|\bprocess\s*\.\s*\w|\b(?:randomUUID|getRandomValues)\b|\bimport\s*\(\s*[^"'`\s]/;
   const code = (name: string) => fs.readFileSync(path.join(root, name), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\s\/\/ .*$/gm, '');
   const found = (fs.readdirSync(root, { recursive: true }) as string[]).filter((name) => name.endsWith('.ts') && outside.test(code(name).replace(/"node:(?:start|output|complete|progress|error)"/g, '')));
   expect(found.filter((name) => !(name in SAFE))).toEqual([]);

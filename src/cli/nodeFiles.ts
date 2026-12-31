@@ -151,8 +151,6 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
           return new Uint8Array(await fs.readFile(keyed(key)));
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-  /** The same for a module that only might (a table, an object): never counted as read, only named when it could matter. */
-  readonly held: FileLog | null;
           throw error;
         }
       },
@@ -247,6 +245,8 @@ export interface ModuleReads {
   readonly loose: FileLog;
   /** Everything any of its nodes read, for a module that can keep a file in a variable between cooks. */
   readonly kept: FileLog | null;
+  /** The same for a module that only might (a table, an object): never counted as read, only named when it could matter. */
+  readonly held: FileLog | null;
   /** Calls `runStage`, itself or in a helper. */
   readonly stage: boolean;
   readonly untracked: readonly string[];

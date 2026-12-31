@@ -181,7 +181,12 @@ export function moduleState(source: string, ts: typeof TypeScript): ModuleState 
         }
         const method = ts.isPropertyAccessExpression(parent) ? parent.name.text : '';
         if (FRESH.test(method)) return true;
-        if (!INNER.test(method)) return !!init && plainInside(init, steps + 1) && !usesThis(init);
+        // A function written in the table itself, not one the table has by being an array or a map.
+        if (!INNER.test(method)) {
+          const table = init && bare(init);
+          return !!table && steps === 0 && plainInside(table, 1) && !usesThis(table) &&
+            (!method || (ts.isObjectLiteralExpression(table) && table.properties.some((item) => item.name?.getText(file) === method)));
+        }
         // What a callback is given is part of the table too.
         for (const callback of call.arguments) {
           if (ts.isIdentifier(callback) || !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
@@ -232,8 +237,8 @@ export function moduleState(source: string, ts: typeof TypeScript): ModuleState 
       const within = inside || ts.isFunctionLike(node) || ts.isPropertyDeclaration(node) || ts.isClassStaticBlockDeclaration(node);
       const known = ts.isIdentifier(node) ? names.get(node.text) : undefined;
       if (known && ts.isIdentifier(node) && within === inFunction && isUse(node) && !HELPERS.test(node.text) && !scopeOf(node, node.text)) {
-        // Given a value or a property as the module loads: from there on it holds something.
-        if (!within) { if (isWritten(chain(node))) names.set(node.text, { plain: false }); }
+        // Changed or handed on as the module loads: what it was written with no longer says what is in it.
+        if (!within) { if (isWritten(chain(node)) || (!known.plain && !reads(node, known.init, 0))) names.set(node.text, { plain: false }); }
         else {
           if (!known.plain) holds = true;
           if (known.plain ? isWritten(chain(node)) : !reads(node, known.init, 0)) changes ??= node.text;
