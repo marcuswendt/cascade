@@ -11,6 +11,7 @@ import { optionalGpu } from "./gpu.js";
 import { CACHE_MODULE, exclusiveCone, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
 import { callsStage, isBoundaryModule, planAutoCache, pureCapabilities } from "./autoCache.js";
+import { addNotices, type NodeNotice } from "./notices.js";
 import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import { isLoopContainer, nearestBox, nearestLoop } from "./runtimeTopology.js";
 import { textureAlive, texturesIn } from "./textures.js";
@@ -213,6 +214,7 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
           settings: { mode, protect },
           cost: { paid: false, seconds },
           parents: info.parents,
+          ...this.noticesBehind(node.id, info.cone),
         },
       });
       if (written.value !== undefined) pending.set("value", outputValue(written.value, { type: "any" }, `${node.id}.value`, this.values));
@@ -221,6 +223,17 @@ export abstract class RuntimeGraphPlan extends RuntimeGraphBase {
       if ((error as { code?: string }).code !== "cache/unstorable") throw error;
       pending.set("cache", status({ state: "uncacheable", cached: false, mode, key: info.key, reason: (error as Error).message }));
     }
+  }
+
+  /**
+   * For an entry's manifest: what was said of its value, by the node and by all
+   * behind it, since a hit skips those. A cut node holds an older run's notices;
+   * the hit that cut it holds this run's.
+   */
+  protected noticesBehind(id: string, cone: readonly string[]): { notices?: readonly NodeNotice[] } {
+    const notices: NodeNotice[] = [];
+    for (const one of [id, ...cone]) if (!this.cachePlan.cut.has(one)) addNotices(notices, this.byId.get(one)?.notices ?? []);
+    return notices.length ? { notices } : {};
   }
 
   /** Whether a node, or one its key is built from, drew otherwise than the key says: nothing is stored then. */

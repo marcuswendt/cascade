@@ -1,4 +1,4 @@
-import type { NodeExecutionContext } from "@cascade/contracts";
+import type { Geometry, NodeExecutionContext } from "@cascade/contracts";
 import { asScene, MAX_LIGHTS } from "@cascade/contracts";
 
 import {
@@ -46,6 +46,22 @@ function hostSurface(width: number, height: number): DrawingSurface {
     );
   }
   return new factory(width, height);
+}
+
+/** Constant, so that an animation says it once. Materials are only seen under lights, on a card too. */
+const NOT_LIT =
+  "The scene's lights, and any materials (rough, metallic, Ce), were not drawn. They show only on solid faces drawn on a graphics card: " +
+  "render on a machine with a working one, and check that the scene has solid faces.";
+const NO_LIGHTS =
+  "The scene's materials (rough, metallic, Ce) were not drawn, because the scene has no lights. " +
+  "Add a light to the scene; it shows on solid faces drawn on a graphics card.";
+
+/** Whether anything drawn has a material, the shapes that packed copies stand for included. */
+async function hasMaterials(geometry: readonly Geometry[]): Promise<boolean> {
+  const { materialsOf } = await import("../../geometry/gpu/materials.js");
+  const has = (one: Geometry): boolean =>
+    one.primitiveCount > 0 && (materialsOf(one) !== 0 || !!one.packed?.shapes.some(has));
+  return geometry.some(has);
 }
 
 let warnedUnlit = false;
@@ -114,8 +130,11 @@ export async function executeRender(
       warn(`cascade.geo.Render drew in software: ${error instanceof Error ? error.message : error}`);
     }
   }
+  const lights = scene.lights.length > 0;
+  if (lights && !surface) context.warn?.(NOT_LIT);
+  if (!lights && context.warn && (await hasMaterials(scene.geometry))) context.warn(NO_LIGHTS);
   if (!surface) {
-    if (scene.lights.length > 0) warnUnlit();
+    if (lights) warnUnlit();
     // Loaded here so that the rasteriser stays out of Studio's first paint.
     const { packedLayer, solidShader } = await import("../../geometry/shade.js");
     surface = renderScene(scene.geometry, { ...options, shade: solidShader(props.fill), copies: packedLayer });

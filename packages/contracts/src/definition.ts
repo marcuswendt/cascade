@@ -518,6 +518,13 @@ export interface NodeExecutionContext<D extends NodeDefinition> {
    */
   readonly doNotCache?: () => void;
   /**
+   * Says, in words for the user, that the result is not all that was asked for.
+   * The run goes on, and says it once for each node and message. It is kept with
+   * the result, so a cached one says it too. Leave out what changes from frame
+   * to frame. A host that cannot pass it on leaves it out.
+   */
+  readonly warn?: (message: string) => void;
+  /**
    * This node's seed, derived from the graph's `seed` and the node id
    * (`nodeSeed` in `@cascade/runtime`). Every host computes it the same way,
    * so a seeded node draws the same thing headless and in Studio. Pass it on

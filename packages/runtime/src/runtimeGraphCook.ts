@@ -10,6 +10,7 @@ import { gpuLimitShortfall, isGpuHost, optionalGpu } from "./gpu.js";
 import { drawnOn, OFF_KEY } from "./drawnOn.js";
 import { nodeSeed, seededRandom } from "./seed.js";
 import { CACHE_MODULE } from "./nodeCache.js";
+import { addNotices, storedNotices } from "./notices.js";
 import { MutableAbortSignal, bindShellToRun } from "./runtimeAbort.js";
 import { capabilitiesFor, isRemote } from "./runtimePreflight.js";
 import type { LoopRecord } from "./pieceMemory.js";
@@ -95,6 +96,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
   ): Promise<void> {
     this.emit({ type: "node:start", runId, nodeId: node.id });
     const autoHit = this.cachePlan.auto.hits.get(node.id);
+    const stands = autoHit ?? this.cachePlan.hits.get(node.id);
+    // A new list each cook, so a late word from the last cook is not taken for this one's.
+    const notices = (node.notices = stands ? storedNotices(stands.manifest) : []);
+    this.tellNotices(runId, notices);
     if (autoHit) {
       node.drew = node.plannedOn;
       // Every output this node set last time comes off disk; the node does not cook.
@@ -371,6 +376,10 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
       signal,
       progress,
       doNotCache: () => { node.drew = OFF_KEY; },
+      warn: (message: string) => {
+        addNotices(notices, [{ node: node.id, message }]);
+        if (this.active?.runId === runId) this.tellNotices(runId, notices);
+      },
       seed,
       // Fresh per cook: a node that draws N numbers draws the same N each time.
       random: seededRandom(seed),
@@ -410,7 +419,7 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
     // Nor does a texture (a Switch passing one on): its maker cooks again.
     const wired = !!this.textures && [...pendingData.values()].some((value) => texturesIn(value).length > 0);
     if (!fusedRun && !wired && autoKey && this.host.autoCache && autoCook >= this.host.autoCache.minMs && !this.offKey(node.id, autoKey.cone)) {
-      const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000 };
+      const write = { id: node.id, info: autoKey, outputs: Object.fromEntries(pendingData), seconds: Math.round(autoCook) / 1000, notices: this.noticesBehind(node.id, autoKey.cone) };
       this.cachePlan.auto.writes.push(write);
       if (!signal.aborted) this.autoWriter?.add(write);
     }
@@ -539,6 +548,9 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
         throw passError(error, child.id, pass);
       }
     }
+    // The next pass clears its nodes' notices; the loop keeps them all.
+    const { notices } = this.requireNode(body.ownerId);
+    for (const child of body.nodes) addNotices(notices, child.notices);
     if (!body.result) return undefined;
     return this.requireNode(body.result.nodeId).outputs.get(body.result.outputName);
   }
@@ -616,13 +628,16 @@ export abstract class RuntimeGraphCook extends RuntimeGraphPlan {
           this.pieceState.set(owner.id, { value: items[index], index, count: items.length });
           value = await this.runPass(body, runId, signal, enqueue, { kind: "piece", index });
           if (signal.aborted) break;
+        } else {
+          addNotices(owner.notices, known.notices);
+          this.tellNotices(runId, known.notices);
         }
         if (value === undefined)
           throw runtimeError(
             "runtime/foreach-no-result",
             `${owner.id} piece ${index}: ${body.result!.nodeId} has no value for its output, so the piece has no result.${block ? "" : " Is the piece's result wired into the Output?"}`,
           );
-        if (record && !known && this.edits === edits) memory.keep(record, index, items[index], value);
+        if (record && !known && this.edits === edits) memory.keep(record, index, items[index], value, body.nodes.flatMap((child) => child.notices));
         results.push(value);
         kept.push(value);
         this.passDone({ loopId: owner.id, kind: "piece", index, count: items.length });

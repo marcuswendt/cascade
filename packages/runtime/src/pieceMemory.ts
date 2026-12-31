@@ -11,6 +11,8 @@
  * This relies on no node changing a value after handing it over. Nothing checks it.
  */
 
+import type { NodeNotice } from "./notices.js";
+
 /** How much a memory holds before it forgets, in typed array bytes. */
 export const PIECE_MEMORY_BYTES = 256 * 2 ** 20;
 /** Values nested deeper than this are never the same: it also ends a cycle. */
@@ -30,6 +32,8 @@ interface KeptPiece {
   readonly piece: unknown;
   readonly result: unknown;
   readonly buffers: ReadonlySet<ArrayBufferLike>;
+  /** What the body's nodes said of the result. */
+  readonly notices: readonly NodeNotice[];
 }
 
 /** One loop's kept pieces, all made under one signature. */
@@ -70,12 +74,12 @@ export class PieceMemory {
   }
 
   /** The kept entry at `index` if its piece is the same as `piece`. */
-  find(record: LoopRecord, index: number, piece: unknown): { readonly result: unknown } | undefined {
+  find(record: LoopRecord, index: number, piece: unknown): Pick<KeptPiece, "result" | "notices"> | undefined {
     const kept = record.pieces.get(index);
     return kept && sameValue(kept.piece, piece) ? kept : undefined;
   }
 
-  keep(record: LoopRecord, index: number, piece: unknown, result: unknown): void {
+  keep(record: LoopRecord, index: number, piece: unknown, result: unknown, notices: readonly NodeNotice[] = []): void {
     if (this.loops.get(record.loopId) !== record) return;
     const replaces = forget(record, index);
     if (record.full && !replaces) return;
@@ -98,7 +102,7 @@ export class PieceMemory {
     }
     for (const buffer of buffers) record.buffers.set(buffer, (record.buffers.get(buffer) ?? 0) + 1);
     record.bytes += added;
-    record.pieces.set(index, { piece, result, buffers });
+    record.pieces.set(index, { piece, result, buffers, notices });
   }
 
   /** Forgets pieces past the end, after a cook with fewer. */

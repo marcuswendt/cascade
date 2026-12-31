@@ -1,6 +1,7 @@
 import { CACHE_MODULE, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
-import type { RuntimeCacheHit, RuntimeCacheStore } from "./types.js";
+import type { NodeNotice } from "./notices.js";
+import type { RuntimeCacheHit,RuntimeCacheStore } from "./types.js";
 
 /**
  * The automatic per-node cache: every pure node keeps its outputs under the
@@ -110,6 +111,8 @@ export interface PendingWrite {
   readonly info: CacheKeyInfo;
   readonly outputs: Record<string, unknown>;
   readonly seconds: number;
+  /** For the manifest, as `noticesBehind` gives them. */
+  readonly notices: { readonly notices?: readonly NodeNotice[] };
 }
 
 const AUTO_WRITE_LANES = 3;
@@ -171,6 +174,7 @@ export class AutoWriter {
           settings: {},
           cost: { paid: false, seconds: write.seconds },
           parents: [],
+          ...write.notices,
         },
       });
     } catch (error) {

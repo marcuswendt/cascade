@@ -32,6 +32,7 @@ import type {
 } from "./types.js";
 import { isRemote, preflightDiagnostics } from "./runtimePreflight.js";
 import { noCachePlan, SERIAL_EXECUTION } from "./runtimeTypes.js";
+import { NOTICE_CODE, type NodeNotice } from "./notices.js";
 import type { ActiveRun, CachePlan, ExecutionOptions, RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
 import { graphBoundaries } from "./runtimeMaterialize.js";
 import { cooksAlone, dataDependencies, isGated, loopLayout, nearestLoop, type LoopLayout } from "./runtimeTopology.js";
@@ -73,6 +74,8 @@ export abstract class RuntimeGraphBase {
   protected readonly connectedOutputs: ReadonlySet<string>;
   protected readonly listeners = new Set<(event: RuntimeEvent) => void>();
   protected readonly diagnostics: Diagnostic[] = [];
+  /** The notices this run has told. */
+  protected readonly noticed = new Set<string>();
   protected active?: ActiveRun;
   protected cachePlan: CachePlan = noCachePlan();
   /** The nodes this run may cook. Only these have their executors loaded, so a loop body keeps to them. */
@@ -234,6 +237,15 @@ export abstract class RuntimeGraphBase {
   protected reportDiagnostic(diagnostic: Diagnostic): void {
     this.diagnostics.push(diagnostic);
     this.emit({ type: "diagnostic", diagnostic });
+  }
+  /** Tells listeners each notice once per run. Not kept in `diagnostics`: a failure's message is made from those. */
+  protected tellNotices(runId: string, notices: readonly NodeNotice[]): void {
+    for (const { node, message } of notices) {
+      const said = `${node}\0${message}`;
+      if (this.noticed.has(said)) continue;
+      this.noticed.add(said);
+      this.emit({ type: "diagnostic", runId, diagnostic: { phase: "run", code: NOTICE_CODE, message, path: node } });
+    }
   }
   cancel(reason = "Cancelled"): void {
     if (!this.active || this.active.signal.aborted) return;
