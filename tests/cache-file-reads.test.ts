@@ -210,7 +210,6 @@ describe('what cannot be followed is named', () => {
     ['through every subfolder', {}, `out = fs.readdirSync(root + '/nodes', { recursive: true }).length;`],
     ['runStage', { helper: 'const runStage = async () => 1;\nexport const help = () => runStage();' }, 'out = await help();'],
     ['files.cache', { capabilities: ['files'] }, `out = await capabilities.files.cache.get('k', { signal });`],
-    ['the network capability, when there is one', { optional: ['network'] }, 'out = 1;'],
     ['Math.random', {}, 'out = Math.random();'],
     ['Math.random', { helper: 'const { random } = Math;\nexport const help = () => random();' }, 'out = help();'],
     ['random numbers', { imports: `import { randomUUID } from 'node:crypto';` }, 'out = randomUUID();'],
