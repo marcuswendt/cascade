@@ -91,7 +91,7 @@ export const attributeDefinition = {
   label: "Attribute",
   description: "Create or change an attribute on points, vertices, primitives or the whole geometry, from a value, noise or an expression.",
   category: "adjust",
-  tags: ["attribcreate", "wrangle", "noise", "expression", "colour", "pscale", "3d", "geometry"],
+  tags: ["attribcreate", "wrangle", "noise", "expression", "colour", "pscale", "3d", "geometry", "vary", "size", "per point"],
   icon: "Tag",
   runsOn: "portable",
   inputs: {
@@ -235,7 +235,7 @@ export const resampleDefinition = {
   label: "Resample",
   description: "Rebuild lines and curves as polylines with evenly spaced points.",
   category: "adjust",
-  tags: ["curve", "polyline", "bezier", "subdivide", "even", "spacing", "geometry"],
+  tags: ["curve", "polyline", "bezier", "subdivide", "even", "spacing", "geometry", "evenly spaced"],
   icon: "Spline",
   runsOn: "portable",
   inputs: {
@@ -280,7 +280,7 @@ export const cleanDefinition = {
   label: "Clean",
   description: "Remove points nothing uses, and corners and polygons that have no length or area.",
   category: "adjust",
-  tags: ["cleanup", "degenerate", "unused", "loose", "remove", "3d", "geometry"],
+  tags: ["cleanup", "degenerate", "unused", "loose", "remove", "3d", "geometry", "tidy", "repair"],
   icon: "Eraser",
   runsOn: "portable",
   inputs: geometry,

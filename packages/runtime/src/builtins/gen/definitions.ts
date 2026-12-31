@@ -13,7 +13,7 @@ export const modelDefinition = {
   description:
     "One paid model call (fal, Gemini, Magnific or Topaz) behind a switch and an approval code. Off by default: it reports the provider, model, cost estimate and the approval code to pass, and calls nothing. Results are cached by input content and settings, so a re-cook is free. The mock provider never leaves the machine (for tests and dry runs).",
   category: "data",
-  tags: ["model", "ai", "generate", "generative", "fal", "gemini", "nano banana", "magnific", "topaz", "upscale", "video model", "paid", "approval", "cost", "image to video", "world model"],
+  tags: ["model", "ai", "generate", "generative", "fal", "gemini", "nano banana", "magnific", "topaz", "upscale", "video model", "paid", "approval", "cost", "image to video", "world model", "prompt", "text to image"],
   icon: "Sparkles",
   runsOn: "server",
   capabilities: ["files", "assets"],

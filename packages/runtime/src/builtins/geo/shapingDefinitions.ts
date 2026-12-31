@@ -146,7 +146,7 @@ export const sweepDefinition = {
   label: "Sweep",
   description: "Run a cross section along curves: tubes, ribbons, rails and frames. A closed section makes a solid while End Caps is on.",
   category: "adjust",
-  tags: ["polywire", "tube", "pipe", "rail", "ribbon", "path", "3d", "geometry"],
+  tags: ["polywire", "tube", "pipe", "rail", "ribbon", "path", "3d", "geometry", "thick line", "rope", "cable"],
   icon: "Spline",
   runsOn: "portable",
   inputs: {
@@ -208,7 +208,7 @@ export const scatterDefinition = {
   label: "Scatter",
   description: "Place points over a surface, evenly or at random, each with the surface's normal, ready for Copy to Points.",
   category: "adjust",
-  tags: ["points", "distribute", "random", "blue noise", "surface", "3d", "geometry"],
+  tags: ["points", "distribute", "random", "blue noise", "surface", "3d", "geometry", "dots", "sprinkle", "spread", "stipple"],
   icon: "Sparkles",
   runsOn: "portable",
   inputs: {
@@ -231,7 +231,7 @@ export const mountainDefinition = {
   label: "Mountain",
   description: "Displace points by noise: terrain from a grid, rough or swelling surfaces. Subdivide first for finer detail.",
   category: "adjust",
-  tags: ["noise", "displace", "terrain", "deform", "rough", "3d", "geometry"],
+  tags: ["noise", "displace", "terrain", "deform", "rough", "3d", "geometry", "landscape", "hills", "waves"],
   icon: "Mountain",
   runsOn: "portable",
   inputs: {

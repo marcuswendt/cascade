@@ -7,7 +7,7 @@ const randomDefinition = {
   label: "Random",
   description: "Generate a deterministic unit value from an explicit seed.",
   category: "data",
-  tags: ["seed", "noise", "deterministic", "number"],
+  tags: ["seed", "noise", "deterministic", "number", "dice"],
   icon: "Dice5",
   runsOn: "portable",
   inputs: {

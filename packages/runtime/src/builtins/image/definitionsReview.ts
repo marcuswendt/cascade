@@ -13,7 +13,7 @@ export const measureDefinition = {
   apiVersion: 1,
   label: "Measure",
   category: "analysis",
-  tags: ["measure", "analyse", "statistics", "histogram", "bounding box", "bbox", "alpha area", "ink area", "profile", "edge", "mean", "check output", "assert"],
+  tags: ["measure", "analyse", "statistics", "histogram", "bounding box", "bbox", "alpha area", "ink area", "profile", "edge", "mean", "check output", "assert", "average colour"],
   description:
     "Read numbers out of an image: mean, standard deviation, min and max per channel, a histogram, the bounding box and area of what is not background (or not transparent), row or column profiles over a band, and edge positions along one row or column. One bundle out, so a graph, an assert or an agent checks a render without opening it.",
   icon: "Ruler",
@@ -56,7 +56,7 @@ export const diffDefinition = {
   apiVersion: 1,
   label: "Diff",
   category: "analysis",
-  tags: ["diff", "difference", "compare", "side by side", "score", "psnr", "ssim", "heatmap", "changed frames", "regression", "same pixels", "assert"],
+  tags: ["diff", "difference", "compare", "side by side", "score", "psnr", "ssim", "heatmap", "changed frames", "regression", "same pixels", "assert", "changed", "before and after"],
   description:
     "Compare two images (a and b) or, with a list of frames, find which frames changed from the one before. Scores: mean absolute difference, PSNR and SSIM on brightness; a heatmap image shows where the difference is. Identical images score 0 and 100 dB.",
   icon: "Diff",

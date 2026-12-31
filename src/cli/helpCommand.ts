@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { NODE_CATEGORIES, type NodeDefinition } from '../../packages/contracts/src/index.js';
 import { headlessBuiltin, headlessBuiltinRegistrations } from './headlessBuiltins.js';
 import { COMMONS_URL, commonsAdd, commonsAddText, commonsListings } from './commonsNodes.js';
+import { searchNodes } from './nodeSearch.js';
 import { describeSource, nodeSourcesOf, type NodeSource } from '../../server/src/nodeSources.js';
 
 export const HELP_NODE_USAGE = 'cascade help node [<type>] [--category <c>] [--search "<words>"] [--all] [--project <dir>] [--json]';
@@ -53,32 +54,38 @@ export interface NodeListFilter {
   readonly all?: boolean;
 }
 
+/** How many rows of a search are printed. */
+const SEARCH_ROWS = 10;
+
 /** A node is project-specific by its declared `category`, never by its name: core knows no project families. */
 const isProjectNode = (node: NodeListing): boolean => node.category === 'project';
 
 /**
  * The list `cascade help node` prints. `--category` keeps one category;
- * `--search` keeps nodes where every word appears in the name, label,
- * description or tags. `project` nodes are left out unless `--all` or
- * `--category project`; `hidden` counts what that left out.
+ * `--search` keeps the nodes close to a plain request, best first
+ * (nodeSearch.ts), and for a single word also every node whose text contains
+ * it. `project` nodes are left out unless `--all` or `--category project`;
+ * `hidden` counts what that left out. `among` is everything the request is
+ * judged against, when `nodes` is only part of it.
  */
-export function filterNodes<Node extends NodeListing>(nodes: readonly Node[], { category, search, all }: NodeListFilter): { nodes: Node[]; hidden: number } {
+export function filterNodes<Node extends NodeListing>(nodes: readonly Node[], { category, search, all }: NodeListFilter, among: readonly NodeListing[] = nodes): { nodes: Node[]; hidden: number } {
   if (category && !(NODE_CATEGORIES as readonly string[]).includes(category)) {
     throw new Error(`Unknown category "${category}". Categories: ${NODE_CATEGORIES.join(', ')}.`);
   }
-  const words = (search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  const showProjects = all || category === 'project';
-  let hidden = 0;
-  const kept = nodes.filter((node) => {
-    if (category && (category === 'project' ? !isProjectNode(node) : node.category !== category)) return false;
-    if (words.length) {
-      const haystack = [node.module, node.label, node.description, ...node.tags, ...(node.replaces ?? [])].join(' ').toLowerCase();
-      if (!words.every((word) => haystack.includes(word))) return false;
-    }
-    if (!showProjects && isProjectNode(node)) { hidden += 1; return false; }
-    return true;
-  });
-  return { nodes: kept, hidden };
+  const inCategory = (node: NodeListing): boolean => !category || (category === 'project' ? isProjectNode(node) : node.category === category);
+  const shown = (node: NodeListing): boolean => all || category === 'project' || !isProjectNode(node);
+  let kept = nodes.filter(inCategory);
+  const request = search?.trim();
+  if (request) {
+    const close = new Map(searchNodes(among, request, (node) => inCategory(node) && shown(node)).map(({ node }, index) => [node, index]));
+    const word = /\s/.test(request) ? undefined : request.toLowerCase();
+    const contains = (node: NodeListing): boolean => word !== undefined
+      && [node.module, node.label, node.description, ...node.tags, ...(node.replaces ?? [])].join(' ').toLowerCase().includes(word);
+    const place = (node: NodeListing): number => close.get(node) ?? close.size;
+    kept = kept.filter((node) => close.has(node) || contains(node)).sort((a, b) => place(a) - place(b));
+  }
+  const visible = kept.filter(shown);
+  return { nodes: visible, hidden: kept.length - visible.length };
 }
 
 export async function runHelpCommand(args: string[]): Promise<void> {
@@ -104,18 +111,24 @@ export async function runHelpCommand(args: string[]): Promise<void> {
 
   if (!type) {
     const filter = { category: valueOf('--category'), search: valueOf('--search'), all };
-    const { nodes, hidden } = filterNodes(await listNodes(project), filter);
+    const known = await listNodes(project);
     const shared = commonsListings(project);
-    const matching = filter.category || filter.search ? filterNodes(shared, filter).nodes : [];
+    const among = [...known, ...shared];
+    const { nodes, hidden } = filterNodes(known, filter, among);
+    const matching = filter.category || filter.search ? filterNodes(shared, filter, among).nodes : [];
     const add = commonsAdd(project);
     if (json) print({ nodes, hidden, ...(matching.length ? { commons: { status: 'not added to this project', nodes: matching, add, instructions: commonsAddText(add, matching.some((node) => node.python)).join('\n') } } : {}) });
     else {
       const row = (node: NodeListing): string => `  ${node.module.padEnd(28)}${node.category ? `[${node.category}] `.padEnd(13) : ''}${node.summary}`;
-      const rows = nodes.map(row);
+      const list = (found: readonly NodeListing[]): string[] => {
+        const more = filter.search ? found.length - SEARCH_ROWS : 0;
+        return more > 0 ? [...found.slice(0, SEARCH_ROWS).map(row), `  ... and ${more} more, less close: use more exact words, or --json for all.`] : found.map(row);
+      };
+      const rows = list(nodes);
       const commons = matching.length
-        ? [`In Cascade Commons, NOT ADDED to this project yet (${COMMONS_URL}). Add these rather than writing your own:`, ...matching.map(row), ...commonsAddText(add, matching.some((node) => node.python)), '']
+        ? [`In Cascade Commons, NOT ADDED to this project yet (${COMMONS_URL}). Add these rather than writing your own:`, ...list(matching), ...commonsAddText(add, matching.some((node) => node.python)), '']
         : shared.length && !filter.category && !filter.search ? [`Cascade Commons has ${shared.length} more shared nodes, not added to this project: --search "<words>" finds them.`] : [];
-      const none = matching.length ? '  No built-in or project node matches.' : `  No node matches.${filter.search?.trim().includes(' ') ? ' Every word must match: try one word.' : ''}`;
+      const none = matching.length ? '  No built-in or project node matches.' : `  No node matches.${filter.search ? ' Nothing is close to those words.' : ''}`;
       const note = hidden ? [`${hidden} project node${hidden === 1 ? '' : 's'} hidden: --all or --category project shows them.`] : [];
       const libraries = 'Libraries: core, geo, math, pop, scene, image, assert (always on); audio, anim, video, gen (declare in cascade.json "libraries").';
       console.log([...(rows.length ? rows : [none]), '', ...commons, ...note, libraries, 'New node? Start in <project>/nodes; commons only once a second project reuses it; core only for essential types and operations (doc/PROJECT_AUTHORING.md, "Where a node goes").', HELP_NODE_USAGE].join('\n'));
@@ -178,7 +191,8 @@ async function projectDefinition(project: string, name: string): Promise<NodeDef
   return definitions.get(`project.${name}`);
 }
 
-async function listNodes(project: string): Promise<NodeListing[]> {
+/** Every built-in node, then the project's own and imported ones. */
+export async function listNodes(project: string): Promise<NodeListing[]> {
   const listing = (module: string, definition: NodeDefinition): NodeListing => ({
     module,
     summary: [definition.label, definition.description].filter(Boolean).join(' — '),

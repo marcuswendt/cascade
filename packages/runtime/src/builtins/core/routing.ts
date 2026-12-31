@@ -6,7 +6,7 @@ const switchDefinition = {
   label: "Switch",
   description: "Selects one input by index",
   category: "data",
-  tags: ["choose", "select", "branch", "route"],
+  tags: ["choose", "select", "branch", "route", "either or"],
   icon: "GitBranch",
   inputs: {
     inputs: { kind: "data", type: "any", variadic: true },

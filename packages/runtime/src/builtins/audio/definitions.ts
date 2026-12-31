@@ -13,7 +13,7 @@ export const sourceDefinition = {
   apiVersion: 1,
   label: "Audio Source",
   category: "load",
-  tags: ["audio", "sound", "music", "load", "source", "wav", "mp3", "test tone", "sine", "silence", "bed", "soundtrack", "trim audio"],
+  tags: ["audio", "sound", "music", "load", "source", "wav", "mp3", "test tone", "sine", "silence", "bed", "soundtrack", "trim audio", "open"],
   description:
     "Load an audio file (or the sound of a video), or make a test tone or silence, as a track. Optionally cut a range and set the gain. A tone or silence needs a duration: it is the quick bed for a draft cut.",
   icon: "Music",
@@ -89,7 +89,7 @@ export const loudnessDefinition = {
   apiVersion: 1,
   label: "Audio Loudness",
   category: "data",
-  tags: ["audio", "loudness", "ebu r128", "lufs", "normalise", "normalize", "level", "true peak", "broadcast", "social loudness", "-14 lufs", "-16 lufs"],
+  tags: ["audio", "loudness", "ebu r128", "lufs", "normalise", "normalize", "level", "true peak", "broadcast", "social loudness", "-14 lufs", "-16 lufs", "louder", "quieter", "volume"],
   description:
     "Set a track's loudness to a target in LUFS (EBU R128, two passes: measure then apply), with a true-peak ceiling. -16 LUFS suits social video and -23 broadcast. Reports the loudness before and after.",
   icon: "Music",

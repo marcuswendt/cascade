@@ -158,7 +158,7 @@ const lightDefinition = {
   description:
     "A light, following Houdini's /obj/hlight. Lights solid faces in pictures drawn on a graphics card; with no light they are lit from the camera.",
   category: "generate",
-  tags: ["3d", "lighting", "point", "distant", "ambient"],
+  tags: ["3d", "lighting", "point", "distant", "ambient", "lamp", "sun"],
   icon: "Lightbulb",
   runsOn: "portable",
   inputs: {

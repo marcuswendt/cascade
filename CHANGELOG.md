@@ -2,6 +2,13 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- `cascade help node --search` (MCP `node_help`) takes a plain request, such as "slow down a movie", and lists the closest nodes, best first. It used to need every word to match. It ranks by how many of the words match, how rare they are and where they are found, compares word stems and knows common synonyms. At most 10 rows are printed per list, with a count of the rest; `--json` has them all. No rows means nothing is close. One word still finds every node whose text contains it.
+- 44 built-in nodes have more everyday search tags ("dots" on Scatter, "brighter" on Levels).
+
 ## 0.28.6 — 2026-12-31
 
 ### Added
