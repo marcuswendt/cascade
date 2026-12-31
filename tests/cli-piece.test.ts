@@ -77,6 +77,6 @@ describe('cascade piece', () => {
     const { dir, file, graph } = await project(`export const settings = { canvas: { size: [120, 150] }, form: { size: 0.3, ink: '#112233' } };\nexport const film = { seconds: 0.5, fps: 12 };\n${DRAW}`);
     await runPieceCommand([file, 'v1'], { workerEntry });
     expect(await fs.readdir(path.join(dir, 'out'))).toEqual(['v1.mp4']);
-    expect(JSON.parse(await fs.readFile(graph, 'utf8')).timeline).toMatchObject({ start: 0, end: 5, fps: 12 });
+    expect(JSON.parse(await fs.readFile(graph, 'utf8')).timeline).toMatchObject({ start: 1, end: 6, fps: 12 });
   }, 60_000);
 });

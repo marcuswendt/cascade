@@ -102,7 +102,7 @@ function nodeSource(input: { file: string; from: string; label: string; fields: 
   const isFile = (value: unknown) => typeof value === 'string' && value.length > 2 && existsSync(path.join(input.root, value)) && statSync(path.join(input.root, value)).isFile();
   const props = [
     ...input.fields.map(({ prop, type, default: initial, label }) => [prop, { type, default: initial, label, ...(type === 'string' && isFile(initial) ? { file: true } : {}) }] as const),
-    ...(input.frames ? [['phase', { type: 'float', default: 0, expression: `$F / ${input.frames}`, label: 'Motion: loop position' }] as const] : []),
+    ...(input.frames ? [['phase', { type: 'float', default: 0, expression: `($F - 1) / ${input.frames}`, label: 'Motion: loop position' }] as const] : []),
   ];
   return `${MARK} from ${input.file}: edit that file, not this one.
 import type { NodeDefinition, NodeExecutionContext } from 'cascade/contracts';
@@ -203,7 +203,7 @@ async function makePiece(args: readonly string[], render: Pick<RenderOptions, 'w
     await fs.mkdir(path.dirname(nodeFile), { recursive: true });
     await fs.writeFile(nodeFile, text);
   }
-  const { graph, notes } = await updateGraph(graphFile, id, `project.${name}`, fields, frames ? { start: 0, end: frames - 1, fps } : undefined);
+  const { graph, notes } = await updateGraph(graphFile, id, `project.${name}`, fields, frames ? { start: 1, end: frames, fps } : undefined);
 
   const failed = Symbol.for('cascade.piece.failed');
   let failure: unknown;
