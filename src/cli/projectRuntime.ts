@@ -980,7 +980,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   await writeFileAtomic(output, built.outputFiles[0].contents);
   const address = `${pathToFileURL(output).href}?v=${Date.now()}`;
   const realRoot = await fs.realpath(projectRoot);
-  const reads = watchBundle(address, built.outputFiles[0].text, built.metafile, (file) => cliImageSources().includes(path.resolve(realRoot, file)));
+  const reads = watchBundle(address, built.outputFiles[0].text, built.metafile, (file) => cliImageSources().includes(path.resolve(realRoot, file)), await loadTypescript());
   const loaded = await import(address)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);

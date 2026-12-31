@@ -82,7 +82,7 @@ export interface RuntimeCacheStore {
   /** Names the code that makes values (engine version, source stamp); part of every automatic key, so an upgrade or an edit to a node never hits an old entry. */
   readonly engine?: string;
   /** Wraps one node's cook, so the host knows which files it reads. */
-  track?<T>(node: { readonly id: string; readonly moduleId: string; readonly capabilities: readonly string[]; readonly execute?: object }, run: () => T): T;
+  track?<T>(node: { readonly id: string; readonly moduleId: string; readonly capabilities: readonly string[]; readonly optionalCapabilities?: readonly string[]; readonly plannedOn?: string; readonly execute?: object }, run: () => T): T;
   /** Called after a hit, so the store can keep the entries in use (eviction is least recently used). */
   touch?(nodeId: string, key: string): void;
   /** Called once a run has written, so the store can keep itself under its size cap. */

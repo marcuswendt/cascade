@@ -28,9 +28,12 @@ export function isBoundaryModule(moduleId: string): boolean {
   return moduleId === "cascade.core.Subnet" || moduleId === "cascade.core.Input" || moduleId === "cascade.core.Output";
 }
 
-/** A node calling `runStage` reaches Python code its own source lacks (the stage cache keys that): not cached here. */
-export function callsStage(execute: { toString(): string }): boolean {
-  return /\brunStage\b/.test(execute.toString());
+/**
+ * A node calling `runStage` reaches Python code its own source lacks (the stage cache keys that): not cached here.
+ * A host that compiled the node says so in `callsStage`: the call may be in a helper, or behind a wrapper.
+ */
+export function callsStage(execute: { toString(): string; readonly callsStage?: boolean }): boolean {
+  return execute.callsStage === true || /\brunStage\b/.test(execute.toString());
 }
 
 export interface AutoCandidate {

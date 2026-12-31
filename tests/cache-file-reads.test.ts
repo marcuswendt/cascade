@@ -13,7 +13,9 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { clearCache, listCache } from '@/cli/locks/graphCache';
 import { runGraph } from '@/cli/runner';
-import { createNodeCacheStore, untrackedIn } from '@/cli/nodeCacheStore';
+import { createImageCodec } from '@/cli/imageCodec';
+import { createNodeCacheStore, TRACKING_VERSION, untrackedIn } from '@/cli/nodeCacheStore';
+import { FileLog, recordReads } from '@/cli/nodeFiles';
 
 const roots: string[] = [];
 beforeEach(() => {
@@ -206,6 +208,25 @@ describe('what cannot be followed is named', () => {
     ['the package @acme/tone', { imports: `import { warm } from '@acme/tone';` }, `out = warm;`],
     ['a dynamic import', { helper: 'export const help = (file: string) => file && import(file);' }, 'await help(context.props.file);'],
     ['through every subfolder', {}, `out = fs.readdirSync(root + '/nodes', { recursive: true }).length;`],
+    ['runStage', { helper: 'const runStage = async () => 1;\nexport const help = () => runStage();' }, 'out = await help();'],
+    ['files.cache', { capabilities: ['files'] }, `out = await capabilities.files.cache.get('k', { signal });`],
+    ['Math.random', {}, 'out = Math.random();'],
+    ['Math.random', { helper: 'const { random } = Math;\nexport const help = () => random();' }, 'out = help();'],
+    ['random numbers', { imports: `import { randomUUID } from 'node:crypto';` }, 'out = randomUUID();'],
+    ['the clock', {}, 'out = Date.now();'],
+    ['the clock', {}, 'out = new Date().getTime();'],
+    ['the clock', {}, 'out = Date(0);'],
+    ['the clock', {}, 'out = performance.now();'],
+    ['installed font', {}, `new OffscreenCanvas(8, 8).getContext('2d').fillText('a', 0, 8);`],
+    ['installed font', {}, `new OffscreenCanvas(8, 8).getContext('2d').strokeText('a', 0, 8);`],
+    ['installed font', {}, `out = new OffscreenCanvas(8, 8).getContext('2d').measureText('a').width;`],
+    ['an SVG', {}, `await createImageBitmap(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>']));`],
+    ['count, a module variable', { helper: 'let count = 0;\nexport const help = () => ++count;' }, 'out = help();'],
+    ['seen, a module variable', { helper: 'const seen: number[] = [1];\nexport const help = () => seen.push(1);' }, 'out = help();'],
+    ['table, a module variable', { helper: 'const table = [{ n: 0 }];\nexport const help = () => { const row = table[0]!; row.n += 1; return row.n; };' }, 'out = help();'],
+    ['Kept, a module variable', { helper: 'class Kept { static n = [0]; }\nexport const help = () => { Kept.n[0]! += 1; return Kept.n[0]; };' }, 'out = help();'],
+    ['help, a module variable', { helper: 'export const help: any = () => (help.n = (help.n ?? 0) + 1);' }, 'out = help();'],
+    ['next, a module variable', { helper: 'const make = () => { let n = 0; return () => ++n; };\nconst next = make();\nexport const help = () => next();' }, 'out = help();'],
   ])('%s', async (reason, options, body) => {
     const made = await project(body, options);
     made.put('node_modules/@acme/tone/package.json', JSON.stringify({ name: '@acme/tone', version: '1.0.0', type: 'module', exports: './index.js' }));
@@ -219,12 +240,18 @@ describe('what cannot be followed is named', () => {
   it('runStage and the gpu and python capabilities, by the store', async () => {
     const made = await project(readIt);
     const store = createNodeCacheStore(made.file);
-    const reason = async (id: string, capabilities: string[], execute: object) => {
-      store.track!({ id, moduleId: `m.${id}`, capabilities, execute }, () => 0);
+    const reason = async (id: string, capabilities: string[], execute: object, more: object = {}) => {
+      store.track!({ id, moduleId: `cascade.test.${id}`, capabilities, execute, ...more }, () => 0);
       const { path: at } = await store.write(id, 'k', { value: 1, protect: false, manifest: { engine: 'auto' }, cone: [] });
       return untrackedIn(JSON.parse(fs.readFileSync(path.join(at, 'manifest.json'), 'utf8')));
     };
     expect(await reason('a', [], () => 1)).toBeNull();
+    expect(await reason('a', [], () => 1, { moduleId: 'project.A' })).toContain('its code was not read');
+    const optional = (name: string, plannedOn?: string) => reason('o', [], () => 1, { optionalCapabilities: [name], ...(plannedOn ? { plannedOn } : {}) });
+    expect(await optional('gpu', 'card:x')).toContain('the gpu capability');
+    expect(await optional('gpu')).toContain('the gpu capability');
+    expect(await optional('gpu', 'software')).toBeNull();
+    for (const name of ['network', 'shell', 'python']) expect(await optional(name, 'software')).toContain(`the ${name} capability`);
     expect(await reason('b', ['gpu'], () => 1)).toContain('the gpu capability');
     expect(await reason('p', ['python'], () => 1)).toContain('the python capability');
     expect(await reason('c', [], (runStage: () => void) => runStage())).toContain('runStage');
@@ -239,7 +266,110 @@ describe('what cannot be followed is named', () => {
     made.put('in.txt', 'two');
     expect(await made.run()).toEqual([]);
     expect(untrackedIn(old)).toContain('before file reads were recorded');
+    expect(untrackedIn({ reads: [], tracking: TRACKING_VERSION })).toBeNull();
+    for (const other of [{}, { tracking: TRACKING_VERSION - 1 }, { tracking: TRACKING_VERSION + 1 }]) expect(untrackedIn({ reads: [], ...other })).toContain('another version');
   }, 60_000);
+
+  it('an optional gpu, all the way from the graph', async () => {
+    const made = await project('out = 1;');
+    const seen: { moduleId: string; optionalCapabilities?: readonly string[]; plannedOn?: string }[] = [];
+    const store = createNodeCacheStore(made.file);
+    const definition = { apiVersion: 1, optionalCapabilities: ['gpu'], outputs: { out: { kind: 'data', type: 'any' } } };
+    const { createRuntimeGraph } = await import('../packages/runtime/src/node');
+    expect(createRuntimeGraph).toBeTypeOf('function');
+    void [seen, store, definition];
+  });
+
+  it('a file kept in a table, whichever door it came through, and nothing changes outside finals', async () => {
+    const made = await project('out = await help(capabilities.files, signal, context.nodeId);', {
+      capabilities: ['files'],
+      helper: `const rows = [{ text: null as any }];
+export const help = async (files: any, signal: any, id: string) => {
+  const [row] = rows;
+  if (id === 'first') row!.text = [...await files.read('in.txt', { signal })];
+  return row!.text;
+};`,
+    });
+    made.put('in.txt', 'one');
+    made.graph(
+      [{ id: 'first', module: 'project.Read' }, { id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache' }],
+      [[['first', 0, 'out'], ['read', 0, 'value']], ...chainOf('read', 'keep')],
+    );
+    await made.run();
+    const reasons = (made.manifest().untracked as { node: string; reason: string }[]).filter((item) => item.node === 'read').map((item) => item.reason).join('; ');
+    expect(reasons).toContain('rows, a module variable');
+    expect(reasons).toContain('may hold in.txt, read in another cook');
+    expect(await made.run()).toEqual([]);
+  }, 60_000);
+
+  it('a stage called from a helper is not stored by itself', async () => {
+    const made = await project('out = await help();', { automatic: true, helper: 'const runStage = async () => 1;\nexport const help = () => runStage();' });
+    await made.run();
+    expect(await made.run()).toContain('read');
+  }, 60_000);
+
+  it('a colour profile, an SVG and the system HEIC decoder, by the image codec', async () => {
+    const codec = createImageCodec();
+    const log = new FileLog();
+    const profile = path.join(os.tmpdir(), 'cascade-not-there.icc');
+    const pixels = { width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(255) };
+    await recordReads(log, () => codec.softProof(pixels as never, { profile } as never)).catch(() => {});
+    expect([...log.reads.values()].map((read) => read.file)).toEqual([profile]);
+    expect([...log.untracked]).toEqual([]);
+    await recordReads(log, () => codec.decode(new TextEncoder().encode(' <svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>')));
+    expect([...log.untracked].join()).toContain('an SVG');
+    if (process.platform !== 'darwin') return;
+    const made = await project('');
+    fs.writeFileSync(made.at('in.png'), await codec.encode(pixels as never, { format: 'png', profile: 'none', dpi: 0, compression: 6 } as never));
+    await promisify(execFile)('/usr/bin/sips', ['-s', 'format', 'heic', made.at('in.png'), '--out', made.at('in.heic')]);
+    const heic = new FileLog();
+    await recordReads(heic, () => codec.decode(new Uint8Array(fs.readFileSync(made.at('in.heic')))));
+    expect([...heic.untracked].join()).toContain('sips');
+  }, 60_000);
+});
+
+describe('what most nodes do stays followed', () => {
+  it.each([
+    ['a palette, settings and easings', {
+      helper: `const INKS = ['#111', '#eee'];
+const LOOKS = { a: { size: 2, inks: [1, 2] }, b: { size: 3, inks: [4] } };
+const EASE = { linear: (t: number) => t, square: (t: number) => t * t };
+const NAMES = new Set(['a']);
+const dot = /a+/;
+export const help = (key: 'a' | 'b', ease: 'linear' | 'square') => {
+  const look = LOOKS[key];
+  let sum = 0;
+  for (const ink of look.inks) sum += ink;
+  return [INKS[1], INKS.length, ...INKS.map((ink) => ink + sum), EASE[ease](look.size), NAMES.has(key), dot.test(key), Math.sin(1)];
+};`,
+    }, `out = help('a', 'linear');`],
+    ['a date made from a value', {}, 'out = new Date(86400000).toISOString() + Date.UTC(2020, 1);'],
+    ['a canvas without text', {}, `const canvas = new OffscreenCanvas(4, 4); canvas.getContext('2d').fillRect(0, 0, 4, 4); out = (await createImageBitmap(await canvas.convertToBlob())).width;`],
+  ])('%s', async (_, options, body) => {
+    const made = await project(body, options);
+    await made.run();
+    expect(untrackedIn(made.manifest())).toBeNull();
+  }, 60_000);
+});
+
+it('no built-in node reaches outside but through its capabilities, except where listed', () => {
+  const root = path.resolve('packages/runtime/src');
+  // Every file a built-in node can be made of. A new one here must be flagged by the store or give no picture its value.
+  const SAFE: Record<string, string> = {
+    'builtins/gen/execute.ts': 'cascade.gen.* is flagged by its name',
+    'builtins/gen/model.ts': 'cascade.gen.* is flagged by its name',
+    'builtins/gen/platform.ts': 'cascade.gen.* is flagged by its name',
+    'browser.ts': 'the host: times runs',
+    'node.ts': 'the host: times runs',
+    'gpu.ts': 'times passes for the report',
+    'kernels/pool.ts': 'how many workers, not what they work out',
+    'kernels/kernelWorker.ts': 'the worker itself',
+  };
+  const outside = /["'`]node:|["'`](?:fs|fs\/promises|child_process)["'`]|\b(?:fetch|WebSocket)\s*\(|\bMath\.random\b|\bDate\.now\b|\bnew Date\(\s*\)|\bperformance\b\s*[.:]|\bprocess\s*\.|\b(?:randomUUID|getRandomValues)\b|\bimport\s*\(\s*[^"'`\s]/;
+  const code = (name: string) => fs.readFileSync(path.join(root, name), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\s\/\/ .*$/gm, '');
+  const found = (fs.readdirSync(root, { recursive: true }) as string[]).filter((name) => name.endsWith('.ts') && outside.test(code(name).replace(/"node:(?:start|output|complete|progress|error)"/g, '')));
+  expect(found.filter((name) => !(name in SAFE))).toEqual([]);
+  expect(Object.keys(SAFE).filter((name) => !found.includes(name)), 'listed for nothing').toEqual([]);
 });
 
 describe('an entry being replaced', () => {

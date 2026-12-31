@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { Metafile, Plugin } from 'esbuild';
+import type TypeScript from 'typescript';
+import { moduleState } from './moduleState.js';
 import { currentLog, FileLog, type ModuleReads, type ReadKind } from './nodeFiles.js';
 
 // ---- node:fs, recording ----
@@ -107,12 +109,25 @@ const GLOBALS: readonly [RegExp, string][] = [
   [/\bimport\s*\(/, 'a dynamic import'],
   [/\b(?:require|__require)\b/, 'require'],
   [/\b(?:eval|Function)\s*\(|\bglobalThis\s*\[/, 'code made while it runs'],
+  // Read bare too (`const { random } = Math`), so an alias is seen where it is made.
+  [/\bMath\b(?!\s*\.\s*(?!random\b)\w)/, 'Math.random'],
+  [/\b(?:randomUUID|getRandomValues|randomBytes|randomInt|randomFill\w*|generateKey\w*|webcrypto)\b/, 'random numbers'],
+  // `new Date(value)`, `Date.UTC` and `Date.parse` say nothing of now; `Date(value)` does.
+  [/(?<!\bnew |\binstanceof )\bDate\b(?!\.(?:UTC|parse)\b)|\bnew Date\b(?!\(\s*[^\s).])/, 'the clock'],
+  [/\bperformance\b/, 'the clock'],
+  [/\bIntl\b|\.toLocale[A-Z]/, 'the language and time zone of this machine'],
+  [/\bglobalThis\b(?!\??\.(?:OffscreenCanvas|Image|ImageData|Path2D|DOMMatrix|DOMPoint|DOMRect|createImageBitmap|Buffer|structuredClone|Blob|URL|TextEncoder|TextDecoder)\b)|\bglobal\./, 'a global variable, which another cook may have set'],
 ];
-/** A top-level variable that can hold what an earlier cook read; a number, text, pattern, function or table cannot. */
+const STAGE = /\brunStage\b/;
+/**
+ * A top-level variable that can hold what an earlier cook read, closely enough
+ * that its files count as this node's own. The wider question, whether any
+ * table or object could, is `moduleState`'s: that one only flags.
+ */
 const HOLDER = /^(?:var|let) (?!definition\b)[\w$]+(?:;|,| = (?!-?\d|["'`/]|async\b|function\b|class\b|\[.|\(.*=>|[\w$]+ =>))/m;
 
 /** Reads a finished bundle and registers it under `id`, the address it is imported from, before it is imported. `trusted`: files whose reads go through the host. */
-export function watchBundle(id: string, bundle: string, metafile: Metafile, trusted: (file: string) => boolean): ModuleReads {
+export function watchBundle(id: string, bundle: string, metafile: Metafile, trusted: (file: string) => boolean, ts: typeof TypeScript): ModuleReads {
   const untracked = new Set<string>();
   for (const built of Object.values(metafile.outputs))
     for (const { path: name, external, kind } of built.imports) {
@@ -128,7 +143,11 @@ export function watchBundle(id: string, bundle: string, metafile: Metafile, trus
     return !skip && !line.startsWith('//');
   }).join('\n');
   for (const [pattern, reason] of GLOBALS) if (pattern.test(own)) untracked.add(reason);
-  const reads: ModuleReads = { loose: new FileLog(), kept: HOLDER.test(own) ? new FileLog() : null, untracked: [...untracked] };
+  const stage = STAGE.test(own);
+  if (stage) untracked.add('runStage');
+  const { changes, holds } = moduleState(own, ts);
+  if (changes) untracked.add(`${changes}, a module variable that can change between cooks`);
+  const reads: ModuleReads = { loose: new FileLog(), kept: HOLDER.test(own) ? new FileLog() : null, held: holds ? new FileLog() : null, stage, untracked: [...untracked] };
   const recording = recordingFs(reads);
   owners.set(id, recording);
   // A loader that drops the query (Vite's, in tests) still finds the newest.

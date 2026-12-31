@@ -146,10 +146,13 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
     cache: {
       async get(key, options) {
         live(options);
+        noteUntracked('files.cache, which another run may have filled');
         try {
           return new Uint8Array(await fs.readFile(keyed(key)));
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+  /** The same for a module that only might (a table, an object): never counted as read, only named when it could matter. */
+  readonly held: FileLog | null;
           throw error;
         }
       },
@@ -219,11 +222,16 @@ export class FileLog {
   readonly reads = new Map<string, SeenRead>();
   readonly writes = new Set<string>();
   readonly untracked = new Set<string>();
+  /** Of a module whose tables could hold a file: what each of its cooks read, whichever door it came through. */
+  held: FileLog | null = null;
 
   read(kind: ReadKind, file: string): void {
     const seen = look(kind, file);
     if (!seen) this.untracked.add(`reads ${file}, which is not a plain file`);
-    else this.reads.set(`${seen.kind}\0${file}`, seen);
+    else {
+      this.reads.set(`${seen.kind}\0${file}`, seen);
+      this.held?.reads.set(`${seen.kind}\0${file}`, seen);
+    }
   }
 
   write(file: string): void {
@@ -239,6 +247,8 @@ export interface ModuleReads {
   readonly loose: FileLog;
   /** Everything any of its nodes read, for a module that can keep a file in a variable between cooks. */
   readonly kept: FileLog | null;
+  /** Calls `runStage`, itself or in a helper. */
+  readonly stage: boolean;
   readonly untracked: readonly string[];
 }
 
@@ -248,12 +258,25 @@ const modules = new WeakMap<object, ModuleReads>();
 /** The log of the cook this code runs in. */
 export const currentLog = (): FileLog | undefined => current.getStore();
 export const recordReads = <T>(log: FileLog, run: () => T): T => current.run(log, run);
-export const setModuleReads = (execute: object, reads: ModuleReads): void => { modules.set(execute, reads); };
+export const setModuleReads = (execute: object, reads: ModuleReads): void => {
+  modules.set(execute, reads);
+  // Where `callsStage` looks: a wrapped or bundled execute does not show it in its own text.
+  if (reads.stage) Object.defineProperty(execute, 'callsStage', { value: true, configurable: true });
+};
 export const moduleReads = (execute: object): ModuleReads | undefined => modules.get(execute);
 
 export const noteRead = (kind: ReadKind, file: string): void => current.getStore()?.read(kind, path.resolve(file));
 const noteWrite = (file: string): void => current.getStore()?.write(path.resolve(file));
 export const noteUntracked = (reason: string): void => { current.getStore()?.untracked.add(reason); };
+
+export const SVG_REASON = 'an SVG, which may hold text in an installed font or name other files';
+/** An SVG, plain or gzipped: a picture made of text, not of pixels. */
+export function isMarkup(bytes: Uint8Array): boolean {
+  let at = bytes[0] === 0xef && bytes[1] === 0xbb ? 3 : 0;
+  while (at < bytes.length && (bytes[at] === 32 || (bytes[at]! >= 9 && bytes[at]! <= 13))) at += 1;
+  const pair = (bytes[0]! << 8) | bytes[1]!;
+  return bytes[at] === 0x3c || pair === 0x1f8b || pair === 0xfeff || pair === 0xfffe || pair === 0x3c00 || pair === 0x003c;
+}
 
 export const fileStamp = (file: string, stat: Stats): string => `${file}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
 

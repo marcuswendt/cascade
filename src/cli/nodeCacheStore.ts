@@ -105,15 +105,24 @@ async function bytesIn(directory: string): Promise<number> {
 }
 
 /** What an entry says of its files. An entry without `reads` is older than this and counts as untracked. */
-interface FileRecord { reads: StoredRead[]; untracked: Untracked[]; covers: string[] }
+interface FileRecord { tracking?: number; reads: StoredRead[]; untracked: Untracked[]; covers: string[] }
+
+type TrackedNode = Parameters<NonNullable<RuntimeCacheStore['track']>>[0];
 
 type Known =
   | { readonly at: number; readonly log: FileLog; readonly module: ModuleReads | undefined; readonly untracked: readonly string[] }
   | { readonly at: number; readonly entry: FileRecord };
 
+/**
+ * Raised whenever tracking learns to see more. An entry another version wrote may
+ * be missing a flag this one would set, so it counts as untracked.
+ */
+export const TRACKING_VERSION = 2;
+
 /** Why a stored result may depend on something no one watched; null when every file behind it is in `reads`. */
 export function untrackedIn(manifest: Readonly<Record<string, unknown>>): string | null {
   if (!Array.isArray(manifest.reads)) return 'stored before file reads were recorded';
+  if (manifest.tracking !== TRACKING_VERSION) return 'stored by another version of the file tracking';
   const [first] = (manifest.untracked as Untracked[] | undefined) ?? [];
   return first ? `${first.node}: ${first.reason}` : null;
 }
@@ -136,19 +145,25 @@ function createReadLog({ base, root, resolve, hashFile }: { base: string; root: 
   let clock = 0;
   const refOf = (file: string): string => (inside(file, base) ? path.relative(base, file) || '.' : file);
 
-  const own = (id: string, node: { moduleId: string; capabilities: readonly string[]; execute?: object }): Extract<Known, { log: unknown }> => {
+  const own = (node: TrackedNode): Extract<Known, { log: unknown }> => {
     const module = node.execute && moduleReads(node.execute);
     const untracked = [...node.capabilities.filter((name) => name !== 'assets' && name !== 'files').map((name) => `the ${name} capability`), ...(module?.untracked ?? [])];
+    // What the node uses when the host has it. A card is only out of the picture when the plan says software.
+    for (const name of node.optionalCapabilities ?? [])
+      if (name !== 'assets' && name !== 'files' && !(name === 'gpu' && node.plannedOn === 'software')) untracked.push(`the ${name} capability, when there is one`);
+    if (!module && !node.moduleId.startsWith('cascade.')) untracked.push('its code was not read');
     if (node.moduleId.startsWith('cascade.gen.')) untracked.push('the network');
     if (node.execute && callsStage(node.execute)) untracked.push('runStage');
-    return { at: ++clock, log: new FileLog(), module, untracked };
+    const log = new FileLog();
+    log.held = module?.held ?? null;
+    return { at: ++clock, log, module, untracked };
   };
 
   return {
-    track<T>(node: { id: string; moduleId: string; capabilities: readonly string[]; execute?: object }, run: () => T): T {
+    track<T>(node: TrackedNode, run: () => T): T {
       // A Cache node opens nothing itself: its record is its entry's.
       if (node.moduleId === CACHE_MODULE) return run();
-      const known = own(node.id, node);
+      const known = own(node);
       nodes.set(node.id, known);
       return recordReads(known.log, run);
     },
@@ -156,7 +171,7 @@ function createReadLog({ base, root, resolve, hashFile }: { base: string; root: 
     forget: (id: string): void => { nodes.delete(id); },
 
     hit(id: string, manifest: Readonly<Record<string, unknown>>): void {
-      const why = Array.isArray(manifest.reads) ? null : untrackedIn(manifest);
+      const why = Array.isArray(manifest.reads) && manifest.tracking === TRACKING_VERSION ? null : untrackedIn(manifest);
       nodes.set(id, { at: ++clock, entry: {
         reads: (manifest.reads as StoredRead[] | undefined) ?? [],
         untracked: why ? [{ node: id, reason: why }] : (manifest.untracked as Untracked[] | undefined) ?? [],
@@ -201,6 +216,9 @@ function createReadLog({ base, root, resolve, hashFile }: { base: string; root: 
           continue;
         }
         for (const reason of known.untracked) flag(member, reason);
+        const { log: mine, module } = known;
+        for (const [key, read] of module?.held?.reads ?? [])
+          if (![mine, module!.loose, module!.kept].some((log) => log?.reads.has(key))) flag(member, `may hold ${refOf(read.file)}, read in another cook`);
         for (const [log, sibling] of [[known.log, false], [known.module?.loose, false], [known.module?.kept, true]] as const) {
           if (!log) continue;
           for (const reason of log.untracked) flag(member, reason);
@@ -243,7 +261,7 @@ function createReadLog({ base, root, resolve, hashFile }: { base: string; root: 
           if (other && other.hash !== read.hash && !other.skip && !read.skip) throw changed(resolve(read.ref));
           reads.set(key, read);
         }
-        const record = { reads: [...reads.values()].sort((a, b) => (a.ref < b.ref ? -1 : 1)), untracked: [...untracked.values()], covers };
+        const record = { tracking: TRACKING_VERSION, reads: [...reads.values()].sort((a, b) => (a.ref < b.ref ? -1 : 1)), untracked: [...untracked.values()], covers };
         if (isCache) nodes.set(id, { at: ++clock, entry: record });
         return record;
       };
