@@ -1,5 +1,8 @@
-import { noteRead, noteWrite } from './fileReads.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
+import { readdirSync, statSync, type Stats } from 'node:fs';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 
 import type { CascadeAbortSignal, FileCapability } from '@cascade/contracts';
 
@@ -191,4 +194,83 @@ export function createNodeFileCapability(project: ProjectRoot): FileCapability {
       }
     },
   };
+}
+
+// ---- which files a node read while it cooked ----
+//
+// Kept so a stored result can be checked against them: `nodeCacheStore.ts` puts
+// the list on the entry as `reads`. Two doors lead here: the host's own helpers
+// (above, `nodeAssets`, `headlessIo`) call `noteRead`, and a project node's
+// `node:fs` import is a recording copy (`fileReads.ts`, loaded only to compile).
+// What neither can see is named in `untracked`, with the reason. When unsure it
+// is named: a wrong "tracked" would hand back an old picture.
+
+/** What was asked of a path: its bytes, the names in it, its size and time, or only whether it is there. */
+export type ReadKind = 'content' | 'list' | 'stat' | 'exists';
+
+/** One line of `manifest.reads`. `hash` null: there was nothing at that path. `skip`: names in a listing the run itself wrote. */
+export interface StoredRead { ref: string; kind: ReadKind; hash: string | null; skip?: string[] }
+export interface Untracked { node: string; reason: string }
+
+export interface SeenRead { file: string; kind: ReadKind; hash?: string | null; stamp?: string; names?: string[] }
+
+/** What one cook, or one module over its life, did with files. */
+export class FileLog {
+  readonly reads = new Map<string, SeenRead>();
+  readonly writes = new Set<string>();
+  readonly untracked = new Set<string>();
+
+  read(kind: ReadKind, file: string): void {
+    const seen = look(kind, file);
+    if (!seen) this.untracked.add(`reads ${file}, which is not a plain file`);
+    else this.reads.set(`${seen.kind}\0${file}`, seen);
+  }
+
+  write(file: string): void {
+    // Own output, unless its old bytes went into the new ones.
+    if (this.reads.get(`content\0${file}`)?.stamp && !this.writes.has(file)) this.untracked.add(`reads and then rewrites ${file}`);
+    this.writes.add(file);
+  }
+}
+
+/** What a module's compiled code can do, and what it read outside any one cook. */
+export interface ModuleReads {
+  /** Read while the module loaded, or in work no cook owns. */
+  readonly loose: FileLog;
+  /** Everything any of its nodes read, for a module that can keep a file in a variable between cooks. */
+  readonly kept: FileLog | null;
+  readonly untracked: readonly string[];
+}
+
+const current = new AsyncLocalStorage<FileLog>();
+const modules = new WeakMap<object, ModuleReads>();
+
+/** The log of the cook this code runs in. */
+export const currentLog = (): FileLog | undefined => current.getStore();
+export const recordReads = <T>(log: FileLog, run: () => T): T => current.run(log, run);
+export const setModuleReads = (execute: object, reads: ModuleReads): void => { modules.set(execute, reads); };
+export const moduleReads = (execute: object): ModuleReads | undefined => modules.get(execute);
+
+export const noteRead = (kind: ReadKind, file: string): void => current.getStore()?.read(kind, path.resolve(file));
+export const noteWrite = (file: string): void => current.getStore()?.write(path.resolve(file));
+export const noteUntracked = (reason: string): void => { current.getStore()?.untracked.add(reason); };
+
+export const fileStamp = (file: string, stat: Stats): string => `${file}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+
+/** The names in a folder as one hash, less those in `skip`. */
+export const listHash = (names: readonly string[], skip: readonly string[] = []): string =>
+  createHash('sha256').update(names.filter((name) => !skip.includes(name.replace(/\/$/, ''))).sort().join('\n')).digest('hex').slice(0, 32);
+
+/** A path as it is now; `null` when it cannot be tracked. Content is hashed later, by the store, if the stamp still holds. */
+export function look(kind: ReadKind, file: string): SeenRead | null {
+  let stat: Stats;
+  try { stat = statSync(file); } catch { return { file, kind, hash: null }; }
+  if (kind === 'exists') return { file, kind, hash: 'there' };
+  if (kind === 'list' && stat.isDirectory()) {
+    try { return { file, kind, names: readdirSync(file, { withFileTypes: true }).map((item) => item.name + (item.isDirectory() ? '/' : '')) }; } catch { return null; }
+  }
+  // A folder's own time changes with everything put in it: that it is a folder is what a node asks.
+  if (stat.isDirectory()) return { file, kind: 'stat', hash: 'folder' };
+  if (!stat.isFile()) return null;
+  return kind === 'content' ? { file, kind, stamp: fileStamp(file, stat) } : { file, kind: 'stat', hash: `${stat.size}:${stat.mtimeMs}` };
 }

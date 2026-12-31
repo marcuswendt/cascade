@@ -28,7 +28,7 @@ import type { AssetCapability, AssetRef } from '../../packages/contracts/src/ind
 import type { ProjectRoot } from '../../server/src/project.js';
 import { createIoBridge, settleProjectImages } from './headlessIo.js';
 import { resolveCairnAddress, type RunCairn } from './cairnAssets.js';
-import { noteRead, noteUntracked } from './fileReads.js';
+import { noteRead, noteUntracked } from './nodeFiles.js';
 import { createImageCodec } from './imageCodec.js';
 import { solidKernel } from '../nodes/geo/manifoldKernel.js';
 

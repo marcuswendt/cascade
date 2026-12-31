@@ -21,9 +21,8 @@ import { isImportedLayer, projectNodeLayers } from '../../server/src/nodeSources
 import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
-import { createNodeFileCapability } from './nodeFiles.js';
+import { createNodeFileCapability, setModuleReads } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
-import { fsRecorder, setModuleReads, watchBundle } from './fileReads.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
 import { imagePath, sequenceFileName, sequenceWidth } from './sequence.js';
@@ -962,6 +961,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   // Built beside the real name and renamed into place: `render --workers`
   // starts several processes that compile the same node at once, and one of
   // them importing another's half-written bundle fails as a syntax error.
+  const { fsRecorder, watchBundle } = await import('./fileReads.js');
   const built = await build({
     // The bundle names its files in comments: relative to the project, not to wherever the command ran.
     absWorkingDir: await fs.realpath(projectRoot),

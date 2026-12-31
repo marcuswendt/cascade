@@ -38,7 +38,7 @@ import type { ImagePixels, IoBridge } from '../../server/src/runtime/io.js';
 import { installIoBridge } from '../../server/src/runtime/io.js';
 import { loadSharp } from '../../server/src/runtime/sharp.js';
 import type { ProjectRoot } from '../../server/src/project.js';
-import { noteRead } from './fileReads.js';
+import { noteRead } from './nodeFiles.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 
 const CACHE_DIR = '.cascade-cache';

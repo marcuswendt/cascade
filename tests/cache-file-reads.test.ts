@@ -8,8 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGraph } from '@/cli/runner';
-import { createNodeCacheStore } from '@/cli/nodeCacheStore';
-import { untrackedIn } from '@/cli/readLog';
+import { createNodeCacheStore, untrackedIn } from '@/cli/nodeCacheStore';
 
 const roots: string[] = [];
 beforeEach(() => {
