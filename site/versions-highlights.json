@@ -1,4 +1,9 @@
 {
+  "0.28.8": [
+    "Searching for a node takes a plain request, such as \"slow down a movie\", and lists the closest nodes, best first.",
+    "Before a new node is made, Cascade shows the closest existing ones and asks for one line on why they will not do. It never blocks.",
+    "The guides agents read start with what exists, with five recipes made only from built-in nodes."
+  ],
   "0.28.7": [
     "When a 3D scene is drawn without its lights or materials, Cascade says so, and why: over the picture in Studio, on the command line and in the web player's console.",
     "Any node can say that its result is not quite what was asked, with `context.warn`; the message stays with the cached result.",
