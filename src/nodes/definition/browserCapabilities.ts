@@ -1,4 +1,4 @@
-import type { AssetCapability } from '../../../packages/contracts/src/index.js';
+import type { AssetCapability, CascadeAbortSignal } from '../../../packages/contracts/src/index.js';
 import type { KernelOverrides } from '../../../packages/runtime/src/builtins/image/kernelTypes.js';
 import { wasmKernels } from './wasmVipsBrowser.js';
 import { isStudioImage, keepStudioImage, keepStudioSurface, loadStudioPixels, studioImageBytes, studioImagePixels, studioImageUrl } from './studioImages.js';
@@ -14,6 +14,15 @@ function assetUrl(path: string): string {
   return `/api/media/${clean.split('/').map(encodeURIComponent).join('/')}?raw=1`;
 }
 
+/** `fetch` takes only the browser's own signal, and a node inside a loop has the runtime's. */
+function webSignal(signal: CascadeAbortSignal): AbortSignal {
+  if (signal instanceof AbortSignal) return signal;
+  const web = new AbortController();
+  if (signal.aborted) web.abort(signal.reason);
+  else signal.addEventListener('abort', () => web.abort(signal.reason), { once: true });
+  return web.signal;
+}
+
 /**
  * Studio's `assets` capability. A path the image library kept in the page
  * (`studioImages.ts`) is read from memory; every other path is a project
@@ -23,7 +32,7 @@ export const browserAssetCapability: AssetCapability = {
   async read(ref, { signal }) {
     const kept = await studioImageBytes(ref.path);
     if (kept) return kept;
-    const response = await fetch(assetUrl(ref.path), { signal: signal as AbortSignal });
+    const response = await fetch(assetUrl(ref.path), { signal: webSignal(signal) });
     if (!response.ok) throw new Error(`Could not read asset ${ref.path} (${response.status})`);
     return new Uint8Array(await response.arrayBuffer());
   },
@@ -35,7 +44,7 @@ export const browserAssetCapability: AssetCapability = {
     const response = await fetch('/api/assets', {
       method: 'POST',
       body: form,
-      signal: signal as AbortSignal,
+      signal: webSignal(signal),
     });
     if (!response.ok) throw new Error(`Could not write asset ${name} (${response.status})`);
     const result = await response.json() as { path?: string };

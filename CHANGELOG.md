@@ -17,6 +17,10 @@ Notable changes to Cascade. Newest first.
 
 - `cascade.geo.Render` no longer writes its own console line about lights and materials. An app that embeds `cascade/runtime` hears nothing about them until it listens for `NOTICE_CODE` with `graph.subscribe`.
 
+### Fixed
+
+- In Studio, a node inside a loop that reads or writes a project file, such as `cascade.geo.Render`, no longer fails with "Failed to convert value to 'AbortSignal'".
+
 ## 0.28.6 — 2026-12-31
 
 ### Added

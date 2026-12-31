@@ -221,7 +221,8 @@ const LIMIT = 750;
 // 31 Dec 2026: 146,535 for the command line showing notices: once per command, in the JSON, and from render workers (measured).
 // 31 Dec 2026: 146,609 for Studio keeping what a node says beside the outputs it is about, loops included (measured).
 // 31 Dec 2026: 146,683 for notices over the picture in Studio's viewer and on the web player's console (measured).
-const SOURCE_LINES_CEILING = 146_683;
+// 31 Dec 2026: 146,692 for Studio files read and written inside loops, with a signal `fetch` takes (measured).
+const SOURCE_LINES_CEILING = 146_692;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
