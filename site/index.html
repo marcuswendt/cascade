@@ -187,7 +187,7 @@
       <h1>Cascade</h1>
       <p class="tagline">Make experimental work, by hand or with an agent.</p>
       <pre>npm install -g @field/cascade</pre>
-    <p class="release">Current release: 0.28.3, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs). MIT licensed. Built at FIELD.IO and used for our own work.</p>
+    <p class="release">Current release: 0.28.4, on npm as <code>@field/cascade</code>. Source: <a href="https://github.com/marcuswendt/cascade">cascade</a> (the engine and Studio) and <a href="https://github.com/marcuswendt/cascade-commons">cascade-commons</a> (shared nodes and example graphs). MIT licensed. Built at FIELD.IO and used for our own work.</p>
       <nav aria-label="On this page"><a href="#how">How it works</a> <a href="#made">Made with Cascade</a> <a href="#start">Install</a> <a href="#detail">In detail</a> <a href="#versions">Versions</a></nav>
     </div>
     <div class="loop" style="--r:0.8"><video src="/img/loops/spikes-web.mp4" poster="/img/loops/spikes-web-poster.webp" width="720" height="900" muted loop playsinline preload="none" aria-label="A soft form covered in fine spikes turns slowly while its colours shift from red and cream to blue"></video></div>
@@ -666,13 +666,14 @@ cascade --help                all of it</pre>
 <!-- versions:start -->
   <h2 id="versions">Versions</h2>
   <div class="versions">
+    <section><h3>0.28.4 <span>30 Dec 2026</span></h3><ul><li>The drawing libraries are fixed to exact versions, and text in an installed font gets the weight it asks for, so some text looks different from before.</li><li>New films have the colours of their frames, and say so to the player.</li><li>A value of the wrong kind fails and is named, instead of drawing a wrong picture.</li><li>Cached results are computed again when wires, npm packages or code before a Cache node change; final renders always cook.</li></ul></section>
     <section><h3>0.28.3 <span>30 Dec 2026</span></h3><ul><li>Studio keeps your work: saving and undo keep everything in the file, and a save asks first when an agent changed the graph on disk.</li><li>A stopped or failed film export leaves the last finished film alone, and a missing frame is named instead of skipped.</li><li>Render can draw a soft ground shadow, and a Camera can fit a part in the picture.</li><li>Node search in the command line also finds Cascade Commons nodes a project has not added.</li></ul></section>
     <section><h3>0.28.2 <span>28 Dec 2026</span></h3><ul><li>Heavy 3D graphs cook about a third faster, with identical pictures.</li><li><code>cascade run</code> starts faster: geometry, volume and layout code loads only when the graph needs it.</li><li>Studio is ready to cook images slightly sooner after a cold open.</li></ul></section>
-    <section><h3>0.28.1 <span>28 Dec 2026</span></h3><ul><li><code>cascade check</code> and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score.</li></ul></section>
   </div>
   <details class="older">
-  <summary>42 earlier releases</summary>
+  <summary>43 earlier releases</summary>
   <div class="fold">
+    <details><summary>0.28.1 <span>28 Dec 2026</span></summary><ul><li><code>cascade check</code> and edits are quick again on very large graphs: a level with more than 4,000 nodes, notes and wires gets no layout score.</li></ul></details>
     <details><summary>0.28.0 <span>27 Dec 2026</span></summary><ul><li>Loops: <code>cascade.geo.ForEach</code> and Loop blocks run nodes once per piece or per step, and Studio cooks heavy ones in the background.</li><li>Modelling: volumes, Sweep, Subdivide, Scatter, Bend, Reduce, Remesh, groups, attributes and <code>cascade.geo.ModelFile</code> for STL, OBJ and GLB.</li><li>Lights and materials, drawn on the graphics card in Render, Studio's 3D view, the player and web exports.</li><li><code>cascade graph layout</code> tidies a graph, and notes and frames can be added from the command line.</li></ul></details>
     <details><summary>0.27.0 <span>25 Dec 2026</span></summary><ul><li>Solid models: Box, Sphere, Tube, Torus, Grid, Normal and MeshCheck, flat shaded in Studio, Render and exported players.</li><li><code>cascade.geo.Boolean</code>: union, intersect and subtract for closed solids.</li><li><code>Transform</code> works in 3D, and Copy to Points places 3D copies by Houdini's instancing attributes.</li><li>The <code>mesh</code> value type is retired; use <code>geometry</code>.</li></ul></details>
     <details><summary>0.26.7 <span>21 Dec 2026</span></summary><ul><li>Studio lists graphs in subfolders.</li><li>The frozen Studio answers load on first use, taking first-paint JS from 990,661 to 989,289 bytes.</li></ul></details>

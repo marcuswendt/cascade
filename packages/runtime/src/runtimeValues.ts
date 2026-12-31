@@ -7,6 +7,9 @@ import {
   bundleFieldType,
   bundleValueProblem,
   isBundleValue,
+  isCamera,
+  isLight,
+  isScene,
   TYPE_COMPONENTS,
   type BundleFieldDefinitions,
 } from "@cascade/contracts";
@@ -189,7 +192,6 @@ export function outputValue(
   return runtimeValue(value, "bundle", false, path, adopt);
 }
 
-
 /** A value for a data input, saved or set: its own type, or one it also accepts. */
 export function inputValue(
   value: unknown,
@@ -199,6 +201,31 @@ export function inputValue(
   const also = definition.alsoAccepts?.find((type) =>
     type === "float" ? typeof value === "number" : Array.isArray(value) && value.length === TYPE_COMPONENTS[type]);
   return runtimeValue(value, also ?? definition.type, !("default" in definition), path);
+}
+
+const orNull = (shape: (value: unknown) => boolean) => (value: unknown) => value === null || shape(value);
+const isGeometryShape = (value: unknown) => ["geometry", "geometry-file"].includes((value as { kind: string }).kind);
+/** What a value of each type looks like at its top level; contents are never walked. */
+const SHAPES: Readonly<Record<string, (value: unknown) => boolean>> = {
+  float: Number.isFinite,
+  int: Number.isInteger,
+  bool: (value) => typeof value === "boolean",
+  string: (value) => typeof value === "string",
+  bundle: isBundleValue,
+  texture: isTextureHandle,
+  array: orNull((value) => Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView))),
+  object: (value) => typeof value === "object",
+  geometry: orNull(isGeometryShape),
+  camera: orNull(isCamera),
+  light: orNull(isLight),
+  scene: orNull((value) => isScene(value) || isGeometryShape(value)),
+};
+
+/** Whether `value` has the top-level shape of `type`. A type with no shape here is never refused. */
+export function hasShape(value: unknown, type: string): boolean {
+  const length = TYPE_COMPONENTS[type];
+  if (length === undefined) return SHAPES[type]?.(value) ?? true;
+  return Array.isArray(value) && value.length === length && value.every(type.endsWith("i") ? Number.isInteger : Number.isFinite);
 }
 
 export function runtimeValue(
@@ -213,30 +240,7 @@ export function runtimeValue(
     if (allowUndefined) return undefined;
     misuse("runtime/value-type", `${path} requires a ${type} value`);
   }
-  const tupleLength = TYPE_COMPONENTS[type];
-  const valid =
-    (type === "float" && typeof value === "number" && Number.isFinite(value)) ||
-    (type === "int" && typeof value === "number" && Number.isInteger(value)) ||
-    (type === "bool" && typeof value === "boolean") ||
-    (type === "string" && typeof value === "string") ||
-    (tupleLength !== undefined &&
-      Array.isArray(value) &&
-      value.length === tupleLength &&
-      value.every((item) =>
-        type.endsWith("i")
-          ? typeof item === "number" && Number.isInteger(item)
-          : typeof item === "number" && Number.isFinite(item),
-      )) ||
-    (type === "bundle" && isBundleValue(value)) ||
-    (type === "texture" && isTextureHandle(value)) ||
-    (!tupleLength &&
-      type !== "bundle" &&
-      type !== "texture" &&
-      type !== "float" &&
-      type !== "int" &&
-      type !== "bool" &&
-      type !== "string");
-  if (!valid) misuse("runtime/value-type", `${path} is not a valid ${type}: expected ${type}, got ${describeReceived(value)}${type === "texture" ? "; make it with outputTexture, or pass an input texture on unchanged" : ""}`);
+  if (!hasShape(value, type)) misuse("runtime/value-type", `${path} is not a valid ${type}: expected ${type}, got ${describeReceived(value)}${type === "texture" ? "; make it with outputTexture, or pass an input texture on unchanged" : ""}`);
   return keep(value);
 }
 
@@ -249,6 +253,7 @@ export function runtimeValue(
 function describeReceived(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return `array of ${value.length}`;
+  if (ArrayBuffer.isView(value)) return `${value.constructor.name} of ${value.byteLength} bytes`;
   switch (typeof value) {
     case "string": return `string ${JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}...` : value)}`;
     case "number": return `number ${value}`;

@@ -150,6 +150,7 @@ export async function encodeSequence(options: {
   const size = scale === 1
     ? 'pad=ceil(iw/2)*2:ceil(ih/2)*2'
     : `scale=trunc(iw*${scale}/2)*2:trunc(ih*${scale}/2)*2:flags=lanczos`;
+  const { rgbToFilm } = await import('../../packages/runtime/src/builtins/video/colour.js');
   const crf = options.crf ?? DEFAULT_CRF;
   let pixelFormat: string;
   let codecArgs: string[];
@@ -183,7 +184,7 @@ export async function encodeSequence(options: {
       '-start_number', String(frames[0]),
       '-i', pattern,
       '-frames:v', String(frames.length),
-      '-vf', size,
+      '-vf', `${size},${rgbToFilm(pixelFormat)}`,
       ...codecArgs,
       '-r', String(options.fps),
       temporary,

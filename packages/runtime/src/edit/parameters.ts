@@ -10,6 +10,7 @@
  */
 
 import type { NodeDefinition } from "@cascade/contracts";
+import { hasShape } from "../runtimeValues.js";
 import { jsonEqual, setOrderedKey, NODE_KEY_ORDER, type EditableNode, type JsonObject } from "./document.js";
 
 import type { Interpolation } from "../animation/channel.js";
@@ -282,7 +283,7 @@ export function coerceValue(raw: unknown, slot: ParameterSlot, fromText: boolean
           fail(`${length} numbers, e.g. ${Array.from({ length }, () => "0").join(",")}`);
         }
         if (type.endsWith("i") && !(value as number[]).every(Number.isInteger)) fail(`${length} integers`);
-      }
+      } else if (!hasShape(value, type)) fail(type === "array" ? "an array, e.g. [1, 2]" : `a value of type ${type}`);
     }
   }
   if (slot.options && !slot.options.some((option) => jsonEqual(option, value))) {

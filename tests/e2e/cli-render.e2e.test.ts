@@ -134,6 +134,27 @@ describe('cascade render across workers', () => {
     expect(serial.frames).toHaveLength(8);
   }, 60_000);
 
+  it('on a warm node cache: two identical frames pass, one fixed file is still refused', async () => {
+    const env = { CASCADE_CACHE_MIN_MS: '0' };
+    const hold = (file: string) => {   // every frame the same drawing
+      const document = JSON.parse(fs.readFileSync(file, 'utf8'));
+      document.nodes[0].props.level = 3;
+      fs.writeFileSync(file, JSON.stringify(document));
+    };
+    const ramp = project('Ramp');
+    hold(ramp.file);
+    await renderGraph(quiet({ file: ramp.file, workers: 1, video: false, env }));
+    expect(fs.readdirSync(`${ramp.file}.cache/ramp`)).toHaveLength(1);
+    const warm = await renderGraph(quiet({ file: ramp.file, workers: 2, video: false, env }));
+    expect(warm.frames).toHaveLength(8);
+    expect([...fs.readFileSync(path.join(ramp.root, 'renders', 'ramp.0008.ppm'))].pop()).toBe(30);
+
+    const fixed = project('Fixed');
+    hold(fixed.file);
+    await renderGraph(quiet({ file: fixed.file, workers: 1, video: false, env }));
+    await expect(renderGraph(quiet({ file: fixed.file, workers: 2, video: false, env }))).rejects.toThrow(/Cannot render in parallel/);
+  }, 60_000);
+
   it.skipIf(!hasFfmpeg)('encodes a half-size H.264 preview by default, full size with --final', async () => {
     const { root, file } = project('Ramp');
     const preview = await renderGraph(quiet({ file, frames: '1-6', workers: 2 }));

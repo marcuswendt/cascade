@@ -2,6 +2,29 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.28.4 — 2026-12-30
+
+### Changed
+
+- The drawing libraries are fixed to exact versions, `@napi-rs/canvas` 1.2.1 and `sharp` 0.35.6, so the same graph draws the same with every install of this version. Up to now each install took the newest one. Against 1.0.8 and 0.35.4, text drawn with an installed font now gets the weight it asks for: 1.0.8 drew Helvetica Neue 500 as regular and every weight of Avenir Next as bold. That text can come out lighter, heavier or wider. Text with no usable font name gets another stand-in font. Text from a font file is the same. Lines, shapes and scaled images can move by a level or two of 255, and a node that traces a scaled image can turn that into a visibly different line.
+- `cascade.geo.Render` draws a line seen exactly end-on as a dot, whatever the canvas library does with a line of no length.
+- Films have the colours of their frames. `run --mp4`, `render` (preview, `--final`, `--prores`) and `cascade.video.Encode` made films with the older BT.601 colour conversion and did not say so, so players that assume BT.709, as most do for HD, showed reds too orange and greens too dark. They now use the BT.709 conversion and tag the film as BT.709, video range, with the sRGB tone curve the frames have. New films look different from films made before; the frames are the same.
+- `cascade.video.PerFrame` makes its clip the same way, and makes it once more after upgrading.
+- The `hevc-alpha` preset is tagged too; its colours were already right. It now needs an ffmpeg whose `hevc_videotoolbox` accepts the `ayuv` pixel format (tested with ffmpeg 9.1).
+- A film that is already video (YUV) keeps its own pixels and tags when `cascade.video.Encode` writes it as H.264 or ProRes. One without tags stays without: Cascade does not guess.
+
+### Fixed
+
+- A cached result is computed again when what made it changed: the order of wires into one input, the version of an npm package a node imports, and, for `cascade.core.Cache`, the code of every node before it and the Cascade version. Every existing cache entry is computed once more; old entries stay on disk. A read-only Cache node whose key changed stops with an error until you store its value again with `auto` or `rebuild`.
+- `--no-cache` also bypasses Cache nodes: they cook their input, pass it on and store nothing, read-only ones too.
+- `render --final`, `render --prores` and `sweep --final` always cook, because files a node opens by path in its code are not tracked yet. Paid results are still kept.
+- A value of the wrong kind fails and is named, instead of drawing a wrong picture. A colour typed on a list (`array`) used to pass `set`, `check`, `run` and `sweep`; now each says which node and port, what it expects and what it got. The same holds for `object`, `geometry`, `camera`, `light` and `scene`, and for what a node returns. Only the outer shape is looked at, and an empty value (`null`) still passes.
+- `check` and `run` say once when a graph uses a type Cascade does not know (a project's own), because a wrong value of it cannot be caught. It never fails.
+- `cascade sweep` warns when two or more variants are the same picture, pixel for pixel, and names them, in the text and in the manifest.
+- `cascade render` on several workers no longer refuses two identical frames that come from the node cache ("wrote frames 0 and 1 to the same file"). A node that writes every frame to one fixed file is still refused.
+- `cascade parity --json` exits 1 when outputs differ, an output is missing on one side, or a cook fails. It always exited 0 before, so a script had to read `data.ok`. The report is still in `data`, now beside `error`, and the envelope's own `ok` is false too.
+- `cascade parity` reports an output that only Studio's path made; it was left out of the comparison.
+
 ## 0.28.3 — 2026-12-30
 
 ### Added

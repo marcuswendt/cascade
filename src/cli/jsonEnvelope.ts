@@ -4,6 +4,9 @@
  *     { "ok": true,  "data": { ... }, "warnings": ["..."] }
  *     { "ok": false, "error": { "message": "..." }, "warnings": ["..."] }
  *
+ * A failed command that had already printed a JSON report (`parity`, whose
+ * report is the point of the failure) keeps it as `data` beside the error.
+ *
  * Commands written before this print text as they go. Rather than give each a
  * second, JSON-shaped code path, the command runs with the console captured:
  * what it warns becomes `warnings`, what it prints becomes `data` (parsed when
@@ -75,7 +78,7 @@ export async function captureEnvelope(command: () => Promise<unknown>): Promise<
   }
 
   const allWarnings = [...warnings, ...(failure ? [] : errors)].flatMap(splitLines);
-  if (failure) return { ok: false, error: { message: failure.replace(/^Error: /, '') }, warnings: allWarnings };
+  if (failure) return { ok: false, error: { message: failure.replace(/^Error: /, '') }, ...failedReport(logged), warnings: allWarnings };
   return { ok: true, data: result !== undefined ? result : dataFromOutput(logged), warnings: allWarnings };
 }
 
@@ -99,6 +102,16 @@ function dataFromOutput(chunks: readonly string[]): unknown {
     } catch {
       return { output: lines };
     }
+  }
+}
+
+/** The JSON object a failed command printed, if it printed exactly that. */
+function failedReport(chunks: readonly string[]): { data?: object } {
+  try {
+    const data = JSON.parse(chunks.join('\n')) as unknown;
+    return data && typeof data === 'object' ? { data } : {};
+  } catch {
+    return {};
   }
 }
 

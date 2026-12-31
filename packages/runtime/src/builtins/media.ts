@@ -28,6 +28,8 @@ export interface Clip {
   /** Seconds. */
   readonly duration: number;
   readonly hasAudio: boolean;
+  /** Set when the file stores RGB. */
+  readonly rgb?: true;
   /**
    * Set while the clip is lazy: `path` is where the file will be written, and
    * nothing has been rendered yet. Editing nodes extend the recipe and the sink
@@ -167,6 +169,7 @@ function parseRate(rate: string | undefined): number {
 
 interface ProbeStream {
   codec_type?: string;
+  pix_fmt?: string;
   width?: number;
   height?: number;
   r_frame_rate?: string;
@@ -200,6 +203,7 @@ export async function probe(context: MediaContext, who: string, path: string): P
       frames: Number.isFinite(counted) && counted > 0 ? counted : Math.round(duration * fps),
       duration,
       hasAudio: Boolean(audio),
+      ...(/rgb|bgr|gbr|pal8/.test(video.pix_fmt ?? "") ? { rgb: true } : {}),
     };
   }
   const track: Track | null = audio

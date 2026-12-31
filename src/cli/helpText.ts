@@ -66,7 +66,7 @@ Options:
   --json             Print one { ok, data, warnings } envelope (any command)
   --seed <n>         Cook with this graph seed instead of the document's
   --fresh            With --frames, cook every node on every frame (default: only what the frame changed)
-  --no-cache         Do not read or write the per-node cache beside the graph (<graph>.cache, 20 GB cap; cascade cache ls|clear). Not a node's own cache (upres: set its cacheMode=rebuild).
+  --no-cache         Cook every node, Cache nodes included: do not read or write the per-node cache beside the graph (<graph>.cache, 20 GB cap; cascade cache ls|clear). Not a node's own cache (upres: set its cacheMode=rebuild).
                      .cascade-cache/ is a different store and is still written: the run's working images and what
                      gen/upres/video nodes download or encode (paid results are never dropped). Python stage
                      calls keep their own cache (.cascade/cache/stages): set CASCADE_STAGE_CACHE=off to skip it

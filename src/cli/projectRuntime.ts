@@ -133,7 +133,7 @@ export function createProjectHost(file: string, registrations: DefinitionNodeReg
     files: createNodeFileCapability(project),
     gpu: createDawnGpuHost(),
   });
-  return Object.assign(host, { graphFile: path.resolve(file), cache: createNodeCacheStore(file), ...(autoCacheEnabled() ? { autoCache: { minMs: autoCacheMinMs() } } : {}) });
+  return Object.assign(host, { graphFile: path.resolve(file), ...(autoCacheEnabled() ? { cache: createNodeCacheStore(file), autoCache: { minMs: autoCacheMinMs() } } : {}) });
 }
 
 /**
@@ -194,8 +194,8 @@ function reportPreflightWarnings(
   // author's side they are one thing: a value that is not where the runtime
   // looks. `stray-params` is the leftover, `unknown-props` is the value that
   // arrived under a name nothing declares.
-  const lossy = warnings.filter((item) => item.code === 'runtime/stray-params'
-    || item.code === 'runtime/unknown-props');
+  const lossy = warnings.filter((item) => ['runtime/stray-params', 'runtime/unknown-props'].includes(item.code));
+  for (const item of warnings) if (item.code === 'runtime/unchecked-type') console.warn(line(item).trim());
   if (elsewhere.length) {
     console.warn([
       `Not checkable here — ${elsewhere.length === 1 ? 'one node' : `${elsewhere.length} nodes`} in this graph target${elsewhere.length === 1 ? 's' : ''} another host:`,
@@ -415,8 +415,7 @@ export async function runDeterministicProjectGraph(
     reportPreflightWarnings(
       host,
       classifyPreflight(graph.preflight()).warnings
-        .filter((item) => item.code === 'runtime/stray-params'
-          || item.code === 'runtime/unknown-props'),
+        .filter((item) => item.code !== 'runtime/preflight-environment'),
     );
     // Only leaf outputs are saved when nothing is named, so a node that only feeds cache hits need not cook.
     const result = await graph.run(entryNode ? { target: { kind: 'node', nodeId: entryNode } } : keep.length ? {} : { skipHitCones: true });
@@ -972,14 +971,15 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     target: 'node20',
     format: 'esm',
     sourcemap: 'inline',
+    metafile: true,
     plugins: [libPinsPlugin(projectRoot), cliImageModule()],
   });
   await writeFileAtomic(output, built.outputFiles[0].contents);
   const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
-  // Without the source map: a comment or a type edited is the same code.
-  return { execute: loaded.execute, code: built.outputFiles[0].text.replace(/^\/\/# sourceMappingURL=.*$/m, '') };
+  const { codeIdentity } = await import('./codeIdentity.js');
+  return { execute: loaded.execute, code: await codeIdentity(built.outputFiles[0].text, built.metafile, output) };
 }
 
 /**

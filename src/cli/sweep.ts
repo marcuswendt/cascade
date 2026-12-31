@@ -40,8 +40,8 @@ export const SWEEP_USAGE = `cascade sweep <graph> <node>.<prop>=<a,b,c> [<node>.
   --out <dir>      Where the sheet, the cell images and manifest.json go
                    (default <project>/.cascade/sweeps/<graph>-<time>)
   --frame <n>      Cook a timeline graph at this frame
-  --final          Full size: leave the node's size alone (default: preview, see --size)
-  --no-cache       Do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild;
+  --final          Full size: leave the node's size alone (default: preview, see --size). Always cooks, as with --no-cache
+  --no-cache       Cook every node, Cache nodes included: do not read or write the per-node cache beside the graph (not a node's own cache: upres needs cacheMode=rebuild;
                    not the Python stage cache: CASCADE_STAGE_CACHE=off)
   --size <px>      Preview: scale the node's size so its long edge is this (default ${DEFAULT_PREVIEW})
   --cell <px>      Sheet cell width (default 360; 0 = each image at its own size)
@@ -242,6 +242,8 @@ export interface SweepCell {
   /** A non-image file the node wrote through a file prop: the cell made it, so it is not a failure. */
   readonly file?: string;
   readonly cookMs: number;
+  /** A hash of the decoded pixels: two cells with the same one are the same picture. */
+  readonly pixels?: string;
   readonly size?: [number, number];
   readonly mean?: number;
   readonly foreground?: { fraction: number; bbox: number[] };
@@ -260,6 +262,7 @@ export interface SweepResult {
   readonly manifest: string;
   readonly directory: string;
   readonly cells: SweepCell[];
+  readonly warnings?: readonly string[];
   readonly timings: { startupMs: number; cookMs: number; sheetMs: number; totalMs: number };
 }
 
@@ -271,8 +274,15 @@ export async function runSweep(options: SweepOptions): Promise<SweepResult> {
   // Project nodes read relative paths (assets/...) from the working directory, as under `cascade run` in the project.
   const outputBase = process.cwd();
   process.chdir(projectRootOf(graphFile));
+  // A final cooks everything, as `render --final` does.
+  const before = process.env.CASCADE_NO_CACHE;
+  if (options.final) process.env.CASCADE_NO_CACHE = '1';
   try { return await sweepIn({ ...options, ...(options.out ? { out: path.resolve(options.out) } : {}) }, graphFile, startupMs, started); }
-  finally { process.chdir(outputBase); }
+  finally {
+    process.chdir(outputBase);
+    if (before === undefined) delete process.env.CASCADE_NO_CACHE;
+    else process.env.CASCADE_NO_CACHE = before;
+  }
 }
 
 async function sweepIn(options: SweepOptions, graphFile: string, startupMs: number, started: number): Promise<SweepResult> {
@@ -345,7 +355,7 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
         const measured = await measureFile(copy);
         cells.push({
           index: index + 1, label: label.replace(/\n/g, '  '), set: step.set, image: copy, cookMs: Math.round(performance.now() - cellStarted),
-          ...(measured ? { size: measured.size, mean: measured.mean, foreground: { fraction: measured.foreground.fraction, bbox: measured.foreground.bbox } } : {}),
+          ...(measured ? { pixels: measured.pixels, size: measured.size, mean: measured.mean, foreground: { fraction: measured.foreground.fraction, bbox: measured.foreground.bbox } } : {}),
         });
         tiles.push({ file: copy, label });
       } catch (error) {
@@ -363,6 +373,8 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
   const sheet = cells.some((cell) => cell.image) ? await writeReviewSheet(tiles, { out: path.join(directory, 'sheet.png'), columns, cellWidth: options.cell }) : undefined;
   const sheetMs = Math.round(performance.now() - sheetStarted);
 
+  const alike = [...new Set(cells.flatMap((cell) => cell.pixels ?? []))].map((pixels) => cells.filter((cell) => cell.pixels === pixels)).filter((group) => group.length > 1);
+  const warnings = alike.map((group) => `These variants are identical, pixel for pixel: ${group.map((cell) => cell.label).join('; ')}`);
   const manifest = path.join(directory, 'manifest.json');
   const result: SweepResult = {
     status: made === cells.length ? 'completed' : made ? 'partial' : 'failed',
@@ -376,6 +388,7 @@ async function sweepIn(options: SweepOptions, graphFile: string, startupMs: numb
     manifest,
     directory,
     cells,
+    ...(warnings.length ? { warnings } : {}),
     timings: { startupMs, cookMs, sheetMs, totalMs: Math.round(performance.now() - started) },
   };
   await fs.writeFile(manifest, `${JSON.stringify(result, null, 2)}\n`);
@@ -391,6 +404,7 @@ export async function runSweepCommand(args: readonly string[]): Promise<void> {
     console.log(`Swept ${result.count} cells of "${result.node}" in ${seconds(result.timings.totalMs)} (startup ${seconds(result.timings.startupMs)}, cooking ${seconds(result.timings.cookMs)})${result.preview.on && Object.keys(result.preview.overrides).length ? `, preview ${JSON.stringify(result.preview.overrides)}; --final for full size` : ''}`);
     if (result.sheet) console.log(`Sheet: ${result.sheet.file} (${result.sheet.size.join('x')}, ${result.sheet.columns} columns)`);
     for (const cell of result.cells) console.log(`  ${cell.index}. ${cell.label}  ${cell.image ?? cell.file ?? `FAILED: ${cell.error}`}`);
+    for (const warning of result.warnings ?? []) console.log(`Warning: ${warning}`);
     console.log(`Manifest: ${result.manifest}`);
   }
   if (result.status === 'failed') process.exitCode = 1;
