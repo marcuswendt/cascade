@@ -64,7 +64,7 @@ Running, sharing, locks and Studio. `cascade --help` has their options; `cascade
 | --- | --- |
 | `cascade [project-directory \| graph-file]` | Open Studio on a project or graph. |
 | `cascade new <name>` | Create a Cascade project. |
-| `cascade node <Name> [project-directory]` | Create a deterministic custom node. |
+| `cascade node <Name> [project-directory] [--why "<line>"]` | Create a deterministic custom node. Prints up to three closest existing nodes; `--why` keeps one line in the definition on why they don't do. |
 | `cascade projects [directory]` | Show or set the default projects directory. |
 | `cascade serve start\|stop\|restart\|status\|logs\|install` | Run Studio as a managed background service. |
 | `cascade run <graph-file> [options]` | Cook a graph headlessly; `--frames` renders a sequence. |

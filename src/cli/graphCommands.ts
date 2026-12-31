@@ -11,6 +11,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AnnotationSummary, GraphEditOperation, GraphRead } from '../../packages/runtime/src/edit/index.js';
+import { ProjectRoot } from '../../server/src/project.js';
 import { VERBS, graphOptions, type ParsedArguments } from './verbs.js';
 import { GRAPH_OPERATIONS } from './graphOperations.js';
 import type { LayoutCounts } from './layoutReport.js';
@@ -90,12 +91,20 @@ export async function applyEdits(
   options: { dryRun?: boolean; json?: boolean } = {},
 ): Promise<{ file: string; changed: boolean; dryRun: boolean; results: Record<string, unknown>[] }> {
   const graph = await (await loadGraphFile()).open(file);
+  const notices: string[] = [];
   const outcome = await graph.applyAll(operations, { dryRun: options.dryRun === true });
+  const added = outcome.results.flatMap((result) => (result.op === 'node.add' ? [(result.node as { module: string }).module] : []));
+  if (added.some((module) => module.startsWith('project.'))) {
+    const { root } = ProjectRoot.forGraph(graph.file);
+    const modules = graph.document.nodes.map((node) => String(node.module ?? node.type ?? ''));
+    const { newNodeNotices } = await import('./closestNodes.js');
+    notices.push(...await newNodeNotices(root, { file: graph.file, modules }, added, () => graphFiles(root)).catch(() => []));
+  }
   if (!options.json) {
     const { layoutLine } = await import('./layoutReport.js');
     for (const result of outcome.results) console.log(describe(result, layoutLine));
   }
-  for (const warning of outcome.warnings) console.warn(options.json ? warning : `warning: ${warning}`);
+  for (const warning of [...outcome.warnings, ...notices]) console.warn(options.json ? warning : `warning: ${warning}`);
   if (options.dryRun && !options.json) console.log('dry run: nothing written');
   return { file: graph.file, changed: outcome.changed, dryRun: options.dryRun === true, results: outcome.results };
 }
@@ -184,7 +193,8 @@ function printGraph(read: GraphRead): void {
   for (const annotation of read.annotations) console.log(`  ${annotationLine(annotation)}`);
 }
 
-async function listGraphs(directory: string): Promise<{ file: string; name: string | null; nodes: number; wires: number }[]> {
+/** Every .cascade under a directory, three folders deep. */
+async function graphFiles(directory: string): Promise<string[]> {
   // `renders/` and `out/` hold frame trees (thousands of files, no graphs):
   // walking them made a listing of commons take seconds. A directory named
   // on the command line is still listed.
@@ -203,7 +213,11 @@ async function listGraphs(directory: string): Promise<{ file: string; name: stri
     }
   };
   await walk(path.resolve(directory), 0);
-  return Promise.all(found.map(async (file) => {
+  return found;
+}
+
+async function listGraphs(directory: string): Promise<{ file: string; name: string | null; nodes: number; wires: number }[]> {
+  return Promise.all((await graphFiles(directory)).map(async (file) => {
     try {
       const document = JSON.parse(await fs.readFile(file, 'utf8'));
       return {

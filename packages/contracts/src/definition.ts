@@ -367,6 +367,8 @@ export interface NodeDefinitionForEnvironment<E extends RuntimeEnvironment> {
    * library node has one; `cascade help node` prints it and `--search` matches it.
    */
   readonly description?: string;
+  /** One line on why existing nodes don't do, written when the node was made. */
+  readonly why?: string;
   /** What the node is for: one of `NODE_CATEGORIES`. Every library node has one. */
   readonly category?: NodeCategory;
   /**

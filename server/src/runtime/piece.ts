@@ -237,6 +237,8 @@ export interface Piece {
   readonly settings: Settings;
   readonly film?: { readonly seconds: number; readonly fps?: number };
   readonly draw: (tools: DrawTools) => unknown;
+  /** One line on why existing nodes don't do; kept in the generated node's definition. */
+  readonly why?: string;
 }
 
 /** What the generated node's `execute` calls. */

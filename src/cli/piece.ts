@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { compileWithMap } from '../../server/src/compile.js';
 import { ProjectRoot } from '../../server/src/project.js';
 import { settingFields, type Piece, type SettingField } from '../../server/src/runtime/piece.js';
+import { closestLines } from './closestNodes.js';
 import { GraphFile } from './graphFile.js';
 import { cookCells } from './locks/cook.js';
 import { writeDetailSheet } from './lookDetail.js';
@@ -29,6 +30,7 @@ export const PIECE_USAGE = `Usage: cascade piece <piece.ts> [v1] [--detail x,y]
   export const settings = { canvas: { size: [1080, 1350], background: '#f3f0ea' }, form: { size: 0.3 } };
   export const film = { seconds: 4, fps: 24 };   // only for a film
   export async function draw({ g, w, h, s, t, random, csv, image, shade }) { /* s.form.size; t = 0..1 */ }
+  export const why = 'one line on why existing nodes do not do';
 
   Makes or updates the graph beside the file, cooks, and writes one sheet with a 1:1 detail crop.
   v1             also write out/v1.png, or out/v1.mp4 for a film
@@ -98,7 +100,7 @@ async function loadPiece(project: ProjectRoot, file: string): Promise<{ piece: P
 }
 
 /** The node module's source: a literal definition, so Studio and `cascade check` read it without running it. */
-function nodeSource(input: { file: string; from: string; label: string; fields: readonly SettingField[]; frames: number; gpu: boolean; root: string; stamp: string }): string {
+function nodeSource(input: { file: string; from: string; label: string; fields: readonly SettingField[]; frames: number; gpu: boolean; root: string; stamp: string; why?: string }): string {
   const isFile = (value: unknown) => typeof value === 'string' && value.length > 2 && existsSync(path.join(input.root, value)) && statSync(path.join(input.root, value)).isFile();
   const props = [
     ...input.fields.map(({ prop, type, default: initial, label }) => [prop, { type, default: initial, label, ...(type === 'string' && isFile(initial) ? { file: true } : {}) }] as const),
@@ -110,7 +112,7 @@ import { drawPiece } from 'cascade/piece';
 import * as piece from '${input.from}';
 
 export const definition = {
-  apiVersion: 1, label: ${JSON.stringify(input.label)}, description: ${JSON.stringify(`Draws ${input.file}.`)}, runsOn: 'portable', capabilities: [${input.gpu ? "'gpu', " : ''}'assets'],
+  apiVersion: 1, label: ${JSON.stringify(input.label)}, description: ${JSON.stringify(`Draws ${input.file}.`)},${input.why ? ` why: ${JSON.stringify(input.why)},` : ''} runsOn: 'portable', capabilities: [${input.gpu ? "'gpu', " : ''}'assets'],
   inputs: {},
   props: {
 ${props.map(([name, prop]) => `    ${name}: ${JSON.stringify(prop)},`).join('\n')}
@@ -173,7 +175,7 @@ async function versionFile(folder: string, version: string, extension: string): 
   return path.join(folder, `${version}.${extension}`);
 }
 
-async function makePiece(args: readonly string[], render: Pick<RenderOptions, 'workerEntry'>): Promise<PieceResult> {
+async function makePiece(args: readonly string[], render: Pick<RenderOptions, 'workerEntry'>, notice: string[]): Promise<PieceResult> {
   const { file, version, detail } = parse(args);
   if (!existsSync(file)) throw new Error(`No file ${file}; write settings and draw in it (cascade piece --help shows the shape)`);
   const folder = path.dirname(file);
@@ -194,11 +196,17 @@ async function makePiece(args: readonly string[], render: Pick<RenderOptions, 'w
   const source = await fs.readFile(file, 'utf8');
   const stamp = createHash('sha256').update(code);
   for (const bytes of await namedFiles(source, project.root)) stamp.update(bytes);
+  const why = typeof piece.why === 'string' ? piece.why.replace(/\s+/g, ' ').trim() : '';
   const from = path.relative(path.dirname(nodeFile), file).split(path.sep).join('/');
   const text = nodeSource({
     file: path.basename(file), from, label: name, fields, frames, root: project.root,
-    gpu: /\bshade\b|cascade\/gpu/.test(source), stamp: stamp.digest('hex').slice(0, 12),
+    gpu: /\bshade\b|cascade\/gpu/.test(source), stamp: stamp.digest('hex').slice(0, 12), why,
   });
+  if (!previous) {
+    const about = /^\s*(?:\/\/|\/\*+)[\s*]*([^\n]+)/.exec(source)?.[1]?.replace(/\*\/.*/, '');
+    notice.push(...await closestLines(project.root, { name, about }));
+    if (!why) notice.push(`Add to ${path.basename(file)}: export const why = '...'; one line on why existing nodes don't do.`);
+  }
   if (text !== previous) {
     await fs.mkdir(path.dirname(nodeFile), { recursive: true });
     await fs.writeFile(nodeFile, text);
@@ -264,9 +272,14 @@ export async function runPieceCommand(args: readonly string[], render: Pick<Rend
   const said = new Set<string>();
   console.info = console.error = () => {};
   console.log = console.warn = (...parts: unknown[]) => { said.add(parts.map(String).join(' ').split('\n')[0]!.slice(0, 200)); };
+  // Said once, when the node is first made, also when the first cook fails.
+  const notice: string[] = [];
   let result: PieceResult;
-  try { result = await makePiece(args, render); }
-  finally { Object.assign(console, original); }
+  try { result = await makePiece(args, render, notice); }
+  finally {
+    Object.assign(console, original);
+    for (const line of notice) console.log(line);
+  }
   for (const line of [...result.lines, ...[...said].slice(0, 3).map((text) => `said: ${text}`)]) console.log(line);
   return result;
 }

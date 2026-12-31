@@ -41,7 +41,7 @@ const HANDLERS: Record<Handler, (args: string[], help: boolean) => Promise<void>
     // bundled into the published CLI, so installed projects never depend on
     // the private server package or workspace links.
     const { runStudioCli } = await import('../../server/src/cliCommands.js');
-    await runStudioCli(args);
+    await runStudioCli(args, async (project, name) => (await import('./closestNodes.js')).closestLines(project, { name }));
   },
   async run(args) {
     // Shareable editors: `run --scene/--write` is an editor command.

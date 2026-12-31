@@ -28,6 +28,8 @@ export interface StudioCliArgs {
   readonly fallbackHosts?: string[];
   /** `--editor-origin`: exported editors that may hand a session to this Studio. */
   readonly editorOrigins?: string[];
+  /** `cascade node <Name> --why`: why existing nodes don't do. */
+  readonly why?: string;
 }
 
 export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
@@ -41,6 +43,7 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
   let tlsKey: string | undefined;
   let host: string | undefined;
   let port: number | undefined;
+  let why: string | undefined;
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
@@ -50,6 +53,11 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
     }
     if (argument === '--https') {
       https = true;
+      continue;
+    }
+    if (argument === '--why' || argument.startsWith('--why=')) {
+      why = (argument === '--why' ? args[++index] ?? '' : argument.slice(6)).replace(/\s+/g, ' ').trim();
+      if (!why) throw new Error('--why requires a value');
       continue;
     }
     const [name, inlineValue] = argument.startsWith('--') ? argument.split('=', 2) : [argument, undefined];
@@ -78,6 +86,8 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
     if (argument.startsWith('-')) throw new Error(`unknown option: ${argument}`);
     positional.push(argument);
   }
+
+  if (why && positional[0] !== 'node') throw new Error('--why goes with cascade node <Name>');
 
   // A loopback bind with a trusted host is the reverse-proxy case, and it used
   // to be refused — which made HTTPS unreachable: `tailscale serve` terminates
@@ -111,11 +121,15 @@ export function parseStudioArgs(args: readonly string[]): StudioCliArgs {
     ...(https ? { https } : {}),
     ...(tlsCert === undefined ? {} : { tlsCert }),
     ...(tlsKey === undefined ? {} : { tlsKey }),
+    ...(why === undefined ? {} : { why }),
   };
 }
 
-/** Run Studio/project commands without reading process.argv or exiting. */
-export async function runStudioCli(args: readonly string[]): Promise<void> {
+/**
+ * Run Studio/project commands without reading process.argv or exiting.
+ * `closest` names the existing nodes nearest to a new one (the CLI's search).
+ */
+export async function runStudioCli(args: readonly string[], closest: (project: string, name: string) => Promise<string[]> = async () => []): Promise<void> {
   if (args[0] === 'serve') {
     process.exitCode = await runServeCommand(args.slice(1), resolveProjectTarget);
     return;
@@ -140,10 +154,17 @@ export async function runStudioCli(args: readonly string[]): Promise<void> {
   }
 
   if (positional[0] === 'node') {
-    if (!positional[1]) throw new Error('usage: cascade node <Name> [project-directory]');
+    if (!positional[1]) throw new Error('usage: cascade node <Name> [project-directory] [--why "<line>"]');
     const project = ProjectRoot.fromArg(positional[2] ?? '.');
     const directory = createNode(project.root, positional[1]);
+    if (parsedArgs.why) {
+      const file = path.join(directory, 'index.ts');
+      const source = fs.readFileSync(file, 'utf8');
+      fs.writeFileSync(file, source.replace(/^  label: .*\n/m, (line) => `${line}  why: ${JSON.stringify(parsedArgs.why)},\n`));
+    }
     console.log(`[cascade] created project.${positional[1]} at ${directory}`);
+    for (const line of await closest(project.root, positional[1])) console.log(line);
+    if (!parsedArgs.why) console.log("Add why: '...' to its definition, one line on why existing nodes don't do (or pass --why).");
     return;
   }
 

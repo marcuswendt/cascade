@@ -41,7 +41,7 @@ export const CAPABILITIES_BY_ENVIRONMENT: Record<
 const ALLOWED = CAPABILITIES_BY_ENVIRONMENT;
 const fields = (names: string) => new Set(names.split(" "));
 const TOP_FIELDS = fields(
-  "apiVersion runsOn container capabilities optionalCapabilities gpuLimits source ioBound requires keys label description category tags replaces version icon shape inputs outputs props",
+  "apiVersion runsOn container capabilities optionalCapabilities gpuLimits source ioBound requires keys label description why category tags replaces version icon shape inputs outputs props",
 );
 const DATA_FIELDS = fields(
   "kind type default description variadic alsoAccepts min max step accept control options schema fields",
@@ -176,6 +176,8 @@ export function validateNodeDefinition(value: unknown): readonly Diagnostic[] {
     )
   )
     add("invalid-tags", "tags must be an array of non-empty strings", "tags");
+  if (value.why !== undefined && (typeof value.why !== "string" || !value.why.trim()))
+    add("invalid-why", "why must be one line of text: why existing nodes don't do", "why");
   if (value.shape !== undefined && !(NODE_SHAPES as readonly unknown[]).includes(value.shape))
     add("invalid-shape", `shape must be one of ${NODE_SHAPES.join(", ")}`, "shape");
   if (value.version !== undefined && !(Number.isInteger(value.version) && (value.version as number) >= 1))

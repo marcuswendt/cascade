@@ -119,6 +119,7 @@ export const nodeDefinitionSchema = {
       keys: { type: "array", items: { type: "string", minLength: 1 }, uniqueItems: true },
       label: description,
       description,
+      why: { type: "string", minLength: 1 },
       category: { enum: NODE_CATEGORIES },
       tags: { type: "array", items: { type: "string", minLength: 1 } },
       replaces: {
