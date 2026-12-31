@@ -27,6 +27,7 @@ const boxes = (moves, named = true) => {
 function setup({ definition = {}, module = "cascade.test.Work", pieces, solids } = {}) {
   const world = { given: boxes([0, 0, 0, 0]), value: 1, runs: [] };
   const registrations = new Map();
+  world.register = (registration) => registrations.set(registration.moduleId, registration);
   const add = (moduleId, shape, execute) => registrations.set(moduleId, {
     kind: "definition-v1", moduleId, definition: { apiVersion: 1, runsOn: "portable", ...shape }, loadExecute: async () => execute,
   });
@@ -95,6 +96,28 @@ test("only the last piece runs when nothing changed, and one more when one piece
   const changed = await world.cook(graph);
   assert.deepEqual(changed.ran, [1, 3]);
   assert.deepEqual(changed.result, (await world.cook(await world.load(box()))).result);
+});
+
+test("a remembered piece says again what its body said of it", async () => {
+  const world = setup();
+  // Only the first piece speaks, and only the last cooks in the second run.
+  const registration = { kind: "definition-v1", moduleId: "cascade.test.Warns",
+    definition: { apiVersion: 1, runsOn: "portable", inputs: { geometry: WIRED }, outputs: { geometry: ANY } },
+    loadExecute: async () => warns };
+  const warns = ({ inputs, outputs, warn }) => {
+    if (inputs.geometry.point.P.data[0] < 1) warn("first");
+    outputs.geometry.set(inputs.geometry);
+  };
+  world.register(registration);
+  const graph = await world.load(box({ module: "cascade.test.Warns" }));
+  let said = [];
+  graph.subscribe((event) => { if (event.type === "diagnostic") said.push([event.diagnostic.path, event.diagnostic.message]); });
+  for (let round = 0; round < 2; round += 1) {
+    said = [];
+    world.given = boxes([0, 0, 0, 0]);
+    await world.cook(graph);
+    assert.deepEqual(said, [["work", "first"]], `run ${round}`);
+  }
 });
 
 test("a changed body prop or outside value runs every piece", async () => {

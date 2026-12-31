@@ -14,6 +14,7 @@ import type { GraphHost } from '../graphHost.js';
 import type { AttachedDefinition } from './loopRunner.js';
 import { Node } from '../Node.js';
 import { cookedProps } from '../cookOverrides.js';
+import { CookNotices } from '../nodeNotices.js';
 import { gpuLimitShortfall, isGpuHost, optionalGpu } from '../../../packages/runtime/src/gpu.js';
 import { graphSeed, nodeSeed, seededRandom } from '../../../packages/runtime/src/seed.js';
 import { bundleValueProblem, selectBundleFields, type BundleFieldDefinitions } from '../../../packages/contracts/src/bundle.js';
@@ -221,7 +222,7 @@ export function attachDefinition(
     }
     // Runtime trigger branches are dormant until an event reaches them. Studio
     // must not turn loading or an ordinary cook into an implicit trigger.
-    if (hasTriggerInputs && pendingTriggers.size === 0) return;
+    if (hasTriggerInputs && pendingTriggers.size === 0) return new CookNotices<Node>(null);
     if (loops && graph) {
       const signal = node.cookSignal;
       return (await import('./loopRunner.js')).cookLoopBox(node, graph, attachedTo, signal, texturesOf);
@@ -296,6 +297,7 @@ export function attachDefinition(
     if (wired?.gpu) nodeCapabilities = { ...nodeCapabilities, gpu: wired.gpu };
 
     const seed = nodeSeed(graphSeed({ seed: node.documentSeed }), node.id);
+    const said = new Set<string>();
     const context = {
       nodeId: node.id,
       inputs: inputValues,
@@ -306,6 +308,7 @@ export function attachDefinition(
       // `Node.cookSignal` for what that cost.
       signal: node.cookSignal ?? new AbortController().signal,
       progress: silentProgress,
+      warn: (message: string) => { said.add(message); },
       // The same derivation as the headless runtime, so a seeded node draws
       // the same thing in both hosts.
       seed,
@@ -317,6 +320,7 @@ export function attachDefinition(
     } finally {
       wired?.end();
     }
+    return new CookNotices<Node>(new Map([[node, said]]));
   };
 }
 

@@ -425,13 +425,13 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
 
   /**
    * The entry in place, when it is what would be written now: same value, same
-   * files, same record, and still valid. A reader may hold paths into it.
+   * files, same record, same notices, and still valid. A reader may hold paths into it.
    */
-  async function sameEntry(directory: string, value: unknown, files: readonly { ref: string; from: string }[], record: FileRecord, protect: boolean): Promise<RuntimeCacheHit | null> {
+  async function sameEntry(directory: string, value: unknown, files: readonly { ref: string; from: string }[], record: FileRecord, protect: boolean, notices: unknown): Promise<RuntimeCacheHit | null> {
     const hit = await readEntry(directory);
     if (!hit) return null;
     const { tracking, reads, untracked, covers } = hit.manifest;
-    if (JSON.stringify([{ tracking, reads, untracked, covers }, hit.manifest.protected]) !== JSON.stringify([record, protect])) return null;
+    if (JSON.stringify([{ tracking, reads, untracked, covers }, hit.manifest.protected, hit.manifest.notices]) !== JSON.stringify([record, protect, notices])) return null;
     if ((await fs.readFile(path.join(directory, 'value.json'), 'utf8').catch(() => null)) !== JSON.stringify(value)) return null;
     for (const file of files) {
       const hash = await hashFile(file.from);
@@ -503,7 +503,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
         // What stands there stays: it may serve runs that are not finals.
         const unknown = final ? untrackedIn({ ...record }) : null;
         if (unknown) throw unstorable(`a final keeps no result it cannot check later (${unknown})`);
-        const same = await sameEntry(directory, value, files, record, entry.protect);
+        const same = await sameEntry(directory, value, files, record, entry.protect, entry.manifest.notices);
         if (same) {
           await fs.rm(staging, { recursive: true, force: true });
           for (const file of files) if (/\.png$/i.test(file.ref)) await noteCachedCopy(file.from, path.join(directory, file.ref));

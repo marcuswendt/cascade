@@ -147,6 +147,11 @@
       <div class="loop-pass-place">{#key graph}<svelte:component this={passes.default} {graph} node={displayNode} />{/key}</div>
     {/await}
   {/if}
+  {#if graph && displayNode && !resolvedAnnotation}
+    {#await import('../viewport/NodeNotices.svelte') then notices}
+      {#key graph}<svelte:component this={notices.default} {graph} node={displayNode} />{/key}
+    {/await}
+  {/if}
   </div>
   {#if missingNodeId}
     <div class="missing-node" role="status">

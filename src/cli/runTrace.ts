@@ -20,6 +20,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { StageTrace } from '../../server/src/stageCache.js';
+import { addNotices, NOTICE_CODE, type NodeNotice } from '../../packages/runtime/src/pieceMemory.js';
 import type { LoadedCascadeGraph } from '../../packages/runtime/src/types.js';
 
 export interface TracedNode {
@@ -89,7 +90,29 @@ export function traceNodeScope<T>(nodeId: string, run: () => T): T {
   return cookingNode.run(nodeId, run);
 }
 
+const said = new Set<string>();
+let tellNotice = ({ node, message }: NodeNotice): void => {
+  const line = `${node}: ${message}`;
+  if (said.has(line)) return;
+  said.add(line);
+  console.warn(line);
+};
+/** Prints what a node said of its result, once per command however many frames, cells or workers say it. */
+export const sayNotice = (notice: NodeNotice): void => tellNotice(notice);
+/** Where notices go instead of the console; a render worker sends them to its parent. */
+export function onNotice(tell: (notice: NodeNotice) => void): void { tellNotice = tell; }
+
+/** Calls `hear` with each notice of a loaded graph's runs. */
+export function hearNotices(graph: LoadedCascadeGraph, hear: (notice: NodeNotice) => void = sayNotice): () => void {
+  return graph.subscribe((event) => {
+    if (event.type !== 'diagnostic' || event.diagnostic.code !== NOTICE_CODE) return;
+    hear({ node: event.diagnostic.path ?? '', message: event.diagnostic.message });
+  });
+}
+
 export class RunTrace {
+  /** What nodes said of their results, each once across all frames, for `--json` output. */
+  readonly notices: NodeNotice[] = [];
   private readonly runs: TracedRun[] = [];
   private current: { node: TracedNode; started: number } | null = null;
   /** Nodes of the latest run still cooking, by id. */
@@ -117,7 +140,8 @@ export class RunTrace {
   /** Follow one loaded graph's events. Returns the unsubscribe. */
   attach(graph: LoadedCascadeGraph): () => void {
     const modules = new Map(graph.inspect().nodes.map((node) => [node.id, node.moduleId]));
-    return graph.subscribe((event) => {
+    const deaf = hearNotices(graph, (notice) => addNotices(this.notices, [notice]));
+    const stop = graph.subscribe((event) => {
       if (event.type === 'run:start') {
         this.runs.push({ runId: event.runId, frame: graph.getFrame(), nodes: [] });
         this.cooking.clear();
@@ -142,6 +166,7 @@ export class RunTrace {
         if (this.current === cooking) this.current = null;
       }
     });
+    return () => { stop(); deaf(); };
   }
 
   private runStarted: number | null = null;

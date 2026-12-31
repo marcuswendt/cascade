@@ -6,6 +6,7 @@ import { type CascadeAbortSignal, type Diagnostic, type JsonValue, type TriggerE
 import { CascadeRuntimeError, LoopPassError } from "./error.js";
 import { immutableMap, snapshot } from "./runtimeValues.js";
 import { AutoWriter } from "./autoCache.js";
+import { storedNotices } from "./pieceMemory.js";
 import type { RunResult, RunTarget } from "./types.js";
 import { MutableAbortSignal } from "./runtimeAbort.js";
 import { isRemote } from "./runtimePreflight.js";
@@ -58,6 +59,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
       this.host.report(diagnostic),
     );
     this.active = { runId, signal };
+    this.noticed.clear();
     this.graphState = "running";
     const startedAt = this.host.now();
     const runDiagnostics: Diagnostic[] = [];
@@ -140,8 +142,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
         for (const node of ordered) {
           if (signal.aborted) break;
           if (skip(node)) {
-            this.emit({ type: "node:start", runId, nodeId: node.id });
-            this.emit({ type: "node:complete", runId, nodeId: node.id });
+            this.passOver(node, runId);
             continue;
           }
           if (this.fusion.absorbed.has(node.id)) {
@@ -214,6 +215,17 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
       if (!this.isDisposed()) this.graphState = "ready";
       this.active = undefined;
     }
+  }
+  /** A node that does not cook. Its outputs stand, and so does what was said of them; for a cut node the cache hit says it. */
+  private passOver(node: RuntimeNode, runId: string): void {
+    this.emit({ type: "node:start", runId, nodeId: node.id });
+    if (!this.cachePlan.cut.has(node.id)) {
+      // It may have cooked in an earlier run and be a hit in this one, whose cut nodes say nothing.
+      const hit = this.cachePlan.hits.get(node.id) ?? this.cachePlan.auto.hits.get(node.id);
+      if (hit) node.notices = storedNotices(hit.manifest);
+      this.tellNotices(runId, node.notices);
+    }
+    this.emit({ type: "node:complete", runId, nodeId: node.id });
   }
   /**
    * The run's main order with up to `concurrency` nodes cooking at once.
@@ -290,8 +302,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
         if (io ? runningIo.size >= ioLanes : running.size - runningIo.size >= this.execution.concurrency) break;
         next++;
         if (skip(node)) {
-          this.emit({ type: "node:start", runId, nodeId: node.id });
-          this.emit({ type: "node:complete", runId, nodeId: node.id });
+          this.passOver(node, runId);
           done.add(node.id);
           continue;
         }

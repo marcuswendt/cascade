@@ -17,6 +17,7 @@ import { asError } from '../utils/thrownError.js';
 import { sameBundleField, sameOutputValue } from './outputEquality.js';
 import { LoopCook, LoopMemberError, loopAbove, loopMembers, loopOwner, throwLoopFault } from './loopBoxes.js';
 import { loopViewStore } from './loopViewStore.js';
+import { keepNotices, type CookNotices } from './nodeNotices.js';
 import { valueFingerprint } from './inputFingerprint.js';
 import { bundleFieldReferences } from '../../packages/runtime/src/expressions/bundlePaths.js';
 
@@ -505,6 +506,8 @@ export class Node {
   /** Publish what a loop box's contents ended on, and mark them cooked. */
   private publishMembers(cooked: unknown): void {
     const members = loopMembers<Node>(this);
+    // First: settling a member already tells the scheduler's listeners.
+    keepNotices([this, ...members], cooked);
     for (const member of members) {
       const values = cooked instanceof LoopCook ? cooked.members.get(member) : undefined;
       for (const output of member.outputs) {
@@ -2371,7 +2374,7 @@ export class Node {
    * Base implementation calls nodeFunction if set (for code-based nodes).
    * Cook timing is handled automatically by execute().
    */
-  protected onCook(): void | Promise<void | LoopCook<Node>> {
+  protected onCook(): void | Promise<void | CookNotices<Node>> {
     // Base implementation calls nodeFunction for code-based nodes
     if (this.nodeFunction) {
       return this.nodeFunction(this, this.graph);

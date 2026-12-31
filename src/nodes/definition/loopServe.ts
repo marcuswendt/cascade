@@ -1,6 +1,6 @@
 /** The worker's side: runs one loop at a time from its plan and sends back every output. `loopThread.ts` is the page's. */
 import { Crossing, packError, type CrossingError, type CrossingMessage } from '../../../packages/runtime/src/loopWorker/index.js';
-import { PieceMemory } from '../../../packages/runtime/src/pieceMemory.js';
+import { PieceMemory, type NodeNotice } from '../../../packages/runtime/src/pieceMemory.js';
 import type { RuntimeCapabilities } from '../../../packages/runtime/src/types.js';
 import { solidKernel } from '../geo/manifoldKernel.js';
 import type { LoopPassInfo } from '../loopViewStore.js';
@@ -23,6 +23,7 @@ export type LoopOutcome =
     readonly last: ReadonlyMap<string, LoopPassInfo>;
     readonly shown: ReadonlyMap<string, LoopPassInfo>;
     readonly kept: readonly string[];
+    readonly notices: readonly NodeNotice[];
   }
   | { readonly kind: 'fault'; readonly text: string; readonly nodeId?: string }
   | { readonly kind: 'error'; readonly error: CrossingError }
@@ -79,7 +80,7 @@ export function serveLoops(port: LoopServerPort): void {
         try {
           return {
             message: crossing.pack(values),
-            outcome: { kind: 'done', last: flatten(plan.boxId, last.held.get(plan.boxId)).passes, shown: kept.passes, kept: [...kept.values.keys()] },
+            outcome: { kind: 'done', last: flatten(plan.boxId, last.held.get(plan.boxId)).passes, shown: kept.passes, kept: [...kept.values.keys()], notices: loop.notices },
           };
         } catch {
           return nothing({ kind: 'refused' });

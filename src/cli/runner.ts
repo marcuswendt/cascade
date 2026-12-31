@@ -342,6 +342,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
           ...(tracePath ? { trace: tracePath } : {}),
           stages: trace.stages(),
           logs: trace.logs(),
+          notices: trace.notices,
         }) + '\n');
       }
       else {
@@ -399,6 +400,7 @@ export async function runGraph(options: RunOptions): Promise<void> {
           ...(tracePath ? { trace: tracePath } : {}),
           stages: trace.stages(),
           logs: trace.logs(),
+          notices: trace.notices,
         }) + '\n');
       } else if (out) {
         console.log(`Saved ${images.length} ${images.length === 1 ? 'image' : 'images'} -> ${out}/`);

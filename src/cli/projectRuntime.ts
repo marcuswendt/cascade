@@ -34,7 +34,7 @@ import type { GpuRuns } from '../../packages/runtime/src/gpuRuns.js';
 import type { GpuHost } from '../../packages/runtime/src/gpu.js';
 import { nodeShapeWarnings, reportNodeShape } from './nodeShape.js';
 import { cpuLaneLimit, ioLaneLimit, noteIoActive } from './projectStages.js';
-import { traceNodeScope } from './runTrace.js';
+import { hearNotices, traceNodeScope } from './runTrace.js';
 import { resolveGraphAliases } from './nodeAliases.js';
 import { retiredTypeWarnings } from '../../packages/runtime/src/aliases.js';
 import { assertLibrariesDeclared } from './projectLibraries.js';
@@ -402,6 +402,7 @@ export async function runDeterministicProjectGraph(
   let graph: LoadedCascadeGraph | undefined;
   try {
     graph = await runtime.load(document);
+    hearNotices(graph);
     observe?.(graph);
     // The run path warns too, and it has to: `assertPreflight` throws only on
     // what stops a run, so a stray-`params` graph cooks on its defaults, and a
@@ -458,6 +459,7 @@ export async function openProjectGraph(file: string, document: any, observe?: Gr
   let graph: LoadedCascadeGraph;
   try {
     graph = await runtime.load(document);
+    hearNotices(graph);
     observe?.(graph);
   } catch (error) {
     try { await runtime.dispose(); }
@@ -606,6 +608,7 @@ export async function renderDeterministicProjectFrames(
 
   try {
     graph = await runtime.load(document);
+    hearNotices(graph);
     options.observe?.(graph);
     reportPreflightWarnings(host, classifyPreflight(graph.preflight()).warnings);
     /** `--node`, repeatable. `entryNode` is the older single-valued spelling. */

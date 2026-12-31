@@ -217,9 +217,15 @@ const LIMIT = 750;
 // 31 Dec 2026: 145,400 for naming every input a cached result cannot be checked against (measured).
 // 31 Dec 2026: 145,513 for finals that reuse a result whose files are all known, and say why when they cook (measured).
 // 31 Dec 2026: 146,376 for `cascade piece` (one file of settings and a draw function) and `cascade edit --look` (measured).
+// 31 Dec 2026: 146,487 for notices: what a node says of its result, kept with it and told again from the cache (measured).
+// 31 Dec 2026: 146,535 for the command line showing notices: once per command, in the JSON, and from render workers (measured).
+// 31 Dec 2026: 146,609 for Studio keeping what a node says beside the outputs it is about, loops included (measured).
+// 31 Dec 2026: 146,683 for notices over the picture in Studio's viewer and on the web player's console (measured).
+// 31 Dec 2026: 146,692 for Studio files read and written inside loops, with a signal `fetch` takes (measured).
 // 31 Dec 2026: 146,395 for the reuse order and five recipes in the guide every new project gets (measured).
 // 31 Dec 2026: 146,614 for ranked node search, and the closest existing nodes shown with a new one (`why` in its definition) (measured).
-const SOURCE_LINES_CEILING = 146_633;
+// 31 Dec 2026: 146,949 with the lines above together.
+const SOURCE_LINES_CEILING = 146_949;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

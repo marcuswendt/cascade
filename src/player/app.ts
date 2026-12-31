@@ -18,6 +18,7 @@ import { installIoBridge } from '../../server/src/runtime/io.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { PlayerAssetStore, mediaTypeForName, throwCollectedErrors } from './assets.js';
 import type { PlayerAssetStoreOptions } from './assets.js';
+import { printNotices } from './notices.js';
 import { SceneCanvases } from './sceneCanvas.js';
 import type {
   PlayerController,
@@ -79,6 +80,7 @@ export async function startPlayer(options: StartPlayerOptions): Promise<PlayerCo
       nodes: options.registrations,
     });
     graph = await runtime.load(cascadeDocument);
+    printNotices(graph);
     const preflight = graph.preflight();
     const blocking = preflight.find((diagnostic) => !PREFLIGHT_WARNING_CODES.has(diagnostic.code));
     if (blocking) throw new Error(blocking.message);

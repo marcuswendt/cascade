@@ -11,7 +11,7 @@ export * from "./seed.js";
 export * from "./nodeVersions.js";
 export { bypassTextures, holdTexture, isTextureHandle, textureAlive, TextureStore } from "./textures.js";
 export type { RuntimeTextureStore, TextureCook, TextureStoreOptions } from "./textures.js";
-export { PIECE_MEMORY_BYTES, PieceMemory } from "./pieceMemory.js";
+export { NOTICE_CODE, PIECE_MEMORY_BYTES, PieceMemory } from "./pieceMemory.js";
 export { createRuntime, PREFLIGHT_WARNING_CODES } from "./runtime.js";
 export type * from "./types.js";
 export type * from "./gpuRuns.js";

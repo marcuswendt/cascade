@@ -12,6 +12,7 @@ import { LOOP_END_MODULE, LOOP_START_MODULE, readLoops } from '../../packages/ru
 import type { Connection } from '../types/node.types.js';
 import type { LoopBlocks, NodeLookup } from './graphHost.js';
 import type { LoopView } from './loopViewStore.js';
+import { CookNotices } from './nodeNotices.js';
 
 /** What this file needs of a node. Structural, so Node can import it without a cycle. */
 interface BoxNode<N> {
@@ -182,14 +183,17 @@ export function orderedNeighbours<N extends BoxNode<N>>(
  * output name. `Node.execute` publishes them with the box's own outputs, so a
  * cook that was superseded publishes neither.
  */
-export class LoopCook<N = unknown> {
+export class LoopCook<N = unknown> extends CookNotices<N> {
   constructor(
     readonly members: ReadonlyMap<N, Readonly<Record<string, unknown>>>,
     /** Runs once the values are on the nodes, or were dropped. */
     readonly dispose: () => void = () => {},
     /** Runs once the values are on the nodes: what a person looks at changes with them. */
     readonly published: (counts?: LoopView<N>['last']) => void = () => {},
-  ) {}
+    notices: ReadonlyMap<N, ReadonlySet<string>> = new Map(),
+  ) {
+    super(notices);
+  }
 }
 
 /** A loop box failed because of one node inside it, which is where the error belongs. */

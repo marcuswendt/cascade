@@ -1,4 +1,9 @@
 {
+  "0.28.7": [
+    "When a 3D scene is drawn without its lights or materials, Cascade says so, and why: over the picture in Studio, on the command line and in the web player's console.",
+    "Any node can say that its result is not quite what was asked, with `context.warn`; the message stays with the cached result.",
+    "In Studio, nodes inside a loop can read and write project files, so Render works there."
+  ],
   "0.28.6": [
     "`cascade piece` makes a whole piece from one file of settings and a draw function: it builds the graph, cooks it and shows one small sheet.",
     "With a version name, `cascade piece` also writes the finished picture or film.",

@@ -1,7 +1,7 @@
 import type { NodeDefinition, NodeExecute, TriggerEvent } from "@cascade/contracts";
 import type { GpuRuns } from "./gpuRuns.js";
 import type { RuntimeTextureStore } from "./textures.js";
-import type { PieceMemory } from "./pieceMemory.js";
+import type { NodeNotice, PieceMemory } from "./pieceMemory.js";
 import type { PropBinding } from "./params/index.js";
 import type { CacheKeyInfo } from "./nodeCache.js";
 import type { PendingWrite } from "./autoCache.js";
@@ -67,6 +67,8 @@ export interface RuntimeNode {
   /** With an optional gpu: how this run's cache keys say it draws, and how its outputs were drawn. See `drawnOn.ts`. */
   plannedOn?: string;
   drew?: string;
+  /** What was said of the outputs it holds. After a cache hit, by the nodes behind it too; on a loop, by its body. */
+  notices: NodeNotice[];
   /** What the last execution saw, for `run({ reuse: true })`. */
   lastCook?: { readonly inputs: readonly unknown[]; readonly props: readonly unknown[]; /** The cache key its outputs belong to, and whether they came from the cache. */ readonly key?: string; readonly hit?: boolean };
 }

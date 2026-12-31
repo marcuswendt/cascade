@@ -8,11 +8,31 @@ Notable changes to Cascade. Newest first.
 
 - `cascade help node --search` (MCP `node_help`) takes a plain request, such as "slow down a movie", and lists the closest nodes, best first. It used to need every word to match. It ranks by how many of the words match, how rare they are and where they are found, compares word stems and knows common synonyms. At most 10 rows are printed per list, with a count of the rest; `--json` has them all. No rows means nothing is close. One word still finds every node whose text contains it.
 - 47 built-in nodes have more everyday search tags ("dots" on Scatter, "brighter" on Levels).
+- The guide every new project gets, `AGENTS.md` and `doc/PROJECT_AUTHORING.md` open with what exists first: a node, then existing nodes together, a setting, an option, one small new node, and `cascade piece` last. Five recipes use only built-in nodes.
 
 ### Added
 
 - A node definition can hold `why`, one line on why existing nodes don't do. `cascade help node <type>` prints it. It is optional, and `cascade check` says nothing without it.
 - A new node is shown next to what exists. `cascade node <Name>`, the first `cascade piece` of a file, and `cascade node add` (MCP `node_add`, `edit`) of a project's own node that no graph uses yet print up to three closest existing nodes, and ask for the `why` line when it is missing. Nothing is blocked and no exit code changes. `cascade node <Name> --why "<line>"` and `export const why = '...'` in a piece file write the line into the definition.
+
+## 0.28.7 — 2026-12-31
+
+### Added
+
+- Nodes can say that a result is usable but not what was asked for, with `context.warn?.(message)`. The message is kept with the cached result and said again when that is used. Results stored by older versions stay silent. Pictures do not change.
+- `cascade.geo.Render` uses it to say that a scene's lights or materials were not drawn, and why.
+- Studio shows these messages over the picture in the viewer, for the viewed node and the nodes behind it, loops included.
+- The command line prints each as `<node>: <message>`, once per command however many frames, cells or workers say it. `cascade run --json` lists them in `notices`; `cascade render --json` has them only in `warnings`.
+- The web player and the exported editor print each once on the browser's console.
+- `cascade/runtime` exports `NOTICE_CODE`, the code of the `diagnostic` event that carries a message.
+
+### Changed
+
+- `cascade.geo.Render` no longer writes its own console line about lights and materials. An app that embeds `cascade/runtime` hears nothing about them until it listens for `NOTICE_CODE` with `graph.subscribe`.
+
+### Fixed
+
+- In Studio, a node inside a loop that reads or writes a project file, such as `cascade.geo.Render`, no longer fails with "Failed to convert value to 'AbortSignal'".
 
 ## 0.28.6 — 2026-12-31
 
