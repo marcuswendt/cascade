@@ -1,4 +1,4 @@
-import { NOTICE_CODE } from '../../packages/runtime/src/pieceMemory.js';
+import { NOTICE_CODE } from '../../packages/runtime/src/index.js';
 import type { LoadedCascadeGraph } from '../../packages/runtime/src/types.js';
 
 /** Prints what a node says of its result as `<node>: <message>`, once for as long as the graph is open. */
