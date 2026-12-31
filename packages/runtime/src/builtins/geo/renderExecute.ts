@@ -64,32 +64,11 @@ async function hasMaterials(geometry: readonly Geometry[]): Promise<boolean> {
   return geometry.some(has);
 }
 
-let warnedUnlit = false;
-
-/** Said once: an animation would say it at every frame. */
-function warnUnlit(): void {
-  if (warnedUnlit) return;
-  warnedUnlit = true;
-  warn("cascade.geo.Render ignored the scene's lights and materials: only solid faces drawn on a graphics card are lit.");
-}
-
-/** For `parity`, whose headless cooks have said it before its Studio cook. */
-export function unlitSaid(): void {
-  warnedUnlit = true;
-}
-
 function warn(message: string): void {
   (globalThis as { console?: { warn(message: string): void } }).console?.warn(message);
 }
 
-/** Studio's loops and the web player do not show notices yet, so the console still says it there. */
-export const executeRenderInBrowser = (context: NodeExecutionContext<typeof renderDefinition>): Promise<void> =>
-  executeRender(context, true);
-
-export async function executeRender(
-  context: NodeExecutionContext<typeof renderDefinition>,
-  toConsole = !context.warn,
-): Promise<void> {
+export async function executeRender(context: NodeExecutionContext<typeof renderDefinition>): Promise<void> {
   const { props } = context;
   const scene = asScene(context.inputs.scene);
   /**
@@ -144,7 +123,6 @@ export async function executeRender(
   if (lights && !surface) context.warn?.(NOT_LIT);
   if (!lights && context.warn && (await hasMaterials(scene.geometry))) context.warn(NO_LIGHTS);
   if (!surface) {
-    if (lights && toConsole) warnUnlit();
     // Loaded here so that the rasteriser stays out of Studio's first paint.
     const { packedLayer, solidShader } = await import("../../geometry/shade.js");
     surface = renderScene(scene.geometry, { ...options, shade: solidShader(props.fill), copies: packedLayer });

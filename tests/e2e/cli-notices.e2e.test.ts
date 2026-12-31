@@ -103,7 +103,7 @@ describe('notices on the command line', () => {
     expect(times(stdout + stderr)).toBe(1);
   }, 60_000);
 
-  it("are printed once by parity, whose Studio cook also has Render's own line", () => {
+  it('are printed once by parity, which cooks the graph in both hosts', () => {
     const file = project();
     fs.writeFileSync(file, JSON.stringify({
       version: '0.2',

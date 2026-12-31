@@ -18,6 +18,7 @@ import { installIoBridge } from '../../server/src/runtime/io.js';
 import { createBrowserGpuHost } from '../browser/gpu.js';
 import { cleanupAll } from './app.js';
 import { PlayerAssetStore, type PlayerAssetStoreOptions } from './assets.js';
+import { printNotices } from './notices.js';
 
 export interface EngineNode {
   readonly id: string;
@@ -77,6 +78,7 @@ export class LocalEngine implements EditorEngine {
     const release = () => cleanupAll([() => runtime.dispose(), () => gpu?.dispose(), () => disposeIo(), () => store.dispose()]);
     try {
       const graph = await runtime.load(options.document);
+      printNotices(graph);
       const blocking = graph.preflight().find((item) => !PREFLIGHT_WARNING_CODES.has(item.code));
       if (blocking) throw new Error(blocking.message);
       return new LocalEngine(graph, store, async () => { await graph.dispose(); await release(); });
