@@ -6,7 +6,7 @@ import { type CascadeAbortSignal, type Diagnostic, type JsonValue, type TriggerE
 import { CascadeRuntimeError, LoopPassError } from "./error.js";
 import { immutableMap, snapshot } from "./runtimeValues.js";
 import { AutoWriter } from "./autoCache.js";
-import { storedNotices } from "./notices.js";
+import { storedNotices } from "./pieceMemory.js";
 import type { RunResult, RunTarget } from "./types.js";
 import { MutableAbortSignal } from "./runtimeAbort.js";
 import { isRemote } from "./runtimePreflight.js";

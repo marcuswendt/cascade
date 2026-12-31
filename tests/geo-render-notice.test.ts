@@ -30,7 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const SUN: Light = { type: 'distant', translate: [0, 0, 0], direction: [0, -1, 0], color: [1, 1, 1, 1], intensity: 1 };
+const SUN: Light = { type: 'distant', translate: [0, 0, 0], direction: [0, -1, 0], color: [1, 1, 1, 1], intensity: 1, coneangle: 45 };
 const plain = boxGeometry();
 const made = (name: 'rough' | 'metallic' | 'Ce'): Geometry => ({
   ...plain,

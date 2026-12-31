@@ -58,7 +58,7 @@ async function load(chain: readonly Authored[], { cache, auto = true, concurrenc
       ...createNodeRuntimeHost({ modules: { resolve: async () => null } }),
       ...(cache ? { cache, ...(auto ? { autoCache: { minMs: 0 } } : {}) } : {}),
     },
-    nodes: [node],
+    nodes: [node as never],
     concurrency,
   });
   const port = (one: Authored, side: 'in' | 'out') => (one.module === 'cascade.core.Cache' ? 'value' : side);

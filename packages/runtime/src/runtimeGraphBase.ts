@@ -32,7 +32,7 @@ import type {
 } from "./types.js";
 import { isRemote, preflightDiagnostics } from "./runtimePreflight.js";
 import { noCachePlan, SERIAL_EXECUTION } from "./runtimeTypes.js";
-import { NOTICE_CODE, type NodeNotice } from "./notices.js";
+import { NOTICE_CODE, type NodeNotice } from "./pieceMemory.js";
 import type { ActiveRun, CachePlan, ExecutionOptions, RuntimeConnection, RuntimeNode } from "./runtimeTypes.js";
 import { graphBoundaries } from "./runtimeMaterialize.js";
 import { cooksAlone, dataDependencies, isGated, loopLayout, nearestLoop, type LoopLayout } from "./runtimeTopology.js";

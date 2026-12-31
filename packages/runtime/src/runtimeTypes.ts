@@ -1,11 +1,10 @@
 import type { NodeDefinition, NodeExecute, TriggerEvent } from "@cascade/contracts";
 import type { GpuRuns } from "./gpuRuns.js";
 import type { RuntimeTextureStore } from "./textures.js";
-import type { PieceMemory } from "./pieceMemory.js";
+import type { NodeNotice, PieceMemory } from "./pieceMemory.js";
 import type { PropBinding } from "./params/index.js";
 import type { CacheKeyInfo } from "./nodeCache.js";
 import type { PendingWrite } from "./autoCache.js";
-import type { NodeNotice } from "./notices.js";
 import type { MutableAbortSignal } from "./runtimeAbort.js";
 import type {
   ConnectionInspection,

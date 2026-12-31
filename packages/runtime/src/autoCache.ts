@@ -1,7 +1,7 @@
 import { CACHE_MODULE, keyCaches } from "./nodeCache.js";
 import type { CacheKeyInfo, CacheNodeView } from "./nodeCache.js";
-import type { NodeNotice } from "./notices.js";
-import type { RuntimeCacheHit,RuntimeCacheStore } from "./types.js";
+import type { NodeNotice } from "./pieceMemory.js";
+import type { RuntimeCacheHit, RuntimeCacheStore } from "./types.js";
 
 /**
  * The automatic per-node cache: every pure node keeps its outputs under the
