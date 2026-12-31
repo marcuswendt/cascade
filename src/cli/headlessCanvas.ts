@@ -29,6 +29,7 @@
 
 import { createRequire } from 'node:module';
 import { installImageHost } from '../../server/src/runtime/image.js';
+import { isMarkup, noteUntracked, SVG_REASON } from './nodeFiles.js';
 
 export const CANVAS_PACKAGE = '@napi-rs/canvas';
 
@@ -58,9 +59,10 @@ interface NapiCanvasModule {
   Canvas: new (width: number, height: number) => {
     width: number;
     height: number;
+    getContext(id: '2d'): object;
     encode(format: string, quality?: number): Promise<Uint8Array>;
   };
-  Image: new () => { src: unknown; width: number; height: number; complete: boolean; decode(): Promise<void> };
+  Image: { new (): { src: unknown; width: number; height: number; complete: boolean; decode(): Promise<void> }; readonly prototype: object };
   ImageData: unknown;
   Path2D: unknown;
   DOMMatrix: unknown;
@@ -88,6 +90,36 @@ function loadCanvasSync(): NapiCanvasModule {
 
 async function loadCanvasModule(): Promise<NapiCanvasModule> {
   return loadCanvasSync();
+}
+
+const watchedFonts = new WeakSet<object>();
+
+/**
+ * Text is drawn with whatever font this Mac has installed, which no file read
+ * shows, so a cook that draws or measures any says so. Same for an SVG, which
+ * may hold text, and for an image given by its address.
+ */
+function watchFonts(canvas: NapiCanvasModule): void {
+  if (watchedFonts.has(canvas)) return;
+  watchedFonts.add(canvas);
+  const context = Object.getPrototypeOf(new canvas.Canvas(1, 1).getContext('2d')) as Record<string, (...args: unknown[]) => unknown>;
+  for (const name of ['fillText', 'strokeText', 'measureText']) {
+    const real = context[name]!;
+    context[name] = function (this: unknown, ...args: unknown[]) {
+      noteUntracked('text in an installed font');
+      return Reflect.apply(real, this, args);
+    };
+  }
+  const source = Object.getOwnPropertyDescriptor(canvas.Image.prototype, 'src')!;
+  Object.defineProperty(canvas.Image.prototype, 'src', {
+    ...source,
+    set(this: unknown, value: unknown) {
+      if (typeof value === 'string' && !/^data:image\/(?!svg)/i.test(value)) noteUntracked('an image by its address, or an SVG');
+      else if (value instanceof Uint8Array && isMarkup(value)) noteUntracked(SVG_REASON);
+      else if (value instanceof ArrayBuffer && isMarkup(new Uint8Array(value))) noteUntracked(SVG_REASON);
+      source.set!.call(this, value);
+    },
+  });
 }
 
 /** Whether this process can draw. Never throws — callers decide what a `false`
@@ -126,6 +158,7 @@ export async function installHeadlessCanvas(): Promise<CanvasHost> {
    */
   const build = (): Record<string, unknown> => {
   const canvas = loadCanvasSync();
+  watchFonts(canvas);
   class HeadlessOffscreenCanvas extends canvas.Canvas {
     async convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
       const type = options.type ?? 'image/png';

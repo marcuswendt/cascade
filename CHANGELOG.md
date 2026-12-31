@@ -10,6 +10,18 @@ Notable changes to Cascade. Newest first.
 - `cascade/piece`, the module the generated node imports. `draw` gets the canvas, the settings, the loop position, a seeded `random`, and `csv`, `image` and `shade` (a full-canvas WGSL picture).
 - `cascade edit <graph> [operations.json | -] --look <id>[,<id>]`: apply the batch, cook only the named nodes and put their images on one labelled JPEG of at most 40 KB. It prints at most 5 lines, and exits 1 when a named node fails. Without operations it only cooks and looks.
 
+## 0.28.5 — 2026-12-31
+
+### Fixed
+
+- A cached result is computed again when a file behind it has changed, gone or newly appeared, also when only a node's code knows the path (`node:fs`, `files`, `assets`, folder listings) and when the reading node comes earlier in the graph. A file a node writes itself does not count. Entries stored before this are used as they were.
+- Each cache entry's `manifest.json` lists the files it was made from (`reads`), and names what could not be followed (`untracked`): shell, Python and GPU nodes, npm packages, the network, the environment. Such results are used as before, except in finals.
+- `render --final`, `render --prores` and `sweep --final` use a cached result again when every file behind it is known and unchanged. When anything is unknown (an installed font, a shell or Python call, an npm package, an entry stored by an older version) they compute it, store nothing and leave the stored result alone. Each `cascade.core.Cache` node a final computes is named once, with the reason. `--no-cache` still computes everything.
+- A cached result that comes out the same again is left in place instead of being replaced.
+- Runs with `--gpu-runs` keep their own cache entries, because their pixels can differ by a level or two.
+- An animation rendered again from cached results has the right picture in every frame. With a `cascade.core.Cache` node, each worker could repeat its first frame for all the frames after it. Previews had this up to 0.28.4, and finals up to 0.28.3 (seen in 0.27.0 and 0.28.3). A film made that way has to be rendered again; graphs without a Cache node gave the right frames in the same test.
+- A crash while a cache entry is being replaced no longer loses it.
+
 ## 0.28.4 — 2026-12-30
 
 ### Changed

@@ -14,6 +14,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { ImageCodec, EncodeOptions, SoftProofOptions } from '../../packages/runtime/src/builtins/image/codec.js';
 import type { ImagePixels } from '../../packages/contracts/src/index.js';
+import { isMarkup, noteRead, noteUntracked, SVG_REASON } from './nodeFiles.js';
 import { createSharpKernels } from './sharpKernels.js';
 
 import { requireSharp } from '../../server/src/runtime/sharp.js';
@@ -124,6 +125,7 @@ function profileArgument(profile: string): string {
     }
     return adobePath;
   }
+  noteRead('content', profile);
   return profile;
 }
 
@@ -163,6 +165,7 @@ export function createImageCodec(): ImageCodec {
   return {
     kernels: createSharpKernels(loadSharp),
     async decode(bytes) {
+      if (isMarkup(bytes)) noteUntracked(SVG_REASON);
       const sharp = await loadSharp();
       // autoOrient: the file's EXIF orientation, applied here once and not again.
       try {
@@ -171,6 +174,7 @@ export function createImageCodec(): ImageCodec {
         // sharp's bundled libheif has no HEVC decoder (patents): a .heic from a phone reads its header and fails here.
         const brand = Buffer.from(bytes.subarray(8, 12)).toString('latin1');
         if (/^(heic|heix|heim|heis|hevc|hevx)$/.test(brand) && /heif|decoder|seek/i.test((error as Error).message)) {
+          noteUntracked('sips, the system HEIC decoder');
           const viaSips = await decodeHeicWithSips(sharp, bytes);
           if (viaSips) return viaSips;
           throw new Error('this HEIC uses HEVC, which this build cannot decode; convert it to JPEG or PNG elsewhere first. Beware orientation 3 (rotated 180 degrees): `sips` writes upright pixels but keeps the orientation 3 tag, so Cascade would turn the picture a second time; clear the orientation tag after converting');

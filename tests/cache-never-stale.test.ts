@@ -1,8 +1,8 @@
 /**
  * A cached result is never stale: what makes a value is in its key (code, the
  * files it imports, package versions, wire order, Cascade itself), for the
- * automatic cache and for `cascade.core.Cache` alike, and `--no-cache` and
- * finals leave both alone.
+ * automatic cache and for `cascade.core.Cache` alike. `--no-cache` leaves both
+ * alone, and so does a final when anything behind a result is unknown.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
@@ -128,12 +128,94 @@ describe('--no-cache and Cache nodes', () => {
 });
 
 describe('finals', () => {
+  // `make` imports an npm package, which is not followed.
   it('render --final cooks', () => bypasses((made) => render(made, '--final'), render), 60_000);
   it('render --prores cooks', () => bypasses((made) => render(made, '--prores'), render), 60_000);
   it('sweep --final cooks, and leaves the switch as it was', () => bypasses(async (made) => {
     await sweep(made, '--final');
-    expect(process.env.CASCADE_NO_CACHE).toBe('');
+    expect([process.env.CASCADE_NO_CACHE, process.env.CASCADE_FINAL]).toEqual(['', undefined]);
   }), 60_000);
+
+  /** `make` reads in.txt by a path only its code knows; everything behind it is known. */
+  const known = async () => {
+    const made = await project();
+    made.put('in.txt', 'one');
+    made.put('nodes/Make/index.ts', node(path.join(made.root, 'calls.log'), '', `inputs: {}, ${OUT}`,
+      `const out = fs.readFileSync(${JSON.stringify(path.join(made.root, 'in.txt'))}, 'utf8'); say(out); context.outputs.out.set(out);`));
+    return made;
+  };
+  it.each([
+    ['render --final', render, ['--final']], ['render --prores', render, ['--prores']], ['sweep --final', sweep, ['--final']],
+  ] as const)('%s uses a known result, cooks when its file changed, and --no-cache still cooks', async (_, act, flags) => {
+    const made = await known();
+    await (act === render ? render(made) : made.run());
+    made.said();
+    await act(made, ...flags);
+    expect(made.said()).toEqual(['show one']);
+    await act(made, ...flags, '--no-cache');
+    expect(made.said()).toEqual(['make one', 'show one']);
+    vi.stubEnv('CASCADE_NO_CACHE', '');
+    made.put('in.txt', 'two');
+    await act(made, ...flags);
+    expect(made.said()).toEqual(['make two', 'show two']);
+    // What the final stored serves the next one.
+    await act(made, ...flags);
+    expect(made.said()).toEqual(['show two']);
+  }, 60_000);
+
+  it('several workers: the frames a preview stored are the frames a final cooks, byte for byte', async () => {
+    const made = await project();
+    const log = path.join(made.root, 'calls.log');
+    made.put('in.txt', '90');
+    const picture = `{ kind: 'data', type: 'image' }`;
+    made.put('nodes/Make/index.ts', node(log, `import { saveImage, cachePath } from 'cascade/io';`, `inputs: {}, outputs: { out: ${picture} }, props: { n: { type: 'float', default: 0 } }`, `
+  const canvas = new OffscreenCanvas(64, 32);
+  const pen = canvas.getContext('2d');
+  const shade = pen.createLinearGradient(0, 0, 64, 32);
+  shade.addColorStop(0, 'rgb(' + Number(fs.readFileSync(${JSON.stringify(path.join(made.root, 'in.txt'))}, 'utf8')) + ', 40, 200)');
+  shade.addColorStop(1, '#fff');
+  pen.fillStyle = shade;
+  pen.fillRect(context.props.n * 3.3, 2, 30, 20);
+  say(context.props.n);
+  context.outputs.out.set(await saveImage(canvas, cachePath(context.nodeId, '.png')));`));
+    made.put('nodes/Show/index.ts', node(log, '', `inputs: { value: ${picture} }, outputs: { image: ${picture} }`, `context.outputs.image.set(context.inputs.value);`));
+    made.graph(
+      [{ id: 'make', module: 'project.Make', props: { n: { value: 0, expression: '$F' } } }, { id: 'keep', module: 'cascade.core.Cache' }, { id: 'show', module: 'project.Show' }],
+      [[['make', 0, 'out'], ['keep', 0, 'value']], [['keep', 0, 'value'], ['show', 0, 'value']]],
+    );
+    const frames = async (out: string, ...flags: string[]) => {
+      const result = await render(made, '--frames', '1-6', '--workers', '3', '--node', 'show', '--out', path.join(made.root, out), ...flags);
+      expect(result.files).toHaveLength(6);
+      return result.files.map((file) => fs.readFileSync(path.resolve(made.root, file)).toString('base64'));
+    };
+    const all = [1, 2, 3, 4, 5, 6].map((n) => `make ${n}`);
+    const preview = await frames('preview');
+    expect(made.said().sort()).toEqual(all);
+    expect(await frames('again')).toEqual(preview);
+    const reused = await frames('final', '--final');
+    expect(made.said()).toEqual([]);
+    const cooked = await frames('cooked', '--final', '--no-cache');
+    expect(made.said().sort()).toEqual(all);
+    expect(new Set(cooked).size).toBe(6);
+    expect(reused).toEqual(cooked);
+    vi.stubEnv('CASCADE_NO_CACHE', '');
+    // Hits and cooked frames in turn, on one worker: each frame is still its own.
+    for (const name of fs.readdirSync(`${made.file}.cache/keep`).slice(0, 3)) fs.rmSync(`${made.file}.cache/keep/${name}`, { recursive: true });
+    expect(await frames('mixed', '--final', '--workers', '1')).toEqual(cooked);
+    expect(made.said()).toHaveLength(3);
+    made.put('in.txt', '91');
+    expect(await frames('changed', '--final')).not.toEqual(cooked);
+    expect(made.said().sort()).toEqual(all);
+  }, 60_000);
+
+  it('a render says once per Cache node why it cooked, although several workers did', async () => {
+    const made = await project();
+    const lines: string[] = [];
+    await renderGraph({ ...parseRenderArgs([made.file, '--frames', '1-4', '--workers', '2', '--final', '--node', 'show', '--out', path.join(made.root, 'out')]), workerEntry, log: (line) => lines.push(line) })
+      .catch((error: Error) => { if (!/same file/.test(error.message)) throw error; });
+    expect(lines.filter((line) => line.startsWith('Cache "keep"'))).toEqual([expect.stringContaining('the package @acme/tone')]);
+  }, 60_000);
+
   it('a paid result is still kept: the second final does not make the call again', async () => {
     const made = await project();
     made.put('cascade.json', JSON.stringify({ libraries: ['gen'], writes: ['.cascade-cache'] }));

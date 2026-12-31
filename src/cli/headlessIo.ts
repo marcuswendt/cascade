@@ -38,6 +38,7 @@ import type { ImagePixels, IoBridge } from '../../server/src/runtime/io.js';
 import { installIoBridge } from '../../server/src/runtime/io.js';
 import { loadSharp } from '../../server/src/runtime/sharp.js';
 import type { ProjectRoot } from '../../server/src/project.js';
+import { noteRead } from './nodeFiles.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 
 const CACHE_DIR = '.cascade-cache';
@@ -390,6 +391,7 @@ export function createIoBridge(project: ProjectRoot): HeadlessIoBridge {
       const full = absolute ? path.normalize(relative) : project.resolveMedia(clean);
       try {
         if (!absolute) await residentImages(project)?.settle(clean);
+        noteRead('content', full);
         return await fs.readFile(full);
       } catch (error) {
         throw new Error(`cascade/io: cannot load ${relative} — ${error instanceof Error ? error.message : error}`);

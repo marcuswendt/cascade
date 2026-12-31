@@ -213,7 +213,11 @@ const LIMIT = 750;
 // 30 Dec 2026: 143,916 for step 1, work cannot be lost: whole films, missing-frame checks, restore hints, saves and undo that keep the file, one checked save path (measured).
 // 30 Dec 2026: 143,231 for the ground shadow, the Camera that fits a scene and Commons nodes in node search.
 // 30 Dec 2026: 144,476 for step 2, every render is right: package versions and node code in every cache key, finals that cook, wrong values that fail, identical sweep variants named, `parity --json` that fails when outputs differ (measured).
-const SOURCE_LINES_CEILING = 144_529;
+// 31 Dec 2026: 145,045 for cache entries replaced safely while other processes read and write them (measured).
+// 31 Dec 2026: 145,400 for naming every input a cached result cannot be checked against (measured).
+// 31 Dec 2026: 145,513 for finals that reuse a result whose files are all known, and say why when they cook (measured).
+// 31 Dec 2026: 146,376 for `cascade piece` (one file of settings and a draw function) and `cascade edit --look` (measured).
+const SOURCE_LINES_CEILING = 146_376;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [

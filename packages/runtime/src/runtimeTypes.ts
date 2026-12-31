@@ -68,7 +68,7 @@ export interface RuntimeNode {
   plannedOn?: string;
   drew?: string;
   /** What the last execution saw, for `run({ reuse: true })`. */
-  lastCook?: { readonly inputs: readonly unknown[]; readonly props: readonly unknown[] };
+  lastCook?: { readonly inputs: readonly unknown[]; readonly props: readonly unknown[]; /** The cache key its outputs belong to, and whether they came from the cache. */ readonly key?: string; readonly hit?: boolean };
 }
 export interface QueuedTrigger {
   readonly nodeId: string;

@@ -5,7 +5,7 @@
  * The slow node appends a line to calls.log every time it executes, so "was
  * upstream cooked" is observable from outside the runtime.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,8 +13,11 @@ import { runGraph } from '@/cli/runner';
 import { clearCache, listCache } from '@/cli/locks/graphCache';
 
 const roots: string[] = [];
+// Only the Cache node is under test: on a busy machine these nodes pass 10 ms and would be cached by themselves.
+beforeEach(() => { vi.stubEnv('CASCADE_CACHE_MIN_MS', '100000'); });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 

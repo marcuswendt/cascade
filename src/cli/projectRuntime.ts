@@ -21,7 +21,7 @@ import { isImportedLayer, projectNodeLayers } from '../../server/src/nodeSources
 import { libPinsPlugin } from '../../server/src/libPins.js';
 import { writeFileAtomic } from '../../server/src/atomicWrite.js';
 import { nodeModuleDir } from '../../server/src/nodeVersions.js';
-import { createNodeFileCapability } from './nodeFiles.js';
+import { createNodeFileCapability, setModuleReads } from './nodeFiles.js';
 import { createNodeAssetCapability } from './nodeAssets.js';
 import { autoCacheEnabled, autoCacheMinMs, createNodeCacheStore } from './nodeCacheStore.js';
 import { copyImageFile, settleProjectImages } from './headlessIo.js';
@@ -820,17 +820,19 @@ async function prepare(file: string, document: any, compileExecutors: boolean): 
       moduleId: id,
       definition: extracted.definition,
       loadExecute: compileExecutors
-        ? () => compiled().then(({ execute }) =>
+        ? () => compiled().then(({ execute, reads }) => {
           // A server node may read an image input with `node:fs`, the one
           // reader the host cannot make wait, so it starts once every image
           // written behind is on disk. Portable and browser nodes cannot
           // reach the filesystem and keep the in-memory handoff.
-          extracted.definition.runsOn === 'server'
-            ? async (...args: unknown[]) => {
-              await settleProjectImages({ root: projectRoot });
-              return execute(...args);
-            }
-            : execute)
+          if (extracted.definition.runsOn !== 'server') return execute;
+          const settled = async (...args: unknown[]) => {
+            await settleProjectImages({ root: projectRoot });
+            return execute(...args);
+          };
+          setModuleReads(settled, reads);
+          return settled;
+        })
         : async () => { throw new Error('Static validation never loads execute'); },
       ...(compileExecutors ? { loadCode: () => compiled().then(({ code }) => code) } : {}),
     });
@@ -959,6 +961,7 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
   // Built beside the real name and renamed into place: `render --workers`
   // starts several processes that compile the same node at once, and one of
   // them importing another's half-written bundle fails as a syntax error.
+  const { fsRecorder, watchBundle } = await import('./fileReads.js');
   const built = await build({
     // The bundle names its files in comments: relative to the project, not to wherever the command ran.
     absWorkingDir: await fs.realpath(projectRoot),
@@ -972,14 +975,18 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
     format: 'esm',
     sourcemap: 'inline',
     metafile: true,
-    plugins: [libPinsPlugin(projectRoot), cliImageModule()],
+    plugins: [fsRecorder(), libPinsPlugin(projectRoot), cliImageModule()],
   });
   await writeFileAtomic(output, built.outputFiles[0].contents);
-  const loaded = await import(`${pathToFileURL(output).href}?v=${Date.now()}`)
+  const address = `${pathToFileURL(output).href}?v=${Date.now()}`;
+  const realRoot = await fs.realpath(projectRoot);
+  const reads = watchBundle(address, built.outputFiles[0].text, built.metafile, (file) => cliImageSources().includes(path.resolve(realRoot, file)), await loadTypescript());
+  const loaded = await import(address)
     .catch((error: unknown) => { throw explainMissingPackage(error, projectRoot, moduleFile); });
   if (typeof loaded.execute !== 'function') throw new Error(`${moduleFile} does not export execute`);
   const { codeIdentity } = await import('./codeIdentity.js');
-  return { execute: loaded.execute, code: await codeIdentity(built.outputFiles[0].text, built.metafile, output) };
+  setModuleReads(loaded.execute, reads);
+  return { execute: loaded.execute, reads, code: await codeIdentity(built.outputFiles[0].text, built.metafile, output) };
 }
 
 /**
@@ -997,21 +1004,25 @@ async function compileExecute(projectRoot: string, moduleFile: string) {
  * state is the bridge global the CLI installs, so a bundled copy is as safe.
  */
 function cliImageModule(): import('esbuild').Plugin {
+  const [image, io] = cliImageSources();
+  return {
+    name: 'cascade-cli-image',
+    setup(builder) {
+      builder.onResolve({ filter: /^(?:@field\/)?cascade\/(?:image|io)$/ }, (args) => {
+        const source = args.path.endsWith('/io') ? io : image;
+        return source ? { path: source } : undefined;
+      });
+    },
+  };
+}
+
+function cliImageSources(): (string | undefined)[] {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const shim = (name: string) => [
     path.join(here, 'runtime', `${name}.ts`), // dist/cli/runtime, copied by build-cli
     path.join(here, '..', '..', 'server', 'src', 'runtime', `${name}.ts`), // running from src
   ].find((candidate) => existsSync(candidate));
-  const sources = { image: shim('image'), io: shim('io') };
-  return {
-    name: 'cascade-cli-image',
-    setup(builder) {
-      builder.onResolve({ filter: /^(?:@field\/)?cascade\/(?:image|io)$/ }, (args) => {
-        const source = sources[args.path.endsWith('/io') ? 'io' : 'image'];
-        return source ? { path: source } : undefined;
-      });
-    },
-  };
+  return [shim('image'), shim('io')];
 }
 
 function savedRegistration(moduleId: string, node: ProjectNode): DefinitionNodeRegistration {

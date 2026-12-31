@@ -154,7 +154,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
           await this.executeNode(node, runId, signal, {}, enqueue);
           cooked.add(node.id);
           // A fused tail's pixels came off the GPU: never let `reuse` serve them as a libvips cook.
-          if (!signal.aborted && !fused(node)) node.lastCook = this.cookKey(node);
+          if (!signal.aborted && !fused(node)) this.noteCook(node);
         }
       if (injection && !signal.aborted)
         enqueue(injection.nodeId, injection.inputName, injection.payload, {
@@ -304,7 +304,7 @@ export abstract class RuntimeGraphRun extends RuntimeGraphCook {
         const task = this.executeNode(node, runId, signal, {}, enqueue).then(
           () => {
             cooked.add(node.id);
-            if (!signal.aborted && !this.fusion.tails.has(node.id)) node.lastCook = this.cookKey(node);
+            if (!signal.aborted && !this.fusion.tails.has(node.id)) this.noteCook(node);
             done.add(node.id);
           },
           (error: unknown) => {
