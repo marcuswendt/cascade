@@ -11,7 +11,7 @@ Notable changes to Cascade. Newest first.
 - `render --final`, `render --prores` and `sweep --final` use a cached result again when every file behind it is known and unchanged. When anything is unknown (an installed font, a shell or Python call, an npm package, an entry stored by an older version) they compute it, store nothing and leave the stored result alone. Each `cascade.core.Cache` node a final computes is named once, with the reason. `--no-cache` still computes everything.
 - A cached result that comes out the same again is left in place instead of being replaced.
 - Runs with `--gpu-runs` keep their own cache entries, because their pixels can differ by a level or two.
-- An animation rendered again from cached results has the right picture in every frame. With a `cascade.core.Cache` node, each worker could repeat its first frame for all the frames after it.
+- An animation rendered again from cached results has the right picture in every frame. With a `cascade.core.Cache` node, each worker could repeat its first frame for all the frames after it. Previews had this up to 0.28.4, and finals up to 0.28.3 (seen in 0.27.0 and 0.28.3). A film made that way has to be rendered again; graphs without a Cache node gave the right frames in the same test.
 - A crash while a cache entry is being replaced no longer loses it.
 
 ## 0.28.4 — 2026-12-30
