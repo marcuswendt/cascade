@@ -95,10 +95,12 @@ export async function applyEdits(
   const outcome = await graph.applyAll(operations, { dryRun: options.dryRun === true });
   const added = outcome.results.flatMap((result) => (result.op === 'node.add' ? [(result.node as { module: string }).module] : []));
   if (added.some((module) => module.startsWith('project.'))) {
-    const { root } = ProjectRoot.forGraph(graph.file);
-    const modules = graph.document.nodes.map((node) => String(node.module ?? node.type ?? ''));
-    const { newNodeNotices } = await import('./closestNodes.js');
-    notices.push(...await newNodeNotices(root, { file: graph.file, modules }, added, () => graphFiles(root)).catch(() => []));
+    try {
+      const { root } = ProjectRoot.forGraph(graph.file);
+      const modules = graph.document.nodes.map((node) => String(node.module ?? node.type ?? ''));
+      const { newNodeNotices } = await import('./closestNodes.js');
+      notices.push(...await newNodeNotices(root, { file: graph.file, modules }, added, () => graphFiles(root)));
+    } catch { /* the edit is saved: a notice never fails it */ }
   }
   if (!options.json) {
     const { layoutLine } = await import('./layoutReport.js');

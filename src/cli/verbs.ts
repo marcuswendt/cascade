@@ -127,7 +127,7 @@ const editorVerb = { handler: 'editor', json: 'envelope', help: 'main', version:
 export const VERBS: readonly Verb[] = [
   // Projects and Studio
   { ...studio, name: 'new', usage: '<name>', summary: 'Create a Cascade project', json: 'studio' },
-  { ...studio, name: 'node', usage: '<Name> [project-directory]', summary: 'Create a deterministic custom node', json: 'envelope' },
+  { ...studio, name: 'node', usage: '<Name> [project-directory] [--why "<line>"]', summary: 'Create a deterministic custom node', json: 'envelope' },
   { ...studio, name: 'projects', usage: '[directory]', summary: 'Show or set the default projects directory', json: 'envelope' },
   { ...studio, name: 'serve', usage: 'start|stop|restart|status|logs|install [project] [options]', summary: 'Run Studio as a managed background service (cascade serve help)', json: 'keep', help: 'own', version: 'handler' },
 
@@ -628,7 +628,7 @@ export const VERBS: readonly Verb[] = [
     }],
   },
   { name: 'piece', usage: '<piece.ts> [v1] [--detail x,y]',
-    summary: 'One file of settings and a draw function: make or update its graph, cook, show one sheet, write out/v1',
+    summary: 'Last resort, for drawing code existing nodes cannot make: one file of settings and a draw function; make or update its graph, cook, show one sheet, write out/v1',
     section: 'run', handler: 'piece', json: 'envelope', help: 'own', version: 'handler' },
   {
     name: 'look', usage: '<graph-file> [--out <png>] [--frame N] [--cell px] [--max N]',

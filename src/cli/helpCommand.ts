@@ -233,7 +233,7 @@ export function formatNode({ module, source, definition, from }: NodeHelp): stri
   const origin = from ? ` (imported from ${from}, read-only)` : source === 'project' ? ' (project node)' : '';
   const lines = [`${module}${definition.label ? ` — ${definition.label}` : ''}${origin}`];
   if (definition.description) lines.push(definition.description);
-  if (definition.why) lines.push(`Why it exists: ${definition.why}`);
+  if (definition.why) lines.push(`Why it exists: ${definition.why.replace(/\s+/g, ' ').trim()}`);
   if (definition.category || definition.tags?.length) lines.push([definition.category && `Category: ${definition.category}.`, definition.tags?.length && `Tags: ${definition.tags.join(', ')}.`].filter(Boolean).join(' '));
   if (definition.replaces?.length) lines.push(`Replaces: ${definition.replaces.map((entry) => entry.module).join(', ')} (old graphs naming these still load, with a warning).`);
   lines.push('', `Runs on ${definition.runsOn}.${definition.capabilities?.length ? ` Capabilities: ${definition.capabilities.join(', ')}.` : ''}`);
