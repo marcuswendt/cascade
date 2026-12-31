@@ -2,6 +2,14 @@
 
 Notable changes to Cascade. Newest first.
 
+## 0.28.6 — 2026-12-31
+
+### Added
+
+- `cascade piece <piece.ts> [v1] [--detail x,y]`: a whole piece in one file. The file exports plain `settings` and a `draw` function, and `film = { seconds, fps }` for a film. The command writes the project node and an ordinary graph beside the file, cooks, and leaves one JPEG of at most 40 KB with a 1:1 detail crop. A version name also writes `out/v1.png` or `out/v1.mp4`; only the newest version can be written again. Values set in the graph win over the file. An error names the line in the piece file, also for a shader.
+- `cascade/piece`, the module the generated node imports. `draw` gets the canvas, the settings, the loop position, a seeded `random`, and `csv`, `image` and `shade` (a full-canvas WGSL picture).
+- `cascade edit <graph> [operations.json | -] --look <id>[,<id>]`: apply the batch, cook only the named nodes and put their images on one labelled JPEG of at most 40 KB. It prints at most 5 lines, and exits 1 when a named node fails. Without operations it only cooks and looks.
+
 ## 0.28.4 — 2026-12-30
 
 ### Changed

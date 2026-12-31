@@ -1,4 +1,9 @@
 {
+  "0.28.6": [
+    "`cascade piece` makes a whole piece from one file of settings and a draw function: it builds the graph, cooks it and shows one small sheet.",
+    "With a version name, `cascade piece` also writes the finished picture or film.",
+    "`cascade edit --look` changes a graph, cooks only the nodes you name and shows them on one small picture."
+  ],
   "0.28.4": [
     "The drawing libraries are fixed to exact versions, and text in an installed font gets the weight it asks for, so some text looks different from before.",
     "New films have the colours of their frames, and say so to the player.",

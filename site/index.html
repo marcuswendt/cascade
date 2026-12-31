@@ -635,6 +635,8 @@ cascade run &lt;graph&gt; --frames 1-48 --fps 24
 cascade run &lt;graph&gt; --gpu-runs  chain image nodes on the GPU
 cascade sweep &lt;graph&gt; &lt;node.prop&gt;=a,b,c  one sheet of variants
 cascade look &lt;graph&gt;          one sheet of every output
+cascade edit &lt;graph&gt; &lt;ops.json&gt; --look &lt;node&gt;  edit, then see that node
+cascade piece &lt;piece.ts&gt; v1   a whole piece from one file
 cascade cache ls &lt;graph&gt;      what is cached beside a graph
 cascade serve start           Studio as a background service
 cascade build &lt;graph&gt; --out &lt;new-directory&gt;

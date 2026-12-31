@@ -329,6 +329,8 @@ Split a node when it does two of load, generate, style, render and export, or wh
 
 Before writing one, check whether you need one. A parameter can hold an expression, so anything time-based is usually a parameter rather than a node. See [Animate a parameter](#animate-a-parameter). A node earns its place when it produces geometry or pixels, or when several parameters share a computation. The built-in library is listed in `NODE_REFERENCE.md`, generated from the definitions themselves; read that before searching for what a node does.
 
+For a piece that is one drawing, `cascade piece piece.ts` writes the node and the graph for you from one file of `settings` and a `draw` function; see the [CLI reference](CLI_REFERENCE.md). Edit that file, not the generated `nodes/<Name>/index.ts`.
+
 ### Where a node goes: project, commons, core
 
 - **Search first:** core, then commons, then your project (`cascade help node --search "<words>"`). A project that has not added commons still sees its matching nodes, marked NOT ADDED, with the command and the `cascade.json` key that add them.
