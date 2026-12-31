@@ -13,6 +13,8 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { clearCache, listCache } from '@/cli/locks/graphCache';
 import { runGraph } from '@/cli/runner';
+import { runCommand } from '@/cli/runCommand';
+import { runEditorCommand } from '@/cli/editorCommands';
 import { createImageCodec } from '@/cli/imageCodec';
 import { createNodeCacheStore, TRACKING_VERSION, untrackedIn } from '@/cli/nodeCacheStore';
 import { FileLog, recordReads } from '@/cli/nodeFiles';
@@ -21,6 +23,8 @@ const roots: string[] = [];
 beforeEach(() => {
   vi.stubEnv('CASCADE_CACHE_MIN_MS', '1000000000');
   vi.stubEnv('CASCADE_NO_CACHE', '');
+  vi.stubEnv('CASCADE_FINAL', '');
+  vi.stubEnv('CASCADE_GPU_RUNS', '');
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 });
@@ -478,3 +482,180 @@ console.log(JSON.stringify(seen));
     expect(fs.readFileSync(made.at((last!.value as { path: string }).path), 'utf8')).toBe((last!.value as { tag: string }).tag);
   }, 60_000);
 });
+
+describe('a final', () => {
+  /** Runs `made` as a final; what it said of its Cache nodes is in `said`. */
+  const final = async (made: Awaited<ReturnType<typeof project>>) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('CASCADE_FINAL', '1');
+    try {
+      const cooked = await made.run();
+      return { cooked, said: spy.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('Cache "')) };
+    } finally {
+      vi.stubEnv('CASCADE_FINAL', '');
+      spy.mockRestore();
+    }
+  };
+  const mode = (made: Awaited<ReturnType<typeof project>>, props: Record<string, unknown>) =>
+    made.graph([{ id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache', props }], chainOf('read', 'keep'));
+  /** The entry as it lies on disk: its folder and every byte of its two files. */
+  const onDisk = (made: Awaited<ReturnType<typeof project>>, node = 'keep') => {
+    const at = made.entry(node);
+    return [fs.statSync(at).ino, ...['manifest.json', 'value.json'].map((name) => fs.readFileSync(path.join(at, name), 'utf8'))];
+  };
+
+  it.each([['a Cache node', false], ['the automatic cache', true]] as const)('uses what is known and unchanged, %s', async (_, automatic) => {
+    const made = await project(readIt, { automatic });
+    const all = automatic ? ['read', 'pass'] : ['read'];
+    made.put('in.txt', 'one');
+    expect((await final(made)).cooked).toEqual(all);
+    expect(await final(made)).toEqual({ cooked: [], said: [] });
+    expect(await made.run()).toEqual([]);
+    made.put('in.txt', 'two');
+    const changed = await final(made);
+    expect(changed.cooked).toEqual(all);
+    if (!automatic) expect(changed.said).toEqual(['Cache "keep" cooked for this final: in.txt changed']);
+    expect((await final(made)).cooked).toEqual([]);
+  }, 60_000);
+
+  it.each([
+    ['installed font', {}, `const pen = new OffscreenCanvas(8, 8).getContext('2d'); pen.font = '8px Helvetica'; pen.fillText('a', 0, 8);`],
+    ['runStage', { helper: 'const runStage = async () => 1;\nexport const help = () => runStage();' }, 'out = await help();'],
+    ['the package @acme/tone', { imports: `import { warm } from '@acme/tone';` }, 'out = warm;'],
+    ['the shell capability', { capabilities: ['shell'] }, 'out = 1;'],
+  ])('cooks for an unknown and leaves the stored result alone: %s', async (reason, options, body) => {
+    for (const automatic of [false, true]) {
+      const made = await project(body, { ...options, automatic });
+      made.put('node_modules/@acme/tone/package.json', JSON.stringify({ name: '@acme/tone', version: '1.0.0', type: 'module', exports: './index.js' }));
+      made.put('node_modules/@acme/tone/index.js', 'export const warm = 2;\n');
+      const all = automatic ? ['read', 'pass'] : ['read'];
+      const keeps = () => fs.existsSync(`${made.file}.cache`) && fs.readdirSync(`${made.file}.cache`).some((name) => fs.readdirSync(path.join(`${made.file}.cache`, name)).length > 0);
+      const first = await final(made);
+      expect([first.cooked, keeps()]).toEqual([all, false]);
+      await made.run();
+      // Some of these are never kept by the automatic cache at all.
+      const before = keeps() ? onDisk(made, automatic ? 'pass' : 'keep') : null;
+      if (!automatic) expect(before).not.toBeNull();
+      const { cooked, said } = await final(made);
+      expect(cooked).toEqual(all);
+      if (before) expect(onDisk(made, automatic ? 'pass' : 'keep')).toEqual(before);
+      if (automatic) continue;
+      for (const lines of [first.said, said]) expect(lines).toEqual([expect.stringContaining(reason)]);
+      expect(await made.run()).toEqual([]);
+    }
+  }, 60_000);
+
+  it('cooks for an entry from before reads were recorded, and puts a known one in its place', async () => {
+    const made = await project(readIt);
+    made.put('in.txt', 'one');
+    await made.run();
+    const { tracking: _tracking, ...old } = made.manifest();
+    fs.writeFileSync(path.join(made.entry('keep'), 'manifest.json'), JSON.stringify(old));
+    const { cooked, said } = await final(made);
+    expect([cooked, said]).toEqual([['read'], [expect.stringContaining('another version of the file tracking')]]);
+    expect((await final(made)).cooked).toEqual([]);
+  }, 60_000);
+
+  it('CASCADE_NO_CACHE wins: it cooks, and touches nothing', async () => {
+    const made = await project(readIt);
+    made.put('in.txt', 'one');
+    await made.run();
+    const before = onDisk(made);
+    vi.stubEnv('CASCADE_NO_CACHE', '1');
+    expect((await final(made)).cooked).toEqual(['read']);
+    expect(onDisk(made)).toEqual(before);
+  }, 60_000);
+
+  it('a read-only Cache is used when known, else cooks and stores nothing; an ordinary run still stops', async () => {
+    const made = await project(readIt);
+    made.put('in.txt', 'one');
+    mode(made, { mode: 'read-only' });
+    const empty = await final(made);
+    expect([empty.cooked, empty.said]).toEqual([['read'], [expect.stringContaining('nothing is stored')]]);
+    expect(fs.existsSync(path.join(`${made.file}.cache`, 'keep'))).toBe(false);
+    mode(made, {});
+    await made.run();
+    mode(made, { mode: 'read-only' });
+    expect((await final(made)).cooked).toEqual([]);
+    const before = onDisk(made);
+    made.put('in.txt', 'two');
+    expect((await final(made)).cooked).toEqual(['read']);
+    expect(onDisk(made)).toEqual(before);
+    await expect(made.run()).rejects.toThrow('read-only');
+    const unknown = await project('out = Math.random();');
+    await unknown.run();
+    mode(unknown, { mode: 'read-only' });
+    const kept = onDisk(unknown);
+    expect((await final(unknown)).cooked).toEqual(['read']);
+    expect(onDisk(unknown)).toEqual(kept);
+  }, 60_000);
+});
+
+it('an entry that comes out the same is left in place, another one replaces it', async () => {
+  const made = await project(`out = fs.readFileSync(root + '/in.txt', 'utf8').length;`);
+  made.put('in.txt', 'one');
+  made.graph([{ id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache', props: { mode: 'rebuild' } }], chainOf('read', 'keep'));
+  const folder = () => fs.statSync(made.entry('keep')).ino;
+  expect(await made.run()).toEqual(['read']);
+  const first = folder();
+  expect(await made.run()).toEqual(['read']);
+  expect(folder()).toBe(first);
+  // The same value from another file is another record.
+  made.put('in.txt', 'two');
+  await made.run();
+  expect(folder()).not.toBe(first);
+  const second = folder();
+  fs.writeFileSync(path.join(made.entry('keep'), 'value.json'), '99');
+  await made.run();
+  expect([folder() === second, fs.readFileSync(path.join(made.entry('keep'), 'value.json'), 'utf8')]).toEqual([false, '3']);
+}, 60_000);
+
+it('--gpu-runs keeps its own entries, whose pixels may differ by a level', async () => {
+  const made = await project(readIt);
+  expect(await made.run()).toEqual(['read']);
+  vi.stubEnv('CASCADE_GPU_RUNS', '1');
+  expect(await made.run()).toEqual(['read']);
+  expect(await made.run()).toEqual([]);
+  vi.stubEnv('CASCADE_GPU_RUNS', '');
+  expect(await made.run()).toEqual([]);
+  expect(fs.readdirSync(path.join(`${made.file}.cache`, 'keep'))).toHaveLength(2);
+}, 60_000);
+
+it.each([
+  ['cook (run --node)', (file: string) => runCommand(['run', file, '--node', 'keep', '--json'])],
+  ['freeze', (file: string) => runEditorCommand(['freeze', file, 'keep', '--fields', 'text', '--output', 'value'])],
+])('%s records what the nodes read', async (_, act) => {
+  const made = await project(`out = { text: fs.readFileSync(root + '/in.txt', 'utf8') };`);
+  made.put('in.txt', 'one');
+  await act(made.file);
+  expect(made.manifest().reads).toEqual([expect.objectContaining({ ref: 'in.txt', kind: 'content' })]);
+  expect(untrackedIn(made.manifest())).toBeNull();
+}, 60_000);
+
+const built = path.resolve('dist/cli/index.js');
+it.skipIf(!fs.existsSync(built))('the built command line cooks again when a file a node opened changed, finals too', async () => {
+  const made = await project(readIt);
+  made.put('in.txt', 'one');
+  // A render needs a picture: `show` gives one, whatever `keep` holds.
+  made.put('shot.png', 'png');
+  made.put('nodes/Show/index.ts', `export const definition = { apiVersion: 1, runsOn: 'server', capabilities: [], inputs: { value: { kind: 'data', type: 'any', default: null } }, outputs: { image: { kind: 'data', type: 'image' } } };
+export async function execute(context) { context.outputs.image.set('shot.png'); }`);
+  made.graph(
+    [{ id: 'read', module: 'project.Read' }, { id: 'keep', module: 'cascade.core.Cache' }, { id: 'show', module: 'project.Show' }],
+    [...chainOf('read', 'keep'), [['keep', 0, 'value'], ['show', 0, 'value']]],
+  );
+  const cooked = async (...flags: string[]) => {
+    made.put('calls.log', '');
+    await promisify(execFile)(process.execPath, [built, ...flags], { cwd: made.root, env: { ...process.env, CASCADE_NO_CACHE: '', CASCADE_FINAL: '' } });
+    return fs.readFileSync(made.at('calls.log'), 'utf8').split('\n').filter(Boolean);
+  };
+  const run = ['run', made.file, '--json'];
+  expect(await cooked(...run)).toEqual(['read']);
+  expect(await cooked(...run)).toEqual([]);
+  made.put('in.txt', 'two');
+  expect(await cooked(...run)).toEqual(['read']);
+  const film = ['render', made.file, '--frames', '1', '--workers', '1', '--final'];
+  expect(await cooked(...film)).toEqual([]);
+  made.put('in.txt', 'three');
+  expect(await cooked(...film)).toEqual(['read']);
+}, 120_000);
