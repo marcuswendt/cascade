@@ -8,6 +8,8 @@
  * so any node, in any language, that writes one is listed and cleared the same way.
  * An entry whose cost is paid is `protected`: `clear` keeps it unless `--force`.
  */
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -30,6 +32,78 @@ export interface CacheEntry {
 /** `<graph>.cache`, beside the graph file. */
 export const cacheRoot = (graph: string): string => `${path.resolve(graph)}.cache`;
 
+// ---- replacing an entry while other processes read and write it ----
+//
+// A new entry is built in `<entry>.tmp-<pid>-<id>` and renamed in; the old one
+// steps aside to `<entry>.old` for that moment. Neither is an entry.
+
+const LEFTOVER = /(?:\.old|\.tmp-(\d+)(?:-[0-9a-f]+)?)+$/;
+const pause = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
+
+/** A folder of this process alone, beside the entry. */
+export const stagingFor = (directory: string): string => `${directory}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
+
+/** Puts back an old entry whose replacement was cut off. One that is only being replaced gets a moment to finish. */
+export async function restoreEntry(directory: string): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    if (existsSync(directory) || !existsSync(`${directory}.old`)) return;
+    await pause(5);
+  }
+  // Fails when another process got there first: then there is an entry.
+  await fs.rename(`${directory}.old`, directory).catch(() => {});
+}
+
+/** Moved away whole and then deleted, so no one finds it half gone or loses what is put in its place. */
+async function discard(directory: string): Promise<void> {
+  const away = stagingFor(directory);
+  try { await fs.rename(directory, away); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  await fs.rm(away, { recursive: true, force: true });
+}
+
+/** The old one first: alone it would be put back. */
+export async function removeEntry(directory: string): Promise<void> {
+  await discard(`${directory}.old`);
+  await discard(directory);
+}
+
+/** Puts a finished folder in the entry's place, again when another process fills that place first. */
+export async function placeEntry(staging: string, directory: string): Promise<void> {
+  const taken = (error: unknown) => ['ENOTEMPTY', 'EEXIST', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '');
+  for (let turn = 0; ; turn += 1) {
+    try { await fs.rename(staging, directory); break; } catch (error) { if (!taken(error) || turn >= 200) throw error; }
+    if (turn) await pause(Math.random() * 5);
+    await discard(`${directory}.old`);
+    await fs.rename(directory, `${directory}.old`).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT' && !taken(error)) throw error; });
+  }
+  await discard(`${directory}.old`);
+}
+
+/** The entries in a node's folder; an old one left alone is put back first. */
+export async function entryKeys(nodeDirectory: string): Promise<string[]> {
+  const names = await fs.readdir(nodeDirectory);
+  for (const name of names) if (name.endsWith('.old')) await restoreEntry(path.join(nodeDirectory, name.slice(0, -4)));
+  return [...new Set(names.map((name) => (name.endsWith('.old') ? name.slice(0, -4) : name)))]
+    .filter((name) => !LEFTOVER.test(name) && existsSync(path.join(nodeDirectory, name))).sort();
+}
+
+function alive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+
+/** Deletes what cut-off writes left beside the entries `cleared` names; never what a running process is still writing. */
+async function clearLeftovers(root: string, cleared: (node: string, key: string) => boolean): Promise<void> {
+  for (const node of await fs.readdir(root).catch(() => [] as string[])) {
+    for (const name of await fs.readdir(path.join(root, node)).catch(() => [] as string[])) {
+      const match = LEFTOVER.exec(name);
+      if (!match || !cleared(node, name.slice(0, match.index)) || (match[1] && alive(Number(match[1])))) continue;
+      await fs.rm(path.join(root, node, name), { recursive: true, force: true });
+    }
+  }
+}
+
 async function folderBytes(directory: string): Promise<number> {
   let total = 0;
   for (const item of await fs.readdir(directory, { withFileTypes: true })) {
@@ -49,13 +123,17 @@ export async function listCache(graph: string, node?: string): Promise<CacheEntr
     if (node && name !== node.replace(/[^a-zA-Z0-9_-]/g, '_')) continue;
     const nodeDirectory = path.join(root, name);
     if (!(await fs.stat(nodeDirectory)).isDirectory()) continue;
-    for (const key of (await fs.readdir(nodeDirectory)).sort()) {
+    for (const key of await entryKeys(nodeDirectory)) {
       const directory = path.join(nodeDirectory, key);
       let manifest: Record<string, any>;
-      try { manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8')); } catch { continue; }
+      let bytes: number;
+      try {
+        manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8'));
+        bytes = await folderBytes(directory);
+      } catch { continue; }
       if (manifest.format !== 'cascade.cache') continue;
       entries.push({
-        node: name, key, path: directory, bytes: await folderBytes(directory),
+        node: name, key, path: directory, bytes,
         kind: manifest.kind, engine: typeof manifest.engine === 'string' ? manifest.engine : undefined, created: manifest.created, size: manifest.size,
         input: manifest.input, cost: manifest.cost, parents: manifest.parents ?? [],
         protected: Boolean(manifest.protected),
@@ -91,8 +169,10 @@ export async function clearCache(graph: string, options: { node?: string; key?: 
   const kept: CacheEntry[] = [];
   for (const entry of targets) {
     if (entry.protected && !options.force) { kept.push(entry); continue; }
-    await fs.rm(entry.path, { recursive: true, force: true });
+    await removeEntry(entry.path);
     removed.push(entry);
   }
+  const gone = new Set(removed.map((entry) => `${entry.node}/${entry.key}`));
+  await clearLeftovers(cacheRoot(graph), (node, key) => gone.has(`${node}/${key}`));
   return { removed, kept };
 }

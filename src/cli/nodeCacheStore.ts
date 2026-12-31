@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto';
 import { projectRootOf } from '../../server/src/derivatives.js';
 import { digestHex } from '../../server/src/hash.js';
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -25,7 +25,7 @@ import type { RuntimeCacheHit, RuntimeCacheStore, RuntimeCacheWrite } from '../.
 import { noteCachedCopy, settleProjectImages } from './headlessIo.js';
 import { FileLog, fileStamp, listHash, look, moduleReads, recordReads, type ModuleReads, type SeenRead, type StoredRead, type Untracked } from './nodeFiles.js';
 import { cascadeVersion } from '../../server/src/stageCache.js';
-import { cacheRoot } from './locks/graphCache.js';
+import { cacheRoot, entryKeys, placeEntry, removeEntry, restoreEntry, stagingFor } from './locks/graphCache.js';
 
 /** Automatic entries per graph beyond which the least recently used are removed: 20 GB. */
 const AUTO_CACHE_LIMIT_BYTES = 20 * 1024 ** 3;
@@ -315,7 +315,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
   async function automaticEntries(): Promise<{ directory: string; bytes: number; used: number }[]> {
     const found: { directory: string; bytes: number; used: number }[] = [];
     for (const node of await fs.readdir(root).catch(() => [] as string[])) {
-      for (const key of await fs.readdir(path.join(root, node)).catch(() => [] as string[])) {
+      for (const key of await entryKeys(path.join(root, node)).catch(() => [] as string[])) {
         const directory = path.join(root, node, key);
         try {
           const manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8'));
@@ -336,9 +336,29 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     return value;
   }
 
-  /** Puts back an entry whose replacement was cut off between the two renames. */
-  async function restore(directory: string): Promise<void> {
-    if (!existsSync(directory) && existsSync(`${directory}.old`)) await fs.rename(`${directory}.old`, directory).catch(() => {});
+  /** Which folder is at the entry's path now: another one once the entry is replaced. */
+  const folderAt = (directory: string): Promise<string | null> => fs.stat(directory).then((stat) => `${stat.ino}:${stat.birthtimeMs}`, () => null);
+
+  /** The entry as its files say, or null when one is missing or a file behind it changed. */
+  async function readEntry(directory: string): Promise<RuntimeCacheHit | null> {
+    let manifest: Record<string, unknown>;
+    let value: unknown;
+    try {
+      manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8'));
+      value = JSON.parse(await fs.readFile(path.join(directory, 'value.json'), 'utf8'));
+    } catch {
+      return null;
+    }
+    const refs = new Set(((manifest.files as { ref: string }[] | undefined) ?? []).map((file) => file.ref));
+    // A file the value names but the entry does not hold (a transient intermediate, a path in the project)
+    // must still be the file it was.
+    for (const watched of (manifest.watch as { ref: string; hash: string }[] | undefined) ?? [])
+      if ((await hashFile(watched.ref)) !== watched.hash) return null;
+    // An entry whose copied file went missing is a miss, not a broken value.
+    for (const ref of refs) if (!(await fs.stat(path.join(directory, ref)).catch(() => null))) return null;
+    if (!(await log.holds(manifest))) return null;
+    const bytes = await bytesIn(directory).catch(() => null);
+    return bytes === null ? null : { value: attach(value, directory, refs), manifest, path: directory, bytes };
   }
 
   return {
@@ -356,7 +376,7 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
       let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
       for (const entry of entries) {
         if (total <= limit * 0.9) break;
-        await fs.rm(entry.directory, { recursive: true, force: true });
+        await removeEntry(entry.directory);
         total -= entry.bytes;
       }
       held = total;
@@ -366,36 +386,26 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
     async read(nodeId, key): Promise<RuntimeCacheHit | null> {
       const directory = entryDirectory(nodeId, key);
       log.forget(nodeId);
-      await restore(directory);
-      let manifest: Record<string, unknown>;
-      let value: unknown;
-      try {
-        manifest = JSON.parse(await fs.readFile(path.join(directory, 'manifest.json'), 'utf8'));
-        value = JSON.parse(await fs.readFile(path.join(directory, 'value.json'), 'utf8'));
-      } catch {
-        return null;
+      // Replaced while it was read: its files may be from two entries, so it is read again.
+      for (let turn = 0; turn < 20; turn += 1) {
+        await restoreEntry(directory);
+        const before = await folderAt(directory);
+        const hit = before && (await readEntry(directory));
+        if ((await folderAt(directory)) !== before) continue;
+        if (hit) log.hit(nodeId, hit.manifest);
+        return hit || null;
       }
-      const refs = new Set(((manifest.files as { ref: string }[] | undefined) ?? []).map((file) => file.ref));
-      // A file the value names but the entry does not hold (a transient intermediate, a path in the project)
-      // must still be the file it was.
-      for (const watched of (manifest.watch as { ref: string; hash: string }[] | undefined) ?? [])
-        if ((await hashFile(watched.ref)) !== watched.hash) return null;
-      // An entry whose copied file went missing is a miss, not a broken value.
-      for (const ref of refs) if (!(await fs.stat(path.join(directory, ref)).catch(() => null))) return null;
-      if (!(await log.holds(manifest))) return null;
-      log.hit(nodeId, manifest);
-      return { value: attach(value, directory, refs), manifest, path: directory, bytes: await bytesIn(directory) };
+      return null;
     },
     async write(nodeId, key, entry: RuntimeCacheWrite) {
       // Copied before the first await: a trusted value is shared with the next node, which may mutate it while this write runs behind.
       entry = { ...entry, value: plainCopy(entry.value) };
       const cooked = log.collect(nodeId, entry.cone ?? [], entry.manifest.engine !== 'auto');
       const directory = entryDirectory(nodeId, key);
-      const staging = `${directory}.tmp-${process.pid}`;
+      const staging = stagingFor(directory);
       // An image the run holds in memory is still being written behind: until it is a file the value
       // names nothing on disk, and the entry would keep a path to a transient `.cascade-cache` file.
       await settleProjectImages({ root: base });
-      await fs.rm(staging, { recursive: true, force: true });
       await fs.mkdir(path.join(staging, 'files'), { recursive: true });
       try {
         const files: { ref: string; from: string }[] = [];
@@ -420,21 +430,15 @@ export function createNodeCacheStore(graphFile: string, options: { limitBytes?: 
           protected: entry.protect,
         };
         await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2));
-        // The old entry steps aside until the new one is in place: a crash between leaves one of them (`restore`).
-        await restore(directory);
-        await fs.rm(`${directory}.old`, { recursive: true, force: true });
-        await fs.rename(directory, `${directory}.old`).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; });
-        await fs.rename(staging, directory);
-        await fs.rm(`${directory}.old`, { recursive: true, force: true });
+        const bytes = await bytesIn(staging);
+        // Complete before it is in place: from then on others read it, and may replace it.
+        if (entry.manifest.engine === 'auto') await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify({ ...manifest, bytes }, null, 2));
+        await placeEntry(staging, directory);
         for (const file of files) if (/\.png$/i.test(file.ref)) await noteCachedCopy(file.from, path.join(directory, file.ref));
         // The value handed on is the stored one, so a miss and a hit give downstream identical paths
         // (and a node that records where its input lives sees this entry as its parent either way).
         const stored = attach(value, directory, new Set(files.map((file) => file.ref)));
-        const bytes = await bytesIn(directory);
-        if (entry.manifest.engine === 'auto') {
-          await fs.writeFile(path.join(directory, 'manifest.json'), JSON.stringify({ ...manifest, bytes }, null, 2));
-          if (held !== undefined) held += bytes;
-        }
+        if (entry.manifest.engine === 'auto' && held !== undefined) held += bytes;
         return { path: directory, bytes, created, value: stored };
       } catch (error) {
         await fs.rm(staging, { recursive: true, force: true });

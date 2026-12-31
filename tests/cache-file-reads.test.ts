@@ -4,9 +4,14 @@
  * knows. What cannot be followed is named on the entry (`untracked`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import files from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { clearCache, listCache } from '@/cli/locks/graphCache';
 import { runGraph } from '@/cli/runner';
 import { createNodeCacheStore, untrackedIn } from '@/cli/nodeCacheStore';
 
@@ -255,4 +260,101 @@ describe('an entry being replaced', () => {
     expect((await store.read('n', 'k'))?.value).toBe(2);
     expect(fs.readdirSync(path.dirname(at))).toEqual(['k']);
   });
+
+  /** An entry whose value, file and manifest all say `tag`. */
+  const tagged = (made: { put(name: string, text: string): void }, tag: string, protect = false) => {
+    made.put(`${tag}.txt`, tag);
+    return { value: { tag, path: `${tag}.txt` }, protect, manifest: { format: 'cascade.cache', engine: 'auto', kind: tag } };
+  };
+  const DEAD = 2 ** 30;
+
+  it('is not listed or counted twice, and a lone old one is put back and listed', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const { path: at, bytes } = await store.write('n', 'k', tagged(made, 'one'));
+    for (const name of ['.old', `.tmp-${DEAD}`, `.tmp-${process.pid}-0a`]) fs.cpSync(at, at + name, { recursive: true });
+    expect((await listCache(made.file)).map((item) => item.key)).toEqual(['k']);
+    // Room for one entry and a half: counting a leftover would remove the entry.
+    await createNodeCacheStore(made.file, { limitBytes: bytes * 1.5 }).trim!();
+    expect(fs.existsSync(at)).toBe(true);
+    fs.rmSync(at, { recursive: true });
+    expect((await listCache(made.file)).map((item) => item.path)).toEqual([at]);
+    expect((await store.read('n', 'k'))?.value).toMatchObject({ tag: 'one' });
+  });
+
+  it('is replaced although another worker puts the old one back in between', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const { path: at } = await store.write('n', 'k', tagged(made, 'one'));
+    const rename = files.rename.bind(files);
+    let meddled = 0;
+    vi.spyOn(files, 'rename').mockImplementation(async (from, to) => {
+      await rename(from, to);
+      if (to === `${at}.old` && meddled++ < 3) await rename(to, from);
+    });
+    await store.write('n', 'k', tagged(made, 'two'));
+    expect(meddled).toBeGreaterThan(3);
+    expect(await store.read('n', 'k')).toMatchObject({ value: { tag: 'two' }, manifest: { kind: 'two' } });
+    expect(fs.readdirSync(path.dirname(at))).toEqual(['k']);
+  });
+
+  it('is read whole when it is replaced between two of its files', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const { path: at } = await store.write('n', 'k', tagged(made, 'one'));
+    const readFile = files.readFile.bind(files) as (...args: unknown[]) => Promise<any>;
+    let replaced = false;
+    vi.spyOn(files, 'readFile').mockImplementation((async (...args: unknown[]) => {
+      const text = await readFile(...args);
+      if (!replaced && args[0] === path.join(at, 'manifest.json')) {
+        replaced = true;
+        await createNodeCacheStore(made.file).write('n', 'k', tagged(made, 'two'));
+      }
+      return text;
+    }) as typeof files.readFile);
+    expect(await store.read('n', 'k')).toMatchObject({ value: { tag: 'two' }, manifest: { kind: 'two' } });
+  });
+
+  it('takes its leftovers with it when cleared, unless protected or still being written', async () => {
+    const made = await project(readIt);
+    const store = createNodeCacheStore(made.file);
+    const { path: open } = await store.write('n', 'open', tagged(made, 'one'));
+    const { path: paid } = await store.write('n', 'paid', tagged(made, 'two', true));
+    for (const at of [open, paid]) for (const name of ['.old', `.tmp-${DEAD}`, `.tmp-${process.pid}-0a`]) fs.cpSync(at, at + name, { recursive: true });
+    const result = await clearCache(made.file);
+    expect([result.removed, result.kept].map((list) => list.map((item) => item.key))).toEqual([['open'], ['paid']]);
+    expect(fs.readdirSync(path.dirname(open)).sort()).toEqual([`open.tmp-${process.pid}-0a`, 'paid', 'paid.old', `paid.tmp-${DEAD}`, `paid.tmp-${process.pid}-0a`].sort());
+  });
+
+  it('stays whole while two processes write and read it at once', async () => {
+    const made = await project(readIt);
+    made.put('worker.mts', `
+import path from 'node:path';
+import { createNodeCacheStore } from ${JSON.stringify(pathToFileURL(path.resolve('src/cli/nodeCacheStore.ts')).href)};
+const [file, name] = process.argv.slice(2);
+const store = createNodeCacheStore(file);
+const seen = { hits: 0, misses: 0, mixed: [] };
+for (let turn = 0; turn < 150; turn += 1) {
+  const tag = name + (turn % 2);
+  await store.write('n', 'k', { value: { tag, path: tag + '.txt' }, protect: false, manifest: { format: 'cascade.cache', engine: 'auto', kind: tag } });
+  for (let again = 0; again < 3; again += 1) {
+    const hit = await store.read('n', 'k');
+    if (!hit) { seen.misses += 1; continue; }
+    seen.hits += 1;
+    const tags = [hit.value.tag, path.basename(hit.value.path), hit.manifest.kind, hit.manifest.files[0].from];
+    if (tags[1] !== '0-' + tags[0] + '.txt' || tags[2] !== tags[0] || tags[3] !== tags[0] + '.txt') seen.mixed.push(tags);
+  }
+}
+console.log(JSON.stringify(seen));
+`);
+    for (const tag of ['a0', 'a1', 'b0', 'b1']) made.put(`${tag}.txt`, tag);
+    const work = (name: string) => promisify(execFile)(process.execPath, ['--import', 'tsx', made.at('worker.mts'), made.file, name]).then(({ stdout }) => JSON.parse(stdout));
+    for (const seen of await Promise.all([work('a'), work('b')])) {
+      expect(seen.mixed).toEqual([]);
+      expect(seen.hits).toBeGreaterThan(0);
+    }
+    expect(fs.readdirSync(path.join(`${made.file}.cache`, 'n'))).toEqual(['k']);
+    const last = await createNodeCacheStore(made.file).read('n', 'k');
+    expect(fs.readFileSync(made.at((last!.value as { path: string }).path), 'utf8')).toBe((last!.value as { tag: string }).tag);
+  }, 60_000);
 });
