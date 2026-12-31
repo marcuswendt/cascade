@@ -219,7 +219,7 @@ const LIMIT = 750;
 // 31 Dec 2026: 146,376 for `cascade piece` (one file of settings and a draw function) and `cascade edit --look` (measured).
 // 31 Dec 2026: 146,487 for notices: what a node says of its result, kept with it and told again from the cache (measured).
 // 31 Dec 2026: 146,535 for the command line showing notices: once per command, in the JSON, and from render workers (measured).
-// 31 Dec 2026: 146,609 for Studio keeping what a node says with the outputs it said it of, loops included (measured).
+// 31 Dec 2026: 146,609 for Studio keeping what a node says beside the outputs it is about, loops included (measured).
 const SOURCE_LINES_CEILING = 146_609;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
