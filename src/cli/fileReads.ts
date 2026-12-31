@@ -152,7 +152,7 @@ function recordingFs(owner: ModuleReads): Fs {
 }
 
 const owners = new Map<string, Fs>();
-(globalThis as Fs)[HOOK] = (id: string): Fs => owners.get(id) ?? owners.get(id.split('?')[0]!) ?? nodeFs;
+(globalThis as Record<symbol, unknown>)[HOOK] = (id: string): Fs => owners.get(id) ?? owners.get(id.split('?')[0]!) ?? nodeFs;
 
 /** Puts the recording copy in place of `node:fs` in a node's bundle; the bundle finds its own by its address. */
 export function fsRecorder(): Plugin {
