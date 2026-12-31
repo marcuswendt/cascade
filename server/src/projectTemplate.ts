@@ -93,9 +93,30 @@ export function createProject(projectsRoot: string, name: string): string {
 
 Read \`node_modules/cascade/AGENTS.md\` for the framework itself. What follows is what an agent working in *this* project needs.
 
-## Read this first
+## Use what exists first
 
-\`node_modules/cascade/doc/NODE_REFERENCE.md\` — every built-in node with its inputs, props and outputs, generated from the definitions themselves. Read it before creating a wrapper for an existing node. Time-based parameter changes usually need an expression or channel.
+1. Is there a node for this? Use it.
+2. Can existing nodes be combined to do it?
+3. Can a setting or an expression on an existing node do it?
+4. Would one new option on an existing node do it?
+5. Write one small new node, taking and giving the shared data types (\`geometry\`, \`image\`, \`scene\`, \`camera\`).
+6. Very specific drawing code: one packed node, its description marked "to break up". \`npx --no-install cascade piece piece.ts\` writes one; it is the last resort.
+
+**Before building, list in a few lines what you will reuse and what is missing.**
+
+**Search by what you want, in plain words:** \`npx --no-install cascade help node --search "scatter dots over a shape"\` (MCP \`node_help\` with \`search\`). It ranks nodes by how well they match, over the built-in nodes, this project's own and Cascade Commons, the shared library (3D print files, upscaling, contact sheets, video, plotting and more). Commons nodes this project has not added are listed as NOT ADDED, with the command and the \`cascade.json\` key that add them: add one rather than writing your own version. \`node_modules/cascade/doc/NODE_REFERENCE.md\` has every built-in node's inputs, props and outputs.
+
+**A new node says why:** \`npx --no-install cascade node <Name> --why "<why existing nodes do not do>"\` writes \`why: '<one line>'\` into its definition; a piece file takes \`export const why = '...'\`.
+
+### Recipes from existing nodes
+
+Built-in nodes only, each cooked and looked at (names without \`cascade.\`). The first three use a \`core.Camera\` with \`projection: orthographic\` into Render, whose \`size\` matches the camera's \`resolution\`.
+
+- **Dots over a shape:** \`geo.Circle\` (the shape) → \`geo.Scatter\` → \`geo.Attribute\` → \`geo.CopyToPoints\` target; \`geo.Circle\` (the dot) → \`geo.PolyExtrude\` → its source; then \`geo.Attribute\` → \`scene.Scene\` → \`geo.Render\`. Both circles \`type: poly\`. First Attribute sizes the dots: \`pscale\`, \`setBy: expression\`, \`0.03 + 0.1 * (1 - hypot(@P.x, @P.y) / 4)\`. PolyExtrude \`distance: 0.05\`, because Render fills solids and only outlines flat shapes. Second Attribute colours them after the copy: \`Cd\`, \`attributeClass: primitive\`, \`attributeType: vector4\`.
+- **Displaced lines:** \`geo.Grid\` → \`geo.Delete\` → \`geo.CopyToPoints\` target; \`geo.Rectangle\` → its source; then \`geo.Resample\` → \`geo.Mountain\` → \`scene.Scene\` → \`geo.Render\`. Rectangle \`size: [10, 0]\` is the line. Grid \`plane: xy\`, \`rows: 60\`, \`columns: 2\`; Delete points \`0-119:2\` with \`keepPoints\` leaves one point per line. Resample \`length: 0.04\`; Mountain \`along: direction\`, \`elementSize: [2.5, 1.6, 1]\`.
+- **Particle flow:** \`core.Time\` → \`pop.Simulate\` frame; \`geo.Circle\` → its geometry; Simulate \`trails\` → \`scene.Scene\` → \`geo.Render\`. \`birth_area: [-100, -100, 100, 100]\`, \`noise_amplitude: 40\`, \`noise_frequency: 0.012\`, \`airresist: 1.2\`, \`trail_length: 90\`, \`birth_hue\` for colour; pin Time's \`frame\` (120) for a still. Camera \`orthowidth: 200\`.
+- **Lit 3D form:** \`geo.Sphere\` → \`geo.Mountain\` → \`geo.Normal\` → \`geo.Material\` → \`scene.Scene\` → \`geo.Render\`, with two \`scene.Light\` (\`distant\`, and \`ambient\` at 0.18) into the same Scene. Sphere 96 × 192; Material \`setColor: true\`, \`roughness: 0.35\`; wire Material into the camera's \`frame\` to fit the picture; Render \`groundShadow: 0.35\`.
+- **Finished poster:** \`image.Ramp\` + \`image.Text\` → \`image.Composite\` (\`normal\`) + \`image.Noise\` → \`image.Composite\` (\`soft-light\`, \`opacity: 0.35\`). Noise \`scale: 0.9\`, \`iterations: 2\` reads as grain. Set the same \`resolution\` on Ramp, Text and Noise. Any Render above can replace the Ramp.
 
 ## Common commands
 
@@ -157,9 +178,7 @@ Clean graph design is clean code design:
 
 Split a node when it does two of load, generate, style, render and export, or when its \`execute\` grows past about 150 lines.
 
-## Before writing a node, check whether you need one
-
-**Search first, by what the node should do:** \`npx --no-install cascade help node --search "stl"\` (MCP \`node_help\` with \`search\`). Use one or two words; every word must match. It covers the built-in nodes, this project's own and Cascade Commons, the shared library (3D print files, upscaling, contact sheets, video, plotting and more). Commons nodes this project has not added are listed as NOT ADDED, with the command and the \`cascade.json\` key that add them: add one rather than writing your own version.
+## Expressions before a node
 
 **Parameters can hold expressions**, and this is usually the answer to anything time-based. The variables are Houdini's:
 

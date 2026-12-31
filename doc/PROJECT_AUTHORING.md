@@ -327,13 +327,35 @@ Split a node when it does two of load, generate, style, render and export, or wh
 
 ## Add a custom node
 
-Before writing one, check whether you need one. A parameter can hold an expression, so anything time-based is usually a parameter rather than a node. See [Animate a parameter](#animate-a-parameter). A node earns its place when it produces geometry or pixels, or when several parameters share a computation. The built-in library is listed in `NODE_REFERENCE.md`, generated from the definitions themselves; read that before searching for what a node does.
+Use what exists first, in this order:
 
-For a piece that is one drawing, `cascade piece piece.ts` writes the node and the graph for you from one file of `settings` and a `draw` function; see the [CLI reference](CLI_REFERENCE.md). Edit that file, not the generated `nodes/<Name>/index.ts`.
+1. Is there a node for this? Use it.
+2. Can existing nodes be combined to do it?
+3. Can a setting or an expression on an existing node do it?
+4. Would one new option on an existing node do it?
+5. Write one small new node, taking and giving the shared data types (`geometry`, `image`, `scene`, `camera`).
+6. Very specific drawing code: one packed node, its description marked "to break up". `cascade piece` writes one; it is the last resort.
+
+**Before building, list in a few lines what you will reuse and what is missing.**
+
+- **Search in plain words:** `cascade help node --search "scatter dots over a shape"` ranks core, commons and project nodes by how well they match. `NODE_REFERENCE.md` has every built-in node's ports.
+- **Expressions (step 3):** anything time-based is usually a parameter, not a node. See [Animate a parameter](#animate-a-parameter).
+- **Say why (steps 5 and 6):** a definition takes an optional `why: '<one line on why existing nodes do not do>'`. `cascade node <Name> --why "<line>"` writes it; a piece file takes `export const why = '...'`.
+- **`cascade piece piece.ts` (step 6)** writes one node and its graph from a file of `settings` and a `draw` function ([CLI reference](CLI_REFERENCE.md)). Edit that file, not the generated `nodes/<Name>/index.ts`.
+
+### Recipes from existing nodes
+
+Built-in nodes only, each cooked and looked at (names without `cascade.`). The first three use a `core.Camera` with `projection: orthographic` into Render, whose `size` matches the camera's `resolution`.
+
+- **Dots over a shape:** `geo.Circle` (the shape) → `geo.Scatter` → `geo.Attribute` → `geo.CopyToPoints` target; `geo.Circle` (the dot) → `geo.PolyExtrude` → its source; then `geo.Attribute` → `scene.Scene` → `geo.Render`. Both circles `type: poly`. First Attribute sizes the dots: `pscale`, `setBy: expression`, `0.03 + 0.1 * (1 - hypot(@P.x, @P.y) / 4)`. PolyExtrude `distance: 0.05`, because Render fills solids and only outlines flat shapes. Second Attribute colours them after the copy: `Cd`, `attributeClass: primitive`, `attributeType: vector4`.
+- **Displaced lines:** `geo.Grid` → `geo.Delete` → `geo.CopyToPoints` target; `geo.Rectangle` → its source; then `geo.Resample` → `geo.Mountain` → `scene.Scene` → `geo.Render`. Rectangle `size: [10, 0]` is the line. Grid `plane: xy`, `rows: 60`, `columns: 2`; Delete points `0-119:2` with `keepPoints` leaves one point per line. Resample `length: 0.04`; Mountain `along: direction`, `elementSize: [2.5, 1.6, 1]`.
+- **Particle flow:** `core.Time` → `pop.Simulate` frame; `geo.Circle` → its geometry; Simulate `trails` → `scene.Scene` → `geo.Render`. `birth_area: [-100, -100, 100, 100]`, `noise_amplitude: 40`, `noise_frequency: 0.012`, `airresist: 1.2`, `trail_length: 90`, `birth_hue` for colour; pin Time's `frame` (120) for a still. Camera `orthowidth: 200`.
+- **Lit 3D form:** `geo.Sphere` → `geo.Mountain` → `geo.Normal` → `geo.Material` → `scene.Scene` → `geo.Render`, with two `scene.Light` (`distant`, and `ambient` at 0.18) into the same Scene. Sphere 96 × 192; Material `setColor: true`, `roughness: 0.35`; wire Material into the camera's `frame` to fit the picture; Render `groundShadow: 0.35`.
+- **Finished poster:** `image.Ramp` + `image.Text` → `image.Composite` (`normal`) + `image.Noise` → `image.Composite` (`soft-light`, `opacity: 0.35`). Noise `scale: 0.9`, `iterations: 2` reads as grain. Set the same `resolution` on Ramp, Text and Noise. Any Render above can replace the Ramp.
 
 ### Where a node goes: project, commons, core
 
-- **Search first:** core, then commons, then your project (`cascade help node --search "<words>"`). A project that has not added commons still sees its matching nodes, marked NOT ADDED, with the command and the `cascade.json` key that add them.
+- **Search covers all three.** A project that has not added commons still sees its matching nodes, marked NOT ADDED, with the command and the `cascade.json` key that add them.
 - **Project (default).** A new node goes in your project's `nodes/<Name>/`. Anything used once lives there: client, pitch and one-off nodes, the project's look and data shapes. The project imports commons' nodes (`"nodes": { "from": ["../commons"] }`, below) so it can use what is already there.
 - **Commons (earned).** Only an operation two or more projects use, with a general name (no client or project prefix), full metadata (see "Describe the node"), an example graph and a golden, and no project defaults. Promote by moving the node, not copying it, and leave a node map (`aliases` in `cascade.json`, see "Rename or fold a node"). Commons is an essential library of high quality, not a dump for every project's nodes. The full bar is in the commons repo's `AGENTS.md`, "What belongs in commons".
 - **Core (essential).** Only fundamental datatypes and operations nearly every graph needs; never project, client or look-specific code. Core stays lean.

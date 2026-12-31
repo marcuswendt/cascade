@@ -51,8 +51,21 @@ describe('project templates', () => {
     const agentGuide = fs.readFileSync(path.join(directory, 'AGENTS.md'), 'utf8');
     expect(agentGuide).toContain('--host KURO --port 3030');
     expect(agentGuide).toContain('Do not start another Cascade process on an occupied port');
-    expect(agentGuide).toContain('cascade help node --search "stl"');
+    expect(agentGuide).toContain('cascade help node --search "scatter dots over a shape"');
+    expect(agentGuide.indexOf('Is there a node for this? Use it.')).toBeLessThan(agentGuide.indexOf('cascade piece'));
+    expect(agentGuide).toContain('list in a few lines what you will reuse and what is missing');
     expect(agentGuide).toContain('Cascade Commons');
+  });
+
+  it('names only built-in nodes in the recipes', () => {
+    const reference = fs.readFileSync('doc/NODE_REFERENCE.md', 'utf8');
+    const guide = fs.readFileSync(path.join(createProject(projectsRoot(), 'recipes'), 'AGENTS.md'), 'utf8');
+    for (const text of [guide, fs.readFileSync('doc/PROJECT_AUTHORING.md', 'utf8')]) {
+      const recipes = text.split('### Recipes from existing nodes')[1]!.split(/\n##/)[0]!;
+      const names = [...recipes.matchAll(/`((?:core|geo|image|pop|scene)\.[A-Z]\w*)`/g)].map((match) => match[1]!);
+      expect(names.length).toBeGreaterThan(20);
+      expect(names.filter((name) => !reference.includes(`### \`cascade.${name}\``))).toEqual([]);
+    }
   });
 
   it('rejects path traversal and invalid project names', () => {

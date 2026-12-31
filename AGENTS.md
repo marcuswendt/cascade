@@ -100,9 +100,21 @@ Project panels are trusted Studio extensions, not graph/runtime modules. Put the
 
 ## Where a node goes: project, commons, core
 
+Use what exists first, in this order:
+
+1. Is there a node for this? Use it.
+2. Can existing nodes be combined to do it?
+3. Can a setting or an expression on an existing node do it?
+4. Would one new option on an existing node do it?
+5. Write one small new node, taking and giving the shared data types (`geometry`, `image`, `scene`, `camera`).
+6. Very specific drawing code: one packed node, its description marked "to break up". `cascade piece` writes one; it is the last resort.
+
+**Before building, list in a few lines what you will reuse and what is missing.**
+
+Search in plain words (`cascade help node --search "scatter dots over a shape"`): it ranks core, commons and project nodes by how well they match. `cascade node <Name> --why "<line>"` records why existing nodes do not do, as the definition's optional `why`. Recipes from built-in nodes: `doc/PROJECT_AUTHORING.md`, "Recipes from existing nodes".
+
 Marcus, 21 Dec 2026: "Anything that is only used once should live in the project by default. If it's shared by several projects it can live in commons. If it's basically required by almost every project or is incredibly fundamental, it should live in Cascade Core."
 
-- **Search first:** core, then commons, then the project (`cascade help node --search "<words>"`). Reuse or extend before writing.
 - **Project (default).** Every new node starts in `<project>/nodes/<Name>/`: client, pitch and one-off nodes, a project's look and data shapes. The project imports commons' nodes with `cascade.json` `"nodes": {"from": ["../commons"]}` (not `"libraries"`): searched after its own `nodes/` (local wins), read-only, named `project.<name>` like local nodes, so a move changes no graph.
 - **Commons (earned).** Only an operation two or more projects use. The bar: a general name with no client or project prefix; full metadata (description, category, tags, every prop and input described); an example graph and a golden; no project defaults. Promote by moving, never copying, and leave a node map (`aliases` in `cascade.json`) so old graphs still load. Commons is a high-quality standard library, never a dump for one-off nodes. Full text: the commons repo's `AGENTS.md`, "What belongs in commons".
 - **Core (essential).** Only fundamental datatypes and operations nearly every graph needs. Never project, client or look-specific code, and core never names a project (hide a node by `category: 'project'`, not by its name). Keep it lean.

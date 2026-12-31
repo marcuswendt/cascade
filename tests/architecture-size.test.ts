@@ -217,8 +217,9 @@ const LIMIT = 750;
 // 31 Dec 2026: 145,400 for naming every input a cached result cannot be checked against (measured).
 // 31 Dec 2026: 145,513 for finals that reuse a result whose files are all known, and say why when they cook (measured).
 // 31 Dec 2026: 146,376 for `cascade piece` (one file of settings and a draw function) and `cascade edit --look` (measured).
+// 31 Dec 2026: 146,395 for the reuse order and five recipes in the guide every new project gets (measured).
 // 31 Dec 2026: 146,614 for ranked node search, and the closest existing nodes shown with a new one (`why` in its definition) (measured).
-const SOURCE_LINES_CEILING = 146_614;
+const SOURCE_LINES_CEILING = 146_633;
 
 /** Over the limit on main on 2026-11-06 (19 files). */
 const KNOWN_LARGE_FILES = [
