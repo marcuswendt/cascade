@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Fixed
+
+- `cascade.video.Frame` gives the last frame of a clip, and `cascade.video.Frames` a time inside the last frame or past the end. ffmpeg found no frame there, wrote no file and reported no error, so the next node failed with ENOENT. Every other picture is unchanged.
+
 ## 0.28.8 — 2026-12-31
 
 ### Changed

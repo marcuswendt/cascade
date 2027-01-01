@@ -17,11 +17,10 @@ import {
   type MediaContext,
   type Track,
 } from "../media.js";
-import { realise } from "../video/fuse.js";
+import { AUDIO_PREP, realise } from "../video/fuse.js";
 
 const who = (name: string): string => `cascade.audio.${name}`;
 const sec = (value: number): string => (Math.round(value * 1000) / 1000).toFixed(3);
-const STEREO = "aresample=48000,aformat=channel_layouts=stereo";
 /** Lossless between nodes, deterministic, no metadata. */
 const WAV = ["-vn", "-map_metadata", "-1", "-c:a", "pcm_s16le", "-ar", "48000", "-fflags", "+bitexact", "-flags:a", "+bitexact"] as const;
 
@@ -53,7 +52,7 @@ export async function executeSource(context: NodeExecutionContext<typeof sourceD
     ({ out } = await materialise(media, {
       who: who("Source"), name: props.source, ext: "wav", dir: AUDIO_CACHE,
       parts: [props.source, props.frequency, props.duration, props.gain], sources: [],
-      build: (target) => ["-f", "lavfi", "-i", generator, "-af", `${STEREO}${gain}`, "-t", sec(props.duration), ...WAV, target],
+      build: (target) => ["-f", "lavfi", "-i", generator, "-af", `${AUDIO_PREP}${gain}`, "-t", sec(props.duration), ...WAV, target],
     }));
   } else {
     const file = props.file.trim();
@@ -65,7 +64,7 @@ export async function executeSource(context: NodeExecutionContext<typeof sourceD
     ({ out } = await materialise(media, {
       who: who("Source"), name: `source-${safe(file.split("/").pop() ?? "audio")}`, ext: "wav", dir: AUDIO_CACHE,
       parts: [props.start, props.end, props.gain], sources: [file],
-      build: (target) => ["-i", file, "-af", `${cut}${STEREO}${gain}`, ...WAV, target],
+      build: (target) => ["-i", file, "-af", `${cut}${AUDIO_PREP}${gain}`, ...WAV, target],
     }));
   }
   const track = await describeTrack(media, "Source", out);
@@ -82,7 +81,7 @@ export async function executeMix(context: NodeExecutionContext<typeof mixDefinit
   const delays = numberList("Mix", "delays", props.delays);
   const prep = tracks.map((_, index) => {
     const delay = Math.round((delays[index] ?? 0) * 1000);
-    const parts = [STEREO, ...(gains[index] ? [`volume=${gains[index]}dB`] : []), ...(delay > 0 ? [`adelay=${delay}|${delay}`] : [])];
+    const parts = [AUDIO_PREP, ...(gains[index] ? [`volume=${gains[index]}dB`] : []), ...(delay > 0 ? [`adelay=${delay}|${delay}`] : [])];
     return `[${index}:a]${parts.join(",")}[a${index}]`;
   });
   const graph = `${prep.join(";")};${tracks.map((_, index) => `[a${index}]`).join("")}amix=inputs=${tracks.length}:duration=${props.length === "first" ? "first" : "longest"}:normalize=0[m]`;
@@ -175,9 +174,9 @@ export async function executeMux(context: NodeExecutionContext<typeof muxDefinit
   const clip = await realise(media, who("Mux"), wired);
   const track = asTrack(context.inputs.track, who("Mux"));
   const delay = Math.round(props.offset * 1000);
-  const bed = `[1:a]${STEREO}${delay > 0 ? `,adelay=${delay}|${delay}` : ""},apad[t]`;
+  const bed = `[1:a]${AUDIO_PREP}${delay > 0 ? `,adelay=${delay}|${delay}` : ""},apad[t]`;
   const keep = props.keepOriginal && clip.hasAudio;
-  const graph = keep ? `${bed};[0:a]${STEREO}[o];[o][t]amix=inputs=2:duration=first:normalize=0[a]` : bed;
+  const graph = keep ? `${bed};[0:a]${AUDIO_PREP}[o];[o][t]amix=inputs=2:duration=first:normalize=0[a]` : bed;
   const { out } = await materialise(media, {
     who: who("Mux"), name: "mux", ext: "mp4", dir: VIDEO_CACHE,
     parts: [keep, props.offset, clip.duration], sources: [clip.path, track.path],
