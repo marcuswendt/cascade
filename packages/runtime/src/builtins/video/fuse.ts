@@ -22,7 +22,7 @@ import {
  */
 
 /** The audio every join normalises to. */
-const AUDIO_PREP = "aresample=48000,aformat=channel_layouts=stereo";
+export const AUDIO_PREP = "aresample=48000,aformat=channel_layouts=stereo";
 
 /** Intermediate encode arguments for a clip that has (or has not) audio kept. */
 export function tail(withAudio: boolean): string[] {

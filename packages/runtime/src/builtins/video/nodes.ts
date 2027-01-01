@@ -49,15 +49,15 @@ const SEEK_PARALLEL = 4;
 
 const who = (name: string): string => `cascade.video.${name}`;
 
-/** The `-vf` and `-af` for cutting a range out of a clip: frame-exact for frames, by time otherwise. */
-function cutFilters(clip: Clip, start: number, end: number, unit: "seconds" | "frames"): { v: string; a: string } {
+/** The `-vf` and `-af` for cutting a range out of a clip (frame-exact for frames, by time otherwise), and the range in seconds. */
+function cutFilters(clip: Clip, start: number, end: number, unit: "seconds" | "frames"): { v: string; a: string; startSeconds: number; endSeconds: number } {
   const startSeconds = unit === "frames" ? start / clip.fps : start;
   const endSeconds = unit === "frames" ? end / clip.fps : end;
   const v = unit === "frames"
     ? `trim=start_frame=${Math.round(start)}${end > 0 ? `:end_frame=${Math.round(end)}` : ""},setpts=PTS-STARTPTS`
     : `trim=start=${sec(start)}${end > 0 ? `:end=${sec(end)}` : ""},setpts=PTS-STARTPTS`;
   const a = `atrim=start=${sec(startSeconds)}${end > 0 ? `:end=${sec(endSeconds)}` : ""},asetpts=PTS-STARTPTS`;
-  return { v, a };
+  return { v, a, startSeconds, endSeconds };
 }
 
 function checkRange(name: string, clip: Clip, startSeconds: number, endSeconds: number): void {
@@ -110,6 +110,23 @@ async function extractFrames(media: MediaContext, clip: Clip): Promise<string[]>
   return paths(written);
 }
 
+/**
+ * One frame as a PNG in the cache. ffmpeg keeps the first frame that starts at or after the seek time, so inside
+ * the last frame it finds none, exits 0 and writes nothing: then decode to the end from ever further back, keeping the last.
+ */
+async function still(media: MediaContext, name: string, clip: Clip, seconds: number, file: string, parts: readonly unknown[]): Promise<string> {
+  const { out } = await materialise(media, {
+    who: who(name), name: file, ext: "png", dir: VIDEO_CACHE, parts, sources: [clip.path],
+    build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
+  });
+  for (let back = 1, from = seconds; !await media.capabilities.files.stat(out, { signal: media.signal }); back *= 4) {
+    if (from <= 0) throw new Error(`${who(name)}: ffmpeg found no frame in ${clip.path} at ${sec(seconds)} s or before it.`);
+    from = Math.max(0, seconds - back);
+    await runFfmpeg(media, who(name), ["-ss", sec(from), "-i", clip.path, "-fps_mode", "passthrough", "-update", "1", out], out);
+  }
+  return out;
+}
+
 export async function executeFrame(context: NodeExecutionContext<typeof frameDefinition>): Promise<void> {
   const { props } = context;
   const media = context as unknown as MediaContext;
@@ -119,13 +136,8 @@ export async function executeFrame(context: NodeExecutionContext<typeof frameDef
   const clip = wired ? await realise(media, who("Frame"), asClip(wired, who("Frame"))) :await describeClip(media, who("Frame"), file);
   const index = props.time >= 0 ? Math.floor(props.time * clip.fps + 1e-6) : props.index;
   const clamped = Math.max(0, Math.min(Math.max(clip.frames - 1, 0), index));
-  // Seek to the middle of the frame so rounding never lands on its neighbour.
-  const at = (clamped + 0.5) / clip.fps;
-  const { out } = await materialise(media, {
-    who: who("Frame"), name: `frame-${safe(clip.path.split("/").pop() ?? "clip")}-${clamped}`, ext: "png", dir: VIDEO_CACHE,
-    parts: [clamped], sources: [clip.path],
-    build: (target) => ["-ss", sec(at), "-i", clip.path, "-frames:v", "1", target],
-  });
+  // Half a frame in, which gives the frame after `clamped` (see `still`), and the last one at the end.
+  const out = await still(media, "Frame", clip, (clamped + 0.5) / clip.fps, `frame-${safe(clip.path.split("/").pop() ?? "clip")}-${clamped}`, [clamped]);
   context.outputs.image.set({ path: out, size: [clip.width, clip.height], channels: "rgba", depth: "u8", space: "srgb" } as never);
 }
 
@@ -147,23 +159,14 @@ export async function executeFrames(context: NodeExecutionContext<typeof framesD
     ...numberList(props.times).map((entry) => entry.value),
     ...numberList(props.fractions).map((entry) => clip.duration * (entry.percent || entry.value > 1 ? entry.value / 100 : entry.value)),
   ];
-  if (requested.length === 0) {
-    const count = Math.max(1, props.count);
-    for (let index = 0; index < count; index++) requested.push((clip.duration * (index + 0.5)) / count);
-  }
+  const count = Math.max(1, props.count);
+  if (requested.length === 0) requested.push(...Array.from({ length: count }, (_, index) => (clip.duration * (index + 0.5)) / count));
   const times = requested.map((wanted) => Math.round(Math.min(last, Math.max(0, wanted)) * 1000) / 1000);
   // Seeks are independent processes: four at a time, one per distinct time (a time asked for twice
   // names one file, and two overlapping seeks for it would both run), results kept in request order.
-  const files = new Map<number, string>();
-  await mapLimit([...new Set(times)], SEEK_PARALLEL, async (seconds) => {
-    const { out } = await materialise(media, {
-      who: who("Frames"), name: `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, ext: "png", dir: VIDEO_CACHE,
-      parts: [seconds], sources: [clip.path],
-      build: (target) => ["-ss", sec(seconds), "-i", clip.path, "-frames:v", "1", target],
-    });
-    files.set(seconds, out);
-  });
-  const frames = times.map((seconds) => ({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: files.get(seconds)! }));
+  const distinct = [...new Set(times)];
+  const files = await mapLimit(distinct, SEEK_PARALLEL, (seconds) => still(media, "Frames", clip, seconds, `frames-${safe(clip.path.split("/").pop() ?? "clip")}`, [seconds]));
+  const frames = times.map((seconds) => ({ seconds, label: `${Math.round(seconds * 10) / 10}s`, file: files[distinct.indexOf(seconds)]! }));
   context.outputs.list.set(frames.map((frame) => ({ path: frame.file, label: frame.label, seconds: frame.seconds })) as never);
   context.outputs.labels.set(frames.map((frame) => frame.label).join("\n") as never);
   context.outputs.info.set({ path: clip.path, duration: clip.duration, frames } as never);
@@ -174,11 +177,9 @@ export async function executeTrim(context: NodeExecutionContext<typeof trimDefin
   const media = context as unknown as MediaContext;
   const clip = asClip(context.inputs.clip, who("Trim"));
   const unit = props.unit === "frames" ? "frames" : "seconds";
-  const startSeconds = unit === "frames" ? props.start / clip.fps : props.start;
-  const endSeconds = unit === "frames" ? props.end / clip.fps : props.end;
-  checkRange("Trim", clip, startSeconds, endSeconds);
-  if (props.start === 0 && props.end === 0) { context.outputs.clip.set(clip as never); return; }
   const cut = cutFilters(clip, props.start, props.end, unit);
+  checkRange("Trim", clip, cut.startSeconds, cut.endSeconds);
+  if (props.start === 0 && props.end === 0) { context.outputs.clip.set(clip as never); return; }
   const kept = unit === "frames"
     ? Math.min(props.end > 0 ? props.end : clip.frames, clip.frames) - props.start
     : (Math.min(props.end > 0 ? props.end : clip.duration, clip.duration) - props.start) * clip.fps;
