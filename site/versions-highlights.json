@@ -1,4 +1,8 @@
 {
+  "0.28.9": [
+    "Video Frame gives the last frame of a clip, and Frames a time at or past the end; before, the next node failed on a missing file.",
+    "Studio loads a little less code before it first shows: geometry and particle nodes arrive just after."
+  ],
   "0.28.8": [
     "Searching for a node takes a plain request, such as \"slow down a movie\", and lists the closest nodes, best first.",
     "Before a new node is made, Cascade shows the closest existing ones and asks for one line on why they will not do. It never blocks.",
