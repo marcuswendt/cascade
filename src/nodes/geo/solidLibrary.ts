@@ -1,10 +1,18 @@
 import { controlNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/controlDefinitions.js';
+import { geoNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/definitions.js';
 import { shapingNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/shapingDefinitions.js';
 import { solidNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/solidDefinitions.js';
 import { volumeNodeDefinitions } from '../../../packages/runtime/src/builtins/geo/volumeDefinitions.js';
 import type { Category } from '../../types/library.types.js';
 
-/** The solid-model nodes' menu entries, added to the Geometry library when `geo/index.ts` loads: apart from `library.ts` because that file is in the first-paint bundle. */
+/** The Geometry library's menu entries, added when `geo/index.ts` loads: apart from `library.ts` because that file is in the first-paint bundle. */
+export const geometryCategory: Category = {
+  id: 'geometry',
+  label: 'Geometry',
+  nodes: geoNodeDefinitions.map(([type, { label, icon, description }]) => ({ name: label, icon, description, type })),
+};
+
+/** The solid-model nodes. */
 export const solidCategory: Category = {
   id: 'solids',
   label: 'Solids',
