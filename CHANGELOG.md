@@ -2,6 +2,12 @@
 
 Notable changes to Cascade. Newest first.
 
+## Unreleased
+
+### Changed
+
+- Studio loads the geometry and particle node definitions after its first-paint bundle, as it already did for the other libraries. First-paint JS 990,558 → 970,905 bytes; the budget stays at 990,558.
+
 ## 0.28.8 — 2026-12-31
 
 ### Changed

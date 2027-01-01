@@ -122,6 +122,13 @@ describe('architecture: node libraries', () => {
     expect(fresh, 'library imports another library it does not declare: move the shared code to src/utils or contracts, or declare dependsOn in library.json').toEqual([]);
   });
 
+  it('keeps node definitions out of the node menu Studio loads first', () => {
+    const graph = importGraph() as Map<string, { files: string[] }>;
+    const reached = new Set(['src/editor/nodeTemplates.ts']);
+    for (const file of reached) for (const to of graph.get(file)?.files ?? []) reached.add(to);
+    expect([...reached].filter((file) => file.startsWith('packages/runtime/src/builtins/')), 'add the menu entries in src/nodes/<library>/index.ts, as geo does').toEqual([]);
+  });
+
   it('lists only violations that still exist and explains each', () => {
     const found = new Set(boundaryViolations());
     expect(Object.keys(KNOWN_LIBRARY_VIOLATIONS).filter((edge) => !found.has(edge)), 'fixed: delete from KNOWN_LIBRARY_VIOLATIONS').toEqual([]);
