@@ -118,6 +118,18 @@ describe('Expression time variables', () => {
       ['fframe * 2', true],
       ['fps / 2', true],
       ['ch("./amplitude") * 2', false],
+      ['chs("./$F")', false],
+      ['chs("./frame")', false],
+      ['`frame_$F`', false],
+      ['`frame_${padzero(4, $F)}.png`', true],
+      ['(/"/.test(self.name) ? 1 : 2) * frame', true],
+      ['/[/"\']/.test(self.name) ? $F : 0', true],
+      ['(a / b) + (c / frame)', true],
+      ['/* don\'t */ frame', true],
+      ['// don\'t\n$F', true],
+      ['/* frame */ 42', false],
+      ['/frame/.test(self.name)', false],
+      ['self.frame', false],
       ['1 + 2', false]
     ];
 
@@ -151,6 +163,33 @@ describe('Expression time variables', () => {
 
     it('does not rewrite inside string literals', () => {
       expect(preprocessExpression('chs("./$F") + $F')).toBe('chs("./$F") + frame');
+    });
+
+    it('rewrites $ tokens inside template literal interpolations but not literal text', () => {
+      expect(preprocessExpression('`render_${padzero(4, $F)}_$F.png`')).toBe(
+        '`render_${padzero(4, frame)}_$F.png`'
+      );
+      expect(preprocessExpression('`nested_${`inner_${$T}`}`')).toBe(
+        '`nested_${`inner_${time}`}`'
+      );
+      expect(preprocessExpression('`escaped_\\${$F}`')).toBe('`escaped_\\${$F}`');
+    });
+
+    it('evaluates $F inside template literal expressions', () => {
+      engine.setFrame(7);
+      expect(evalExpr('`render_${padzero(4, $F)}.png`')).toBe('render_0007.png');
+    });
+
+    it('preserves $ rewriting after regex literals and comments', () => {
+      expect(preprocessExpression('(/"/.test(self.name) ? 1 : 2) * $F')).toBe(
+        '(/"/.test(self.name) ? 1 : 2) * frame'
+      );
+      expect(preprocessExpression('/[/"\']/.test(self.name) ? $F : 0')).toBe(
+        '/[/"\']/.test(self.name) ? frame : 0'
+      );
+      expect(preprocessExpression('/* don\'t */ $F + (1 / $FPS)')).toBe(
+        '/* don\'t */ frame + (1 / fps)'
+      );
     });
 
     it('does not rewrite longer $ identifiers', () => {

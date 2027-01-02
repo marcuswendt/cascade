@@ -241,6 +241,7 @@ describe('Expression Engine', () => {
         expect(evalExpr('padzero(4, 42)', node)).toBe('0042');
         expect(evalExpr('padzero(4, 1234)', node)).toBe('1234');
         expect(evalExpr('padzero(4, 12345)', node)).toBe('12345');
+        expect(evalExpr('padzero(4, -5)', node)).toBe('-0005');
       });
     });
   });
